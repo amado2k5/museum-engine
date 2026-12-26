@@ -3,7 +3,8 @@
 **Read this file first after every compaction, and whenever another model continues the work.** It says what is
 being built, in which order, what "done" means, and where the work stands. It is updated at the end of every set.
 Times are UTC. The founder's commission is `/Volumes/LaCie/country-museums/fable-eight-countries-prompt.md` (read it
-again after every compaction, with `egypt-handover-NEW-COUNTRY-MUSEUM.md` and `PLAN.md` in the same folder).
+again after every compaction, with `egypt-handover-NEW-COUNTRY-MUSEUM.md`, `PLAN.md` and `HARVEST-STATUS.md` in the same
+folder). The founder sent four updates on 26 December 2026; section 7 below lists what each one binds.
 
 ## 1. What is being built
 
@@ -71,7 +72,8 @@ A set ends with: commit, push, pull request, CI, fix, merge, a journal entry, an
 
 | Set | What | State |
 |---|---|---|
-| 1 | The engine contract: registry of museums, configuration, architecture, pitfalls, plan, decisions | in work (26 Dec), branch `set-01-engine-contract` |
+| 1 | The engine contract: registry of museums, configuration, architecture, pitfalls, plan, decisions | merged 26 Dec (pull request 1, merge `0b5c563`) |
+| 1b | The two read-only checks and the keep-awake job as reusable workflows, with thin callers in every museum repository | in work (26 Dec), branch `set-01b-checks-keep-awake` |
 | 2 | The engine core: generator, kit, reference theme, test museum, checks, ingest library (helper, branch `set-02-engine-core`) | in work (26 Dec) |
 | 3 | The deploy side: publisher, smoke test, Workers, reusable workflows, callers, runbook (helper, branch `set-03-engine-deploy`) | in work (26 Dec) |
 | 4 | The graph: projection in tiers for the free tier, sync, the explorer's fixed questions | after set 2 |
@@ -97,7 +99,12 @@ A set ends with: commit, push, pull request, CI, fix, merge, a journal entry, an
   the ground work of Turkey, Iraq and Syria into `/Volumes/country-build/notes/`.
 - **26 Dec** The founder sent Egypt's handover; it is applied to the contract (commit `d4ea088`) and to the
   helpers' briefs.
-- **Secrets:** none is set in any of the nine repositories yet (`gh secret list`, read when each is needed).
+- **Secrets (26 Dec):** all are set. `gh secret list` shows the nine names in each of the eight museum repositories
+  and twelve in the engine repository (the four of Cloudflare and R2, and the eight `<COUNTRY>_INDEXNOW_KEY`). The
+  engine repository holds no Neo4j secret. The founder tested them read-only; writing to R2, a Worker deploy and a
+  Custom Domain are not tested.
+- **26 Dec** Set 1 merged. The Syria, Iraq and Turkey material maps are in `/Volumes/country-build/notes/`, with a digest
+  of Egypt's and Morocco's designs (`sisters-design-digest.md`).
 
 ## 6. Questions that wait for the founder
 
@@ -108,3 +115,16 @@ Asked once, in the conversation, on 26 December. The work goes on with the stric
    and its leader (blocked on islam.museum's list; the Syria museum names neither until the founder says
    otherwise), and the PKK (not on islam.museum's list; the Turkey museum does not name it until the founder says
    otherwise).
+
+3. The first commit of the four empty repositories (Pakistan, Yemen, Sudan, Algeria): the keep-awake job needs a
+   workflow file on the default branch, so the builder makes a first commit that holds only the three callers.
+   Indonesia's first commit is the ground-work session's; its callers follow by pull request.
+
+## 7. The founder's updates of 26 December 2026
+
+| Update | What it binds |
+|---|---|
+| Egypt's handover (commission, section 5.1a) | Applied in the contract (commit `d4ea088`); see `docs/engineering/01-pitfalls.md`. |
+| The secrets are set | Do not wait or ask for them. The four `NEO4J_*` secrets exist only in each museum's own repository: the graph sync, the graph Worker's secrets and the keep-awake job run there. The engine's workflow for a list of museums deploys the site and the media only (decision E10). The Cloudflare token cannot purge the cache or edit DNS; the R2 keys read and write objects in the two buckets only (decision E11). Each museum serves the IndexNow key file on its own subdomain. Never print, log or commit a secret or a part of one; never open the founder's key folder. Working secrets are not permission to deploy. |
+| Who harvests | The ground-work session owns every download and all OCR. `HARVEST-STATUS.md` is the only signal: GROWING, FINAL, NOT STARTED, HANDED OVER. This build owns ingestion, the engine, the prose and the sites. A missing source becomes one line in `/Volumes/LaCie/country-museums/harvest-requests/<country>.md`. Never stop, restart or edit a ground-work job. Fetch and merge `main` before every push to a museum repository. One importer for all eight, driven by the manifests (decision E12). Pakistan, Yemen, Sudan and Algeria are designed from general knowledge and single cited pages; their data-dependent choices stay open and are named (decision E15). |
+| Egypt's lessons, second note | The folder guard (right); every stylesheet and script in the smoke test; a check that no neighbour covers a focus ring; pictures reviewed before the first upload and a list of hidden media for the founder to delete; one work order for the eight doors on islam.museum, tested on `/` (Arabic) and `/en/`; on this Mac, look inside a disk in one command and eject it in a later one. Before the first deploy of a museum, read `scripts/r2-cleanup.mjs` on islam.museum's `main` and confirm that the museum's folder is on its list; the Egypt session adds the eight folders, this build opens no pull request there. |

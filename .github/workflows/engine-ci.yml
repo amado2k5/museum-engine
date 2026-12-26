@@ -31,5 +31,5 @@ jobs:
           if git ls-files | grep -E '(^|/)\._|(^|/)\.DS_Store$'; then
             echo "::error::A file that macOS adds is tracked."; exit 1
           fi
-      - name: Test the configuration of every museum
-        run: MUSEUM_ROOT=fixture node --test tests/config.test.js
+      - name: Test the configuration and the callers of every museum
+        run: MUSEUM_ROOT=fixture node --test tests/config.test.js tests/callers.test.js

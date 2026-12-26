@@ -21,7 +21,8 @@ import { rawLede } from '../../check/floor.ts';
 import { entriesOf } from '../../check/hard-block.ts';
 import { RAW, ROOT } from '../../lib/paths.ts';
 import { schema } from '../../lib/schema.ts';
-import { lineFaults } from '../../safety/never-shown/review-line.ts';
+import { clearedBefore, onEngineList, personClosed } from '../../safety/pictures/closed.ts';
+import { engineLists, heldMessage, pictureRule } from '../../safety/pictures/rule.ts';
 import { flagsFor, isHumanRemainsCaption, type FlagText } from './flags.ts';
 import { Harvest, LEDGER, REPORTS } from './harvest.ts';
 import { identifierFits, jsonOf } from './identifiers.ts';
@@ -33,7 +34,7 @@ import { forbiddenTies } from './living.ts';
 import { pathKey, readFileOf, type ManifestLine } from './manifest.ts';
 import { MediaReview } from './media-review.ts';
 import { guardNames, holdsInsult } from './names-guard.ts';
-import { imMarks, imFlags, loadMarks, NO_DEPICTION, personMark } from './no-depiction.ts';
+import { imMarks, imFlags, loadMarks, NO_DEPICTION } from './no-depiction.ts';
 import { oddFact, outsideLife } from './odd-facts.ts';
 import { Registry } from './registry.ts';
 import { keepBlocked, outsideRepository, writeReport, type HeldRow } from './reports.ts';
@@ -515,7 +516,9 @@ export class Gate {
   #flags(): void {
     const known = flagClasses();
     const marks = loadMarks();
-    const cleared = new Set((marks.cleared ?? []).filter((c) => !lineFaults(c, true).length).map((c) => c.id));
+    const lists = engineLists();
+    const known_ = (id: string): Rec | undefined => this.#pending.get(id)?.rec ?? inner(this.run).shards.recs.get(id);
+    const cleared = clearedBefore(marks.cleared, known_, lists);
     const add = (rec: Rec, flags: Iterable<string>) => { const all = [...new Set([...(rec.flags ?? []), ...flags])].filter((f) => !known[f] || known[f]!.classes.includes(clsOf(rec.id))).sort(); if (all.length) rec.flags = all; else delete rec.flags; };
     const wordsOf = ({ rec, opts }: Pending): string[] => {
       const medium = rec.facts?.find((f) => /^(?:medium|material)$/.test(f.k));
@@ -526,7 +529,9 @@ export class Gate {
     };
     for (const { rec, opts } of this.#pending.values()) {
       if (opts.im) add(rec, imFlags(opts.im));
-      if (rec.id.startsWith('person/') && !cleared.has(rec.id) && ((opts.im && imMarks(opts.im, marks).length) || personMark(rec, marks))) add(rec, [NO_DEPICTION]);
+      // A person of a list of the engine is never cleared; another one is never shown by a statement of the source, by the words of the record,
+      // or by membership in the group of the Companions, unless two readers cleared the person by name.
+      if (rec.id.startsWith('person/') && (onEngineList(rec, lists) || (!cleared.has(rec.id) && ((opts.im && imMarks(opts.im, marks).length) || personClosed(rec, lists, known_))))) add(rec, [NO_DEPICTION]);
     }
     const shown = new Set<string>();
     for (const p of this.#pending.values()) {
@@ -548,13 +553,26 @@ export class Gate {
     for (const p of this.#pending.values()) if (p.rec.id.startsWith('media/') && !shown.has(p.rec.id)) { const all = this.run.review.apply(p.rec.id, [...new Set([...(p.rec.flags ?? []), ...wordsOf(p)])].sort()); p.rec.flags = []; add(p.rec, all); }
   }
 
-  /** The rules of the pictures. A picture that breaks one is not written. */
+  /**
+   * The rules of the pictures. A picture that breaks one is not written. The gate asks the rule of the pictures (tools/safety/pictures/rule.ts) as the
+   * checks and the build do: a picture of a record that is never shown, of whatever class, and a picture that a net or a word holds back, is refused;
+   * a photograph of the modern dead is written without its file, under the flag `modern-dead`. A picture that waits for a look is written: no file of
+   * it is made, packed or shown before the look (content/reviews/media.json).
+   */
   #pictures(): void {
-    // A line with a fault lets nothing through. The hash of the file is compared by the check `depiction`: a new picture is derived after the import.
-    const reviewed = new Set(readReviews().entries.map((e) => e.id));
-    const cleared = new Set((loadMarks().cleared ?? []).filter((c) => !lineFaults(c, true).length).map((c) => c.id));
+    const lists = engineLists();
     const get = (id: string): Rec | undefined => this.#pending.get(id)?.rec ?? inner(this.run).shards.recs.get(id);
-    const never = (id: string): boolean => Boolean(get(id)?.flags?.includes(NO_DEPICTION));
+    const cleared = clearedBefore(loadMarks().cleared, get, lists);
+    // The records of this step, with what they depict or belong to: a record of the museum closes a new picture as much as a new record does.
+    const pool = new Map<string, Rec>([...this.#pending.values()].map((p) => [p.rec.id, p.rec]));
+    for (let round = 0, from = [...pool.values()]; round < 2 && from.length; round++) {
+      const more: Rec[] = [];
+      for (const r of from) for (const e of r.rel ?? []) if ((e[0] === 'depicts' || e[0] === 'member_of') && !pool.has(e[1])) { const known = get(e[1]); if (known) { pool.set(known.id, known); more.push(known); } }
+      from = more;
+    }
+    // A line with a fault lets nothing through. The hash of the file is compared by the check `depiction`: a new picture is derived after the import.
+    const rule = pictureRule(pool.values(), { lists, looks: readReviews().looks, clearedPeople: cleared });
+    const hide = (rec: Rec) => { if (rec.file) rec.x = { ...rec.x, base: rec.file.base }; delete rec.file; delete rec.play; };
     for (const [id, { rec, opts }] of [...this.#pending]) {
       if (!id.startsWith('media/')) continue;
       const refuse = (why: string) => { this.hold(`\`${id}\``, `not written: ${why}`); this.#pending.delete(id); };
@@ -571,19 +589,20 @@ export class Gate {
       if (kept && rec.credit !== undefined && one(kept) !== one(rec.credit)) { refuse('its credit is not the credit line of the manifest, word for word'); continue; }
       rec.credit ??= kept;
       if (!rec.credit) { refuse('it has no credit line'); continue; }
-      const person = (rec.rel ?? []).find((e) => e[0] === 'depicts' && never(e[1]));
-      if (person) { refuse(`it would stand as a picture of ${person[1]}, who is never shown`); continue; }
-      if (rec.flags?.includes('prophet-depiction')) { if (rec.file) rec.x = { ...rec.x, base: rec.file.base }; delete rec.file; delete rec.play; continue; }
-      const holy = unreviewed([rec], cleared, reviewed)[0];
-      if (holy) refuse(`${holy.message.replace(`${id}: `, '')}`);
+      if (rec.flags?.includes('prophet-depiction') || rec.flags?.includes('modern-dead')) { hide(rec); continue; }
+      const v = rule.of(id);
+      if (v.state !== 'never') continue;
+      // A photograph of the modern dead, and a picture that a reader refused, keep their record and lose their file.
+      if (v.owes && (v.why === 'photograph' || v.why === 'look')) { rec.flags = [...new Set([...(rec.flags ?? []), v.owes])].sort(); hide(rec); this.hold(`\`${id}\``, `written without its file, under the flag ${v.owes}: ${v.says}`); continue; }
+      refuse(v.why === 'person' ? `it would stand as a picture of a record that is never shown: ${v.says}` : heldMessage(id, v).replace(`${id}: `, ''));
     }
     for (const { rec } of this.#pending.values()) {
-      if (!rec.img || !(rec.flags?.includes(NO_DEPICTION) || rec.flags?.includes('prophet-depiction'))) continue;
+      if (!rec.img || rec.id.startsWith('media/') || !rule.closed(rec.id)) continue;
       this.hold(`\`${rec.id}\``, 'it has no picture: it is never shown');
       delete rec.img;
     }
     // A person with a picture and a holy word in the texts needs the flag or a reason (check `depiction`).
-    for (const { id, message } of unreviewed([...this.#pending.values()].map((p) => p.rec).filter((r) => r.id.startsWith('person/')), cleared, reviewed)) { this.hold(`\`${id}\``, message); delete this.#pending.get(id)!.rec.img; }
+    for (const { id, message } of unreviewed([...this.#pending.values()].map((p) => p.rec).filter((r) => r.id.startsWith('person/')), cleared)) { this.hold(`\`${id}\``, message); delete this.#pending.get(id)!.rec.img; }
   }
 
   /** A record that the museum has already under another id is not written a second time; what names it names the other one. */

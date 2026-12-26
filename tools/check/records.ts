@@ -7,10 +7,9 @@ import { unflaggedProphet } from '../ingest/lib/no-depiction.ts';
 import { recordLine } from '../ingest/lib/jsonl.ts';
 import { isSlug } from '../ingest/lib/slug.ts';
 import { CLASSES, type Rec } from '../ingest/lib/types.ts';
-import { findBlocked } from '../safety/blocked.ts';
 import { ENGINE } from '../lib/paths.ts';
 import { schema } from '../lib/schema.ts';
-import { ROOT, trackedFiles, read, isText, type Check, type Problem } from './lib.ts';
+import { ROOT, type Check, type Problem } from './lib.ts';
 
 const DATA = join(ROOT, 'data');
 /** Who may own a record that several museums show: islam.museum (`im`) or a museum of the family. */
@@ -266,27 +265,5 @@ export const sourcesCheck: Check = {
   },
 };
 
-// Files that hold the patterns themselves or test them.
-const SAFETY_EXEMPT = new Set(['tools/safety/blocked.ts', 'tests/safety.test.ts']);
-
-export const safetyCheck: Check = {
-  name: 'safety',
-  about: 'no record, prose file or page source names a listed organisation (the content-safety rule)',
-  run() {
-    const problems: Problem[] = [];
-    eachLine((file, line, text) => {
-      for (const hit of findBlocked(text)) problems.push({ file, line, message: `content-safety: the text matches the blocked entry "${hit.label}"` });
-    });
-    for (const file of trackedFiles()) {
-      if (file.startsWith('data/') || SAFETY_EXEMPT.has(file) || !isText(file)) continue;
-      if (!(file.startsWith('content/') || file.startsWith('site/') || file.startsWith('schema/') ||
-        file.startsWith('workers/') || file.startsWith('docs/engineering/') || file.startsWith('docs/making-of/') ||
-        file.startsWith('changelog.d/'))) continue;
-      const lines = read(file).toString('utf8').split('\n');
-      lines.forEach((text, i) => {
-        for (const hit of findBlocked(text)) problems.push({ file, line: i + 1, message: `content-safety: the text matches the blocked entry "${hit.label}"` });
-      });
-    }
-    return problems;
-  },
-};
+// The content-safety check stands in a file of its own.
+export { safetyCheck } from './hard-block.ts';

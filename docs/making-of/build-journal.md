@@ -81,3 +81,55 @@ of lessons; the mailbox between the four sessions (`/Volumes/LaCie/country-museu
   Algeria 1.
 - GitHub switches off a scheduled workflow in a public repository after 60 days without activity in it. The
   go-live runbook has to say so (the ground-work session pointed this out).
+
+## Sets 2 to 6b and the contracts · 26 December 2026
+
+**Museums touched:** all eight (designs, twice more), and the engine.
+
+**What was built.**
+- The engine core and the deploy side (pull request 7), the graph tools (15), the importer with its gate and ledger
+  (16), the editorial tools with the second reader and the full registry (20), and the checks `fingerprint`,
+  `painted` and `fonts` with the cutting of typefaces (21).
+- Nine contracts for the families of importers (`contracts/`) and the engine's work orders E-01 to E-14. Each
+  contract was written from the files of the harvest and states the numbers it read.
+- The runbook's section on R2 writes, with prices read on this day and two ways to do the eight full first deploys.
+
+**How the sets were reviewed.** Each large set had a fresh reader with no stake before its merge. The reader of the
+importer found 14 faults, the reader of the editorial tools 13, and the reader of the design checks 9 and a weak
+colour measure. Each finding was checked against the files. All that held were repaired, each with a test that fails
+on the old code.
+
+**What changed in the designs.**
+- Among the eight, six pairs of second grounds were near twins. Each second ground now comes from a material of
+  its own museum.
+- The check `fingerprint` first compared the eight only with each other. With Egypt and Morocco in the registry
+  and CIEDE2000 as the measure it found 63 shared values without a ruling, 57 of them against a sister: two dark
+  grounds, a sand, light grounds, two links, a curve, two durations, two addresses and three wordings. The designs
+  changed (`docs/engineering/09-eight-designs-compared.md`, section 6). Six rulings allow plain words and square
+  corners.
+
+**What went wrong.**
+- A helper stopped its own measurement with a command that stops processes by a pattern, on a machine that four
+  sessions share. The long jobs of the other sessions were still running afterwards, and every session was told.
+  Lesson: `docs/lessons/never-stop-a-process-by-a-pattern.md`.
+- The ground work corrected 6,208 manifest lines and gave each the time of the line it replaced. The engine's
+  reader takes the latest line of a path, so the old lines stayed in force. A contract writer saw it in the counts.
+  The ground work now gives a corrected line the time of its correction. Lesson:
+  `docs/lessons/a-corrected-line-needs-a-later-time.md`.
+- The author of the importer refused every record that rests on a line with a licence that allows reading only.
+  The contract says such a line gives facts and a link. The reader found it, and it was repaired.
+- Three design generators were run without the folder they write to, and wrote into a folder named `undefined`.
+- The comparison of the eight designs was made three times because each time it compared with too little: first
+  without the second grounds, then without the sisters. Lesson: `docs/lessons/compare-with-everything-that-is-live.md`.
+
+**Counts read from tools.**
+- `npm test` on `main` after pull request 21: 1,617 tests, 1,613 pass, 0 fail, 4 skipped.
+- The reader of the manifests on Turkey's harvest: 98,546 lines in 47 files; 28.5 s the first time, 0.5 s the second;
+  328 MB. A whole import with empty stand-in files: 32 s the first time, 9 s the second, 646 MB. The time to find
+  the real files on the drive was not measured under load.
+- `fingerprint`: 62 shared values, each with a ruling; none open. Contrast: 252 pairings of text and ground, none
+  below the limit.
+- The hard-block reader on the nine contracts, the nine orders and the eight designs: 0 entries.
+
+**For the founder, not in this repository.** A list of the repairs that Egypt's and Morocco's museums need from the
+engine, each with its commit, was given to the founder as a file.

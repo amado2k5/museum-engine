@@ -87,21 +87,19 @@ A set ends with: commit, push, pull request, CI, fix, merge, a journal entry, an
 
 | Set | What | State |
 |---|---|---|
-| 1 | The engine contract: registry of museums, configuration, architecture, pitfalls, plan, decisions | merged 26 Dec (pull request 1, merge `0b5c563`) |
-| 1b | The two read-only checks and the keep-awake job as reusable workflows, with thin callers in every museum repository; the design charter (`docs/engineering/07-eight-designs.md`) | merged 26 Dec (pull requests 2 and 3); all 24 runs green |
-| 2 | The engine core: generator, kit, reference theme, test museum, checks, ingest library (helper, branch `set-02-engine-core`) | in work (26 Dec) |
-| 3 | The deploy side: publisher, smoke test, Workers, reusable workflows, callers, runbook (helper, branch `set-03-engine-deploy`) | in work (26 Dec) |
-| 4 | The graph: projection in tiers for the free tier, sync, the explorer's fixed questions | after set 2 |
-| 5 | The hard block in every language of the eight; the depiction rule from both sides | after set 2 |
-| 6 | The cross-country registry | |
-| 7 | Designs of Turkey, Iraq and Syria: concept, journeys, architecture of pages, design system | |
-| 8 | Designs of Indonesia, Pakistan, Yemen, Sudan and Algeria | |
-| 9 | Editorial frames of the eight, with the example pages | |
-| 10 | Thin slices of Turkey, Iraq and Syria | |
-| 11 | Thin slices of Indonesia, Pakistan, Yemen, Sudan and Algeria (from what their ground work holds on the day) | |
-| 12 | Ingest contracts; work orders of the engine and of each museum | |
-| 13 | The eight designs compared; a fresh review of the whole against the commission | |
-| 14 | The hand-off, the runbook with the order of the eight first deploys, the report | |
+| 1 | The engine contract: registry of museums, configuration, architecture, pitfalls, plan, decisions | merged (pull request 1) |
+| 1b | The two read-only checks and the keep-awake job as reusable workflows, with thin callers in every museum repository; the design charter (`docs/engineering/07-eight-designs.md`) | merged (pull requests 2 and 3) |
+| 2, 3 | The engine core (generator, kit, reference theme, test museum, checks, ingest library) and the deploy side (publisher, smoke test, Workers, reusable workflows, callers, runbook) | merged (pull request 7) |
+| 4 | The graph: projection in tiers for the free tier, plan and write, the explorer's fixed questions | merged (pull requests 4 and 15) |
+| 5 | The hard block in every language of the eight; the naming test; the depiction rule from both sides | merged (pull requests 7 and 8). Pull request 18, one look-alike word, waits for the founder |
+| 6 | The cross-country registry: rules and the full list of subjects | merged (pull requests 5 and 20) |
+| 6b | Typefaces from measured coverage; the checks `fingerprint`, `painted` and `fonts`; the cutting of the typefaces | merged (pull requests 9 and 21) |
+| 7, 8 | The designs of the eight: concept, journeys, architecture of pages, design system, decisions | merged in each museum's `docs/engineering/` and `site/design.json` |
+| 9 | The editorial method and its tools (frames, second reader, own voice); each museum's frames | merged (pull requests 6, 11, 20; each museum's `05-editorial-frames.md`). The example pages come with the thin slices |
+| 10, 11 | The thin slices of the eight | in work: Iraq, Indonesia and Pakistan first, then Syria, Yemen and Sudan, then Algeria and Turkey |
+| 12 | The ingest contract, the importer, the nine contracts of the families and the engine's work orders | merged (pull requests 13, 14, 16, 17, and the one that brings `contracts/` and `docs/work-orders/E-…`). Each museum's work orders follow its thin slice |
+| 13 | The eight designs compared, three times: by files, after a fresh review, and against Egypt and Morocco | merged (pull requests 12, 19, 21). The comparison of the built pages follows the thin slices |
+| 14 | The hand-off (`docs/HANDOFF-PHASE-B.md`), the runbook with the order of the eight first deploys, the report | the runbook's section is merged; the rest is last |
 
 ## 5. State
 
@@ -120,6 +118,16 @@ A set ends with: commit, push, pull request, CI, fix, merge, a journal entry, an
   Custom Domain are not tested.
 - **26 Dec** Set 1 merged. The Syria, Iraq and Turkey material maps are in `/Volumes/country-build/notes/`, with a digest
   of Egypt's and Morocco's designs (`sisters-design-digest.md`).
+
+- **26 Dec, evening** Engine `main` holds the generator, the checks, the publisher, the Workers, the graph tools, the
+  importer with its gate and ledger, the editorial tools, the registry and the three design checks. Every large set
+  had a fresh reader with no stake before its merge; the findings were checked against the files and repaired.
+- **26 Dec** The ground work replaced the repositories of Turkey, Iraq and Syria with fresh ones of one commit. Old
+  clones must never be pushed. Their nine secrets must be set again by the founder.
+- **26 Dec** The designs changed three times after comparisons: among the eight, after a fresh review, and against
+  Egypt and Morocco (`docs/engineering/09-eight-designs-compared.md`).
+- **26 Dec** The nine contracts of the importer families and the engine's work orders E-01 to E-14 are in `contracts/`
+  and `docs/work-orders/`. The thin slices started on engine commit `ba327f1`.
 
 ## 6. Questions that wait for the founder
 

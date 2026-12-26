@@ -142,8 +142,8 @@ export function country() {
  *
  * These values change together and are never written a second time anywhere (Egypt's handover, section 2): the
  * bucket folder, the Worker names, the host, the name of the IndexNow secret, the rate-limit namespace of the graph
- * Worker and the minute of its daily heartbeat. tests/config.test.js compares them for every museum. The id of the
- * graph database is the one value that cannot be computed: the museum writes it in museum.json (`graph.instance`).
+ * Worker and the minute of its daily heartbeat. tests/config.test.js compares them for every museum. Which database
+ * belongs to the museum is no value of a file (decision E14): the database itself says it, by the stamp of its last sync.
  *
  * The rate-limit namespace is a number of the Cloudflare account, shared by all museums. Egypt has 7311 and 7312,
  * Morocco 7321 and 7322; a museum of this engine has 7300 + 10 × its order in the family + 1 (production) or 2 (UAT).

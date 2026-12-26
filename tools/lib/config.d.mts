@@ -17,7 +17,7 @@ export type MuseumConfig = {
   themes: { dark: string; light: string };
   scripts: ScriptUse[];
   map: { frame: [number, number, number, number]; known?: { north_of?: [string, string]; east_of?: [string, string] }; /** Records that lie outside the frame because they are abroad. */ outside?: string[] };
-  graph?: { instance?: string; budget?: Record<string, number> };
+  graph?: { budget?: Record<string, number> };
   /** The numbers that only the museum can state; the names are those of FLOORS. */
   floors?: Record<string, number>;
   data_licence?: string;

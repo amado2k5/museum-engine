@@ -169,8 +169,8 @@ These belong to the engine and are the same in every museum. A visitor does not 
 - **Rules of care.** No picture of a prophet or a Companion. Human remains behind a notice. No photograph of the dead,
   the wounded or the detained of the modern period. The hard block. Every fact with a source.
 - **The quiet page.** A page about painful history carries `data-tone="quiet"`. On it a museum uses no ornament, no
-  signature motion and no bright colour. The labelled perspectives and the sources come first, and one line at the
-  foot leads back to a calmer page. Each museum draws its quiet page in its own type and grounds.
+  signature motion and no bright colour. The agreed core comes first, then the labelled perspectives, then the
+  sources (`08-editorial-method.md`), and one line at the foot leads back to a calmer page. Each museum draws its quiet page in its own type and grounds.
 - **Access.** WCAG 2.2 AA in both themes. Every page reads without scripts. Every script is text. Three states for
   every part that a script fills. The sizes 740 × 360 and 844 × 390 as well as phones, tablets, laptops and large
   screens.

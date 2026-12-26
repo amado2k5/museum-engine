@@ -199,18 +199,56 @@ museum's own repository.
 
 ## R2 writes are shared
 
-About one million Class A operations a month are free **for the whole family**, not for each museum. One full rewrite of a
-museum the size of Egypt is about 147,000 (Egypt wrote 146,803 files in one deploy). Media uploads and UAT count too: UAT
-and production together write a museum twice.
+About one million Class A operations a month are free **for the whole family** (Egypt, Morocco and the eight), not for
+each museum. A write that the bucket refuses because a condition failed still counts. Deletes are free. One full rewrite
+of a museum the size of Egypt is about 147,000 writes (Egypt wrote 146,803 files in one deploy). Media uploads and UAT
+count too: UAT and production together write a museum twice.
 
-Rules of spacing:
+Prices, read from Cloudflare's price page on 26 December 2026: the first million Class A operations of a month are free;
+after that, US$4.50 for each million. Storage: 10 GB-month free, then US$0.015 for each GB-month (US$0.0185 from 2027).
+
+### Rules of spacing
 
 - No more than one first deploy, or one full rewrite, a day.
 - Before each, add up the operations of the month so far (Cloudflare dashboard → R2 → metrics) and the number of the plan.
-  Keep a fifth of the million free for repairs. If the sum does not fit, wait for the next month.
+  Keep a fifth of the million free for repairs. If the sum does not fit, wait for the next month, or accept the price.
 - A change of the frame of every page (header, footer) is a full rewrite. Collect such changes.
+- The plan-only run of a deploy prints the number of writes. Read it before you start the real run.
 
-| Museum | First-deploy writes (from the plan-only run) | Proposed day |
+### The first deploy of each museum: its thin slice
+
+The thin slice is small. The number is the count of files of its build, written once to UAT and once to production,
+plus its pictures and map tiles. All eight fit into one month many times over.
+
+| Order | Museum | Files of the build | Pictures and tiles | Writes, UAT and production | Proposed day |
+|---|---|---|---|---|---|
+| 1 | turkey | <slice> | <slice> | <slice> | day 1 |
+| 2 | iraq | <slice> | <slice> | <slice> | day 2 |
+| 3 | syria | <slice> | <slice> | <slice> | day 3 |
+| 4 | indonesia | <slice> | <slice> | <slice> | day 4 |
+| 5 | pakistan | <slice> | <slice> | <slice> | day 5 |
+| 6 | yemen | <slice> | <slice> | <slice> | day 6 |
+| 7 | sudan | <slice> | <slice> | <slice> | day 7 |
+| 8 | algeria | <slice> | <slice> | <slice> | day 8 |
+
+The order follows the harvest (the first three have the most material) and puts the three scripts that are hardest to
+set, and the right-to-left pages, in front of the founder first. One a day leaves a day to look at each museum on a
+phone before the next. The small second deploy of each museum (go-live step 9) is a few writes.
+
+### The first full deploy of each museum, after phase B
+
+Until a museum's own plan-only run gives its number, count it as Egypt: 147,000 writes for each environment, 294,000 for
+UAT and production together, pictures not counted.
+
+| Way | What it means |
+|---|---|
+| Free tier only | 800,000 writes a month can be used (a fifth stays free). That is **two full first deploys a month**: the eight take four months, in the order of the table above. Egypt's and Morocco's own deploys come out of the same 800,000 |
+| Paid in one month | Eight museums are about 2,350,000 writes. The first million is free; the rest is about 1,350,000, about **US$6**, once. Pictures and repairs can bring it to about US$10. Billing is the founder's decision |
+| UAT smaller | A UAT that holds one in ten pages of a museum halves the writes. The engine does not have this today: it would be a work order |
+
+The table of each museum's real numbers is kept here, filled from its plan-only runs:
+
+| Museum | Full first deploy: writes from the plan-only run | Month |
 |---|---|---|
 | turkey | to be read from the plan-only run | |
 | iraq | to be read from the plan-only run | |

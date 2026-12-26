@@ -11,7 +11,7 @@ speaks of another event, or uses the word in another sense. A person or a review
     uv run python tools/cite/hard-facts.py content/en/person/apion.md   only these files
     uv run python tools/cite/hard-facts.py --kind slavery  only one kind of hard fact
     uv run python tools/cite/hard-facts.py --deep person   finer kinds, more words, a wider passage and the next page
-    uv run python tools/cite/hard-facts.py --deep --web <folder> person   the cited web pages too, as tools/cite/fetch-cited.py saved them
+    uv run python tools/cite/hard-facts.py --deep --web <folder> person   the cited web pages too, from a folder of saved pages (the ground work saves them)
 
 The first form stays silent when the text speaks of any killing at all. A text that tells how a king was murdered can
 still leave out the people whom he murdered, so --deep asks for each kind by itself: torture, captives, massacre,
@@ -100,10 +100,10 @@ def main() -> int:
     ap.add_argument('--index', type=Path, help='the library index (default: $MUSEUM_INDEX, then the LaCie)')
     ap.add_argument('--kind', choices=list(KINDS), help='only this kind (default: all four)')
     ap.add_argument('--deep', action='store_true', help='finer kinds, more words, a wider passage and the next page')
-    ap.add_argument('--web', type=Path, help='read the web pages that tools/cite/fetch-cited.py saved in this folder, and no books')
+    ap.add_argument('--web', type=Path, help='read the saved web pages of this folder, and no books')
     args = ap.parse_args()
     if args.web and not any(args.web.glob('*.txt')):
-        ap.error(f'no saved page in {args.web}: run tools/cite/fetch-cited.py first')
+        ap.error(f'no saved page in {args.web}')
     texts: list[Path] = []
     for name in args.classes or CLASSES:
         files = [ROOT / name] if name.endswith('.md') else sorted((ROOT / 'content' / 'en' / name).glob('*.md'))

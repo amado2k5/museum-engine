@@ -19,7 +19,6 @@ import find  # noqa: E402
 import verify  # noqa: E402
 
 HARD = importlib.import_module('hard-facts')
-FETCH = importlib.import_module('fetch-cited')
 
 VECTORS = json.loads((ROOT / 'tests' / 'cite' / 'vectors.json').read_text(encoding='utf-8'))
 # The forms of the names of the made-up pages below. The list of the museum is schema/name-variants.json.
@@ -405,38 +404,6 @@ class HardFacts(unittest.TestCase):
             self.assertFalse(on_page.search('The king built a temple of white stone.'), kind)
             self.assertFalse(in_text.search('The king built a temple of white stone.'), kind)
 
-
-
-class FetchCited(unittest.TestCase):
-    """The tool that reads the cited web pages obeys robots.txt before anything else."""
-
-    def test_a_site_that_shuts_out_everybody_or_claude_is_closed(self):
-        self.assertTrue(FETCH.shut('User-agent: *\nDisallow: /'))
-        self.assertTrue(FETCH.shut('User-agent: *\nAllow: /\n\nUser-agent: GPTBot\nUser-agent: ClaudeBot\nDisallow: /'))
-        self.assertTrue(FETCH.shut('# Text and data mining needs our permission.\nUser-agent: *\nAllow: /'))
-        self.assertFalse(FETCH.shut('User-agent: GPTBot\nDisallow: /\n\nUser-agent: *\nDisallow: /admin'))
-        self.assertFalse(FETCH.shut(''))
-
-    def test_the_longest_rule_decides_about_a_path(self):
-        rules = 'User-agent: *\nDisallow: /w/\nDisallow: /*?print=\nAllow: /w/open\nDisallow: /end$'
-        self.assertFalse(FETCH.allowed(rules, '/w/index.php'))
-        self.assertTrue(FETCH.allowed(rules, '/w/open/page'))
-        self.assertFalse(FETCH.allowed(rules, '/a?print=1'))
-        self.assertFalse(FETCH.allowed(rules, '/end'))
-        self.assertTrue(FETCH.allowed(rules, '/ending'))
-        self.assertFalse(FETCH.allowed('User-agent: *\nAllow: /\n\nUser-agent: Claude-User\nDisallow: /news', '/news/1'))
-
-    def test_the_wait_is_never_shorter_than_three_seconds(self):
-        self.assertEqual(FETCH.delay('User-agent: *\nCrawl-delay: 1'), 3.0)
-        self.assertEqual(FETCH.delay('User-agent: *\nCrawl-delay: 10\nDisallow: /x'), 10.0)
-
-    def test_a_picture_is_not_read_as_a_page(self):
-        self.assertIsNone(FETCH.reader('image/jpeg'))
-        self.assertEqual(FETCH.reader('text/plain; charset=utf-8')('Zehn Männer'.encode()), 'Zehn Männer')
-
-    def test_only_the_words_of_a_page_are_kept(self):
-        page = '<html><head><style>p{}</style><script>x()</script></head><body><nav>Menu</nav><p>Ten men &amp; a boy.</p><footer>End</footer></body></html>'
-        self.assertEqual(FETCH.words(page), 'Ten men & a boy.')
 
 
 if __name__ == '__main__':

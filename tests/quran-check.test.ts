@@ -39,7 +39,7 @@ test('a citation marker and the address of a link are not text; a record of isla
 });
 
 const IM = process.env.IM_REPO ?? '';
-test('a verse of islam.museum's records is found, in Arabic and in its English translation', { skip: !existsSync(IM) && 'islam.museum is not on this machine' }, () => {
+test('a verse of the records of islam.museum is found, in Arabic and in its English translation', { skip: !existsSync(IM) && 'islam.museum is not on this machine' }, () => {
   const text = execFileSync('git', ['-C', IM, 'show', 'origin/main:data/passage/quran-12-21.yaml'], { encoding: 'utf8' });
   const arabic = JSON.parse(`"${/^text_search: "((?:[^"\\]|\\.)*)"/m.exec(text)![1]}"`) as string;
   const english = JSON.parse(`"${/^ {2}en: \{ text: "((?:[^"\\]|\\.)*)"/m.exec(text)![1]}"`) as string;

@@ -6,7 +6,8 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { chromium, type Browser } from 'playwright';
-import { lookAtStates, pageListFaults, SIZES, stateOf, type CheckPages, type Scripted } from '../tools/check/browser.ts';
+import { lookAtStates, NO_SCRIPT_WIDTHS, SIZES, STATE_SIZES, stateOf } from '../tools/check/browser.ts';
+import type { Scripted } from '../tools/check/check-pages.ts';
 import { coveredSides, focusRingFaults } from '../tools/check/focus-ring.ts';
 
 const skip = existsSync(chromium.executablePath()) ? false : 'no browser: PLAYWRIGHT_SKIP_BROWSER_GC=1 npx playwright install chromium';
@@ -48,7 +49,7 @@ test('focus-ring: a control that shows nothing with the focus is found', { skip 
   assert.ok(faults.length === 2 && faults.every((f) => /shows nothing/.test(f)), faults.join('\n'));
 });
 
-const scripted: Scripted = { page: '/find/?q=a', service: 'graph', ready: '[data-done]', region: '#out', reply: { answer: ['one'], empty: [] } };
+const scripted: Scripted = { fills: 'out', page: '/find/?q=a', service: 'graph', ready: '[data-done]', region: '#out', reply: { answer: ['one'], empty: [] } };
 /** A page that asks a service. `away` is what its script does without the service; `room` keeps the room for the answer. */
 const scriptPage = (away: string, room: boolean) => `<!doctype html><html lang="en"><head><title>t</title><link rel="icon" href="data:,"></head><body><h1>Find</h1>
 <div id="out"${room ? ' style="min-height:400px"' : ''}></div><p>${'Words that stand below the answer. '.repeat(20)}</p><script type="module">
@@ -86,17 +87,12 @@ test('each state is made by an address or by an interception', () => {
   assert.deepEqual(stateOf(scripted, 'away'), { url: '/find/?q=a', reply: null });
   assert.deepEqual(stateOf({ ...scripted, reply: undefined, empty: '/find/?q=zz' }, 'empty'), { url: '/find/?q=zz', reply: undefined });
 });
-test('the list of pages names every family that the build made, and each address is a page', () => {
-  const list: CheckPages = { families: { home: '/', search: '/search/' }, scripted: [{ page: '/search/?q=a', service: 'search', ready: 'x', region: 'y', empty: '/search/?q=b' }] };
-  const urls = new Set(['/', '/search/', '/time/']);
-  assert.deepEqual(pageListFaults(list, ['home', 'search'], urls), []);
-  assert.match(pageListFaults(list, ['home', 'search', 'timeline'], urls).join(), /family "timeline"/);
-  assert.match(pageListFaults({ ...list, families: { ...list.families, story: '/story/x/' } }, ['home'], urls).join(), /\/story\/x\/ .* no page/);
-  assert.match(pageListFaults({ families: list.families }, ['search'], urls).join(), /filled by a script/);
-  assert.match(pageListFaults({ ...list, scripted: [{ ...list.scripted![0]!, empty: undefined }] }, [], urls).join(), /state without an answer/);
-});
 test('the sizes hold the low wide phones and go from a small phone to a projector', () => {
   const sizes = SIZES.map(([, w, h]) => `${w}x${h}`);
   assert.ok(sizes.length >= 14);
   for (const s of ['320x568', '740x360', '844x390', '3840x2160']) assert.ok(sizes.includes(s), s);
+});
+test('the three states and the pass without a script are looked at on the low wide phones too', () => {
+  assert.deepEqual(STATE_SIZES.map((x) => x.join('x')), ['390x844', '740x360', '844x390', '1440x900']);
+  assert.deepEqual(SIZES.filter(([, w]) => NO_SCRIPT_WIDTHS.includes(w)).map(([, w, h]) => `${w}x${h}`), ['320x568', '360x740', '740x360', '844x390', '768x1024', '1280x720', '1920x1080']);
 });

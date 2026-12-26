@@ -15,12 +15,13 @@
 // (without the variable the installer removes the browsers of other projects on the same machine).
 //
 // The museum names the pages in site/check-pages.json: one address of every page family that its build makes, and the
-// pages that a script fills. A family that is missing from the file is a finding.
+// parts that a script fills (check-pages.ts). A family that is missing from the file is a finding.
 import { createServer, type Server } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { AxeBuilder } from '@axe-core/playwright';
 import { chromium, firefox, webkit, type Browser, type BrowserContext, type Page } from 'playwright';
+import { pageListFaults, readCheckPages, SERVICES, type Scripted } from './check-pages.ts';
 import { focusRingFaults } from './focus-ring.ts';
 import { DIST, ROOT } from './lib.ts';
 
@@ -31,51 +32,10 @@ export const SIZES: [string, number, number][] = [
   ['large desktop', 2560, 1440], ['4K projector', 3840, 2160],
 ];
 
-/** The services that a script asks, and the addresses that belong to each. */
-export const SERVICES: Record<string, RegExp> = { search: /^\/search\/.*\.json$/, texts: /^\/search\/text\/.*\.json$/, graph: /^\/api\/graph(?:\/|$)/ };
-
-/** A page that a script fills. */
-export type Scripted = {
-  /** The address with a question that has an answer. */
-  page: string;
-  /** Which service the script asks: a key of `SERVICES`. */
-  service: string;
-  /** What is in the page when the script has finished, in every state (a CSS selector). */
-  ready: string;
-  /** The part of the page that the script fills: it must hold words in every state (a CSS selector). */
-  region: string;
-  /** The address with a question that has no answer. A service that is no file of the site is answered with `reply.empty`. */
-  empty?: string;
-  /** The answers that the check gives in the place of a service that does not run beside it: the body of the JSON. */
-  reply?: { answer?: unknown; empty?: unknown };
-};
-export type CheckPages = {
-  /** One address of every page family of the build (`page_families` of _meta/build.json). */
-  families: Record<string, string>;
-  scripted?: Scripted[];
-  /** Further addresses: long records, many scripts, a notice. */
-  also?: string[];
-  /** Pages whose script sends the visitor on, each with the form of the address of arrival (a regular expression). */
-  sends_on?: Record<string, string>;
-};
-
-/** What is wrong with the list of the museum: a family of the build without an address, an address that is no page, a scripted page that cannot be tested. */
-export function pageListFaults(list: CheckPages, built: readonly string[], urls: ReadonlySet<string>): string[] {
-  const out: string[] = [];
-  for (const f of built) if (!list.families[f]) out.push(`the build made pages of the family "${f}", and the list names no address of it`);
-  const path = (u: string) => u.split(/[?#]/)[0]!;
-  for (const [f, u] of Object.entries(list.families)) if (!urls.has(path(u))) out.push(`the address ${u} of the family "${f}" is no page of the build`);
-  for (const u of [...(list.also ?? []), ...Object.keys(list.sends_on ?? {})]) if (!urls.has(path(u))) out.push(`the address ${u} is no page of the build`);
-  for (const s of list.scripted ?? []) {
-    if (!urls.has(path(s.page))) out.push(`the scripted page ${s.page} is no page of the build`);
-    if (!SERVICES[s.service]) out.push(`${s.page}: "${s.service}" is no service; they are ${Object.keys(SERVICES).join(', ')}`);
-    if (!s.ready || !s.region) out.push(`${s.page}: "ready" and "region" must say how the check knows that the script has finished, and where`);
-    if (s.empty === undefined && s.reply?.empty === undefined) out.push(`${s.page}: the state without an answer needs "empty" (an address) or "reply.empty"`);
-  }
-  // A script that fills a page and is not in the list would go untested.
-  if (built.includes('search') && !list.scripted?.some((s) => path(s.page) === path(list.families.search ?? ''))) out.push('the search page is filled by a script: name it under "scripted" with its three states');
-  return out;
-}
+/** The sizes at which each state of a scripted page is looked at: a phone, the two low wide phones and a laptop. */
+export const STATE_SIZES: readonly (readonly [number, number])[] = [[390, 844], [740, 360], [844, 390], [1440, 900]];
+/** The widths of `SIZES` that are looked at without JavaScript: small phones, the two low wide phones, a tablet, a small laptop and a large screen. */
+export const NO_SCRIPT_WIDTHS: readonly number[] = [320, 360, 740, 844, 768, 1280, 1920];
 
 export type State = 'answer' | 'empty' | 'away';
 export const STATES: State[] = ['answer', 'empty', 'away'];
@@ -172,7 +132,7 @@ async function movement(page: Page): Promise<string | undefined> {
 }
 
 /**
- * One page that a script fills, in its three states, on a phone and on a laptop. In each state the script must finish, the
+ * One page that a script fills, in its three states, at the sizes of `STATE_SIZES`. In each state the script must finish, the
  * part that it fills must hold words that can be seen, the page keeps its heading and its layout, no error is thrown, and
  * (in Chromium, over a slow network) nothing jumps.
  */
@@ -180,7 +140,7 @@ export async function lookAtStates(browser: Browser, base: string, s: Scripted, 
   const findings: Finding[] = [];
   for (const state of STATES) {
     const { url, reply } = stateOf(s, state);
-    for (const [w, hgt] of [[390, 844], [1440, 900]] as const) {
+    for (const [w, hgt] of STATE_SIZES) {
       const context = await browser.newContext({ colorScheme: 'dark', viewport: { width: w, height: hgt }, serviceWorkers: 'block' });
       const add = (message: string) => findings.push({ page: url, where: `the service "${s.service}" ${{ answer: 'answers', empty: 'answers with nothing', away: 'is away' }[state]}, ${w}×${hgt}`, message });
       try {
@@ -220,9 +180,8 @@ export async function runBrowser(args: readonly string[] = [], print: (line: str
   const dist = option('--dist') ? resolve(ROOT, option('--dist')!) : DIST;
   const only = option('--only')?.split(',').filter(Boolean);
   if (!existsSync(join(dist, 'index.html'))) { print('The site is not built; run `museum build` first.'); return 2; }
-  const file = join(ROOT, 'site', 'check-pages.json');
-  if (!existsSync(file)) { print('The museum has no site/check-pages.json: name one address of every page family, and the pages that a script fills.'); return 2; }
-  const list = JSON.parse(readFileSync(file, 'utf8')) as CheckPages;
+  const list = readCheckPages();
+  if (!list) { print('The museum has no site/check-pages.json: name one address of every page family, and the pages that a script fills.'); return 2; }
   const families = Object.keys((JSON.parse(readFileSync(join(dist, '_meta', 'build.json'), 'utf8')) as { page_families: Record<string, number> }).page_families).filter((k) => k.startsWith('page:')).map((k) => k.slice(5));
   const sendsOn = new Map(Object.entries(list.sends_on ?? {}).map(([u, re]) => [u, new RegExp(re)]));
   const engine = option('--engine') ?? 'chromium';
@@ -262,8 +221,8 @@ export async function runBrowser(args: readonly string[] = [], print: (line: str
       if (there !== 200) return add('script', `the script sent the visitor to ${now}, which answers ${there}`);
       name = `${url} → ${now}`;
     }
-    // Without JavaScript four sizes are enough: the layout is the same, less the controls of the scripts.
-    const sizes = js ? SIZES : SIZES.filter(([, w]) => w === 320 || w === 740 || w === 768 || w === 1920);
+    // Without JavaScript half of the sizes are enough: the layout is the same, less the controls of the scripts.
+    const sizes = js ? SIZES : SIZES.filter(([, w]) => NO_SCRIPT_WIDTHS.includes(w));
     for (const [label, w, hgt] of sizes) {
       await page.setViewportSize({ width: w, height: hgt });
       for (const message of await layoutProblems(page)) add(`${w}×${hgt} (${label})${js ? '' : ', no JavaScript'}`, message);

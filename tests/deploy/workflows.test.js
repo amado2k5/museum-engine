@@ -154,6 +154,19 @@ test('the inputs of the reusable workflows', () => {
 
 const GUARDED = [...CALLED, 'deploy-countries.yml'];
 
+test('no secret stands on the command line of curl, in any workflow: a header with a secret comes on standard input', () => {
+  const secret = /Authorization|Bearer|\$\{?[A-Z_]*(?:TOKEN|SECRET|PASSWORD|KEY)\b|\$\{\{\s*secrets/;
+  let calls = 0;
+  for (const [file, text] of Object.entries({ ...EVERY, ...CALLERS })) {
+    for (const line of bare(text).replaceAll('\\\n', ' ').split('\n')) for (const [, call] of line.matchAll(/\bcurl\b([^|]*)/g)) {
+      calls++;
+      assert.doesNotMatch(call, secret, `${file}: ${line.trim()}`);
+    }
+  }
+  assert.equal(calls, EVERY['cloudflare-check.yml'].match(/^[^#\n]*\bcurl -s -H @- /gm).length, 'the two calls of the Cloudflare check');
+  assert.ok(calls > 0);
+});
+
 test('the first step lets only the owner or an admin go on, with the same script everywhere', () => {
   const decide = (text) => /allowed\(\) \{[\s\S]*?\n {10}done\n/.exec(stepsOf(text)[0].text)?.[0];
   for (const file of GUARDED) {

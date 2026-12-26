@@ -1,0 +1,370 @@
+# The port of the engine
+
+Sets 2 and 3, 26 December 2026. The source is `morocco-museum` at `f00275f`, whose engine came from the museum of Egypt.
+Two helpers ported it in two branches: the core (`set-02-engine-core`: schema, ingest library, site kit, checks, test
+museum) and the deploy side (`set-03-engine-deploy`: publisher, Workers, workflows, smoke test, runbook). The branch
+`set-02-03-engine` joins them. This note replaces the two notes of the branches. "Morocco D21" and "Egypt D358" name
+decisions of those museums.
+
+## 1. How to run it
+
+| Command | What it does |
+|---|---|
+| `npm run typecheck` | TypeScript, no output files |
+| `npm test` | every test, against `fixture/` (a few against `tests/fixtures/many/`) |
+| `npm run fixture:build` | builds the test museum into `fixture/dist/` |
+| `npm run fixture:check` | the 31 checks of records and sources |
+| `MUSEUM_ROOT=<museum> node bin/museum.ts build` | `--out --only --limit --sample --with --assets` |
+| `… museum.ts check [name …]` | all checks of records and sources, or the named ones |
+| `… museum.ts check:built` | 11 checks of `dist/` |
+| `… museum.ts check:browser` | the pages of `site/check-pages.json` in Chromium. Install it with `PLAYWRIGHT_SKIP_BROWSER_GC=1 npx playwright install chromium` |
+| `… museum.ts check:launch` | the 4 checks before a public opening; writes `derived/coverage.json` |
+| `… museum.ts serve` | shows `dist/` on 127.0.0.1 through the code of the site Worker (`--port --media --tiles`) |
+| `npm run ci` | typecheck, tests, `fixture:check`, `fixture:build`, `check:built`: what Engine CI runs |
+| `MUSEUM_ROOT=fixture node tools/ingest/base.ts && MUSEUM_ROOT=fixture node tests/lib/fixture.ts` | writes the records of Testland again |
+
+`MUSEUM_ROOT` may be left out inside a museum. A build needs a git commit or `MUSEUM_EDITION_DAY` for its edition day.
+
+## 2. Results
+
+Read from the runs of 26 December 2026 on the joined branch, on the Mac, Node 25.4.0.
+
+| Run | Result |
+|---|---|
+| typecheck | passes |
+| `npm test` | 1,290 tests: 1,287 pass, 0 fail, 3 skipped |
+| `fixture:check` | 31 of 31 pass |
+| `fixture:build` | 118 pages, 260 files; two builds are the same byte for byte (`diff -r`) |
+| `check:built` | 11 of 11 pass |
+| `check:launch` | 4 of 4 pass; the graph is not counted, because `tools/graph/` is not here yet |
+| `check:browser` | no problem: Chromium 161, 20 pages × 14 sizes, 2 scripted pages × 3 states |
+| `actionlint` 1.7.12 | nothing, in 15 workflow files (the engine's and the callers of `museum-template/`) |
+| both Workers in the local Workers runtime | `tests/workers/workerd.test.js` starts all four generated configurations; `wrangler dev --local` answered with the pages of Testland |
+
+The 3 skipped tests need material that is not in the repository: a clone of islam.museum, the harvested labels of
+Wikidata, and the list of honorific names (`derived/names/honorifics.json`).
+
+## 3. What a museum exports
+
+`site/museum.ts` has one default export of the type `Museum` (`site/kit/museum.ts`).
+
+| Field | Needed | Meaning |
+|---|---|---|
+| `styles` | yes | `sheet`: files joined into `/assets/site.css`; `own`: files served alone for one page family |
+| `firstFonts` | yes | families that every page preloads; empty for system typefaces |
+| `engineScripts` | yes | client scripts of the engine to serve |
+| `themeColour` | yes | the browser frame in the dark and the light theme |
+| `pages(ctx)` | yes | writes every page. `/` and `404.html` must exist |
+| `vendor`, `site`, `classIndex`, `sharedNames`, `longView`, `llms`, `derive` | no | see the comments in the file |
+
+`Ctx` has `store, museum, config, out, page(), notFound(), count(), records(), partial`.
+
+Files a museum must have, with no fallback: `museum.json`, and in `schema/`: `sources`, `periods`, `areas`, `names-guard`,
+`gaps`, `caution`, `closed-sites`, `living`, `contrast`; for an import from Commons also `belong`, `commons-places`,
+`commons-us-grounds`. `site/check-pages.json` names one page of each family and the pages that a script fills.
+
+Floors that `museum.json` states. A tool that needs a missing one stops and names it, and `tools/lib/config.mjs` refuses a name that no tool reads (`FLOORS`): `connections, same_point,
+chapter_words, chapter_citations, chapter_pages, cornerstone_accounts, major_accounts, stories, guides, start_people,
+typed_queries, min_nodes, min_pages, max_writes`.
+
+## 4. The kit
+
+`site/kit/views.ts` returns plain data and no HTML:
+
+- `recordView`: everything that the page of one record has to say.
+- `listView`: a list of records cut into pages. `azView`: the A–Z index of a list.
+- `chapterView`, `areaView`, `crossingView`: a chapter, an area, one area in one chapter.
+- `timelineView`: records under their chapters in the order of time.
+- `rowOf`: one record as a row. `connections`: its related records in groups. `sourceRows`: its numbered sources.
+- `chapterYears`, `hijriOf`: years in words. `distance`, `nearOf`: kilometres, and the nearest places and monuments.
+- `homeOf`: the museum that owns a record. `letterOf`: the letter of a record. `repositoryUrl`: the link to the source code.
+- `GROUP_CAP` 12, `GALLERY_CAP` 11, `PER_PAGE` 100: sizes of a page, which a caller can override.
+
+`site/kit/parts.ts` returns HTML with classes that begin with `m-`:
+
+- `figure`: a picture with alt text, caption, credit and licence. Holds the rules of section 6.
+- `thumb`: the small picture of a list. `withheld`: the notice in the place of a picture.
+- `credit`, `captionLicence`, `originalFile`: maker, exact licence, address of the original.
+- `name`: a string of another script, marked and isolated. `honorific`, `hijri`: honorifics and Hijri years.
+- `cites`: the note numbers. `sourceLine`: one row of the list of sources.
+
+`site/kit/head.ts`, `head`: the whole head in a fixed order (`tests/head.test.ts` holds it).
+
+## 5. Inputs and secrets of the reusable workflows
+
+All take `country`, `repository` and `ref`, empty by default. Every secret is declared with `required: false`; the second
+step stops the run and names what is missing.
+
+| Workflow | Inputs | Secrets |
+|---|---|---|
+| `validate.yml` | — | none |
+| `deploy.yml` | `plan_only`, `max_writes`, `allow_deletes`, `announce_all` | the four shared, `INDEXNOW_KEY` or `<COUNTRY>_INDEXNOW_KEY`, the four `NEO4J_*` (not in a run of the engine) |
+| `deploy-uat.yml` | `plan_only`, `max_writes`, `allow_deletes` | the four shared, the four `NEO4J_*` (the same) |
+| `media.yml` | `environment`, `plan_only`, `max_writes` | `CLOUDFLARE_ACCOUNT_ID`, the two `R2_*` |
+| `neo4j-sync.yml` | `dry_run`, `allow_large_delete`, `min_nodes` | the four `NEO4J_*` |
+
+The four shared ones: `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`.
+
+## 6. The two picture rules
+
+- A picture flagged `prophet-depiction`, or a record flagged `no-depiction`, never shows an image. No review mark opens it.
+- `human-remains` and `image-withheld` wait. No file is made, packed or shown until the list `seen` of
+  `schema/media-review/*.json` says who looked and when. Then human remains stand behind `<details>` with a blurred preview,
+  and the sharp picture is a link, so it works without JavaScript.
+- No record with one of these flags gets a preview card.
+
+Tests from both sides: `figure`, `no-depiction`, `media-review`, `check-media-review`, `check-media`, `pack-plan`, `checks`.
+
+## 7. File maps
+
+### 7a. The core
+
+249 files have the same path as in Morocco. These moved:
+
+| Morocco | Engine |
+|---|---|
+| `tools/ingest/lib/paths.ts` | `tools/lib/paths.ts` (`ENGINE`, `ROOT`, `DATA`, `RAW`, `WORK`); Python: `tools/lib/museum.py` |
+| `tools/ingest/lib/country.ts`, `site/config/site.json` | `config()`, `country()`, `hosting()`, `family()` of `tools/lib/config.mjs` |
+| direct reads of `schema/*.json` | `tools/lib/schema.ts` (`schema`, `museumSchema`, `mergeSchema`) |
+| script ranges in `html.ts` and the font tools | `site/lib/scripts.ts` |
+| `/${cls}/${slug}/` in many files | `site/lib/address.ts` |
+| `site/templates/record.ts, lists.ts, axes.ts, shell.ts` | data: `site/kit/views.ts`; head: `site/kit/head.ts`; plain pages: `site/reference/` |
+| `site/templates/parts.ts` | `site/kit/parts.ts`, `site/lib/labels.ts` |
+| rulers of `site/templates/calendar.ts` | `site/lib/rulers.ts` |
+| cards by picture, `tools/media/share.ts` | cards by record, `site/lib/cards.ts`: `/media/cards/<class>/<slug>.jpg` |
+| `site/config/openings.json`, halls, doors, lands | `store.chapters`, `store.areas`, `inChapter`, `inArea`, `inCrossing` |
+| `unflaggedProphet` in `tools/check/records.ts` | `tools/ingest/lib/no-depiction.ts` |
+
+New: `bin/museum.ts`, `site/lib/{floor,search-rules}.ts`, `site/reference/`, `tools/lib/floors.ts`, `tools/fonts/ranges.ts`,
+`tests/serve.test.js`, the checks `claims, scripts, positions, floor, ledes, engine-pin, own-design, registry, depiction, coverage,
+places-complete, focus-ring`, `fixture/`, `tests/fixtures/many/`.
+
+### 7b. The deploy side
+
+| Source | Here |
+|---|---|
+| `tools/deploy/{publish,publish-media,publish-tiles,manifest,smoke,smoke-parts,indexnow}.mjs`, `lib/*` | the same paths |
+| `workers/site/wrangler.{production,uat}.toml` | `workers/site/wrangler.template.toml` + `tools/deploy/wrangler-config.mjs` |
+| `workers/graph/wrangler.{production,uat}.toml` | `workers/graph/wrangler.template.toml` + the same tool |
+| `workers/{site,graph}/src/*` | the same paths |
+| `.github/workflows/{validate,deploy,deploy-uat,media,neo4j-sync}.yml` | the same names, now `workflow_call`; callers in `museum-template/` |
+| `.github/workflows/{neo4j-awake,neo4j-check,cloudflare-check}.yml` | not in this set: the lead wrote them (`neo4j-check`, `keep-awake`, `cloudflare-check`, `tools/workflows/callers.mjs`) |
+| `tests/deploy/serve-smoke.test.js` | `tests/deploy/smoke.test.js` |
+| `tests/workers/site-workerd.test.js` | `tests/workers/workerd.test.js` |
+| `tests/graph-worker.test.js`, `tests/graph-fake.ts`, `tests/graph-fixture.ts` | `tests/workers/graph-worker.test.js`, `graph-fake.js`, `graph-fixture.js` |
+| `docs/engineering/06-hosting-and-deploy.md` | `docs/engineering/04-hosting-and-deploy.md`, `docs/runbook.md` |
+| — | new: `tools/deploy/{facts,countries,hidden-media,wrangler-config}.mjs`, `tools/roll/roll.mjs`, `museum-template/`, `deploy-countries.yml`, `engine-ci.yml` |
+| — | new tests: `wrangler-config`, `run-tools`, `roll`; `local-host.js` (a stand-in for the local server) |
+
+## 8. What did not come over
+
+| Removed | Why |
+|---|---|
+| `tools/ingest/lib/tifinagh.ts` and its test | a transcription for one country |
+| `tools/check/territory.ts`, `site/templates/territory.ts`, the Western Sahara points of the launch check | one country's question |
+| `tools/check/residue.ts` | looked for words of the museum before Morocco |
+| `site/lib/turns.ts`, `site/lib/openings.ts`; templates `doors, halls, home` | Morocco's own design ideas |
+| templates and scripts `connections, model, room, show, surprise, today, av, calendar, exhibit, library, about, arabic, story`; all styles | page modules and look. The libraries below them stayed (`calendar.ts`, `succession.ts`, `story.ts`) |
+| `tools/library/` (`ocr-queue.py, ocr-vision.py, two_readings.py, modern-documents.json`), `tools/cite/fetch-cited.py` | the engine downloads no source and runs no OCR (founder, 26 December 2026; decision E12) |
+| `tools/dev/share-card.ts`, `tools/making-of/board.mjs` | drew Morocco's card; made Morocco's journal page |
+| `tools/fonts/fetch-text.py`, `tools/media/transcribe.py` | ported at first and then removed: one downloaded typefaces, the other two speech models. The engine downloads nothing at build time |
+| tests `arabic, check-residue, check-territory, connections, faces, model-viewer, name-plate, ocr-queue, openings, room, states-page, tifinagh`, `tests/library/` | their subject is not here |
+| browser check: Room mode, story shows, remote control, the line "where and when" | the same |
+| base schema: classes `hall, door, land`; licence `morocco-pd`; 13 Wikidata types; kinds such as `taifa, caidat, douar, ksar, medina, mellah, zawiya, riad, dahir` | words of one country. A museum adds its own |
+
+From the tests of the deploy side:
+
+- `tests/graph-instance.test.js`, and the parts of the graph tests that compare the Worker with `tools/graph/` (the stamp
+  of the sync, `NOT_THIS_MUSEUM`, `namesInstance`): they need `tools/graph/`. **They must come back with that set**: the
+  Worker and the tools must read the instance of an address in the same way.
+- "The list names exactly the archives that the pages ask for", and the tile archives in the Workers runtime: they need a
+  museum's atlas.
+- The test over a real `derived/media/`.
+
+## 9. Every place where one country was a constant
+
+### 9a. The core: the founder's rules, and where they are
+
+**A copied engine carries what no search for the old country's name finds.** The instances, with the old value:
+
+| Morocco, file and line | Old value | Now |
+|---|---|---|
+| `tools/check/launch.ts:22` | stories 20, guides 50, people 40, typed queries 12 | `floors.stories, guides, start_people, typed_queries` |
+| `tools/ingest/lib/chronology.ts:23` | first sure year 40 | `first_sure_year` in `schema/periods.json` |
+| `tools/ingest/lib/chronology.ts:32` | first dated year −264 | `first_dated_year`, the same file |
+| `tools/ingest/lib/chronology.ts:59` | first days of chapters | `first_days`, the same file |
+| `tools/ingest/lib/odd-facts.ts:20–21` | Arabic not before 600 | `later_languages`, the same file |
+| `tools/ingest/lib/odd-facts.ts:31–34` | politicians only after the chapter of the conquest | `public_life_from`, the same file |
+| `site/scripts/search-keys.js:101–111` | `skeleton()`: one fixed rule for Arabic names in French spelling | `FOLDS`; the museum selects rows in `schema/search-folds.json` |
+| `site/scripts/search-keys.js:272` | titles such as "moulay", "lalla" | `own.titles`, the same file |
+| `site/lib/search.ts`, `provincesOf` | provinces and prefectures | `unitsOf` with the `levels` of `schema/admin.json` |
+| `site/config/site.json`, `long_view` | shares of a long view | `longView` of `site/museum.ts` |
+| `schema/{start-objects,first-rank,to-see,search-guides}.json` | start lists, guides, typed queries | files of the museum; the engine has none |
+| `site/lib/calendar.ts:598` | "surprise" list, 8 for each chapter | a parameter, `most`, without a default |
+| `site/scripts/show.js:153` | a slide every 20 seconds | not ported |
+| `tools/check/browser.ts` | a list of Morocco's pages | `site/check-pages.json` of the museum |
+| `tools/ingest/lib/flags.ts:71` | "Egyptian mummy" was known, "Nubian mummy" was not | any word for a people |
+| `tools/ingest/lib/commons-media.ts:148` | public-domain templates of a list of countries | list with Indonesia, Pakistan and Yemen added, and always the home country |
+
+Limits that stayed because they hold for any museum: page weight (`tools/check/built.ts:16`), search result ranks 200, 10 and
+20 (`tools/check/search.ts`), 12 pictures for a record, 200 pixels as the least side, 60 names in a search file, 180 ms before
+a search starts. No workflow timer was in the files of this set. Decision numbers in comments name their museum.
+
+**Page head.** `site/kit/head.ts`, `tests/head.test.ts`. **Browser.** 14 sizes with 740 × 360 and 844 × 390, the slow network,
+three states for each scripted page: `tools/check/browser.ts`, `tests/browser.test.ts`.
+
+**Focus ring (Egypt, pull request 43).** `tools/check/focus-ring.ts` takes four pictures of a control, alone and in company,
+with and without the focus, and compares the pixels of the ring. `tests/fixtures/focus/covered.html` must fail and
+`clear.html` must pass. The rule itself is in `site/reference/styles/base.css`.
+
+**A flag needs a check with other eyes.** (a) The review mark: section 6. (b) `flagBeforeRules` runs first in `recordLine`
+(`tools/ingest/lib/jsonl.ts`), and `wdEntities` keeps the marks of a statement that a rule leaves out (`never`).
+(c) `candidates` in `tools/check/depiction.ts` reads titles, tags, descriptions and subject terms with a word list of its own.
+Each hit is flagged, or cleared by name with a reason: `clear` in `schema/media-review/`, `cleared` in `schema/no-depiction.json`.
+
+**One importer (E12).** `tools/ingest/lib/manifest.ts` reads the manifests line by line and knows a withdrawn line (section 11).
+Removed ids: `lib/formerids.ts`, `tools/ingest/former.ts`, `schema/former.json`. There is no ledger yet: the lead designs it.
+The word "frozen" is gone.
+
+**Workflow versions (E13).** `engine-pin` asks for the pinned version, and for `main` in the three callers of E13.
+
+### 9b. The deploy side
+
+Line numbers are those of the source.
+
+#### Hosts, folders, names
+
+| File and line | Old value | Now |
+|---|---|---|
+| `tools/deploy/lib/environments.mjs` 16 | repository `amado2k5/morocco-museum` | `hosting(slug).repository` |
+| the same, 24–28, 35–39 | hosts, origins, 4 Worker names, configuration paths, buckets | `hosting(slug).environments`; paths are `--out` |
+| `workers/site/src/route.js` 16 | `PREFIX = 'morocco/'` and 6 constants made from it | `env.PREFIX` through `layout(prefix)` |
+| `workers/graph/src/service.js` 18 | licence address `https://morocco.islam.museum/about/licences/` | `env.HOST` |
+| `workers/site/wrangler.*.toml` 7–13, 30, 41 | names, routes, service | the template |
+| `workers/graph/wrangler.*.toml` 10–12, 25, 34, 29, 43 | names, `MUSEUM`, `ALLOWED_ORIGINS` | the template |
+| `deploy.yml` 192, 196, 217, 247 | `MOROCCO_INDEXNOW_KEY` | `secrets[format('{0}_INDEXNOW_KEY', upper)]` or `INDEXNOW_KEY` |
+| `deploy.yml` 220, 236–237; `deploy-uat.yml` 199, 215–216 | hosts and `morocco/_meta/deploys/` | `--environment`; the outputs of `facts.mjs` |
+| the `concurrency` groups `deploy-production`, `deploy-uat`, `media-<env>`, `neo4j-sync` | one name for one museum | the museum is in the name |
+
+#### Values that no search for the old name finds
+
+| Kind | File and line | Old value | Now |
+|---|---|---|---|
+| Timer | `workers/graph/wrangler.production.toml` 28, `.uat.toml` 22 | `23 4 * * *`, `53 4 * * *` | `heartbeatCron` |
+| Rate-limit counter | the same, 54 and 35 | `7321`, `7322` | `rateLimitNamespace` |
+| Database id | the same, 40 and 28 | `e2acaa1c` | `graph.instance` of `museum.json` |
+| Budget of writes | `publish.mjs` 56, 200, 282 (and the media tool) | `20_000` | `floors.max_writes` or `--max-writes`; none: the tool stops |
+| the same | `deploy.yml` 22, `deploy-uat.yml` 21, `media.yml` 30 | `"20000"` | empty |
+| Least pages | `publish.mjs` 200, 282, 427 | `1` | `floors.min_pages`; none: the tool stops |
+| Least nodes | `neo4j-sync.yml` 93 | `'15000'` | `floors.min_nodes` or `min_nodes`; none: the run stops |
+| Example queries | `workers/graph/src/handlers.js` 53, 65, 83, 126, 153 | sijilmasa, fez, almohad-caliphate, almoravid-dinar | URI templates, no record |
+| the same | `params.js` 26 | `place/sijilmasa` in an error | a neutral form |
+| Fixed question | `smoke-parts.mjs` 35 | `period/almoravids` | `graph.record` of `site/promises.json` |
+| Search word | `smoke-parts.mjs` 28 | `Atlas` | `texts.word` |
+| Page of the atlas | `smoke-parts.mjs` 20 | `/land/atlas/` | `atlas.page` |
+| Kinds of media | `smoke-parts.mjs` `MEDIA_KINDS` | all four asked of everybody | `media` of the promises |
+| Predicate | `statements.js` `IN_LAND` | `in_land` | `in_area` |
+| Decision numbers | `route.js`, `handler.js`, `smoke.mjs` | D14 | Egypt D358 |
+
+Kept, because they are no museum's number: 20 pages in a sample, 300 seconds for an edge copy, 48 hours before an old
+heartbeat is a warning, 600 seconds of waiting, 2% deletes, the compatibility date.
+
+No call that purges a cache, writes a DNS record, creates or lists a bucket, or sets a rule of one was in the source, and
+none is here. Nothing here downloads a source or runs text recognition.
+
+## 10. Faults that were found, and repaired
+
+In the port of the core, by its tests:
+
+- The lines "written by an AI model", "changed by an AI model" and "built by AI agents", and the note in the open data, had lost those words.
+- "Old Arabic" counted as the Arabic of today.
+- A museum without rulers, first ranks, English titles or `content/` stopped the build.
+
+At the joint of the two sets:
+
+- The local server gave the Worker no `HOST`. `tools/dev/serve.mjs` now takes `PREFIX` and `HOST` from `hosting(slug)`, for
+  production or, with `--robots noindex`, for UAT.
+- `museum serve` started the server as a second process, which went on running when the command was stopped. It now runs in
+  the process of the command.
+- The tests of the deploy tools used a copy of the local server (`tests/deploy/local-host.js`). They now use the server itself.
+- Tests in four files were skipped when a file of the other set was missing, and the build went on without a manifest. Both sets are
+  here, so a missing file is a fault.
+- Four tests over a museum's records were skipped on a museum without records, and a fifth passed on nothing. They run on
+  Testland (`tests/museum-records.test.ts`), which got a person who may be living, an early event from Wikidata, a list
+  of states and the word lists of Commons places.
+- `tests/testland-host.test.js` is new: the generator builds Testland, the local server answers, and the smoke test of a
+  deploy asks for everything in `fixture/site/promises.json`.
+- `museum.json` could hold a wrong `map.outside`, `letters` or name of a floor and nothing said so. `tools/lib/config.mjs`
+  checks them. The list `FLOORS` is compared with what the tools ask for.
+- `cloudflare-check.yml` had the API token on curl's command line. The header now comes on standard input, and
+  `tests/deploy/workflows.test.js` holds this for every workflow.
+- `tools/dev/graph-local.mjs` named the old place of the stand-in database.
+- A museum could rename the class word of an address, and links from other museums would break. The check `class-paths`
+  fails on it. A class that a museum adds keeps its own word.
+
+`tools/maps/tile-list.mjs` was in neither set. It writes `derived/tiles/tiles.json`: the name, the size and the SHA-256 of
+every PMTiles archive in a folder, after it looked at the first bytes of each. It names no country, so it is ported, with
+`tests/tile-list.test.js`.
+
+## 11. How the harvest marks a withdrawn line
+
+Read on 26 December 2026 in `harvest_manifest*.jsonl` of Turkey (6,644 withdrawn lines) and Iraq (1,736). The manifests
+of Syria and Indonesia had none. There is no key `_withdrawn`. An example, from Turkey:
+
+```json
+{"source": "mia", "source_id": "23496", "local_path": "museums/mia/metadata/23496.json", "source_url": "", "license": "", "license_class": "withdrawn", "sha256": null, "file_size_bytes": 0, "withdrawn": true, "reason": "failed the Morocco or content screen on re-check; file deleted", "timestamp_utc": "2026-12-26T02:35:08Z"}
+```
+
+- `license_class` is `"withdrawn"` on every withdrawn line. The key `withdrawn` is on all but four: `true` with the reason
+  in `reason`, or the reason itself as a sentence. The four (vHMML, Iraq) give the reason in `license`.
+- `local_path` stays. Where the file was moved and not deleted, `local_path_withdrawn` says where it lies. The pictures of the
+  Smithsonian are such lines; the reason says that the record itself stays.
+- A withdrawal is written over the old line, with its old `timestamp_utc`, or added as a new line with a new time.
+- **`harvest_manifest.classified.jsonl` joins the other manifests and can be older than they are**: it still held lines
+  without the mark for files that their own manifest withdraws. 2,943 withdrawn paths of Turkey and 859 of Iraq had a line without the mark somewhere.
+- Two files of the Rijksmuseum (Iraq) were withdrawn and taken again eight minutes later.
+
+So `manifestFor` leaves a path out when any line withdraws it, unless another line of the path is **later** than the
+withdrawal. The branches `withdraw-ans-smithsonian` (Turkey) and `withdraw-ans` (Iraq) are merged into `main` there.
+
+## 12. Settled readings
+
+- A date with the precision `ka` holds the year itself (`-300000`).
+- `registry/subjects.json` is `{ "subjects": [{ "id", "home" }] }` for now. It gets more fields later, and the check
+  `registry` ignores what it does not know. The file is not in the repository yet.
+- The review mark lives in `schema/media-review/`, list `seen`.
+
+## 13. Open points
+
+1. **Decision E6 says that a museum may choose the class word of its addresses; the charter (`07-eight-designs.md`,
+   section 4) says that it may not.** The code and `02-architecture.md` follow the charter. `docs/decisions.md` still needs a
+   sentence from the lead.
+2. `/island/<island>/` of Indonesia (charter, section 5) is a page of its own structure. The records of its areas stand at
+   `/area/<slug>/`.
+3. `neo4j-sync.yml` calls `.engine/tools/graph/sync.ts`, which comes with a later set. Until then it fails in its last step.
+   `tools/dev/graph-local.mjs`, the part of the check `ready` that counts nodes, and the tests named in section 8 wait for it too.
+4. GitHub's own behaviour could not be tried: `secrets: inherit` between repositories of a personal account, the dynamic
+   `secrets[format(…)]`, the matrix of called workflows, the skipped `media` job, the names in the queue. If `inherit`
+   does not pass, a run stops in its second step with the name of the missing secret, and the callers then name each one.
+5. The first deploy of a museum cannot start in the engine: the site Worker binds the graph Worker by name, and a run of the
+   engine leaves the graph Worker alone.
+6. Two repositories have two queues (04, section 7), and nothing on GitHub stops a run in both at once. A queue holds one
+   waiting run; a third replaces the second.
+7. `hidden-media.mjs` keeps a file off its list when its path appears anywhere in the build. A script that builds an
+   address of a picture from parts would get that picture listed: write whole paths in the data. It also lists sizes that no page uses.
+8. The media manifest keeps the entry of a file that was deleted by hand, so the same name is not uploaded again.
+9. The `uses:` lines of `museum-template/` name `v0.1.0`, a tag that must exist before a museum calls them.
+10. A museum repository whose `.gitignore` begins with `/*` ignores `museum.json` until it is listed. The same holds for the
+    typefaces in `site/fonts/src/`: they must be in git, with their licences.
+11. `neo4j-check.yml` does not print the id of the database. The founder reads it in the Aura console and it is written in
+    `museum.json` by hand.
+12. There is no ledger of imported lines yet (E12). The lead designs it.
+13. A record below the floor has no page; its address leads to its row in the A–Z list.
+14. `ledes` finds raw descriptions by their form only. `depiction` sees a Wikidata statement only when it is a fact on the record.
+15. `flagsFor`, `flagsOf` and `imFlags` are library functions. No entry point in the engine calls them: the importer must.
+16. `tools/ingest/quran-*` and `honorifics.ts` read a local clone of islam.museum (`IM_REPO`).
+17. `LONG_AGO` in `living.ts` and `properNames` in `house-style.ts` hold historical words of the wider region.
+18. Films, sounds and models are shown with the browser's own player or a link; there is no 3D viewer. The engine has no
+    tool that drafts captions.
+19. In CI, `actionlint` reads the engine's own workflows only. The callers in `museum-template/` are read on a machine that
+    has `actionlint` (`tests/deploy/workflows.test.js`).

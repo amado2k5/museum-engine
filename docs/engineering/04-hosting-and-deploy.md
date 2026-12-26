@@ -345,8 +345,8 @@ and range requests are those of the live host. There is no edge cache.
 
 `node --test tests/deploy/*.test.js tests/workers/*.test.js`. They need no network and no account: the publishers run
 against an S3 held in memory, both Workers run in the local Workers runtime from configurations written for the test
-museum (`workerd.test.js`), and the smoke test runs against the Worker's own code on this machine. Two tests wait, with
-a printed reason, when the schema or the search code is not in the checkout.
+museum (`workerd.test.js`), and the smoke test runs against the Worker's own code on this machine.
+`tests/testland-host.test.js` joins the two halves: it builds the test museum, serves it and runs the smoke test on it.
 
 ## 13. What a museum gives
 

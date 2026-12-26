@@ -2,14 +2,21 @@
 // Run it after a change here, then run the chapters, the areas, the sources and the holders from the schema files:
 //
 //   MUSEUM_ROOT=fixture node tools/ingest/base.ts && MUSEUM_ROOT=fixture node tests/lib/fixture.ts
+//
+// The records of fixture/ingest/ (contracts/selected.md) are not written here: the import makes them. After a change of them
+// run `MUSEUM_ROOT=fixture MUSEUM_OWN_RAW=tests/fixtures/ingest/own node bin/museum.ts ingest --on 2026-12-27`, then this tool,
+// which adds their pictures to the index of the media.
 import { createHash } from 'node:crypto';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { country } from '../../tools/lib/config.mjs';
 import { ROOT } from '../../tools/lib/paths.ts';
 import { findMarkers } from '../../tools/cite/markers.ts';
-import { writeShards } from '../../tools/ingest/lib/jsonl.ts';
+import { allRecords, takeShardKey, writeShards } from '../../tools/ingest/lib/jsonl.ts';
 import { classOf, type Rec } from '../../tools/ingest/lib/types.ts';
+import { around, cardId, cardText, PAGE_REVIEWS, pageHash, pageText, tensions, textOf } from '../../site/lib/frames.ts';
+import { records } from '../../tools/check/lib.ts';
+import { readLinks } from '../../tools/ingest/lib/pictures.ts';
 import { writeIndex } from '../../tools/media/lib/pack-index.ts';
 import { markReviewed } from '../../tools/ingest/lib/media-review.ts';
 import { cardKey, publishedKeys } from '../../tools/media/lib/published.ts';
@@ -62,6 +69,9 @@ add('group/test-people', 'people', 'Test People', { rel: [['lived_in', 'place/te
 add('event/test-battle', 'battle', 'Test Battle', { imp: 1, start: { y: 250 }, rel: [['occurred_at', 'place/test-town-beta'], ['had_participant', 'person/test-ruler-one']] });
 add('event/test-treaty', 'treaty', 'Test Treaty', { start: { y: 1800, m: 5, d: 6, p: 'day' }, rel: [['signed_at', 'place/test-town-alpha'], ['follows', 'event/test-battle']] });
 
+// One record under an editorial frame (schema/perspectives.json of the fixture). Nobody was ever expelled from Testland.
+add('event/test-expulsion', 'expulsion', 'Test Expulsion of 1900', { start: { y: 1900 }, desc: 'A made-up removal of the people of Test Village Gamma', x: { frame: 'test-expulsion' }, rel: [['occurred_at', 'place/test-village-gamma']] });
+
 // Monuments, objects, works, subjects, a road.
 add('monument/test-temple', 'temple', 'Test Temple', { imp: 1, geo: [3.2, 6.3], start: { y: 120 }, rel: [['located_in', 'place/test-town-beta'], ['commissioned_by', 'person/test-ruler-one']], img: ['media/test-3'] });
 add('monument/test-mosque', 'mosque', 'Test Mosque', { geo: [7.15, 4.2], start: { y: 700 }, names: [{ t: 'مسجد الاختبار', lang: 'ar', s: 0 }], rel: [['located_in', 'place/test-town-alpha'], ['commissioned_by', 'person/test-ruler-two']] });
@@ -91,7 +101,9 @@ add('source/test-closed-book', 'book', 'Test Closed Book', { lic: 'read-only', p
 
 const classes = new Map<string, Rec[]>();
 for (const r of recs) classes.set(classOf(r.id), [...(classes.get(classOf(r.id)) ?? []), r]);
-for (const [cls, list] of classes) writeShards(cls, 'test', list);
+// The one tool beside the gate that takes the key: it makes the records of the test museum, which have no harvest.
+const KEY = takeShardKey();
+for (const [cls, list] of classes) writeShards(cls, 'test', list, undefined, KEY);
 
 // The texts, with a checked result for every citation.
 const put = (path: string, text: string) => { const f = join(ROOT, path); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, text); };
@@ -145,11 +157,54 @@ The other made-up account names the town first {cite:test-dataset walk}.
 Both accounts are made up {cite:test-book p.24}.
 `);
 
+write('event/test-expulsion', '', `In 1900 the made-up authorities of Testland expelled 40 people from [Test Village Gamma](/place/test-village-gamma/); the test register counted them in the same year {cite:test-book p.30}.
+
+:: view Finding of the Test Court
+
+The made-up court found in 1910 that the order had no ground in the law of Testland {cite:test-book p.31}.
+
+:: view Academic consensus
+
+The made-up historians agree on the number and on the day {cite:test-book p.32}.
+
+:: view Official position of Testland
+
+The made-up government calls the event a resettlement {cite:test-dataset position-testland}.
+
+:: view Official position of Betaland
+
+The made-up neighbour calls it a banishment {cite:test-dataset position-betaland}.
+
+:: view The Gammans' own account
+
+The made-up families remember a banishment, and tell it on the same day each year {cite:test-book p.33}.
+
+:: end
+
+A made-up stone in the village names the 40 people {cite:test-book p.34}.
+`);
+put('content/tensions/test-first-building.json', `${JSON.stringify({
+  by: 'Test Writer', written: '2026-12-26',
+  question: 'Which building of the test museum is the oldest?', agreed: 'The two made-up buildings stand in one town.', open: 'No made-up source dates both of them.',
+  readings: [{ label: 'Academic debate', says: 'The temple is older, by the shape of its stones.', sources: ['source/test-book'] }, { label: "The Gammans' own account", says: 'The church is older, by the memory of the families.', sources: ['source/test-dataset', 'source/test-book'] }],
+}, null, 1)}\n`);
+// The two made-up readers have read the framed page and the card as they are now. The chapters, the areas and the sources come from base.ts, which has run before.
+const everything = new Map([...records()].map(({ rec }) => [rec.id, rec]));
+const readBy = (id: string, text: string, labels: string) => ({
+  id, reader: 'Test Reader One', date: '2026-12-26', saw: pageHash(text),
+  answers: { left_out: 'nothing-serious', labels, own_voice: 'none', hard_block: 'no-organisation', pictures: 'no-picture' },
+  note: 'The reader opened the made-up test book at every page that is cited, and the test dataset.', second: { reader: 'Test Reader Two', date: '2026-12-26' },
+});
+const expulsion = everything.get('event/test-expulsion')!;
+put(PAGE_REVIEWS, `${JSON.stringify({ v: 1, reviewed: [readBy(expulsion.id, pageText(expulsion, textOf(expulsion.id), around(everything, readLinks())), 'right-and-in-order'),
+  ...[...tensions()].map(([slug, card]) => readBy(cardId(slug), cardText(slug, card, (id) => everything.get(id)), 'right-and-in-order'))] }, null, 1)}\n`);
+
 // The index of the media packs: the files do not exist, so a hash is the hash of the key.
-const byId = new Map(recs.map((r) => [r.id, r]));
+const imported = [...allRecords()].filter((r) => r.prov.by.startsWith('ingest/selected-'));
+const byId = new Map([...recs, ...imported].map((r) => [r.id, r]));
 for (const r of recs) markReviewed(r as unknown as Record<string, unknown>);
-const keys = [...recs.filter((r) => r.id.startsWith('media/')).flatMap(publishedKeys),
-  ...[...recs, { id: 'story/test-walk', img: ['media/test-1'] } as unknown as Rec].flatMap((r) => (r.img?.length ? cardKey(r, byId.get(r.img[0]!)) ?? [] : []))];
+const keys = [...byId.values()].filter((r) => r.id.startsWith('media/')).flatMap(publishedKeys).concat(
+  [...byId.values(), { id: 'story/test-walk', img: ['media/test-1'] } as unknown as Rec].flatMap((r) => (r.img?.length ? cardKey(r, byId.get(r.img[0]!)) ?? [] : [])));
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 const index = [...new Set(keys)].sort().map((k) => ({ k, h: sha(k), n: 1000 + k.length, p: `${familyOfKey(k).prefix}-0001.tar` }));
 const packs = [...new Set(index.map((l) => l.p))].sort().map((name) => {

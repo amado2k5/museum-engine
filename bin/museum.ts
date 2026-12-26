@@ -12,9 +12,22 @@ const HELP = `museum <command>
       --with <id>[,…]         records that a sample makes in any case
       --assets                only the styles, scripts and static files, on top of the last build
   check [name …]   checks the records, the sources and the texts (all, or the named checks)
+  check:records    the checks of the records that need no package: what a load of the graph waits for
   check:built      checks the built site in dist/ (--dist <folder> for another)
   check:browser    opens one page of every family in a browser (needs a build)
   check:launch     checks that the museum is full enough to open (--list: prints the open points and never fails)
+  ingest [step …]  runs the steps of ingest/order.json that have something new, and ends with "check"
+      --on <day>              the day that the ledger and the reports name (2026-12-27); an import needs it
+      --plan                  says what would be imported, changed and removed, and writes nothing but ingest/reports/manifest.md
+      --quick                 does not compare every line of the manifests with its file (minutes on a slow disk)
+      --raw <folder>          the harvest of the country, in the place of "raw" in museum.json
+      --blocked-report <file> a file outside every repository for the count of what the content-safety rule held back
+  graph:plan       counts what the graph database would hold, and writes derived/graph-plan.json (no network)
+      --summary <file>        adds the plan to this file
+  design:copy      copies site/design.json into registry/designs/ of a working copy of the engine (MUSEUM_ENGINE_DEV=1)
+  fonts:subset     cuts the typefaces of site/fonts/src/ to the characters of the built pages (needs a build)
+      --whole                 without a build: every character of the ranges of each face, for the first build
+      --dist <folder>         the built pages, when they are not in dist/
   addresses:lock   writes site/addresses.lock from the build: the addresses of all pages that are not of a record
   serve            shows the built site on this machine (--port, --media, --tiles; see tools/dev/serve.mjs)
 
@@ -73,9 +86,43 @@ try {
       process.exitCode = await runChecks(command === 'check' ? 'sources' : command === 'check:built' ? 'built' : 'launch', words);
       break;
     }
+    case 'check:records': {
+      if (rest.length) fail(`"check:records" takes no word and no option: ${rest.join(' ')}`);
+      const { runRecordChecks } = await import('../tools/check/records-only.ts');
+      process.exitCode = await runRecordChecks();
+      break;
+    }
     case 'check:browser': {
       const { runBrowser } = await import('../tools/check/browser.ts');
       process.exitCode = await runBrowser(rest);
+      break;
+    }
+    case 'ingest': {
+      const { values, on, words } = flags(rest, ['on', 'blocked-report', 'raw'], ['plan', 'quick']);
+      if (values.raw) process.env.MUSEUM_RAW = values.raw;
+      const { ingest } = await import('../tools/ingest/run.ts');
+      process.exitCode = await ingest({ plan: on.has('plan'), quick: on.has('quick'), only: words, ...(values.on ? { on: values.on } : {}), ...(values['blocked-report'] ? { blockedReport: values['blocked-report'] } : {}) });
+      break;
+    }
+    case 'graph:plan': {
+      const { values, words } = flags(rest, ['summary']);
+      if (words.length) fail(`"graph:plan" takes no word: ${words.join(' ')}`);
+      const { run } = await import('../tools/graph/plan.ts');
+      process.exitCode = run(values.summary ? ['--summary', values.summary] : []);
+      break;
+    }
+    case 'design:copy': {
+      if (rest.length) fail(`"design:copy" takes no word: ${rest.join(' ')}`);
+      const { copyDesign } = await import('../tools/check/fingerprint.ts');
+      process.exitCode = copyDesign();
+      break;
+    }
+    case 'fonts:subset': {
+      const { values, on, words } = flags(rest, ['dist'], ['whole']);
+      if (words.length) fail(`"fonts:subset" takes no word: ${words.join(' ')}`);
+      if (values.dist) process.env.MUSEUM_DIST = values.dist;
+      const { subsetFonts } = await import('../tools/fonts/subset.ts');
+      process.exitCode = await subsetFonts({ whole: on.has('whole') });
       break;
     }
     case 'addresses:lock': {

@@ -231,7 +231,9 @@ for more than four. A stalled command also leaves a lock that the next command m
 **Decided.** Each museum's reading face, interface face and Arabic-script face are those of the charter, section 6.
 The choice rests on `docs/engineering/notes/font-lab.md`. Font files are files of the museum's repository, split by
 Unicode range and cut to the characters its records use. The reading face sets every name. `check fonts` compares
-the characters of every built page with the character map of the face that sets them.
+the characters of every built page with the character map of the face that sets them: the first family of the font stack
+that reaches the text, which must be a face of the museum. Later faces of the museum in that stack may hold what it lacks; a
+face of the device may not.
 
 **Why.** A face chosen from memory fails on the first name with an unusual letter, and the fallback face then shows
 as a patch in the line. Files in the repository make a build the same on every machine, and no visitor's page waits

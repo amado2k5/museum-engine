@@ -80,7 +80,7 @@ The one file that names the museum. `tools/lib/config.mjs` is the only reader; i
   "scripts": [ { "id": "arab", "lang": "ar" }, { "id": "grek", "lang": "grc" } ],
   "map": { "frame": [25.0, 35.5, 45.0, 42.5],
            "known": { "north_of": ["place/sinop", "place/antakya"], "east_of": ["place/van", "place/izmir"] } },
-  "budgets": { "scripts": 60000 }
+  "budgets": { "scripts": 60000, "fonts": 200000 }
 }
 ```
 
@@ -99,9 +99,11 @@ Which graph database belongs to the museum stands in no file, because a part of 
 deploy (`tools/deploy/graph-stamp.mjs`) and the graph Worker refuse a database that carries another stamp.
 
 `budgets.scripts` is the number of bytes of all scripts that one page may load, with the ones they import.
+`budgets.fonts` is the number of bytes of all typeface files that one page may load: those that its head asks for, and
+every file whose `unicode-range` holds a character of the page, in every weight and style.
 
 A museum may keep keys of its own in `museum.json` for its templates (its name in its scripts, the names of its
-navigation). The engine reads only the keys of `MuseumConfig`.
+navigation). `raw`, the whole path of the folder of the harvest, is needed only where it is not on the drive of the harvest. The engine reads only the keys of `MuseumConfig`.
 
 ## 5. The data model
 
@@ -193,12 +195,26 @@ question: "a new class of record").
 - **A shared subject has one home museum** (`registry/subjects.json`). The home museum writes the record and its
   account. Every other museum keeps a short record of the same id with `own: "<home slug>"`: the label, the
   dates, one sentence, and its own edges to its own places, people and objects. Its page says what the subject did
-  in this country and leads to the home museum for the whole account.
+  in this country and, once the subject is `live` in the registry, leads to the home museum for the whole account.
+
+### 5e. Contested and painful history
+
+A record or a story stands under an editorial frame when the museum's `schema/perspectives.json` names its id
+(`08-editorial-method.md`). A record carries the slug of the frame in `x.frame`, which also keeps a picture off its
+preview card; a story has no such field and takes it from the list. No other field is new: the perspectives are text.
+
+- **A record**: `content/en/<class>/<slug>.md`. The text before the first `:: view <label>` is the agreed core. Each
+  `:: view <label>` starts one account. After `:: end` stands how the event is remembered.
+- **A story**: the same in each part that has accounts, as stories already have them.
+
+The core and every account name their sources with `{cite:…}`. A record without a frame may not use `:: view`.
+A massacre, an expulsion, a famine, a persecution or a record with the flag `contested` needs a frame as soon as the museum has a text of
+its own on it.
 
 ## 6. The base schema, and how a museum adds to it
 
 `schema/*.json` of the engine: `classes`, `kinds`, `predicates`, `flags`, `licences`, `values`, `wikidata-types`,
-`no-depiction`, `own-voice`, `quran-suras`, `quran-grams`. A museum's file of the same name adds keys; it cannot change the meaning of a base
+`no-depiction`, `own-voice`, `graph`, `perspectives`, `quran-suras`, `quran-grams`. A museum's file of the same name adds keys; it cannot change the meaning of a base
 key (the check `schema` compares). The loader (`tools/lib/schema.ts`) merges the two, one level deep.
 
 Files that only a museum has: `periods.json`, `areas.json`, `admin.json`, `sources.json`, `holders.json`,
@@ -209,13 +225,23 @@ templates read.
 
 | File | Holds | Read by |
 |---|---|---|
-| `site/design.json` | the surfaces of the design: each ground, with the colours of the text and the controls on it, in both themes (E22) | `contrast` |
-| `site/check-pages.json` | `families`: one address of every page family, and under `method` the page that says how the museum was made; `scripted`: the parts that a script fills, each with the name of the part in `fills` (the value of `data-fills`) | `fills`, `method`, the browser check |
+| `site/design.json` | the design as values: the surfaces, each ground with the colours of the text and the controls on it, in both themes (E22); the header and move words, the addresses of its own, the typeface of each role (`faces`), the numbers of the type, the corners and the movements | `contrast`, `fingerprint`, `painted`, `fonts`, `museum fonts:subset` |
+| `registry/designs/<slug>.json` (engine) | a copy of each museum's `site/design.json`; `museum design:copy` writes it into a working copy of the engine. `egypt.json` and `morocco.json` were read from those repositories; each names the commit and the files | `fingerprint` |
+| `registry/designs/rulings.json` (engine) | the values that two or more museums may share, each with its reason (`09-eight-designs-compared.md`, section 7) | `fingerprint` |
+| `site/fonts/sources.json`, `site/fonts/src/` | the full typefaces with their licences, and what to cut from each (`tools/fonts/subset-text.py` explains the keys) | `museum fonts:subset`, `fonts` |
+| `site/fonts/fonts.json`, `site/fonts/text/`, `site/styles/fonts.css` | written by `museum fonts:subset`: the manifest (for each file its characters, the scripts that its family sets and the mark of its source), the files, and their `@font-face` rules | the build, `scripts`, `fonts`, `weight` |
+| `site/check-pages.json` | `families`: one address of every page family, and under `method` the page that says how the museum was made; `scripted`: the parts that a script fills, each with the name of the part in `fills` (the value of `data-fills`) | `fills`, `fonts`, `method`, the browser check |
 | `site/addresses.lock` | the address of every page that is not at the address of a class; `museum addresses:lock` writes it | `addresses` |
 | `museum.json`, `budgets.scripts` | the bytes of scripts that one page may load | `weight` |
+| `museum.json`, `budgets.fonts` | the bytes of typefaces that one page may load; asked of a museum that serves any | `weight` |
 | `schema/search.json` | the spellings that are one in the museum's names, and its article (section 9) | the build, `search` |
+| `schema/graph.json` | `steps`: the order in which the records are loaded into the graph, most important first (`05-graph.md`, section 3) | `graph`, `museum graph:plan`, the sync |
 | `schema/own-voice.json` | only where a settled name holds a word that the museum's own voice does not use: the name and the reason | `own-voice` |
 | `site/strings/en.json` | the museum's own words. It must give neutral names to the kinds `conquest`, `massacre`, `occupation` and `revolution` of an event (`kind.event.<kind>` and `kind.event.<kind>.plural`) | `own-voice`, the build |
+| `schema/perspectives.json` | the closed list of the museum's labels, and the frame of each page of contested or painful history (section 5e) | `frames`, `second-reader`, the build |
+| `content/tensions/<slug>.json` | a tension card: one fact that is read in two ways or more | `frames`, the kit |
+| `content/reviews/pages.json` | the framed pages that a second reader has read: who, on which day, the hash of the text, the five answers from the closed list, a note on the sources, and the second reader; the same for each tension card | `second-reader`, the build |
+| `reports/own-voice-labels.md` | written by `node tools/check/own-voice.ts` of the engine: the labels that hold a word which the museum's own voice does not use, until each is decided | `own-voice` at the launch |
 | `content/reviews/media.json` | the pictures that a rule of care holds back and that may be shown: who looked, on which day, at which file, why, and the second reader | `depiction`, `reviewed` |
 
 ## 7. The generator
@@ -262,7 +288,8 @@ every museum, because a check or the Worker needs them: a page at `/` and a file
 - **View models** return plain data and no markup: `recordView(store, r)` (title, names by script, opening line,
   dates with their calendars, facts, the groups of connections, pictures, sources, notes, chapter, area, the
   places that hold it, neighbours in time, what is near, the books that name it), `listView`, `azView`,
-  `timelineView`, `areaView`, `chapterView`. A museum's template turns them into its own markup.
+  `timelineView`, `areaView`, `chapterView`, `frameView` (the agreed core and the labelled accounts in their order), `tensionView` (a
+  tension card), `quietNotice` (the notice of a framed page and its way out). A museum's template turns them into its own markup.
 - **Rule-bound parts** return markup, because a rule of the museum family lives in them and must not be
   rewritten eight times: `figure()` (room kept for the picture, alt text, credit and licence; a withheld
   depiction has no image; human remains stand behind a notice and a blurred preview that the visitor opens),
@@ -298,8 +325,8 @@ each script is given (`und-Arab` when the museum does not say). From the table:
 
 - `h` (the HTML builder) puts every run of another script into `<bdi lang dir="rtl">` or `<span lang>`; a
   parenthesis that touches a right-to-left run is isolated with U+2066 and U+2069.
-- `tools/fonts/` lists every character that the records and the prose use, per script, and subsets the museum's
-  typeface for that script. The engine downloads nothing at build time: a museum's typefaces are files in its
+- `museum fonts:subset` (`tools/fonts/`) lists every character that the built pages show, per script, and cuts the
+  museum's typeface for that script to them, one file for each range of `tools/fonts/ranges.ts`; a combining mark goes into every file that holds a letter it follows. The engine downloads nothing at build time: a museum's typefaces are files in its
   repository, each with its licence beside it. The check `scripts` fails if a character has no typeface, or a string has no `lang`.
 - The search folds each script to its plain form (section 9).
 
@@ -333,18 +360,25 @@ A museum decides what its maps look like and where they stand; the tile tools an
 ## 11. Checks
 
 All run by `museum check` (records and sources), `museum check:built` (the built site), `museum check:browser`
-and `museum check:launch`. None is ever weakened to pass.
+and `museum check:launch`. None is ever weakened to pass. `museum check:records` runs the checks of `museum check` that
+read the records and need no package: the workflow `neo4j-sync` waits for it before it writes.
 
 Records and sources: `hygiene`, `encoding`, `engine-pin`, `own-design`, `safety`, `honorifics`, `quran`, `ids`,
-`addresses`, `gaps`, `closed`, `schema`, `sources`, `values`, `rawtext`, `lives`, `licences`, `depiction`,
-`reviewed`, `cites`, `accounts`, `textlinks`, `doclinks`, `contrast`, `scripts`, `positions`, `floor`, `ledes`,
+`addresses`, `gaps`, `closed`, `schema`, `sources`, `values`, `rawtext`, `lives`, `licences`, `originals`, `depiction`,
+`reviewed`, `cites`, `accounts`, `textlinks`, `doclinks`, `contrast`, `fingerprint` (the design shares no value with
+another museum's copy in `registry/designs/`, Egypt and Morocco included, except by a ruling; on a release of the engine the museum's own copy must be
+its design), `scripts`, `positions`, `floor`, `ledes`,
 `claims`, `class-paths`, `registry` (a shared subject is written only by its home museum), `own-voice` (no word that
-carries a judgment in the museum's own strings, chapter titles, class names and printed kinds).
+carries a judgment and no adjective of feeling in any text of the museum itself), `frames` (a framed page
+has its core and its labels, in order and with sources), `second-reader` (the reading of a framed page is of its text of today), `graph` (the records fit
+into the graph database, and its fixed questions name only what the sync writes).
 
 Built site: `html`, `head` (the elements of the kit's head in their order, and preview cards of the right size),
 `links`, `empty`, `images`, `weight`, `shell`, `sitemaps`, `manifest`, `fills` (every part that a script fills is tested in
 its three states), `method` (one page says that AI agents built the museum), `addresses` (every locked address is a page
-or a redirect), `class-paths` (every record answers at `/<class>/<slug>/`), `claims`, `search`, `texts`.
+or a redirect), `class-paths` (every record answers at `/<class>/<slug>/`), `claims`, `painted` (the colours of the
+design are the custom properties and the paint of the built styles), `fonts` (every character is in the face of the museum that sets it,
+the first family of the stack that reaches it, by the character maps of the files, and the manifest is true), `search`, `texts`.
 
 `images` looks at addresses and not at class names, because each museum lays out its figures itself: the page of a record
 that is never shown, wherever it stands, holds no file of that record and no picture of which nobody can say whose it is.
@@ -361,7 +395,8 @@ neighbourhood, with none, and with the service down). The museum names these pag
 `PLAYWRIGHT_SKIP_BROWSER_GC=1` is set wherever a browser is installed: the installer otherwise removes the browsers
 of other projects on the Mac.
 
-Launch: `verified` (no `verify-at-launch` note left), `coverage`, `places-complete`, `ready`, `protected-folder`. The production deploy runs it.
+Launch: `verified` (no `verify-at-launch` note left), `coverage`, `places-complete`, `ready`, `registry` (every shared subject that the museum
+owes has its record), `second-reader` (every framed page and tension card is read and built), `own-voice` (no label waits for a decision), `protected-folder`. The production deploy runs it.
 
 `safety` is the hard block of islam.museum (`tools/safety/blocked.ts`), with the names and acronyms of the listed
 groups in Arabic, Urdu, Persian, Turkish, Indonesian and French. `depiction` works from both sides: the marks
@@ -432,19 +467,32 @@ graph sync, plan-only runs included.
 
 ## 14. Ingest
 
-`tools/ingest/lib/` is the library every ingester uses: the id registry (a re-run never changes a slug), the
-shard writer, the name guard, the tie rule, the licence gate, the date readers, the depiction marks, the picture
-checks. An ingester is deterministic and names itself in `prov`.
+The contract is `03-data-and-ingest.md`. What exists:
 
-**Ingest contracts** (`contracts/`): for each family of source, one file that gives the exact input paths, the
-exact shape of the records it becomes, the rules, and a worked example from a thin slice. Phase B writes each
-ingester from its contract without a decision of its own. Ingesters of families that several museums share
-(Wikidata, the gazetteer, islam.museum's records, the Met, Cleveland, Commons, the library) live in the engine and
-read their settings from the museum's `ingest/*.json`. Ingesters of sources that one museum has (Oracc for Iraq,
-the Ugarit texts for Syria) live in that museum.
+| Part | Where |
+|---|---|
+| The command | `museum ingest [step …] --on <day>`, `--plan`, `--quick`, `--raw <folder>`, `--blocked-report <file>`; `tools/ingest/run.ts`. It runs the steps of the museum's `ingest/order.json`, keeps a stamp of the inputs of each in `ingest/stamps.json`, and ends with `museum check`. A step that refused a file for its hash or its size gets no stamp, so the next run looks again |
+| The harvest | the folder of `--raw` or `MUSEUM_RAW`, else `"raw"` in `museum.json`, else `/Volumes/LaCie/<slug>-museum-raw` (`tools/lib/paths.ts`). `tools/media/derive.ts` reads the originals of the imported pictures there |
+| The one reader of the manifests | `tools/ingest/lib/manifest.ts`; `node tools/ingest/manifest.ts --raw <folder>` prints its counts. Every import writes `ingest/reports/manifest.md` from it |
+| The ledger | `tools/ingest/lib/ledger.ts`; `ingest/ledger/<source>.jsonl` of the museum. A line holds the path, its `sha256`, `class` and `statement` (the hash of the licence statement), the importer, `made` (the records that it gave something to) and `cites` (the rows of `src` that stand for it in each) |
+| What waits | `ingest/state.json`: edges and pictures that name a record which is not there yet (`tools/ingest/lib/shards.ts`), so that one run and two give the same bytes |
+| The licence classes of the manifests | `schema/manifest-classes.json`, `tools/ingest/lib/licence-class.ts`. A museum cannot change them. `us-gov` keeps a class of its own in `schema/licences.json`; it is not `official` |
+| The gate | `tools/ingest/lib/gate.ts`: the only way for an import to write a record. It has the key of the shard writer, keeps the records and the ledger private, and applies the rules of section 7 of the contract. From a line of a link-only class it takes facts and a link, never a text, a credit line or a picture. `tools/ingest/lib/ways.ts` refuses an importer of a museum that has another way to a file |
+| The reports | `tools/ingest/lib/reports.ts`: every row passes the hard block before it is written into the repository |
+| Importers | `tools/ingest/base.ts` (the lists that the museum writes by hand), `tools/ingest/selected.ts` (chosen records) |
+| Contracts | `contracts/README.md`, `contracts/selected.md` |
+
+The rest of `tools/ingest/lib/` is the library that the importers use: the id registry (a re-run never changes a slug), the
+tie rule, the date readers, the depiction marks, the picture checks. An importer is deterministic and names itself in `prov`.
+
+**The importers of whole families are not written yet.** Each gets its contract first (`contracts/<family>.md`): the exact input
+paths, the exact shape of the records, the rules, and a worked example from a thin slice. Importers of families that several
+museums share (Wikidata, the gazetteer, islam.museum's records, open collections, Commons, the library) live in the engine and
+read their settings from the museum's `ingest/*.json`. Importers of sources that one museum has (Oracc for Iraq, the Ugarit
+texts for Syria) live in `tools/ingest/` of that museum and use the same gate.
 
 The order of the first run decides who gets the plain slug: base lists → places → islam.museum's records →
-Wikidata → objects → Commons → routes → library.
+Wikidata → objects → media → routes → library. `ingest/order.json` names the stage of each step, and another order is refused.
 
 ## 15. What a copied engine carries without the old country's name
 

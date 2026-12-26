@@ -120,6 +120,7 @@ export function checkConfig(raw) {
   if (!Array.isArray(raw.scripts) || !raw.scripts.every((s) => isText(s.id) && isText(s.lang))) {
     fail('"scripts" must list the scripts that the museum shows as text: [{ "id", "lang" }, …]');
   }
+  if (raw.raw !== undefined && !(isText(raw.raw) && raw.raw.startsWith('/'))) fail('"raw" must be the whole path of the folder of the harvest');
   checkAdded(raw);
   return raw;
 }

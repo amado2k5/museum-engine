@@ -102,11 +102,27 @@ Workflow **Media**, branch `main`, four runs:
 A plan prints the files, the bytes and the operations and writes nothing. A real run is green when both uploads end with
 a saved manifest. For scale: 88,259 files (8.3 GB) of the Egypt museum took 24 minutes.
 
+**A picture that only an unread framed page uses is not uploaded**, and is in no pack, no index and no open data file. A
+picture that a public record also shows goes up as usual. When the second reader's line is in `content/reviews/pages.json`,
+make and pack the picture (`tools/media/derive.ts`, `tools/media/pack.ts`) and add the pack to the release; the picture is
+uploaded with the first deploy after its page is read. If the page is changed later and waits again, the picture is not
+taken from the bucket by itself: see "A picture must go".
+
 ### 6. The graph
 
-Workflow **Neo4j sync**, branch `main`: first `dry_run` on, `allow_large_delete` off, `min_nodes` empty. Read the plan: a
-first sync adds everything and removes nothing. Then the same with `dry_run` off. A second real run writes nothing,
-which proves the first. The site can be deployed while the database is empty; the smoke test then prints a warning.
+Workflow **Neo4j sync**, branch `main`: first `dry_run` on, `allow_large_delete` off, `min_nodes` empty. Read the plan in
+the summary: how many records are loaded, how much of each limit they use, and what each step leaves out. A dry run asks no
+database; `museum graph:plan` prints the same plan on any machine. Then the same with `dry_run` off. The run says first
+`the graph belongs to this museum: yes`, then what it will write and remove. A second real run on the same commit writes
+nothing, which proves the first.
+
+**The first real sync of a museum is a dry run, then a write into an empty database.** The statements of the sync have not met
+a real Neo4j: the tests use a stand-in. So look in the Aura console first that the database holds no node, compare the counts
+that the run prints with the plan, and open `/api/graph/health` once the site is there. Do not go on to the next museum before the first is right.
+
+A dry run holds no secret and may start on any branch. Each run checks the records first (`museum check:records`), and a failure stops
+it before the write. While a run writes, the graph service answers that the graph is being loaded; every page is complete without it.
+The site can be deployed while the database is empty; the smoke test then prints a warning.
 
 ### 7. UAT
 
@@ -183,18 +199,56 @@ museum's own repository.
 
 ## R2 writes are shared
 
-About one million Class A operations a month are free **for the whole family**, not for each museum. One full rewrite of a
-museum the size of Egypt is about 147,000 (Egypt wrote 146,803 files in one deploy). Media uploads and UAT count too: UAT
-and production together write a museum twice.
+About one million Class A operations a month are free **for the whole family** (Egypt, Morocco and the eight), not for
+each museum. A write that the bucket refuses because a condition failed still counts. Deletes are free. One full rewrite
+of a museum the size of Egypt is about 147,000 writes (Egypt wrote 146,803 files in one deploy). Media uploads and UAT
+count too: UAT and production together write a museum twice.
 
-Rules of spacing:
+Prices, read from Cloudflare's price page on 26 December 2026: the first million Class A operations of a month are free;
+after that, US$4.50 for each million. Storage: 10 GB-month free, then US$0.015 for each GB-month (US$0.0185 from 2027).
+
+### Rules of spacing
 
 - No more than one first deploy, or one full rewrite, a day.
 - Before each, add up the operations of the month so far (Cloudflare dashboard → R2 → metrics) and the number of the plan.
-  Keep a fifth of the million free for repairs. If the sum does not fit, wait for the next month.
+  Keep a fifth of the million free for repairs. If the sum does not fit, wait for the next month, or accept the price.
 - A change of the frame of every page (header, footer) is a full rewrite. Collect such changes.
+- The plan-only run of a deploy prints the number of writes. Read it before you start the real run.
 
-| Museum | First-deploy writes (from the plan-only run) | Proposed day |
+### The first deploy of each museum: its thin slice
+
+The thin slice is small. The number is the count of files of its build, written once to UAT and once to production,
+plus its pictures and map tiles. All eight fit into one month many times over.
+
+| Order | Museum | Files of the build | Pictures and tiles | Writes, UAT and production | Proposed day |
+|---|---|---|---|---|---|
+| 1 | turkey | <slice> | <slice> | <slice> | day 1 |
+| 2 | iraq | <slice> | <slice> | <slice> | day 2 |
+| 3 | syria | <slice> | <slice> | <slice> | day 3 |
+| 4 | indonesia | <slice> | <slice> | <slice> | day 4 |
+| 5 | pakistan | <slice> | <slice> | <slice> | day 5 |
+| 6 | yemen | <slice> | <slice> | <slice> | day 6 |
+| 7 | sudan | <slice> | <slice> | <slice> | day 7 |
+| 8 | algeria | <slice> | <slice> | <slice> | day 8 |
+
+The order follows the harvest (the first three have the most material) and puts the three scripts that are hardest to
+set, and the right-to-left pages, in front of the founder first. One a day leaves a day to look at each museum on a
+phone before the next. The small second deploy of each museum (go-live step 9) is a few writes.
+
+### The first full deploy of each museum, after phase B
+
+Until a museum's own plan-only run gives its number, count it as Egypt: 147,000 writes for each environment, 294,000 for
+UAT and production together, pictures not counted.
+
+| Way | What it means |
+|---|---|
+| Free tier only | 800,000 writes a month can be used (a fifth stays free). That is **two full first deploys a month**: the eight take four months, in the order of the table above. Egypt's and Morocco's own deploys come out of the same 800,000 |
+| Paid in one month | Eight museums are about 2,350,000 writes. The first million is free; the rest is about 1,350,000, about **US$6**, once. Pictures and repairs can bring it to about US$10. Billing is the founder's decision |
+| UAT smaller | A UAT that holds one in ten pages of a museum halves the writes. The engine does not have this today: it would be a work order |
+
+The table of each museum's real numbers is kept here, filled from its plan-only runs:
+
+| Museum | Full first deploy: writes from the plan-only run | Month |
 |---|---|---|
 | turkey | to be read from the plan-only run | |
 | iraq | to be read from the plan-only run | |
@@ -224,6 +278,12 @@ Rules of spacing:
 | **the smoke test** | the files are published and IndexNow was told nothing. Correct the cause and **start the next deploy with `announce_all` on** |
 | `the edge still gives an old copy` after 600 seconds | the clock of the Worker must prevent this: treat it as a defect |
 | `the graph belongs to this museum: no`, `carries the stamp of another museum` | the four `NEO4J_` secrets are those of another museum: set this museum's own in its repository |
+| `the database has no stamp and is not empty` | somebody loaded it by another way: look at it in the Aura console before anything else. Nothing was written |
+| `the run would remove … stored nodes` or `stored relationships` | records left the museum, or the checkout is not whole. If it is meant, start again with `allow_large_delete` on |
+| `The graph is being loaded`, and no run is at work | a run broke off: start **Neo4j sync** again with `dry_run` off; it ends the load |
+| `with what no sync writes, and its limits are …` | somebody put other nodes into this database: look at them in the Aura console. Nothing was written |
+| `the projection has … nodes; the least is …` | records are missing, or `floors.min_nodes` is too high |
+| `the database could not be reached`, `did not answer in time`, `after 4 tries` | it may be paused: resume it in the Aura console, then start the same workflow again; it goes on where it stopped |
 | `The graph database could not be asked` | a `NEO4J_` secret is missing or misspelled, or the user name or the password is wrong |
 | `museum.json holds graph.instance` | remove the field from `museum.json` |
 | `is not on the list SEPARATE` | stop: the clean-up of the main site would delete this museum. The founder adds the folder there first |

@@ -6,27 +6,26 @@
 
 /**
  * The relationship types of the projection: the predicates of schema/predicates.json in capitals, in the order of
- * that file. tests/workers/graph-worker.test.js fails if this list and the schema differ.
+ * that file, without the four that are a property of the node (`properties` of schema/graph.json: the chapter, the area,
+ * the material and "example of"). The check `graph` and tests/workers/graph-worker.test.js fail if they differ.
  */
 export const REL_TYPES = Object.freeze([
-  'LOCATED_IN', 'PART_OF', 'IN_AREA', 'IN_PERIOD', 'UNDER_STATE', 'IN_REIGN_OF', 'FOLLOWS', 'SUCCESSOR_OF', 'RULER_OF',
+  'LOCATED_IN', 'PART_OF', 'UNDER_STATE', 'IN_REIGN_OF', 'FOLLOWS', 'SUCCESSOR_OF', 'RULER_OF',
   'HELD_OFFICE', 'CAPITAL_OF', 'ROSE_IN', 'SEAT_AT', 'REACHED',
   'MEMBER_OF', 'OF_PEOPLE', 'OF_ORDER', 'CHILD_OF', 'SPOUSE_OF', 'SIBLING_OF', 'RELATIVE_OF', 'BORN_IN', 'DIED_IN',
   'BURIED_IN', 'LIVED_IN', 'WORKED_IN', 'TRAVELLED_TO', 'EDUCATED_AT', 'STUDENT_OF', 'TEACHER_OF', 'INFLUENCED_BY',
   'BUILT', 'DESIGNED_BY', 'COMMISSIONED_BY', 'COMMISSIONED', 'PATRON_OF', 'FOUNDED_BY', 'FOUNDER_OF', 'FOUNDED_IN',
   'NAMED_AFTER', 'AUTHOR_OF', 'NOTABLE_WORK', 'WRITTEN_BY', 'DIRECTED_BY', 'COMPOSED_BY', 'FEATURES', 'ABOUT', 'DEPICTS',
-  'EXAMPLE_OF', 'MADE_OF', 'HELD_BY',
+  'HELD_BY',
   'FOUND_AT', 'MADE_IN', 'MINTED_AT', 'EXCAVATED_BY', 'DEDICATED_TO', 'OCCURRED_AT', 'SIGNED_AT', 'PARTY_TO',
   'HAD_PARTICIPANT', 'PARTICIPATED_IN', 'RELATED_TO', 'SAME_AS', 'NEAR', 'ON_ROUTE', 'NAMESAKE_NEAR',
 ]);
 
 /**
- * The types that lead a path astray: the two that give a record its chapter and its area, and the like names.
- * Thousands of records share one chapter or one area, so a path through one of them says little; and that two
- * villages have a like name says nothing about their history. The same is true of two coins that are both of silver.
- * A path search tries every other type first.
+ * The type that leads a path astray: that two villages have a like name says nothing about their history. A path search
+ * tries every other type first. A path through a shared chapter, area or material does not exist: those are properties.
  */
-export const HUB_TYPES = Object.freeze(['IN_PERIOD', 'IN_AREA', 'NAMESAKE_NEAR', 'EXAMPLE_OF', 'MADE_OF']);
+export const NAMESAKE_TYPES = Object.freeze(['NAMESAKE_NEAR']);
 /**
  * The type that says which museum or library keeps an object. Thousands of objects share one museum, so a path
  * through a museum says only that two objects are kept in one place today. A path search leaves this type out as
@@ -59,8 +58,8 @@ const card = (v) => `${v}{.id, .cls, .kind, .label, .imp, .start, .end, .lat, .l
 /** The qualifiers of a relationship. */
 const quals = (r) => `from: ${r}.from, to: ${r}.to, role: ${r}.role`;
 
-/** What the database stands for, and whose it is. `rev` is part of every cache key. No parameters. */
-export const REVISION = `OPTIONAL MATCH (m:Meta {id: 'sync'}) RETURN m IS NOT NULL AS found, m.stamp AS stamp, m.rev AS rev, m.commit AS commit, m.at AS at`;
+/** What the database stands for, and whose it is. `rev` is part of every cache key. `loading` is there while a sync changes the rows. No parameters. */
+export const REVISION = `OPTIONAL MATCH (m:Meta {id: 'sync'}) RETURN m IS NOT NULL AS found, m.stamp AS stamp, m.rev AS rev, m.commit AS commit, m.at AS at, m.loading AS loading`;
 
 /**
  * Whose database this is: the stamp that the sync wrote on the node `Meta {id: 'sync'}`. `found` is false before the
@@ -74,7 +73,7 @@ export const HEALTH = `
 OPTIONAL MATCH (m:Meta {id: 'sync'})
 OPTIONAL MATCH (b:Meta {id: 'heartbeat'})
 RETURN COUNT { (n) } AS nodes, COUNT { ()-[r]->() } AS rels, m IS NOT NULL AS found, m.stamp AS stamp,
-  m.commit AS commit, m.rev AS rev, m.at AS synced, m.nodes AS records, m.rels AS edges, b.at AS heartbeat`;
+  m.commit AS commit, m.rev AS rev, m.at AS synced, m.nodes AS records, m.rels AS edges, m.loading AS loading, b.at AS heartbeat`;
 
 /**
  * Records whose folded label, or a word of it, starts with the text. An exact match comes first, then a label
@@ -115,12 +114,12 @@ RETURN [n IN nodes(p) | ${card('n')}] AS nodes,
   length(p) AS length`;
 
 /**
- * The shortest paths between two records, at most six steps, without the hub types and without the type that
+ * The shortest paths between two records, at most six steps, without the like names and without the type that
  * names the holder of an object. Parameters: from, to, limit.
  */
-export const PATH_DIRECT = path(REL_TYPES.filter((t) => !HUB_TYPES.includes(t) && !KEPT_TYPES.includes(t)));
+export const PATH_DIRECT = path(REL_TYPES.filter((t) => !NAMESAKE_TYPES.includes(t) && !KEPT_TYPES.includes(t)));
 /** The same with the type that names the holder: for a question about a museum or a library. Parameters: from, to, limit. */
-export const PATH_HOLDER = path(REL_TYPES.filter((t) => !HUB_TYPES.includes(t)));
+export const PATH_HOLDER = path(REL_TYPES.filter((t) => !NAMESAKE_TYPES.includes(t)));
 /** The same along every type: the fallback when there is no direct path. Parameters: from, to, limit. */
 export const PATH_ANY = path(REL_TYPES);
 
@@ -149,15 +148,15 @@ RETURN type(r) AS type, a.id AS a, b.id AS b, r.from AS from, r.to AS to, r.role
 
 /**
  * Where an object was found and made, who holds it and where it is; and for each of those, the way upward through
- * the places and monuments that contain it. Parameters: id.
+ * the places and monuments that contain it. Parameters: id, limit (links), chain (steps of all the ways upward of one link).
  */
 export const PROVENANCE = `
 MATCH (o:Record {id: $id})
 OPTIONAL MATCH (o)-[r:${types(PROVENANCE_TYPES)}]->(t:Record)
-WITH o, r, t ORDER BY type(r), t.id, r.h
+WITH o, r, t ORDER BY type(r), t.id, r.h LIMIT $limit
 RETURN ${card('o')} AS record,
   collect(CASE WHEN r IS NULL THEN null ELSE {type: type(r), ${quals('r')}, target: ${card('t')},
-    chain: [p = (t)-[:${types(UPWARD_TYPES)}*1..${steps(UPWARD_STEPS)}]->(u:Record) | u{.id, .cls, .kind, .label, .imp, .lat, .lon, depth: length(p)}]} END) AS links`;
+    chain: [p = (t)-[:${types(UPWARD_TYPES)}*1..${steps(UPWARD_STEPS)}]->(u:Record) | u{.id, .cls, .kind, .label, .imp, .lat, .lon, depth: length(p)}][..$chain]} END) AS links`;
 
 /**
  * The heartbeat: the one write of the Worker. AuraDB Free pauses an instance after 72 hours without activity, so

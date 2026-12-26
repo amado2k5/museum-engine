@@ -13,8 +13,10 @@ import type { Out } from './out.ts';
 import { capital } from './labels.ts';
 import type { Store } from './store.ts';
 import { rowAddress } from './ways.ts';
+import { withoutUnread } from './frames.ts';
 import { dataFiles, dataLicence, dataTermsLine, licenceName, textLicence } from './licence.ts';
 import { TEXTS_FILE, writings } from './writings.ts';
+import type { Rec } from '../../tools/ingest/lib/types.ts';
 
 const SITEMAP_MAX = 45000;
 
@@ -94,7 +96,9 @@ ${about.length ? about.join('\n') + '\n' : ''}- Source code and data: https://gi
   // The records that left when two were joined (tools/ingest/former.ts). In a part build the heir may be missing.
   const { former } = museumSchema<{ former: Record<string, string> }>('former', { former: {} });
   for (const [from, to] of Object.entries(former)) {
-    const url = store.byId.get(to)?.url ?? heir.get(to);
+    // A record that was withdrawn with its source, and has no place and no holder, leads to the list of its class ("object").
+    const url = store.byId.get(to)?.url ?? heir.get(to) ?? index[to];
+    if (!url && !to.includes('/') && !info.partial) throw new Error(`schema/former.json leads ${from} to the list of the class "${to}", and site/museum.ts names no list of it in classIndex`);
     if (url) redirects[classAddress(from)] = url;
   }
   out.write('_meta/redirects.json', JSON.stringify({ v: 1, map: Object.fromEntries(Object.entries(redirects).sort()) }));
@@ -112,7 +116,10 @@ ${about.length ? about.join('\n') + '\n' : ''}- Source code and data: https://gi
   const withheld = withheldOf(store.byId.values());
   const named = namer(withheld, store.byId.values());
   /** A line of data/ as it is, or without the values that name a picture which is withheld. */
-  const openLine = (line: string) => (named(line) ? JSON.stringify(openRecord(JSON.parse(line) as { id: string }, withheld, named)) : line);
+  const openLine = (line: string) => {
+    const read = [...store.unread.keys()].some((id) => line.includes(`"${id}"`)) ? JSON.stringify(withoutUnread(JSON.parse(line) as Rec, store.unread)) : line;
+    return named(read) ? JSON.stringify(openRecord(JSON.parse(read) as { id: string }, withheld, named)) : read;
+  };
   const data = files.map((f) => {
     const text = [...f.ids].sort().map((id) => openLine(lineOf.get(id)!) + '\n').join('');
     const gz = gzipSync(Buffer.from(text, 'utf8'), { level: 9 });

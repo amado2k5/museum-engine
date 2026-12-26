@@ -10,6 +10,8 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DIST, records, ROOT, type Check, type Problem } from './lib.ts';
 import { classAddressFaults } from './museum.ts';
+import { waitingPages } from './second-reader.ts';
+import { waitingAddresses } from './waiting.ts';
 import { addressOf, classAddress } from '../../site/lib/address.ts';
 import { loadStories } from '../../site/lib/story.ts';
 import { schema } from '../lib/schema.ts';
@@ -46,12 +48,13 @@ export function lostIds(before: Iterable<string>, today: Set<string>, list: Form
   return [...new Set(before)].filter((id) => !today.has(id) && !today.has(list.former[id] ?? '') && !list.gone[id]?.trim()).sort();
 }
 
-/** The ids of today, and the lines of the published version that hold an id that is lost. Null: the version is not in this clone. */
+/** The ids of today with the names of the classes, and the lines of the published version that hold an id that is lost. Null: the version is not in this clone. */
 export function compare(base = BASE): { today: Set<string>; lost: { file: string; id: string; line: string }[] } | null {
   try { git('rev-parse', '--verify', '--quiet', `${base}^{commit}`); } catch { return null; }
   const classes = schema('classes').classes as Record<string, { page?: boolean }>;
   const list = loadFormer();
-  const today = new Set<string>();
+  // The list of a class is an address too: a withdrawn record without a place and a holder leads there (tools/ingest/lib/ledger.ts).
+  const today = new Set<string>(Object.keys(classes).filter((c) => classes[c]!.page !== false));
   for (const cls of readdirSync(join(ROOT, 'data'))) {
     for (const f of readdirSync(join(ROOT, 'data', cls))) {
       if (!f.endsWith('.jsonl')) continue;
@@ -129,11 +132,13 @@ export function ownAddresses(pages: readonly string[], ofRecord: (url: string) =
   return { addresses, later };
 }
 
-/** The locked addresses that lead nowhere, and the pages that the file does not name yet. */
-export function lockFaults(locked: readonly string[], own: readonly string[], pages: ReadonlySet<string>, redirects: Readonly<Record<string, string>>): string[] {
+/** The locked addresses without a page and without a redirect. */
+export const missingOf = (locked: readonly string[], pages: ReadonlySet<string>, redirects: Readonly<Record<string, string>>): string[] => locked.filter((a) => !pages.has(a) && !Object.hasOwn(redirects, a));
+/** The locked addresses that lead nowhere, and the pages that the file does not name yet. `waits` are the addresses that come back when their pages have been read: they are not lost. */
+export function lockFaults(locked: readonly string[], own: readonly string[], pages: ReadonlySet<string>, redirects: Readonly<Record<string, string>>, waits: ReadonlySet<string> = new Set()): string[] {
   const known = new Set(locked);
   return [
-    ...locked.filter((a) => !pages.has(a) && !Object.hasOwn(redirects, a)).map((a) => `the address ${a} is not in the build and has no row in the redirect table: an address is permanent`),
+    ...missingOf(locked, pages, redirects).filter((a) => !waits.has(a)).map((a) => `the address ${a} is not in the build and has no row in the redirect table: an address is permanent`),
     ...own.filter((a) => !known.has(a)).map((a) => `the page ${a} is not in the file; run "museum addresses:lock"`),
   ];
 }
@@ -151,18 +156,21 @@ export function writeLock(print: (line: string) => void = console.log): number {
   walk('');
   const redirects = (JSON.parse(readFileSync(join(DIST, '_meta', 'redirects.json'), 'utf8')) as { map: Record<string, string> }).map;
   const classes = schema('classes').classes as Record<string, { page?: boolean }>;
-  const ids = [...[...records()].map((r) => r.rec.id).filter((id) => classes[id.slice(0, id.indexOf('/'))]?.page !== false), ...loadStories().map((s) => `story/${s.slug}`)];
+  const waiting = waitingPages();
+  const ids = [...[...records()].map((r) => r.rec.id).filter((id) => classes[id.slice(0, id.indexOf('/'))]?.page !== false), ...loadStories().map((s) => `story/${s.slug}`)].filter((id) => !waiting.has(id));
   const built = new Set(pages);
   const missing = classAddressFaults(ids, built, redirects);
   if (missing.length) { print(`dist/ holds a part of the museum only: ${missing.length} records have no page (first: ${missing[0]}). Build the whole museum first.`); return 1; }
   const atClass = new Set(ids.map(classAddress));
   const { addresses } = ownAddresses(pages, (url) => atClass.has(url), (url) => /\srel="prev"/.test(readFileSync(join(DIST, url, 'index.html'), 'utf8')));
   const before = new Set(lockLines(readLock() ?? ''));
-  const now = new Set(addresses);
+  const waits = waitingAddresses(missingOf([...before], built, redirects));
+  for (const a of waits) print(`= ${a} (stays: its pages wait for a second reader)`);
+  const now = new Set([...addresses, ...waits]);
   for (const a of addresses) if (!before.has(a)) print(`+ ${a}`);
   for (const a of before) if (!now.has(a)) print(`- ${a}${Object.hasOwn(redirects, a) ? ` (redirects to ${redirects[a]})` : ' (leads nowhere now: a published address needs a redirect)'}`);
-  writeFileSync(join(ROOT, LOCK), lockText(addresses));
-  print(`${LOCK}: ${addresses.length} addresses`);
+  writeFileSync(join(ROOT, LOCK), lockText(now));
+  print(`${LOCK}: ${now.size} addresses`);
   return 0;
 }
 

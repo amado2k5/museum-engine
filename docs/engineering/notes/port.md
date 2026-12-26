@@ -13,12 +13,12 @@ decisions of those museums.
 | `npm run typecheck` | TypeScript, no output files |
 | `npm test` | every test, against `fixture/` (a few against `tests/fixtures/many/`) |
 | `npm run fixture:build` | builds the test museum into `fixture/dist/` |
-| `npm run fixture:check` | the 31 checks of records and sources |
+| `npm run fixture:check` | the 35 checks of records and sources |
 | `MUSEUM_ROOT=<museum> node bin/museum.ts build` | `--out --only --limit --sample --with --assets` |
 | `… museum.ts check [name …]` | all checks of records and sources, or the named ones |
 | `… museum.ts check:built` | 11 checks of `dist/` |
 | `… museum.ts check:browser` | the pages of `site/check-pages.json` in Chromium. Install it with `PLAYWRIGHT_SKIP_BROWSER_GC=1 npx playwright install chromium` |
-| `… museum.ts check:launch` | the 4 checks before a public opening; writes `derived/coverage.json` |
+| `… museum.ts check:launch` | the 7 checks before a public opening; writes `derived/coverage.json` |
 | `… museum.ts serve` | shows `dist/` on 127.0.0.1 through the code of the site Worker (`--port --media --tiles`) |
 | `npm run ci` | typecheck, tests, `fixture:check`, `fixture:build`, `check:built`: what Engine CI runs |
 | `MUSEUM_ROOT=fixture node tools/ingest/base.ts && MUSEUM_ROOT=fixture node tests/lib/fixture.ts` | writes the records of Testland again |
@@ -344,8 +344,7 @@ withdrawal. The branches `withdraw-ans-smithsonian` (Turkey) and `withdraw-ans` 
 1. Settled by E16: the class word of an address is the same in every museum.
 2. Settled by E16 and `standsFor` (section 15b): the areas of Indonesia can stand at `/island/<island>/`.
 3. Settled: `docs/engineering/06-registry.md`, section 3, gives the form that the check reads.
-4. `neo4j-sync.yml` calls `.engine/tools/graph/sync.ts`, which comes with a later set. Until then it fails in its last step.
-   `tools/dev/graph-local.mjs`, the part of the check `ready` that counts nodes, and the tests named in section 8 wait for it too.
+4. Settled by set 4: `tools/graph/` is here (the last section of this file).
 5. GitHub's own behaviour could not be tried: `secrets: inherit` between repositories of a personal account, the dynamic
    `secrets[format(…)]`, the matrix of called workflows, the skipped `media` job, the names in the queue. If `inherit`
    does not pass, a run stops in its second step with the name of the missing secret, and the callers then name each one.
@@ -671,3 +670,97 @@ number in `tools/safety/blocked.ts`.
 - `x.ds` and `x.gs` of the older records still count for `desc` and `geo`. `x.ds` says more than a number: the description is the source's own text, and the page credits it. A
   description that the museum wrote uses `x.s.desc`.
 - `tools/ingest/base.ts` writes these numbers for chapters whose years come from sources; it did not before, and the check would have failed them.
+
+## Set 5: the importer
+
+26 December 2026. It builds `docs/engineering/03-data-and-ingest.md`. Where this section differs from the ones above, it is right.
+
+- **Open points 13 and 16 of section 13 are closed.** There is a ledger, and the gate calls `flagsFor`, `flagsOf` and `imFlags`.
+- **Section 11 is older than the contract.** A withdrawal has three marks now: `license_class`, a key `withdrawn` or `"status": "withdrawn"`,
+  and a line in `manifests/withdrawn.jsonl`, which counts from the end of its day. `manifestFor` is gone; `readManifest` is the one reader.
+  A withdrawal without a time is never undone. A time without a zone is no time: it would be another one on another machine.
+- **Section 15e.** The gate calls `registry`, `resolve`, `odd-facts`, `names-guard`, `living`, `no-depiction`, `media-review`, `flags` and `licence`, for every importer.
+  The other modules that say "yes" there are for the importers of their families, and each contract must name them.
+- **The shard writer has a key.** `writeShards` refuses every caller without it, and `gate.ts` takes it; the maker of the test museum (`tests/lib/fixture.ts`) is the one other taker. `base.ts` writes through the gate too, with the same bytes as before.
+- **A line of the ledger** holds `cites` and `statement` (contract, section 4). The gate reads no sidecar of a licence, only the line, so the hash is that of the line's statement.
+- **Cases that the table of the contract does not name.** A line whose licence class changed is imported again, also with the same bytes. A file that is not
+  finished takes nothing back. A harvest without any manifest stops the run when the ledger names its files: the disk is away.
+- **`us-gov` stays a class of its own** (`schema/licences.json`), and is not `official`: the check `schema` asks a museum with an `official` record for the law of its own country.
+- **The reader of licences has no word for the Copernicus terrain and for the typeface licence.** The table gives their names (`own_name`): the statement must begin with
+  one, and the reader must find no doubt and no restriction in the rest. A bare "Public domain" names no reason, so it is not copied and is listed for a person.
+- **`x.s`** goes with its source like every other number (`numbers` in `ledger.ts`).
+- **A review line** counts at the gate when its form is right; its hash is compared by the check `depiction`, because a new picture is derived after the import.
+- **A redirect to the list of a class** is a row of `schema/former.json` whose target is the name of the class (`"object/x": "object"`). `site/lib/meta.ts` and the check `addresses` read it.
+- **`trackedFiles`** leaves out a file that is deleted and not yet committed: an import can empty a shard, and the checks that read files would stop.
+- **The hard block at the door** is `entriesOf` of `tools/check/hard-block.ts`, the same reading as the check `safety`.
+- **Pictures are derived from a manifest path.** `x.original` names the path, the ledger its hash (`tools/media/lib/ledger-originals.ts`). `tools/media/lib/originals.ts`
+  still knows the folders of the earlier harvest, for the pictures that no ledger names. The check `originals` compares the originals where the harvest is mounted, and
+  says how many it could not compare where it is not.
+- **The hash of a picture.** The gate writes the hash of the original into `x.sha256` of the media record, and the second reader's line of a framed page rests on it.
+  The derive tool, the packs and the check `originals` leave out a picture that only an unread framed page uses (`tools/media/lib/unread.ts`).
+- **Edges wait.** An edge to a record that a later step brings is kept in `ingest/state.json`. A step joins by name only to the records of the steps before it,
+  also when a later step has run already: otherwise a second run would give other records than the first.
+- **A line that a person must decide is not used.** A line of a link-only class (`read-only`, `unknown`) gives facts and a link, and no words (`copiedWords` in `gate.ts`).
+
+## Set 4: graph tools
+
+26 December 2026. `docs/engineering/05-graph.md`, section 9, says where the code differs from the design.
+
+- **Written new, not ported.** Morocco's `tools/graph/` gave every node a relationship to its chapter and its area, and its list
+  of tiers was one country's. The files here: `project.ts`, `plan.ts`, `sync.ts`, `statements.ts` (every Cypher text),
+  `neo4j.ts` (the door to the database, after Egypt's client: the Query API over HTTPS, no package), `questions.ts` (what the Worker's questions name).
+- **Not brought back**, as the section above asks: `NOT_THIS_MUSEUM` and `tests/graph-instance.test.js`. The sync reads the text
+  `STAMP` of the Worker itself, so the two cannot differ.
+- **Four relationship types left the Worker** (`IN_PERIOD`, `IN_AREA`, `MADE_OF`, `EXAMPLE_OF`); `HUB_TYPES` is now
+  `NAMESAKE_TYPES`. The tests of the Worker that went through a chapter now say that no way leads through one.
+- **The stand-in database** (`tests/workers/graph-fake.js`) lays records out with the real projection, and has a second door,
+  `client()`, for the statements of the sync. It knows them by their text and reads no Cypher.
+- **`tools/dev/graph-local.mjs`** runs the Worker in workerd and no longer in Node, asks each question once, and stops there with `--once`.
+- **The options of the sync** are `--plan-only` (the default) and `--write`; the older `--dry-run`, which read the database, is gone.
+- `site/lib/place-in-time.ts` was a part of `site/lib/store.ts`. The graph needs it without `markdown-it`: the job of the sync installs nothing.
+- **`museum check:records`** (`tools/check/records-only.ts`) is new: the checks of the records that need no package, for the job of the sync.
+- **Two redactors.** The names of the hard block leave every line through `tools/safety/guard.ts`, and the summaries through `redact`. The guard prints
+  the text of an error that nothing caught; the sync takes that listener away (`staySilent` in `sync.ts`), because such a text can name the host (E14).
+
+## Set 6b: fingerprint and fonts
+
+26 December 2026. Work orders E-07 and E-08 of `07-eight-designs.md`.
+
+- **`fingerprint`** began with the measure of the comparison script (`fingerprint-draft.mjs`, CIE76). It now uses CIEDE2000
+  (`tools/lib/colour.ts`), because CIE76 is weak for saturated blues: `#1430B4` is 13.5 from Indonesia's link by the old measure and 2.9 by the new. The eight copies
+  share 32 values that seven rulings allow, all from section 7 of `09-eight-designs-compared.md`.
+- **Egypt and Morocco are read from their style sheets and strings**, not from the digest. They have several search fields and two second grounds (raised and
+  sunken), so their files hold a list for the one and `ground3` for the other. Both are compared.
+- **What is shared without a ruling** stands in `tests/fingerprint.test.ts` (`OPEN`). The list allows nothing: the check fails in the museum.
+- **The rulings on the footer words and on the faces of the ancient scripts** have no row: among the eight the check compares neither. The footer words are compared with Egypt and Morocco.
+- **A stale copy** fails when `engine.ref` is a version such as `v1.2.3`, also with `MUSEUM_ENGINE_DEV=1`: `museum design:copy` then mends it.
+- **`fonts:subset` reads the built pages**, not the records: only a page shows the language of a text and the words of the templates.
+  The first cut has no pages, so `--whole` cuts the whole ranges once.
+- **`subset-text.py`** was run by hand and cut whole ranges. It now takes its characters from the command, and it refuses other versions of
+  fonttools and brotli than `tools/fonts/requirements.txt` names, because they may write other bytes. CI installs neither: the test that really cuts a
+  font is skipped there and runs where `MUSEUM_PYTHON` has them.
+- **No fontkit.** `tools/fonts/cmap.ts` reads the character map of TrueType, OpenType and WOFF2 with Node alone.
+- **`budgets.fonts` is new.** Typefaces counted in no budget before. The number is the most that a page can load: every weight and style.
+- **`site/fonts/src/` is not served any more**: a source that is a WOFF2 file was copied into the build.
+- **`fonts` judges text by the stack that reaches it**: the root stack, or the rule for its language (`tools/fonts/selectors.ts` reads that much of CSS and no more).
+  A run of a script inside the text of a class is judged by its language, never by the class. The first lines of `tools/check/fonts.ts` list what stays unseen.
+- **A mark goes where its letter is.** U+0331 alone is in `latin-ext`, h in `latin`; ẖ then came from two files. CI tests the sorting and the check on made-up files; the
+  test with fonttools runs only where the packages are.
+
+## Set 6a: editorial tools and the registry
+
+- `site/lib/frames.ts` reads the frames, the texts, the review lines and the tension cards; `site/kit/frames.ts` gives them to a template; `tools/check/frames.ts` and
+  `tools/check/second-reader.ts` hold them to the method. The test museum has one framed record (`event/test-expulsion`) and one card.
+- **An unread framed page leaves the museum in `load()`**, before anything is derived: lists, sitemap, search, open data and texts never know of it (`store.unread` names it).
+  An edge to it goes, a link to it in a text becomes plain words (`site/lib/open-links.ts`, after Markdown has read the text), and a stop on a road is not printed. The graph database reads `data/` itself and
+  leaves the same records out: both call `leaveOutUnread` of `site/lib/frames.ts`, which needs no package. A check that reads `data/` asks `waitingPages()` of
+  `tools/check/second-reader.ts`.
+- `saw` covers what the page prints from the record, its pictures and its account, and not `prov` or the day on which a source was read: an import that changes nothing on the
+  page makes no line stale. The labels of connected records and the words of the interface are not part of it.
+- **An address that only waits** is found by counting the pages a second time as if all were read (`tools/check/waiting.ts`), in a process that writes no file, and only when a locked address is missing.
+- `reviewed` was the name of the picture check already, so the check of the pages is `second-reader`, with one file for all pages.
+- Section 4 of the method puts Sunni sources first for the Islamic era and section 3 has no label for them. The order `islamic` takes a label of the forms "…'s own account" or
+  "As … tells it" whose holder is named with the word Sunni.
+- The kind D (a community's own strand) has the community's account first, as section 2 says, and so has an order of its own.
+- `registry` asked for a missing record as soon as a museum had one of the class. With 142 subjects that would have asked for dozens at the first state, so `museum check` lists
+  what waits and `museum check:launch` asks for it.

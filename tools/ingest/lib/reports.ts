@@ -1,0 +1,99 @@
+// The reports of an import. A report lies in the repository, which is public, so no row of one may name a listed organisation: every
+// row goes through `safeRow`, the same reading as the check `safety`. What was held back is said in a file outside every repository.
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { basename, dirname, join, resolve, sep } from 'node:path';
+import { entriesOf } from '../../check/hard-block.ts';
+import { ENGINE, ROOT, WORK } from '../../lib/paths.ts';
+import { redact } from '../../safety/blocked.ts';
+
+const one = (s: string): string => s.replace(/\s+/g, ' ').trim();
+/** The entries that a row names. What stands in quotes is read as a title too, and what looks like a path or an id as an id. */
+function entriesOfRow(row: string): number[] {
+  const quoted = [...row.matchAll(/["“]([^"”]+)["”]/g)].map((m) => m[1]!);
+  const paths = (row.match(/[^\s`"“”(),;]+/g) ?? []).filter((w) => /[/_-]/.test(w)).flatMap((w) => [w, ...w.split('/')]).filter(Boolean);
+  return entriesOf([row, ...quoted.map((title) => ({ title, url: 'x' })), ...paths.map((id) => ({ id: id.replace(/[:.]+$/, '') }))]);
+}
+export type HeldRow = { report: string; entries: number[]; row: string };
+
+/** The one way of a row into a report of the repository. A row that the hard block catches is replaced, and `held` hears of it. */
+export function safeRow(row: string, report: string, held: (h: HeldRow) => void): string {
+  const text = one(row);
+  const entries = entriesOfRow(text);
+  if (!entries.length) return text;
+  // Also outside the repository no name is written: the row stands there with the number in the place of the name, or as its hash.
+  const said = redact(text);
+  held({ report, entries, row: entriesOfRow(said).length ? `sha256 ${createHash('sha256').update(text).digest('hex')}` : said });
+  return `a line that the content-safety rule holds back (entry ${entries.join(', ')})`;
+}
+
+/** The sections of a report by their names. */
+function sectionsOf(file: string): Map<string, string[]> {
+  const sections = new Map<string, string[]>();
+  let at: string[] | undefined;
+  if (existsSync(file)) for (const l of readFileSync(file, 'utf8').split('\n')) {
+    const name = /^## (.+)$/.exec(l)?.[1];
+    if (name) { at = []; sections.set(name, at); } else if (l.startsWith('- ')) { if (!at) { at = []; sections.set('', at); } at.push(l.slice(2)); }
+  }
+  return sections;
+}
+
+export type Report = {
+  file: string; title: string; about?: string;
+  /** The rows by section; '' is a report without sections. */
+  rows: ReadonlyMap<string, readonly string[]>;
+  /** The order of the sections. A section that is not in it goes; without it every section stays. */
+  order?: readonly string[];
+  /** Keep the rows that are there and add the new ones, instead of replacing the section. */
+  add?: boolean;
+  /** Keep the order of the rows. */
+  asGiven?: boolean;
+};
+/** Writes one report. A section that no step wrote in this run keeps its rows. */
+export function writeReport({ file, title, about, rows, order, add, asGiven }: Report, held: (h: HeldRow) => void): void {
+  const sections = sectionsOf(file);
+  for (const [name, fresh] of rows) sections.set(name, [...(add ? sections.get(name) ?? [] : []), ...fresh]);
+  const names = (order?.length ? order : [...sections.keys()]).filter((s) => sections.get(s)?.length);
+  if (!existsSync(file) && !names.length) return;
+  const body = names.map((s) => {
+    const clean = [...new Set(sections.get(s)!.map((r) => safeRow(r, basename(file), held)))];
+    return `${s ? `\n## ${s}\n` : ''}\n${(asGiven || add ? clean : clean.sort()).map((r) => `- ${r}\n`).join('')}`;
+  }).join('');
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, `# ${title}\n${about ? `\n${about}\n` : ''}${body || '\nNothing.\n'}`);
+}
+
+/** Stops when a file lies in the museum or in the engine, or in any repository. */
+export function outsideRepository(file: string): void {
+  let dir = dirname(resolve(file));
+  if (!existsSync(dir)) throw new Error(`${dir} is no folder`);
+  dir = realpathSync(dir);
+  for (const root of [ROOT, ENGINE].map((r) => realpathSync(r))) if (dir === root || dir.startsWith(root + sep)) throw new Error(`the report of blocked lines stays out of the repository: ${file} lies in ${root}`);
+  for (let d = dir; ; d = dirname(d)) {
+    if (existsSync(join(d, '.git'))) throw new Error(`the report of blocked lines stays out of every repository: ${file} lies in ${d}`);
+    if (d === dirname(d)) return;
+  }
+}
+
+/** Where the counts are kept when nobody names a file: the work folder of the museum. */
+export const BLOCKED_FILE = join(WORK, 'ingest', 'blocked.json');
+type Blocked = { steps: Record<string, Record<string, number>>; rows: HeldRow[] };
+const readBlocked = (file: string): Blocked => { const b = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) as Partial<Blocked> : {}; return { steps: b.steps ?? {}, rows: b.rows ?? [] }; };
+/**
+ * Keeps the counts of what the hard block held at the door, by step and by the number of the entry, and the rows that a report left
+ * out. It never says a name. A run that names no file keeps them in the work folder, and the next one that names a file gives all.
+ * False: they could be kept nowhere.
+ */
+export function keepBlocked(on: string, steps: ReadonlyMap<string, ReadonlyMap<number, ReadonlySet<string>>>, rows: readonly HeldRow[], asked?: string): boolean {
+  let own = true;
+  try { mkdirSync(dirname(BLOCKED_FILE), { recursive: true }); outsideRepository(BLOCKED_FILE); } catch { own = false; }
+  const files = [...(own ? [BLOCKED_FILE] : []), ...(asked ? [resolve(asked)] : [])];
+  if (!files.length) return false;
+  const all = files.map(readBlocked);
+  const counts = Object.assign({}, ...all.map((b) => b.steps)) as Blocked['steps'];
+  for (const [step, of] of steps) counts[step] = Object.fromEntries([...of].sort((a, b) => a[0] - b[0]).map(([n, what]) => [String(n), what.size]));
+  const held = new Map([...all.flatMap((b) => b.rows), ...rows].map((r) => [JSON.stringify(r), r]));
+  const text = JSON.stringify({ v: 1, on, about: 'How many lines and records the content-safety rule held back, by step and by the number of the entry in the list, and the rows that a report left out, without the names.', steps: counts, rows: [...held.values()] }, null, 1) + '\n';
+  for (const f of files) writeFileSync(f, text);
+  return true;
+}

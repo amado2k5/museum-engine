@@ -281,7 +281,7 @@ museum, reads the pin of `museum.json`, checks that version of the engine out in
 | `deploy.yml` | owner or admin, from `main` | `plan_only`, `max_writes`, `allow_deletes`, `announce_all` |
 | `deploy-uat.yml` | owner or admin, any branch | `plan_only`, `max_writes`, `allow_deletes` |
 | `media.yml` | owner or admin; production from `main` | `environment`, `plan_only`, `max_writes` |
-| `neo4j-sync.yml` | owner or admin; a run that writes from `main` | `dry_run` (true), `allow_large_delete`, `min_nodes` |
+| `neo4j-sync.yml` | owner or admin; a run that writes from `main` of the museum's own repository | `dry_run` (true: the plan alone, no database is asked), `allow_large_delete`, `min_nodes` (empty: `floors.min_nodes`) |
 | `deploy-countries.yml` | owner or admin, from `main` of the engine | `countries`, `environment`, `media`, and those of a deploy |
 | `engine-ci.yml` | every pull request and push to `main` of the engine | none |
 

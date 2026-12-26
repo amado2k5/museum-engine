@@ -22,6 +22,7 @@ import { extname, join, normalize, resolve, sep } from 'node:path';
 import { AxeBuilder } from '@axe-core/playwright';
 import { chromium, firefox, webkit, type Browser, type BrowserContext, type Page } from 'playwright';
 import { pageListFaults, pathOfUrl, readCheckPages, SERVICES, type Scripted } from './check-pages.ts';
+import { waitingAddresses } from './waiting.ts';
 import { focusRingFaults } from './focus-ring.ts';
 import { DIST, ROOT } from './lib.ts';
 
@@ -183,6 +184,12 @@ export async function runBrowser(args: readonly string[] = [], print: (line: str
   const list = readCheckPages();
   if (!list) { print('The museum has no site/check-pages.json: name one address of every page family, and the pages that a script fills.'); return 2; }
   const families = Object.keys((JSON.parse(readFileSync(join(dist, '_meta', 'build.json'), 'utf8')) as { page_families: Record<string, number> }).page_families).filter((k) => k.startsWith('page:')).map((k) => k.slice(5));
+  // An address whose page waits for a second reader is looked at when the page is there.
+  const has = new Set(sitemapUrls(dist));
+  const waits = waitingAddresses([...Object.values(list.families), ...(list.also ?? [])].map(pathOfUrl).filter((u) => !has.has(u)));
+  if (waits.size) print(`Not looked at, because the page waits for a second reader: ${[...waits].join(', ')}`);
+  list.families = Object.fromEntries(Object.entries(list.families).filter(([, u]) => !waits.has(pathOfUrl(u))));
+  if (list.also) list.also = list.also.filter((u) => !waits.has(pathOfUrl(u)));
   const sendsOn = new Map(Object.entries(list.sends_on ?? {}).map(([u, re]) => [u, new RegExp(re)]));
   const engine = option('--engine') ?? 'chromium';
   const ENGINES = { chromium, firefox, webkit };

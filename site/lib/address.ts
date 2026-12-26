@@ -2,6 +2,7 @@
 // `path` of the class in schema/classes.json, or the id of the class. It is the same in every museum for every class of
 // the engine (check `class-paths`); a class that a museum adds may have a word of its own. Every tool that turns an
 // id into an address, or an address into an id, asks here.
+import { hosting } from '../../tools/lib/config.mjs';
 import { schema } from '../../tools/lib/schema.ts';
 
 type Classes = Record<string, { path?: string; page: boolean }>;
@@ -71,6 +72,35 @@ export function placeOwn(recs: Iterable<Placed>): void {
 
 /** Where the page of a record stands: the museum's own address, or the address under its class. */
 export const addressOf = (id: string): string => own.get(id) ?? classAddress(id);
+
+// The records whose pages are left out of the build until a second reader has read them (site/lib/frames.ts). load() names them.
+type Closed = Pick<Placed, 'id' | 'cls'> & { aliases?: string[] };
+let closed: ReadonlySet<string> = new Set();
+/** Closes the addresses of these records: the one under the class, those of their former ids, and the one that the museum would give them (`standsFor`). */
+export function closePages(recs: Iterable<Closed>): void {
+  const out = new Set<string>();
+  for (const r of recs) {
+    for (const id of [r.id, ...(r.aliases ?? [])]) out.add(classAddress(id));
+    // The rule may ask for something that only a page of the build has.
+    try { const url = Object.hasOwn(standsFor, r.cls) ? standsFor[r.cls]!(r as never) : undefined; if (typeof url === 'string') out.add(url); } catch { /* no address of its own */ }
+  }
+  closed = out;
+}
+/** The hosts on which the pages of this museum stand. */
+export const ownHosts = (): string[] => Object.values(hosting().environments as Record<string, { host: string }>).map((e) => e.host);
+export const anyClosed = (): boolean => closed.size > 0;
+/** True when an address in a text, in any form, is the page of a record that is left out: relative, absolute at a host of the museum, with a query, an anchor or a sign written as a code. */
+export function leadsToClosed(href: string): boolean {
+  if (!closed.size) return false;
+  const hosts = ownHosts();
+  let url: URL;
+  // Every page of a record or a story is two folders deep, so a relative address is read from there.
+  try { url = new URL(href.trim(), `https://${hosts[0]}/x/x/`); } catch { return false; }
+  if (!/^https?:$/.test(url.protocol) || !hosts.includes(url.hostname)) return false;
+  let path = url.pathname;
+  try { path = decodeURIComponent(path); } catch { /* it stays as it is written */ }
+  return closed.has(`${path.toLowerCase().replace(/\/index\.html$/, '').replace(/\/+/g, '/').replace(/\/$/, '')}/`);
+}
 
 /** The first parts of the own addresses with their class, for the search: "/island/" → "area". An address that shares its first part with another class, or has none, stands whole. */
 export function ownPages(): Record<string, string> {

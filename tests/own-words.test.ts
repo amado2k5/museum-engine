@@ -90,7 +90,7 @@ function storeOf(): Store {
     byClass.set(cls, [...(byClass.get(cls) ?? []), r]);
   }
   for (const r of byId.values()) for (const e of r.rel ?? []) byId.get(e[1])!.inb.push([e[0], r.id, e[2]]);
-  return { byId, byClass, chapters: [], areas: [], admin: { levels: [{ kind: 'province', rank: 3 }] }, inChapter: new Map(), inArea: new Map(), inCrossing: new Map(), stories: new Map(), texts: [], library: new Map([['person/one', [{ s: 'source/one', v: '1', p: 3, n: 2 }]]]), schema: schemaWords() };
+  return { byId, byClass, chapters: [], areas: [], admin: { levels: [{ kind: 'province', rank: 3 }] }, inChapter: new Map(), inArea: new Map(), inCrossing: new Map(), stories: new Map(), unread: new Map(), texts: [], library: new Map([['person/one', [{ s: 'source/one', v: '1', p: 3, n: 2 }]]]), schema: schemaWords() };
 }
 
 test('the page of a record holds no word of the engine', () => {
@@ -115,6 +115,10 @@ test('a list, a picture, a hint of the search and the lines about the holdings h
   for (const r of store.byId.values()) assert.deepEqual(left(hintOf(store, r)), [], r.id);
   assert.deepEqual(left(holdingsLine(store) + keepersLine(store).s), []);
   assert.deepEqual(left(homeOf({ id: 'person/one', own: 'egypt' })!.name), []);
+  // Egypt is public, and a page of it gets a link only when the registry says so of the subject itself.
+  assert.equal(homeOf({ id: 'state/ayyubids', own: 'egypt' }, new Set())!.url, undefined);
+  assert.equal(homeOf({ id: 'state/ayyubids', own: 'egypt' }, new Set(['state/ayyubids']))!.url, 'https://egypt.islam.museum/state/ayyubids/');
+  assert.equal(homeOf({ id: 'state/ottoman-empire', own: 'turkey' }, new Set(['state/ottoman-empire']))!.url, undefined, 'the museum itself is not public');
   assert.deepEqual(left(plain('Текст. {cite:quran 12:21-29} Ещё. {cite:one v.3} {cite:one p.4}', new Notes()).s), []);
 });
 

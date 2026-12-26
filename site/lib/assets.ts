@@ -8,8 +8,8 @@ import { ENGINE, ROOT } from '../../tools/lib/paths.ts';
 import { esc } from './html.ts';
 import type { Out } from './out.ts';
 
-/** One file of a typeface: a row of site/fonts/fonts.json (tools/fonts/subset-text.py). `file` is its place below site/fonts/, `range` the code points that it holds. */
-export type FontFile = { family: string; weight: string; style: string; subset: string; file: string; script?: string; range?: string };
+/** One file of a typeface: a row of site/fonts/fonts.json (tools/fonts/subset-text.py). `file` is its place below site/fonts/, `range` the code points that it holds, `scripts` the scripts that its family sets (`latn` for Latin), `source` the mark of what it was cut from. */
+export type FontFile = { family: string; weight: string; style: string; subset: string; file: string; script?: string; range?: string; scripts?: string[]; source?: string };
 
 /** The typeface files of the museum; none when it uses the typefaces of the device. */
 export function fontFiles(root: string = ROOT): FontFile[] {
@@ -78,6 +78,7 @@ export function buildAssets(museum: Pick<Museum, 'styles' | 'engineScripts' | 'v
     if (to.endsWith('.js')) body = Buffer.from(body.toString('utf8').replace(/\n\/\/# sourceMappingURL=\S+\s*$/, '\n'));
     out.write(to, body);
   }
-  for (const f of walk(join(site, 'fonts'))) if (f.endsWith('.woff2')) out.write(`assets/fonts/${f}`, readFileSync(join(site, 'fonts', f)));
+  // The full typefaces in src/ are what the files are cut from: no page asks for them.
+  for (const f of walk(join(site, 'fonts'))) if (f.endsWith('.woff2') && !f.startsWith('src/')) out.write(`assets/fonts/${f}`, readFileSync(join(site, 'fonts', f)));
   for (const f of walk(join(site, 'static'))) out.write(f, readFileSync(join(site, 'static', f)));
 }

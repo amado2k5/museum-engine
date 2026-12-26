@@ -3,6 +3,7 @@
 // other field holds markup.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { liveSubjects } from '../lib/shared.ts';
 import { country, family, hosting, MUSEUMS } from '../../tools/lib/config.mjs';
 import { ROOT } from '../../tools/lib/paths.ts';
 import { chapterPrecision, type Chapter } from '../../tools/ingest/lib/chronology.ts';
@@ -12,10 +13,11 @@ import { officeWords } from '../lib/calendar.ts';
 import { cardOf } from '../lib/cards.ts';
 import { bounded, date, dayWords, hijriYears, isBound, span, year } from '../lib/dates.ts';
 import { hasPage } from '../lib/floor.ts';
+import { frameOf, hasViews, splitViews } from '../lib/frames.ts';
 import { num, type Raw } from '../lib/html.ts';
 import { capital, hasThumb, keptBy, kindLabel, latinTag, markOf, museumNumber, picturesOf, saysNothing, years, langName } from '../lib/labels.ts';
 import { licenceOf } from '../lib/licence.ts';
-import { accountSection, locWords, Notes, opensWith, plain, stripCites } from '../lib/prose.ts';
+import { accountSection, leavesOf, locWords, Notes, opensWith, plain, splitFront, stripCites, writtenLine } from '../lib/prose.ts';
 import { partAt } from '../lib/source-parts.ts';
 import { volumeAndPage } from '../lib/scan.ts';
 import { byImportance, byName, byTime, classOrder, STORY_CLASSES, type Area, type LibraryHit, type R, type Store } from '../lib/store.ts';
@@ -24,6 +26,7 @@ import { partsOf } from '../lib/texts.ts';
 import { citedName, fullName } from '../lib/titles.ts';
 import { listWay, type ListWay } from '../lib/ways.ts';
 import { origin } from '../lib/meta.ts';
+import { frameView, quietNotice, type FrameView, type QuietNotice } from './frames.ts';
 
 /** How many records a group of connections shows on the page of a record before it leads to a list of its own. */
 export const GROUP_CAP = 12;
@@ -74,6 +77,10 @@ export type RecordView = {
   /** Every form of the name. */
   names: NameRow[];
   account?: Raw;
+  /** Under an editorial frame, in the place of `account`: the agreed core and the labelled accounts, and the line that says who wrote them. A page shows all of it in this order. */
+  frame?: FrameView & { written: Raw };
+  /** The notice of a framed page. `wayOut` is the last line of the page. */
+  quiet?: QuietNotice;
   dates: DateRow[]; facts: FactRow[];
   position?: { lat: number; lon: number; text: string; doubt?: string; note?: number };
   pictures: { lead?: string; more: string[] };
@@ -374,8 +381,11 @@ function identifiers(r: R): RecordView['ids'] {
   return rows;
 }
 
-/** The museum that owns a record that is not this museum's: islam.museum (`im`) or a sister (`own: "<slug>"`). A sister that is not open yet has no address. */
-export function homeOf(r: Pick<R, 'id' | 'own' | 'ext'>): RecordView['home'] {
+/**
+ * The museum that owns a record that is not this museum's: islam.museum (`im`) or a sister (`own: "<slug>"`). The page of a sister has an address here only when
+ * registry/subjects.json says of the subject itself that it is public (docs/engineering/06-registry.md, rule 7), and when the sister is.
+ */
+export function homeOf(r: Pick<R, 'id' | 'own' | 'ext'>, live: ReadonlySet<string> = liveSubjects()): RecordView['home'] {
   if (!r.own || r.own === country().slug) return undefined;
   const { parent, sisters } = family();
   if (r.own === 'im') return { name: parent.name, url: `${parent.url}en/${r.ext?.im ?? r.id}/`, parent: true };
@@ -383,7 +393,7 @@ export function homeOf(r: Pick<R, 'id' | 'own' | 'ext'>): RecordView['home'] {
   const own = `family.${r.own}`;
   const name = hasString(own) ? t(own) : sister?.name ?? MUSEUMS[r.own]?.name;
   if (!name) throw new Error(`${r.id}: own is "${r.own}", which is no museum of registry/countries.json`);
-  return { name: t('rec.home.museum', name), ...(sister ? { url: `${sister.url}${r.id}/` } : {}), parent: false };
+  return { name: t('rec.home.museum', name), ...(sister && live.has(r.id) ? { url: `${sister.url}${r.id}/` } : {}), parent: false };
 }
 
 const LD_TYPE: Record<string, string> = {
@@ -427,7 +437,17 @@ export function recordView(store: Store, r: R, o: RecordOpts = {}): RecordView {
   const cites = file.replace(/\.md$/, '.cites.json');
   const summary = typeof r.x?.summary === 'string' ? r.x.summary : '';
   let account: Raw | undefined;
-  if (r.cls !== 'story' && existsSync(file)) account = accountSection(readFileSync(file, 'utf8'), rel, notes, existsSync(cites) ? readFileSync(cites, 'utf8') : null, take);
+  let frame: RecordView['frame'];
+  const text = r.cls !== 'story' && existsSync(file) ? readFileSync(file, 'utf8') : undefined;
+  if (r.cls !== 'story' && frameOf(r.id)) {
+    if (text === undefined) throw new Error(`${r.id} stands under a frame and has no text ${rel}`);
+    const { front, body } = splitFront(text, rel);
+    const v = frameView(r.id, splitViews(body, rel), notes, leavesOf(existsSync(cites) ? readFileSync(cites, 'utf8') : null))!;
+    frame = { ...v, written: writtenLine(front) };
+    // A museum chooses the anchors of the accounts itself: the search leads to the top of the page, and names the label.
+    store.texts.push({ url: r.url, title: r.label, kind, parts: [...partsOf(v.core.text.s), ...v.accounts.list.map((a) => ({ id: '', heading: a.label, html: a.text.s })), ...(v.after ? partsOf(v.after.s) : [])] });
+  } else if (text !== undefined && hasViews(text)) throw new Error(`${rel}: labelled accounts (":: view") need a frame of the record in schema/perspectives.json`);
+  else if (text !== undefined) account = accountSection(text, rel, notes, existsSync(cites) ? readFileSync(cites, 'utf8') : null, take);
   else if (summary && summary !== r.desc) { account = plain(summary, notes); take(account.s); }
 
   const names = nameRows(r, noteOf);
@@ -477,10 +497,11 @@ export function recordView(store: Store, r: R, o: RecordOpts = {}): RecordView {
   // Every source of the record is listed, used by a number or not.
   for (const s of r.src) notes.add(s);
   const home = homeOf(r);
+  const quiet = quietNotice(store, r.id);
   return {
     r, title: r.label, fullTitle, citeName: citedName(store, r), description, kind, when, kept,
     ...(chapter ? { chapter } : {}), ...(area ? { area } : {}), desc: repeated ? '' : desc, tie: r.tie ?? '',
-    forms: plateOf(names), names, ...(account ? { account } : {}), dates, facts, ...(position ? { position } : {}),
+    forms: plateOf(names), names, ...(account ? { account } : {}), ...(frame ? { frame } : {}), ...(quiet ? { quiet } : {}), dates, facts, ...(position ? { position } : {}),
     pictures: { ...(pictures[0] ? { lead: pictures[0] } : {}), more: pictures.slice(1, 1 + (o.galleryCap ?? GALLERY_CAP)) }, ...(card ? { card } : {}),
     groups: connections(store, r, { ...(o.groupCap === undefined ? {} : { cap: o.groupCap }), ...(o.groupOrder ? { order: o.groupOrder } : {}) }), stops, near: o.near ? nearOf(store, r, o.near) : [],
     through: r.cls === 'place' && area ? store.chapters.map((c) => ({ chapter: c, years: chapterYears(c), count: store.inCrossing.get(`${area.id}|${c.id}`)?.length ?? 0 })) : [],

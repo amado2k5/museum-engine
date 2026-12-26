@@ -34,7 +34,7 @@ in two files.
 | `timestamp_utc` | yes | When the line was written |
 | `kind` | nearly always | `image`, `metadata`, `pdf`, `book-pdf`, `ocr-text`, `epidoc-xml`, `dataset-file`, … |
 | `title`, `lang`, `match`, `label`, `accession_number`, `iiif`, … | by harvester | Described in that family's contract |
-| `withdrawn`, `why` | on a withdrawn line | That the file is withdrawn, and why |
+| `withdrawn`, `status`, `why`, `reason` | on a withdrawn line | That the file is withdrawn, and why (section 3, rule 3) |
 
 Measured on 26 December 2026: Turkey's manifests hold 96,364 lines, of which 6,644 are withdrawn and 54,903 are
 left to import after the rules of section 3; Iraq's hold 44,343, 1,736 and 25,200.
@@ -48,9 +48,12 @@ One reader, `tools/ingest/lib/manifest.ts`, is used by every importer. No import
 2. **For each `local_path` one line wins: the one with the latest `timestamp_utc`.** Where two lines have the same
    time, the one that is withdrawn wins; otherwise the later line of the later file by name. Two equal lines are
    one line.
-3. **A path whose winning line has `license_class: "withdrawn"` is withdrawn.** An older live line never brings it
-   back; only a live line with a strictly later time does. (Turkey holds 2,943 older live lines for withdrawn
-   paths, Iraq 859.)
+3. **A withdrawn path is never imported.** The ground work marks a withdrawn file in three ways, and the reader takes
+   all three: a line with `license_class: "withdrawn"`; a line with a key `withdrawn` or with `"status": "withdrawn"`;
+   and a line for the path in `manifests/withdrawn.jsonl`, where a country has that file (its lines carry `date`, a
+   day, in place of `timestamp_utc`; the reader takes the end of that day). An older live line never brings a
+   withdrawn path back; only a live line with a strictly later time does. (Turkey holds 2,943 older live lines for
+   withdrawn paths, Iraq 859.)
 4. A file on the disk that no line names is not finished: it is skipped and counted.
 5. A line whose file is missing, or whose size differs from `file_size_bytes`, is not finished: skipped and
    counted. The importer checks `sha256` when it reads the bytes of a file that it imports.

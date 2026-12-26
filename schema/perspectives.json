@@ -1,5 +1,5 @@
 {
-  "about": "The perspectives of contested and painful history (docs/engineering/08-editorial-method.md, sections 2 to 4). `forms` are the only forms of a label, `orders` the fixed order of the accounts on a page, `kinds` the kinds of frame with the orders that each may have. A museum's own schema/perspectives.json holds `labels`, its closed list of labels, and `frames`: for the id of each framed record or story { \"frame\": the slug that the record carries in x.frame, \"kind\": A to G, \"order\": only where the kind may have several, \"labels\": the labels of the page in their order, \"left_to_others\": the words that the museum's own voice does not use on this page, \"way_out\": the id of the calmer page to which the last line leads }. A museum adds no form, no order and no kind.",
+  "about": "The perspectives of contested and painful history (docs/engineering/08-editorial-method.md, sections 2 to 4). `forms` are the only forms of a label, `orders` the fixed order of the accounts on a page, `kinds` the kinds of frame with the orders that each may have, `needs_frame` the kinds of event (schema/kinds.json) and the flags whose record must stand under a frame when the museum has a text of its own on it, `review` the questions of the second reader with the only answers that let a page through. A museum's own schema/perspectives.json holds `labels`, its closed list of labels, and `frames`: for the id of each framed record or story { \"frame\": the slug that the record carries in x.frame, \"kind\": A to G, \"order\": only where the kind may have several, \"labels\": the labels of the page in their order, \"left_to_others\": the words that the museum's own voice does not use on this page, \"way_out\": the id of the calmer page to which the last line leads }. A museum adds nothing to the other keys.",
   "forms": {
     "finding": ["Finding of {0}"],
     "consensus": ["Academic consensus"],
@@ -22,6 +22,24 @@
     "E": {"name": "Belief and history side by side", "orders": ["ancient", "islamic"]},
     "F": {"name": "Difference inside Islam", "orders": ["islamic"]},
     "G": {"name": "Collections and remains", "orders": ["modern"]}
+  },
+  "needs_frame": {"kinds": ["massacre", "expulsion", "famine"], "flags": ["contested"]},
+  "review": {
+    "left_out": {"question": "Is anything serious left out?", "answers": {
+      "nothing-serious": "The sources that the reader opened hold nothing serious that the page leaves out.",
+      "gap-stated": "Something is missing, and the page itself says what and why."}},
+    "labels": {"question": "Does each perspective stand under the right label, in the frame's order?", "answers": {
+      "right-and-in-order": "Each account is told from the sources of its holder, under its label, in the order of the frame."}},
+    "own_voice": {"question": "Does the museum's own voice use a word of section 5?", "answers": {
+      "none": "It uses none.",
+      "only-as-a-named-finding": "Such a word stands only where the page says which body used it, when, and in which document."}},
+    "hard_block": {"question": "Does anything name, quote or point to a listed organisation?", "answers": {
+      "no-organisation": "The page speaks of no such organisation.",
+      "described-not-named": "One is described as section 6 asks, and nothing names it, quotes it or points to it."}},
+    "pictures": {"question": "Does any picture break section 7?", "answers": {
+      "no-picture": "There is no picture.",
+      "all-allowed": "The reader looked at every picture, and each is of a kind that section 7 allows.",
+      "remains-behind-notice": "The reader looked at every picture, and human remains stand behind their notice."}}
   },
   "labels": [],
   "frames": {}

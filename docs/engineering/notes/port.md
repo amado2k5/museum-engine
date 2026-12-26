@@ -696,11 +696,12 @@ number in `tools/safety/blocked.ts`.
 - `site/lib/frames.ts` reads the frames, the texts, the review lines and the tension cards; `site/kit/frames.ts` gives them to a template; `tools/check/frames.ts` and
   `tools/check/second-reader.ts` hold them to the method. The test museum has one framed record (`event/test-expulsion`) and one card.
 - **An unread framed page leaves the museum in `load()`**, before anything is derived: lists, sitemap, search, open data and texts never know of it (`store.unread` names it).
-  An edge to it goes, a link to it in a text becomes plain words, and a stop on a road keeps its name and its point. The graph database reads `data/` itself and
+  An edge to it goes, a link to it in a text becomes plain words (`site/lib/open-links.ts`, after Markdown has read the text), and a stop on a road is not printed. The graph database reads `data/` itself and
   leaves the same records out: both call `leaveOutUnread` of `site/lib/frames.ts`, which needs no package. A check that reads `data/` asks `waitingPages()` of
   `tools/check/second-reader.ts`.
 - `saw` covers what the page prints from the record, its pictures and its account, and not `prov` or the day on which a source was read: an import that changes nothing on the
   page makes no line stale. The labels of connected records and the words of the interface are not part of it.
+- **An address that only waits** is found by counting the pages a second time as if all were read (`tools/check/waiting.ts`), in a process that writes no file, and only when a locked address is missing.
 - `reviewed` was the name of the picture check already, so the check of the pages is `second-reader`, with one file for all pages.
 - Section 4 of the method puts Sunni sources first for the Islamic era and section 3 has no label for them. The order `islamic` takes a label of the forms "…'s own account" or
   "As … tells it" whose holder is named with the word Sunni.

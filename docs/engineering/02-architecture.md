@@ -193,7 +193,7 @@ question: "a new class of record").
 - **A shared subject has one home museum** (`registry/subjects.json`). The home museum writes the record and its
   account. Every other museum keeps a short record of the same id with `own: "<home slug>"`: the label, the
   dates, one sentence, and its own edges to its own places, people and objects. Its page says what the subject did
-  in this country and leads to the home museum for the whole account.
+  in this country and, once the subject is `live` in the registry, leads to the home museum for the whole account.
 
 ### 5e. Contested and painful history
 
@@ -206,6 +206,8 @@ preview card; a story has no such field and takes it from the list. No other fie
 - **A story**: the same in each part that has accounts, as stories already have them.
 
 The core and every account name their sources with `{cite:…}`. A record without a frame may not use `:: view`.
+A massacre, an expulsion, a famine or a record with the flag `contested` needs a frame as soon as the museum has a text of
+its own on it.
 
 ## 6. The base schema, and how a museum adds to it
 
@@ -231,7 +233,8 @@ templates read.
 | `site/strings/en.json` | the museum's own words. It must give neutral names to the kinds `conquest`, `massacre`, `occupation` and `revolution` of an event (`kind.event.<kind>` and `kind.event.<kind>.plural`) | `own-voice`, the build |
 | `schema/perspectives.json` | the closed list of the museum's labels, and the frame of each page of contested or painful history (section 5e) | `frames`, `second-reader`, the build |
 | `content/tensions/<slug>.json` | a tension card: one fact that is read in two ways or more | `frames`, the kit |
-| `content/reviews/pages.json` | the framed pages that a second reader has read: who, on which day, the hash of the text, the five answers, and the second reader | `second-reader`, the build |
+| `content/reviews/pages.json` | the framed pages that a second reader has read: who, on which day, the hash of the text, the five answers from the closed list, a note on the sources, and the second reader; the same for each tension card | `second-reader`, the build |
+| `reports/own-voice-labels.md` | written by `node tools/check/own-voice.ts` of the engine: the labels that hold a word which the museum's own voice does not use, until each is decided | `own-voice` at the launch |
 | `content/reviews/media.json` | the pictures that a rule of care holds back and that may be shown: who looked, on which day, at which file, why, and the second reader | `depiction`, `reviewed` |
 
 ## 7. The generator
@@ -357,7 +360,7 @@ Records and sources: `hygiene`, `encoding`, `engine-pin`, `own-design`, `safety`
 `addresses`, `gaps`, `closed`, `schema`, `sources`, `values`, `rawtext`, `lives`, `licences`, `depiction`,
 `reviewed`, `cites`, `accounts`, `textlinks`, `doclinks`, `contrast`, `scripts`, `positions`, `floor`, `ledes`,
 `claims`, `class-paths`, `registry` (a shared subject is written only by its home museum), `own-voice` (no word that
-carries a judgment in the museum's own strings, chapter titles, class names and printed kinds), `frames` (a framed page
+carries a judgment and no adjective of feeling in any text of the museum itself), `frames` (a framed page
 has its core and its labels, in order and with sources), `second-reader` (the reading of a framed page is of its text of today), `graph` (the records fit
 into the graph database, and its fixed questions name only what the sync writes).
 
@@ -382,7 +385,7 @@ neighbourhood, with none, and with the service down). The museum names these pag
 of other projects on the Mac.
 
 Launch: `verified` (no `verify-at-launch` note left), `coverage`, `places-complete`, `ready`, `registry` (every shared subject that the museum
-owes has its record), `second-reader` (every framed page is read and built), `protected-folder`. The production deploy runs it.
+owes has its record), `second-reader` (every framed page and tension card is read and built), `own-voice` (no label waits for a decision), `protected-folder`. The production deploy runs it.
 
 `safety` is the hard block of islam.museum (`tools/safety/blocked.ts`), with the names and acronyms of the listed
 groups in Arabic, Urdu, Persian, Turkish, Indonesian and French. `depiction` works from both sides: the marks

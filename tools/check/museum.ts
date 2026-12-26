@@ -136,10 +136,10 @@ export const classPathsCheck: Check = {
   },
 };
 
-/** One shared subject of registry/subjects.json (docs/engineering/06-registry.md, section 3). `im` is islam.museum; a home of `null` lay outside all museums. */
-export type Subject = { id: string; label: string; home: string | null; also: string[]; why: string; wikidata: string | null; im: string | null };
+/** One shared subject of registry/subjects.json (docs/engineering/06-registry.md, section 3). `im` is islam.museum; a home of `null` lay outside all museums. `live` says that the page of the home museum is public: only then another museum links to it. */
+export type Subject = { id: string; label: string; home: string | null; also: string[]; why: string; wikidata: string | null; im: string | null; live: boolean };
 export type Subjects = { live: string[]; subjects: Subject[] };
-const SUBJECT_KEYS = ['id', 'label', 'home', 'also', 'why', 'wikidata', 'im'];
+const SUBJECT_KEYS = ['id', 'label', 'home', 'also', 'why', 'wikidata', 'im', 'live'];
 
 /** What is wrong with the file itself. A file that is empty or has another form would let every museum pass. `homes` are the eight museums, the two sisters and `im`. */
 export function subjectFaults(file: unknown, classes: ReadonlySet<string>, homes: ReadonlySet<string>): string[] {
@@ -155,6 +155,7 @@ export function subjectFaults(file: unknown, classes: ReadonlySet<string>, homes
   if (!Array.isArray(file.subjects)) return [...out, 'the file has no list "subjects"'];
   if (!file.subjects.length) return [...out, 'the list "subjects" is empty: with no subject the check would pass on nothing'];
   const seen = new Set<string>();
+  const items = new Map<string, string>();
   file.subjects.forEach((s: unknown, i) => {
     if (!isObject(s)) { out.push(`subject ${i + 1} is no object`); return; }
     const at = typeof s.id === 'string' ? s.id : `subject ${i + 1}`;
@@ -173,6 +174,12 @@ export function subjectFaults(file: unknown, classes: ReadonlySet<string>, homes
     if ('also' in s) slugs(s.also, `${at}: "also"`);
     if (Array.isArray(s.also) && s.home && s.also.includes(s.home)) out.push(`${at}: "also" names the home ${s.home}`);
     if ('wikidata' in s && s.wikidata !== null && !/^Q[1-9]\d*$/.test(String(s.wikidata))) out.push(`${at}: "wikidata" must be null or an identifier such as Q12560`);
+    if (typeof s.wikidata === 'string') {
+      const first = items.get(s.wikidata);
+      if (first !== undefined) out.push(`${at}: "wikidata" is ${s.wikidata}, which ${first} has already: one identifier is one subject`); else items.set(s.wikidata, at);
+    }
+    if ('live' in s && typeof s.live !== 'boolean') out.push(`${at}: "live" must be true or false`);
+    if (s.live === true && !(Array.isArray(file.live) && file.live.includes(s.home))) out.push(`${at}: "live" is true, and its home ${JSON.stringify(s.home)} is not in the list "live" of the public museums`);
     if ('im' in s && s.im !== null && !/^[a-z]+\/[a-z0-9-]+$/.test(String(s.im))) out.push(`${at}: "im" must be null or the id of a record of islam.museum`);
   });
   return out;

@@ -4,7 +4,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from '../../tools/lib/paths.ts';
-import { openLinks } from './address.ts';
+import { openMarkdown } from './prose.ts';
 import type { Store } from './store.ts';
 
 export const TEXTS_FILE = 'texts.jsonl.gz';
@@ -21,6 +21,16 @@ export function frontOf(file: string): { meta: Record<string, string>; body: str
 
 /** The sources that a text cites, in the order of their first use: "source/a-chronicle v.2 p.139". */
 export const citesOf = (body: string): string[] => [...new Set([...body.matchAll(/\{cite:([^"}]+?)\s*(?:"[^"]*")?\}/g)].map((m) => `source/${m[1]!.trim()}`))];
+
+/** The Markdown without the directives (`:: see`, `:: place`, `:: period`, `:: picture`) that name a record which is left out of the build. */
+export function withoutWaiting(body: string, unread: { has: (id: string) => boolean; size: number }): string {
+  if (!unread.size) return body;
+  return body.replace(/^::[ \t]*(see|place|period|picture)[ \t]+(.*?)[ \t]*\n(\n?)/gm, (whole, name: string, value: string, gap: string) => {
+    const ids = value.split(',').map((x) => x.trim()).filter(Boolean);
+    const open = ids.filter((id) => !unread.has(id));
+    return open.length === ids.length ? whole : open.length ? `:: ${name} ${open.join(', ')}\n${gap}` : '';
+  });
+}
 
 const cache = new WeakMap<Store, Writing[]>();
 /** Every text whose page is in this build, ordered by id. */
@@ -41,7 +51,7 @@ export function writings(store: Store): Writing[] {
       if (!r) continue;
       const { meta, body } = frontOf(readFileSync(join(dir, f), 'utf8'));
       if (!meta.by || !meta.written) continue;
-      out.push({ id: r.id, url: r.url, title: meta.title ?? r.label, by: meta.by, written: meta.written, ...(meta.revised ? { revised: meta.revised } : {}), cites: citesOf(body), text: openLinks(body) });
+      out.push({ id: r.id, url: r.url, title: meta.title ?? r.label, by: meta.by, written: meta.written, ...(meta.revised ? { revised: meta.revised } : {}), cites: citesOf(body), text: openMarkdown(withoutWaiting(body, store.unread)) });
     }
   }
   cache.set(store, out);

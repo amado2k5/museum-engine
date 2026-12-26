@@ -5,12 +5,14 @@
 //   2. Every record or story that it names carries the frame, has an agreed core with a source, and has every label of the frame and no
 //      other, in that order, each account with a source.
 //   3. The museum's own voice uses none of the words that the frame leaves to others. A text under a label is free.
-//   4. Every card of content/tensions/ has its question, two readings or more, a label of the closed list on each, and sources that exist.
+//      Nor does it use a word that carries a judgment or an adjective of feeling (schema/own-voice.json), whatever the frame lists.
+//   4. A record of mass violence, of a forced movement or with the flag `contested` (`needs_frame`) has a frame as soon as the museum has a text on it.
+//   5. Every card of content/tensions/ has its question, two readings or more, a label of the closed list on each, and sources that exist.
 //
 // A word of a frame is named by its number in the list and never printed, and no text of the page is repeated: what a check prints is public.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { formOf, frameOf, hasViews, orderOf, PERSPECTIVES_FILE, perspectives, splitViews, stepOf, tensions, TENSIONS, textFile, textOf, type Frame, type Matter, type Perspectives, type Tension } from '../../site/lib/frames.ts';
+import { formOf, frameOf, hasViews, needsFrame, orderOf, PERSPECTIVES_FILE, perspectives, splitViews, stepOf, tensions, TENSIONS, textFile, textOf, unframedPages, type Frame, type Matter, type Perspectives, type Tension } from '../../site/lib/frames.ts';
 import { kindLabel } from '../../site/lib/labels.ts';
 import { splitFront } from '../../site/lib/prose.ts';
 import { schemaWords } from '../../site/lib/store.ts';
@@ -20,7 +22,7 @@ import type { Rec } from '../ingest/lib/types.ts';
 import { ENGINE } from '../lib/paths.ts';
 import { schema } from '../lib/schema.ts';
 import { records, trackedFiles, type Check, type Problem } from './lib.ts';
-import { wordRe, withoutNames, type OwnVoice } from './own-voice.ts';
+import { ownWords, wordRe, withoutNames, type OwnVoice } from './own-voice.ts';
 
 const FRAME_KEYS = ['frame', 'kind', 'order', 'labels', 'left_to_others', 'way_out'];
 const texts = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string' && x.trim() === x && x !== '');
@@ -29,8 +31,8 @@ const twice = (list: readonly string[]): string[] => [...new Set(list.filter((x,
 /** What is wrong with the frames of a museum. `base` is the file of the engine, `p` the same with what the museum adds. Pure. */
 export function perspectivesFaults(base: Perspectives, p: Perspectives): string[] {
   const out: string[] = [];
-  for (const k of ['forms', 'orders', 'kinds'] as const) if (JSON.stringify(base[k]) !== JSON.stringify(p[k])) out.push(`"${k}" belongs to the engine; a museum adds nothing to it`);
-  for (const k of Object.keys(p)) if (!['about', 'forms', 'orders', 'kinds', 'labels', 'frames'].includes(k)) out.push(`"${k}" is no key of the file`);
+  for (const k of ['forms', 'orders', 'kinds', 'needs_frame', 'review'] as const) if (JSON.stringify(base[k]) !== JSON.stringify(p[k])) out.push(`"${k}" belongs to the engine; a museum adds nothing to it`);
+  for (const k of Object.keys(p)) if (!['about', 'forms', 'orders', 'kinds', 'needs_frame', 'review', 'labels', 'frames'].includes(k)) out.push(`"${k}" is no key of the file`);
   if (out.length) return out;
   if (!texts(p.labels)) return ['"labels" must be the closed list of the labels of the museum'];
   for (const l of twice(p.labels)) out.push(`the label "${l}" stands twice in "labels"`);
@@ -48,6 +50,7 @@ export function perspectivesFaults(base: Perspectives, p: Perspectives): string[
     if (typeof f.way_out !== 'string' || !f.way_out) say('"way_out" must be the id of the calmer page to which the last line leads');
     else if (Object.hasOwn(p.frames, f.way_out)) say(`the way out leads to ${f.way_out}, which stands under a frame itself`);
     if (!texts(f.labels) || !f.labels.length) { say('"labels" must list the labels of the page in their order'); continue; }
+    if (new Set(f.labels).size < 2) say('one account alone is no page of several perspectives: "labels" must list two labels or more');
     for (const l of twice(f.labels)) say(`the label "${l}" stands twice`);
     for (const l of f.labels) if (!closed.has(l)) say(`the label "${l}" is not in "labels", the closed list of the museum`);
     if (Object.hasOwn(p.kinds, f.kind)) {
@@ -91,13 +94,18 @@ export function matterFaults(m: Matter, f: Pick<Frame, 'labels'>): string[] {
 
 /** A text of the museum's own voice on a framed page: where it stands, and its words. */
 export type Said = { what: string; text: string };
-/** The texts that use a word which the frame leaves to others. The word is named by its number in the list. Pure. */
-export function wordFaults(said: readonly Said[], f: Pick<Frame, 'left_to_others'>, names: OwnVoice['names'] = []): string[] {
-  const words = f.left_to_others.map((w) => wordRe([w]));
-  return said.flatMap(({ what, text }) => {
-    const plain = withoutNames(text.replace(/\{cite:[^{}]*\}/g, ' ').replace(/\]\([^)]*\)/g, ']'), names);
-    return words.flatMap((re, i) => (re.test(plain) ? [`${what} uses word ${i + 1} of "left_to_others" in the museum's own voice: it belongs to those who use it, inside a labelled account`] : []));
-  });
+/**
+ * The texts that use a word which the frame leaves to others, a word that carries a judgment, or an adjective of feeling (section 5). The last two hold on every
+ * page, whatever the frame lists. The word is named by its number in its list. Pure.
+ */
+export function wordFaults(said: readonly Said[], f: Pick<Frame, 'left_to_others'>, voice: Partial<OwnVoice> = {}): string[] {
+  const lists = [{ name: '"left_to_others"', words: f.left_to_others, clean: (t: string) => t.replace(/\{cite:[^{}]*\}/g, ' ').replace(/\]\([^)]*\)/g, ']') },
+    { name: '"words" (schema/own-voice.json)', words: voice.words ?? [], clean: ownWords }, { name: '"feeling" (schema/own-voice.json)', words: voice.feeling ?? [], clean: ownWords }]
+    .map((l) => ({ ...l, res: l.words.map((w) => wordRe([w])) }));
+  return said.flatMap(({ what, text }) => lists.flatMap(({ name, res, clean }) => {
+    const plain = withoutNames(clean(text), voice.names ?? []);
+    return res.flatMap((re, i) => (re.test(plain) ? [`${what} uses word ${i + 1} of ${name} in the museum's own voice: it belongs to those who use it, inside a labelled account`] : []));
+  }));
 }
 const mattersSaid = (list: readonly Matter[]): Said[] => list.flatMap((m) => [{ what: 'the agreed core', text: m.text }, { what: 'the text after the accounts', text: m.after }]);
 /** What the museum itself says on the page of a framed record. */
@@ -140,7 +148,8 @@ export const framesCheck: Check = {
     const base = JSON.parse(readFileSync(join(ENGINE, 'schema', 'perspectives.json'), 'utf8')) as Perspectives;
     const problems: Problem[] = perspectivesFaults(base, p).map((message) => ({ file: PERSPECTIVES_FILE, message }));
     if (problems.length) return problems;
-    const { names } = schema<OwnVoice>('own-voice');
+    const voice = schema<OwnVoice>('own-voice');
+    const need: { file: string; line: number; rec: Rec }[] = [];
     const seen = new Set<string>();
     const sources = new Set<string>();
     const framed = new Map<string, { file: string; line: number; rec: Rec }>();
@@ -148,6 +157,7 @@ export const framesCheck: Check = {
       seen.add(rec.id);
       if (rec.id.startsWith('source/')) sources.add(rec.id);
       const f = frameOf(rec.id);
+      if (needsFrame(rec)) need.push({ file, line, rec });
       if (f) framed.set(rec.id, { file, line, rec });
       if (rec.x?.frame !== f?.frame) problems.push({ file, line, message: f ? `${rec.id} stands under the frame "${f.frame}", and the record does not carry it ("x.frame")` : `${rec.id} carries a frame ("x.frame"), and ${PERSPECTIVES_FILE} has none for it` });
     }
@@ -162,18 +172,24 @@ export const framesCheck: Check = {
         const parts = story.parts.filter((x) => x.views.length);
         if (!parts.length) say(story.file, ['no part of the story has the labelled accounts of the frame']);
         for (const x of parts) say(story.file, matterFaults(x, f).map((m) => `the part "${x.title}": ${m}`));
-        say(story.file, wordFaults(storySays(story), f, names));
+        say(story.file, wordFaults(storySays(story), f, voice));
       } else if (at) {
         const text = textOf(id);
-        if (text === undefined) { say(at.file, [`the record stands under a frame and has no text: ${textFile(id)} holds the agreed core and the accounts`]); say(at.file, wordFaults(recordSays(at.rec, undefined), f, names)); continue; }
+        if (text === undefined) { say(at.file, [`the record stands under a frame and has no text: ${textFile(id)} holds the agreed core and the accounts`]); say(at.file, wordFaults(recordSays(at.rec, undefined), f, voice)); continue; }
         let m: Matter;
         try { m = splitViews(splitFront(text, textFile(id)).body, textFile(id)); } catch (e) { say(textFile(id), [(e as Error).message]); continue; }
-        say(textFile(id), [...matterFaults(m, f), ...wordFaults(recordSays(at.rec, m), f, names)]);
+        say(textFile(id), [...matterFaults(m, f), ...wordFaults(recordSays(at.rec, m), f, voice)]);
       } else say(PERSPECTIVES_FILE, ['there is no record or story with this id']);
     }
     for (const file of trackedFiles()) {
       const id = /^content\/en\/([^/]+\/[^/]+)\.md$/.exec(file)?.[1];
       if (id && !id.startsWith('story/') && !frameOf(id) && hasViews(textOf(id) ?? '')) problems.push({ file, message: `labelled accounts (":: view") need a frame of the record in ${PERSPECTIVES_FILE}` });
+    }
+    for (const [id, text] of unframedPages(need.map((x) => x.rec))) {
+      const at = need.find((x) => x.rec.id === id);
+      problems.push({ file: at?.file ?? textFile(id), ...(at ? { line: at.line } : {}), message: at
+        ? `${id} tells of mass violence, a forced movement or contested matter (its kind or its flag), and the museum has a text of its own on it (${text}): it needs a frame in ${PERSPECTIVES_FILE}, and is left out of the build until it has one`
+        : `${id} tells of ${text.replace(/^the record /, '').replace(', which it names', '')}, which needs a frame: the story or the record must stand under one in ${PERSPECTIVES_FILE}, and both are left out of the build until then` });
     }
     const cards = tensions();
     for (const [slug, card] of cards) {

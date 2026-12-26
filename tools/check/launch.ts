@@ -12,7 +12,8 @@
 //   verified          no text still holds a note "verify-at-launch"
 //   ready             the ways into the museum: stories, guides, the media index, the graph, the built home page
 //   registry          every shared subject of which this museum is the home, or that names it in "also", has its record
-//   second-reader     every page under an editorial frame has been read by a second reader, so that the build holds it
+//   second-reader     every page under an editorial frame and every tension card has been read by a second reader, so that the build holds it
+//   own-voice         no label of a record of the museum's own waits for a decision on a word that carries a judgment
 //   protected-folder  islam.museum's cleanup of the shared buckets spares the folder of the museum (it asks GitHub)
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -27,6 +28,7 @@ import { museumSchema } from '../lib/schema.ts';
 import { protectedFolderCheck } from '../deploy/protected-folder.mjs';
 import { DIST, ROOT, trackedFiles, type Check, type Problem } from './lib.ts';
 import { registryLaunchCheck } from './museum.ts';
+import { ownVoiceLaunchCheck } from './own-voice.ts';
 import { secondReaderLaunchCheck } from './second-reader.ts';
 
 export type Text = { words: number; citations: number };
@@ -181,4 +183,4 @@ export const readyCheck: Check = {
   },
 };
 
-export const LAUNCH: Check[] = [verifiedCheck, coverageCheck, placesCheck, readyCheck, registryLaunchCheck, secondReaderLaunchCheck, protectedFolderCheck];
+export const LAUNCH: Check[] = [verifiedCheck, coverageCheck, placesCheck, readyCheck, registryLaunchCheck, secondReaderLaunchCheck, ownVoiceLaunchCheck, protectedFolderCheck];

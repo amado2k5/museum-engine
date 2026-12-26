@@ -194,7 +194,6 @@ export function load(): Store {
             r.cls = cls;
             r.slug = r.id.slice(cls.length + 1);
             r.url = classAddress(r.id);
-            if (cls === 'media') { const c = cleanPicture(r.label, r.desc); r.label = c.label; r.desc = c.desc; if (c.unnamed) unnamed.add(r.id); }
             r.sort = sortKey(r.label);
             r.inb = [];
             byId.set(r.id, r);
@@ -231,7 +230,16 @@ export function load(): Store {
     byClass.set(r.cls, byClass.get(r.cls)!.filter((x) => x !== r));
     if (r.cls === 'story') stories.delete(r.slug);
   }
-  closePages(unread.keys());
+  // The words of a picture are made plain only now: the text that a second reader has read holds them as data/ has them.
+  for (const r of byClass.get('media') ?? []) { const c = cleanPicture(r.label, r.desc); r.label = c.label; r.desc = c.desc; if (c.unnamed) unnamed.add(r.id); r.sort = sortKey(r.label); }
+  byClass.get('media')?.sort(byName);
+  // A part of a story forgets the records that wait. The part of a long view still counts for its chapter (story.ts).
+  for (const s of stories.values()) for (const p of s.parts) {
+    p.see = p.see.filter((id) => !unread.has(id));
+    if (p.place && unread.has(p.place)) delete p.place;
+    if (p.period && unread.has(p.period)) { p.waits = p.period; delete p.period; }
+  }
+  closePages(unread.values());
   applyPictureLinks(byId, readLinks());
   // A picture whose source gave it a file name and nothing else takes the name of the record that it shows. One that
   // no record shows takes the words of the interface string `fig.unnamed`: a raw file name is never a caption.

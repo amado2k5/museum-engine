@@ -8,15 +8,19 @@ import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 import { frameView, quietNotice, tensionView } from '../site/kit/frames.ts';
-import { formOf, leaveOutUnread, pageHash, pageText, parsePageReviews, PAGE_REVIEWS, perspectives, readPageReviews, splitViews, textOf, unreadPages, withoutUnread, type Frame, type Perspectives } from '../site/lib/frames.ts';
+import { around, authorsOf, cardText, formOf, leaveOutUnread, needsFrame, pageHash, pageText, parsePageReviews, PAGE_REVIEWS, perspectives, readPageReviews, splitViews, stepOf, storyFile, tensions, textOf, unframedPages, unreadPages, waitingCards, withoutUnread, type Frame, type PageReview, type Perspectives } from '../site/lib/frames.ts';
 import { Notes, splitFront } from '../site/lib/prose.ts';
 import { placeInTime } from '../site/lib/place-in-time.ts';
 import { storyPictures } from '../site/lib/story.ts';
 import { load } from '../site/lib/store.ts';
 import { framesCheck, matterFaults, perspectivesFaults, recordSays, tensionFaults, wordFaults } from '../tools/check/frames.ts';
+import type { Rec } from '../tools/ingest/lib/types.ts';
+import { schema } from '../tools/lib/schema.ts';
+import type { OwnVoice } from '../tools/check/own-voice.ts';
+import { readLinks } from '../tools/ingest/lib/pictures.ts';
 import { CHECKS } from '../tools/check/run.ts';
 import { projectData } from '../tools/graph/project.ts';
-import { framedRecords, lineProblems, secondReaderCheck, secondReaderLaunchCheck, waitingPages } from '../tools/check/second-reader.ts';
+import { allRecords, framedRecords, lineProblems, secondReaderCheck, secondReaderLaunchCheck, waitingPages } from '../tools/check/second-reader.ts';
 
 const ENGINE = join(import.meta.dirname, '..');
 const ID = 'event/test-expulsion';
@@ -28,7 +32,7 @@ const frame = () => perspectives().frames[ID]!;
 // ---- The frames of a museum ---------------------------------------------------------------------------------------
 
 const LABELS = ['Finding of the Test Court', 'Academic consensus', 'Academic debate', 'Official position of Testland', 'Official position of Betaland', "The Gammans' own account", "The Sunni scholars' own account"];
-const plain: Frame = { frame: 'test', kind: 'A', order: 'modern', labels: ['Academic consensus'], left_to_others: ['word'], way_out: 'place/x' };
+const plain: Frame = { frame: 'test', kind: 'A', order: 'modern', labels: ['Academic consensus', 'Official position of Testland'], left_to_others: ['word'], way_out: 'place/x' };
 const faults = (f: Partial<Frame>, more: Record<string, Frame> = {}, labels = LABELS): string => perspectivesFaults(base, { ...base, labels, frames: { 'event/a': { ...plain, ...f }, ...more } }).join('\n');
 
 test('a label has one of the forms of the method', () => {
@@ -51,6 +55,17 @@ test('the labels of a frame stand in the order of section 4', () => {
   assert.equal(faults({ kind: 'D', order: undefined, labels: ["The Gammans' own account", 'Academic consensus'] }), '');
 });
 
+test('the word Sunni counts only as a word of the holder itself', () => {
+  const { steps } = base.orders.islamic!;
+  for (const who of ["The Sunni scholars'", "Sunni scholars'", "The scholars of the Sunni schools'"]) assert.equal(stepOf(`${who} own account`, steps, base.forms), 0, who);
+  for (const who of ["The non-Sunni scholars'", "The Non-Sunni scholars'", "The non‑Sunni scholars'", "The non Sunni scholars'", "The anti-Sunni party's", "The Sunnite scholars'", "The Sunni-Shia council's"]) assert.equal(stepOf(`${who} own account`, steps, base.forms), 2, who);
+});
+
+test('one account alone is no frame', () => {
+  assert.match(faults({ labels: ['Academic consensus'] }), /two labels or more/);
+  assert.match(faults({ labels: [] }), /must list the labels/);
+});
+
 test('a frame names a kind of the schema, its order, words, a way out, and labels of the closed list', () => {
   assert.match(faults({ kind: 'H' }), /the kind "H" is none of A, B, C, D, E, F, G/);
   assert.match(faults({ order: undefined }), /"order" must be one of ancient, islamic, modern/);
@@ -61,6 +76,7 @@ test('a frame names a kind of the schema, its order, words, a way out, and label
   assert.match(faults({ way_out: 'event/a' }), /stands under a frame itself/);
   assert.match(faults({ verdict: 'x' } as Partial<Frame>), /"verdict" is no key of a frame/);
   assert.match(perspectivesFaults(base, { ...base, forms: { ...base.forms, truth: ['The truth'] } }).join(), /"forms" belongs to the engine/);
+  assert.match(perspectivesFaults(base, { ...base, needs_frame: { ...base.needs_frame, kinds: [] } }).join(), /"needs_frame" belongs to the engine/);
 });
 
 test('two pages of one frame have one order', () => {
@@ -104,6 +120,33 @@ test('a word left to others fails in the museum\'s own voice and is free under a
   assert.deepEqual(wordFaults([{ what: 'x', text: 'See [this](/event/resettlement/) {cite:resettlement}' }], f), [], 'an address and a marker are no words of the page');
 });
 
+test('on a framed page the words of section 5 and the adjectives of feeling fail, whatever the frame lists', () => {
+  const voice = schema<OwnVoice>('own-voice');
+  const say = (text: string, more: Partial<OwnVoice> = {}) => wordFaults([{ what: 'the agreed core', text }], { left_to_others: ['resettlement'] }, { ...voice, ...more });
+  for (const w of [...voice.words, ...voice.feeling]) assert.equal(say(`It was a ${w} of 1900 {cite:x}.`).length, 1, w);
+  assert.match(say('A massacre.')[0]!, /uses word 2 of "words" \(schema\/own-voice\.json\)/);
+  assert.deepEqual(say('The court wrote “a massacre” {cite:x}.'), [], 'a quotation is free');
+  assert.deepEqual(say('The Museum of the Revolution.', { names: [{ name: 'Museum of the Revolution', why: 'Its name.' }] }), []);
+});
+
+test('a painful record with a text of the museum needs a frame, and a copied one does not', () => {
+  const kinds = JSON.parse(readFileSync(join(ENGINE, 'schema', 'kinds.json'), 'utf8')).kinds.event as Record<string, unknown>;
+  assert.deepEqual(base.needs_frame, { kinds: ['massacre', 'expulsion', 'famine'], flags: ['contested'] });
+  for (const k of base.needs_frame.kinds) assert.ok(k in kinds, k);
+  const rec = (id: string, more: object = {}) => ({ id, kind: 'battle', label: id, src: [], prov: { by: 'x', v: 1 }, ...more }) as Rec;
+  assert.ok(needsFrame(rec('event/a', { kind: 'famine' })) && needsFrame(rec('place/a', { flags: ['contested'] })) && needsFrame(rec('event/a', { kind: 'famine', own: 'turkey' })));
+  assert.ok(!needsFrame(rec('event/a')) && !needsFrame(rec('event/a', { kind: 'famine', own: 'im' })));
+  const of = (r: Rec, stories: ReturnType<typeof storyFile>[] = [], frames = {}, file = false) => [...unframedPages([r], stories, { ...base, frames }, () => file).keys()];
+  const famine = rec('event/a', { kind: 'famine' });
+  assert.deepEqual(of(famine), [], 'a bare record has no text');
+  assert.deepEqual(of(famine, [], {}, true), ['event/a']);
+  assert.deepEqual(of(rec('event/a', { kind: 'famine', x: { summary: 'Text.' } })), ['event/a']);
+  for (const link of [':: see place/x, event/a', 'See [it](/event/a/).', 'See [it][1].\n\n[1]: /event/a/ "x"', '<https://testland.islam.museum/event/a/>']) assert.deepEqual(of(famine, [storyFile('s', `title: S\n\n${link}\n`)]), ['event/a', 'story/s'], link);
+  assert.deepEqual(of(famine, [storyFile('s', '[it](/event/a/)')], { 'story/s': plain }), [], 'the story has a frame of its own');
+  assert.deepEqual(of(famine, [storyFile('s', '[it](/event/a/)')], { 'event/a': plain }, true), [], 'the record has one');
+  assert.deepEqual(of(famine, [storyFile('s', '[it](/event/ab/)')]), []);
+});
+
 test('a tension card has two readings, known labels and sources, and no reading marked as right', () => {
   const card = { question: 'q', agreed: 'a', open: 'o', readings: [{ label: LABELS[1], says: 's', sources: ['source/a'] }, { label: LABELS[2], says: 's', sources: ['source/a'] }] };
   const of = (c: unknown) => tensionFaults(c, new Set(LABELS), new Set(['source/a'])).join('\n');
@@ -132,37 +175,83 @@ test('the kit gives the core, then the accounts in the order of the frame with t
   assert.equal(q.wayOut.href, '/place/test-town-alpha/');
   assert.match(q.order, /says nothing about their weight/);
   const n = new Notes();
-  const card = tensionView('test-first-building', n);
+  const card = tensionView('test-first-building', n)!;
   assert.deepEqual(card.readings.list.map((r) => r.notes), [[1], [2, 1]]);
   assert.throws(() => tensionView('nothing', n), /has no card/);
 });
 
 // ---- The second reader --------------------------------------------------------------------------------------------
 
-test('a line names two readers and answers five questions; a changed text makes it stale', () => {
-  const text = readFileSync(join(ENGINE, 'fixture', PAGE_REVIEWS), 'utf8');
-  const { entries, problems } = parsePageReviews(text);
+const text = readFileSync(join(ENGINE, 'fixture', PAGE_REVIEWS), 'utf8');
+const { entries, problems } = parsePageReviews(text);
+const line = entries[0]!;
+const with_ = (more: object, authors?: Parameters<typeof parsePageReviews>[1]) => parsePageReviews(JSON.stringify({ v: 1, reviewed: [{ ...line, ...more }] }), authors);
+
+test('a line names two readers, answers five questions from the closed list, and says what the reader opened', () => {
   assert.deepEqual(problems, []);
-  const line = entries[0]!;
-  const with_ = (more: object) => parsePageReviews(JSON.stringify({ v: 1, reviewed: [{ ...line, ...more }] }));
   assert.match(with_({ second: undefined }).problems.join(), /second/);
   assert.match(with_({ second: { reader: line.reader, date: line.date } }).problems.join(), /second/);
   assert.match(with_({ saw: 'x' }).problems.join(), /"saw" must be the SHA-256/);
-  assert.match(with_({ answers: { ...line.answers, pictures: '' } }).problems.join(), /five questions/);
+  for (const a of ['', 'yes', 'ok', 'Nothing is left out: the made-up sources say no more.', 'constructor']) assert.match(with_({ answers: { ...line.answers, pictures: a } }).problems.join(), /the answer "pictures" must be one of no-picture, /, a);
+  assert.match(with_({ answers: { ...line.answers, verdict: 'x' } }).problems.join(), /"verdict" is none of the questions/);
+  for (const note of [undefined, 'yes', 'The reader opened every source of it.', 'x '.repeat(30)]) assert.match(with_({ note }).problems.join(), /"note" must say in 40 characters/, note);
   assert.equal(with_({ saw: 'x' }).entries.length, 0, 'a broken line lets no page through');
   assert.match(parsePageReviews(JSON.stringify({ v: 1, reviewed: [line, line] })).problems.join(), /there twice/);
+});
 
-  const rec = framedRecords().get(ID)!;
-  const why = (r: typeof rec, read = entries) => unreadPages(() => r, () => [], perspectives().frames, read).get(ID);
+test('a reader is not the author, and reads after the text was written and not in the future', () => {
+  const by = authorsOf('---\nby: Writer One\nwritten: 2026-12-20\nrevised: Writer Two, 2026-12-22\n---\nText.\n');
+  assert.deepEqual(by, { by: ['Writer One', 'Writer Two'], since: '2026-12-22' });
+  const of = (more: object) => with_({ date: '2026-12-23', second: { reader: 'Test Reader Two', date: '2026-12-23' }, ...more }, () => by).problems.join();
+  assert.equal(of({}), '');
+  for (const reader of ['Writer One', 'writer two']) assert.match(of({ reader }), /the reader wrote the text/);
+  assert.match(of({ second: { reader: 'Writer Two', date: '2026-12-23' } }), /the second reader wrote the text/);
+  assert.match(of({ date: '2026-12-21' }), /the reader read the page before its text was written \(2026-12-22\)/);
+  assert.match(of({ date: '2999-01-01', second: { reader: 'Test Reader Two', date: '2999-01-01' } }), /lies in the future/);
+  assert.match(with_({ reader: 'Test Writer' }).problems.join(), /wrote the text/, 'the author stands in the file of the page');
+});
+
+test('the hash covers everything that the page prints, and the text shows it in words', () => {
+  const all = allRecords();
+  const rec = { ...framedRecords(all).get(ID)!, img: ['media/test-1'] };
+  const picture = all.get('media/test-1')!;
+  const of = (change: Record<string, object> = {}, links = readLinks(), r: Rec = rec) => pageText(r, textOf(ID), around(new Map([...all].map(([id, x]) => [id, { ...x, ...change[id] } as Rec])), links));
+  const first = of();
+  for (const said of [picture.label, 'CC BY-SA 4.0', 'Test Maker', 'Test Book (source/test-book), p.30, https://book.example/page/30', 'Test Village Gamma (place/test-village-gamma)', 'Test Town Alpha (place/test-town-alpha)']) assert.ok(first.includes(said), said);
+  const changes: Record<string, string> = {
+    caption: of({ 'media/test-1': { label: 'Another caption' } }), alt: of({ 'media/test-1': { desc: 'Another alt text' } }), file: of({ 'media/test-1': { file: { ...picture.file!, base: 'test/other' } } }),
+    credit: of({ 'media/test-1': { credit: 'Somebody' } }), licence: of({ 'media/test-1': { facts: [{ k: 'licence', v: 'CC BY 2.0' }] } }),
+    'title of a source': of({ 'source/test-book': { label: 'Another Book' } }), 'name of a place': of({ 'place/test-village-gamma': { label: 'Another village' } }),
+    'a record that names it': of({ 'event/test-treaty': { rel: [['follows', ID]] } }), 'a linked picture': of({}, [...readLinks(), { id: ID, img: ['media/test-3'], by: [], file: 'f', line: 1 }]), description: of({}, undefined, { ...rec, desc: 'Another' }),
+  };
+  for (const [what, t] of Object.entries(changes)) assert.notEqual(pageHash(t), pageHash(first), what);
+});
+
+test('a changed text or a changed card makes its line stale', () => {
+  const all = allRecords();
+  const why = (r: Rec, read: PageReview[] = entries) => unreadPages(new Map([...all, [ID, r]]), readLinks, perspectives(), read).get(ID);
+  const rec = all.get(ID)!;
   assert.equal(why(rec), undefined);
   assert.equal(why(rec, []), 'unread');
   assert.equal(why({ ...rec, desc: 'Another description' }), 'changed');
-  assert.notEqual(pageHash(pageText(rec, `${textOf(ID)}.`)), line.saw, 'the account is part of the text');
-  assert.notEqual(pageHash(pageText(rec, textOf(ID), [{ id: ID, img: ['image/x'] }] as never)), line.saw, 'so are the pictures');
+  assert.notEqual(pageHash(pageText(rec, `${textOf(ID)}.`, around(all, readLinks()))), line.saw, 'the account is part of the text');
+  const card = tensions().get('test-first-building')!;
+  const cards = (c: typeof card, read = entries) => waitingCards(read, new Map([['test-first-building', c]]), (id) => all.get(id)).get('tension/test-first-building');
+  assert.equal(cards(card), undefined);
+  assert.equal(cards(card, []), 'unread');
+  for (const more of [{ question: 'x' }, { agreed: 'x' }, { open: 'x' }, ...(['label', 'says'] as const).map((k) => ({ readings: [{ ...card.readings[0]!, [k]: 'x' }, card.readings[1]!] })), { readings: [{ ...card.readings[0]!, sources: ['source/test-dataset'] }, card.readings[1]!] }]) assert.equal(cards({ ...card, ...more }), 'changed', JSON.stringify(more));
+  assert.notEqual(cardText('a', card, () => ({ label: 'Another Book' }) as Rec), cardText('a', card, (id) => all.get(id)), 'the titles of its sources are part of it');
   const read = { entries, problems: [] };
-  assert.match(lineProblems(read, new Set([ID]), new Map([[ID, 'changed']])).join(), /the line is stale/);
-  assert.match(lineProblems(read, new Set(), new Map()).join(), /no frame of schema\/perspectives.json names it/);
+  assert.match(lineProblems(read, new Set([ID, 'tension/test-first-building']), new Map([[ID, 'changed']])).join(), /the line is stale/);
+  assert.match(lineProblems(read, new Set(), new Map()).join(), /no frame of schema\/perspectives.json and no tension card/);
   assert.deepEqual(lineProblems({ entries: [], problems: [] }, new Set([ID]), new Map([[ID, 'unread']])), [], 'an unread page is no fault until the launch');
+});
+
+test('a heading that stands in the core and after the accounts has two anchors', () => {
+  const m = { ...matter(), text: '## The day\n\nText.\n\n## The day 2\n\nText.', after: '## The day\n\nText.' };
+  const v = frameView(ID, m, new Notes())!;
+  const ids = [...`${v.core.text.s}${v.after!.s}`.matchAll(/ id="([^"]+)"/g)].map((x) => x[1]);
+  assert.deepEqual(ids, ['a-the-day', 'a-the-day-2', 'a-the-day-3']);
 });
 
 test('the test museum passes, and both checks are in their lists', async () => {
@@ -170,15 +259,14 @@ test('the test museum passes, and both checks are in their lists', async () => {
   assert.deepEqual(await secondReaderCheck.run(), []);
   assert.deepEqual(await secondReaderLaunchCheck.run(), []);
   assert.equal(waitingPages().size, 0);
-  assert.deepEqual(readPageReviews().entries.map((e) => e.id), [ID]);
+  assert.deepEqual(readPageReviews().entries.map((e) => e.id), [ID, 'tension/test-first-building']);
   for (const c of [framesCheck, secondReaderCheck]) assert.ok(CHECKS.sources.includes(c));
   assert.ok(CHECKS.launch.includes(secondReaderLaunchCheck));
 });
 
-test('a stop on a road keeps its name and its point when its page is not built', () => {
-  const unread = new Map([['event/x', { label: 'X', geo: [1, 2] }]]) as never;
-  const r = withoutUnread({ rel: [['about', 'event/x'], ['about', 'event/y']], stops: [{ id: 'event/x' }, { id: 'event/y' }] } as never, unread) as { rel: unknown; stops: unknown };
-  assert.deepEqual(r, { rel: [['about', 'event/y']], stops: [{ t: 'X', geo: [1, 2] }, { id: 'event/y' }] });
+test('a stop on a road whose page is not built is not printed, and the road stays', () => {
+  const r = withoutUnread({ rel: [['about', 'event/x'], ['about', 'event/y']], stops: [{ id: 'event/x' }, { t: 'A point', geo: [1, 2] }, { id: 'event/y' }] } as never, new Set(['event/x'])) as { rel: unknown; stops: unknown };
+  assert.deepEqual(r, { rel: [['about', 'event/y']], stops: [{ t: 'A point', geo: [1, 2] }, { id: 'event/y' }] });
 });
 
 test('a picture leaves with the pages that wait only when no public record or story shows it', () => {
@@ -205,6 +293,7 @@ after(() => rmSync(tmp, { recursive: true, force: true }));
 for (const dir of ['site', 'tools', 'node_modules']) symlinkSync(join(ENGINE, dir), join(tmp, dir));
 const museum = join(tmp, 'fixture');
 cpSync(join(ENGINE, 'fixture'), museum, { recursive: true, filter: (from) => !from.startsWith(join(ENGINE, 'fixture', 'dist')) });
+execFileSync('git', ['init', '-q'], { cwd: museum });
 const run = (...args: string[]): { code: number; out: string } => {
   try { return { code: 0, out: execFileSync(process.execPath, [join(ENGINE, 'bin', 'museum.ts'), ...args], { env: { ...process.env, MUSEUM_ROOT: museum, MUSEUM_EDITION_DAY: '2026-12-26' }, encoding: 'utf8', stdio: 'pipe' }) }; }
   catch (e) { const x = e as { status: number; stdout: string; stderr: string }; return { code: x.status, out: x.stdout + x.stderr }; }
@@ -216,9 +305,16 @@ test('an unread framed page is in no file of the build, and the launch asks for 
   writeFileSync(events, readFileSync(events, 'utf8').replace('["follows","event/test-battle"]', '["follows","event/test-battle"],["follows","event/test-expulsion"]'));
   const story = join(museum, 'content', 'en', 'story', 'test-walk.md');
   const before = readFileSync(story, 'utf8');
-  const link = '[the made-up removal](/event/test-expulsion/)';
-  writeFileSync(story, before.replace('\n## The first town\n', `\nThe walk passes ${link}.\n\n## The first town\n`));
-  assert.ok(readFileSync(story, 'utf8').includes(link));
+  // Every form in which Markdown writes a link.
+  const links = ['[plain](/event/test-expulsion/)', '[titled](/event/test-expulsion/ "Zq title")', '[pointed](</event/test-expulsion/>)', '[*set* off](/event/test-expulsion/#a-part)', '[whole](https://testland.islam.museum/event/test-expulsion/?a=1)',
+    '[relative](../../event/test-expulsion/)', '[in [brackets]](/event/test-expulsion)', '[by number][1]', '[short][]', '[bare]', '<https://testland.islam.museum/event/test-expulsion/>'];
+  const refs = ['[1]: /event/test-expulsion/ "Zq title"', '[short]: </event/test-expulsion/>', "[bare]: https://testland.islam.museum/event/test-expulsion/ 'Zq title'"].join('\n');
+  writeFileSync(story, before.replace('\n## The first town\n', `\nThe walk passes ${links.join(', ')} and [the town][2].\n\n${refs}\n[2]: /place/test-town-beta/\n\n## The first town\n`)
+    .replace(':: see monument/test-mosque', ':: see event/test-expulsion, monument/test-mosque').replace(':: place monument/test-temple', ':: see event/test-expulsion\n\n:: place monument/test-temple'));
+  assert.ok(links.every((l) => readFileSync(story, 'utf8').includes(l)));
+  const roads = join(museum, 'data', 'route', 'test-00.jsonl');
+  writeFileSync(roads, readFileSync(roads, 'utf8').replace('"stops":[', '"stops":[{"id":"event/test-expulsion","s":0},'));
+  assert.match(readFileSync(roads, 'utf8'), /"stops":\[\{"id":"event/);
   // It shows two pictures: one of its own, and one that the page of a town shows too.
   const media = join(museum, 'data', 'media');
   const shard = join(media, readdirSync(media).find((f) => f.endsWith('.jsonl') && readFileSync(join(media, f), 'utf8').includes('"media/test-1"'))!);
@@ -239,10 +335,28 @@ test('an unread framed page is in no file of the build, and the launch asks for 
   const bytes = (f: string): string => { const b = readFileSync(join(dist, f)); return (f.endsWith('.gz') ? gunzipSync(b) : b).toString('latin1'); };
   const all = files.filter((f) => statSync(join(dist, f)).isFile());
   assert.ok(all.some((f) => f.endsWith('.gz')));
-  const naming = all.filter((f) => /test-expulsion|Test Expulsion|zz-own|Zz Own/i.test(bytes(f)));
+  const LEFT = /test-expulsion|Test Expulsion|Zq title|zz-own|Zz Own|oldest\?|by the shape of its stones|\/tensions\//i;
+  const naming = all.flatMap((f) => { const b = bytes(f); const at = LEFT.exec(b); return at ? [`${f}: ${b.slice(Math.max(0, at.index - 60), at.index + 60)}`] : []; });
   assert.deepEqual(naming, []);
   assert.ok(files.some((f) => /^sitemaps\//.test(f)));
-  assert.match(readFileSync(join(dist, 'story', 'test-walk', 'index.html'), 'utf8'), /The walk passes the made-up removal\./);
+  assert.match(readFileSync(join(dist, 'story', 'test-walk', 'index.html'), 'utf8'), /The walk passes plain, titled, pointed, <em>set<\/em> off, whole, relative, in \[brackets\], by number, short, bare,  and <a href="\/place\/test-town-beta\/">the town<\/a>\./);
+  const walk = bytes('data/texts.jsonl.gz').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { id: string; text: string }).find((w) => w.id === 'story/test-walk')!.text;
+  assert.ok(walk.includes('The walk passes plain, titled, pointed, *set* off, whole, relative, in [brackets], by number, short, bare,  and [the town][2].') && walk.includes('[2]: /place/test-town-beta/'), walk);
+  assert.ok(walk.includes('\n:: see monument/test-mosque\n') && walk.match(/^:: see/gm)!.length === 1);
+  const road = bytes('route/test-road/index.html');
+  assert.match(road, /Test Milestone/);
+  assert.equal(/<ol>(?:(?!<\/ol>).)*Test Milestone.*?<\/ol>/s.exec(road)![0].match(/<li>/g)!.length, 3, 'three stops, and no trace of the fourth');
+
+  // The addresses that only its pages and the card had are not lost, and stay in the file.
+  const lock = readFileSync(join(museum, 'site', 'addresses.lock'), 'utf8');
+  const good = run('check:built');
+  assert.equal(good.code, 0, good.out);
+  assert.match(good.out, /ok +addresses .*without a page while theirs wait for a second reader: .*\/all\/event\/kind\/expulsion\/.*\/tensions\//);
+  assert.match(run('addresses:lock').out, /= \/tensions\/ \(stays: its pages wait for a second reader\)/);
+  assert.equal(readFileSync(join(museum, 'site', 'addresses.lock'), 'utf8'), lock);
+  writeFileSync(join(museum, 'site', 'addresses.lock'), lock.replace('/tensions/\n', '/tensions/\n/test-lost/\n'));
+  assert.match(run('check:built').out, /the address \/test-lost\/ is not in the build/, 'an address that is lost is still a fault');
+  writeFileSync(join(museum, 'site', 'addresses.lock'), lock);
 
   assert.ok(all.some((f) => f.endsWith('.html') && bytes(f).includes('test/1-400.avif')), 'the shared picture stays');
 
@@ -264,9 +378,9 @@ test('an unread framed page is in no file of the build, and the launch asks for 
   assert.equal((JSON.parse(readFileSync(join(museum, 'derived', 'graph-plan.json'), 'utf8')) as { nodes: number }).nodes, projectData().nodes.length - 1);
 
   const launch = run('check:launch', '--list');
-  assert.match(launch.out, /event\/test-expulsion stands under a frame and is not in the museum: no second reader has read it/);
+  assert.match(launch.out, /event\/test-expulsion is not in the museum: no second reader has read it[\s\S]*tension\/test-first-building is not in the museum/);
   const check = run('check');
-  assert.match(check.out, /ok +second-reader .*0 of 1 framed pages are read; left out of the build: event\/test-expulsion/);
+  assert.match(check.out, /ok +second-reader .*left out of the build: event\/test-expulsion, tension\/test-first-building; stops that wait: event\/test-expulsion on route\/test-road/);
 
   // Its page is read: the picture is made, packed and uploaded.
   const line = JSON.parse(readFileSync(join(ENGINE, 'fixture', PAGE_REVIEWS), 'utf8')) as { reviewed: { saw: string }[] };
@@ -276,4 +390,29 @@ test('an unread framed page is in no file of the build, and the launch asks for 
   assert.ok(read.made.includes('media/test-zz-own'));
   assert.equal(read.own, undefined);
   assert.match(run('check', 'licences').out, /the file test\/zz-own-400\.avif is not in the pack index/);
+});
+
+test('a painful record without a frame, told in a story, fails `frames` and is left out with its story', () => {
+  const at = join(museum, 'schema', 'perspectives.json');
+  const [before, reviews] = [readFileSync(at, 'utf8'), readFileSync(join(museum, PAGE_REVIEWS), 'utf8')];
+  const p = JSON.parse(before) as Perspectives;
+  const events = join(museum, 'data', 'event', 'test-00.jsonl');
+  const records = readFileSync(events, 'utf8');
+  try {
+    writeFileSync(at, JSON.stringify({ ...p, frames: {} }));
+    writeFileSync(join(museum, PAGE_REVIEWS), '{ "v": 1, "reviewed": [] }');
+    writeFileSync(events, records.replace(',"x":{"frame":"test-expulsion"}', '').replace('"label":"Test Expulsion of 1900"', '"label":"The tragic Test Expulsion"'));
+    rmSync(join(museum, 'content', 'en', `${ID}.md`));
+    rmSync(join(museum, 'content', 'en', `${ID}.cites.json`));
+    const story = join(museum, 'content', 'en', 'story', 'test-walk.md');
+    writeFileSync(story, readFileSync(story, 'utf8').replace('The two test sources do not agree', 'The two test sources tell of a massacre and do not agree'));
+    const check = run('check', 'frames', 'own-voice');
+    assert.match(check.out, /test-walk\.md: the text says "massacre" in the museum's own voice/);
+    assert.match(check.out, /event\/test-expulsion tells of mass violence[^\n]*content\/en\/story\/test-walk\.md\): it needs a frame/);
+    assert.match(check.out, /story\/test-walk tells of event\/test-expulsion, which needs a frame/);
+    assert.match(check.out, /the label of event\/test-expulsion \("The tragic Test Expulsion"\) holds a word/);
+    assert.equal(run('build').code, 0);
+    const files = readdirSync(join(museum, 'dist'), { recursive: true }) as string[];
+    assert.deepEqual(files.filter((f) => /test-expulsion|test-walk/.test(f)), []);
+  } finally { writeFileSync(at, before); writeFileSync(events, records); writeFileSync(join(museum, PAGE_REVIEWS), reviews); }
 });

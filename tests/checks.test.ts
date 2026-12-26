@@ -175,7 +175,7 @@ test('registry: a file that is missing, empty or of another form fails with a me
   assert.match(readSubjects(import.meta.filename).faults.join(), /is no JSON/);
   const classes = new Set(['state']);
   const faults = (file: unknown) => subjectFaults(file, classes, homeSlugs()).join('; ');
-  const good = { id: 'state/x', label: 'X', home: 'turkey', also: ['iraq', 'egypt'], why: 'Its city', wikidata: null, im: null };
+  const good = { id: 'state/x', label: 'X', home: 'turkey', also: ['iraq', 'egypt'], why: 'Its city', wikidata: null, im: null, live: false };
   const one = (more: object) => faults({ live: [], subjects: [{ ...good, ...more }] });
   assert.equal(one({}), '');
   for (const home of ['egypt', 'morocco', 'im', null]) assert.equal(one({ home, also: [] }), '');
@@ -194,6 +194,10 @@ test('registry: a file that is missing, empty or of another form fails with a me
   assert.match(one({ also: ['france'] }), /names "france"/);
   assert.match(one({ also: ['turkey'] }), /names the home/);
   assert.match(one({ wikidata: 'Turkey' }), /"wikidata" must be null/);
+  assert.match(faults({ live: [], subjects: [{ ...good, wikidata: 'Q1' }, { ...good, id: 'state/y', wikidata: 'Q1' }] }), /state\/y: "wikidata" is Q1, which state\/x has already/);
+  assert.match(one({ live: 'yes' }), /"live" must be true or false/);
+  assert.match(one({ live: true }), /"live" is true, and its home "turkey" is not in the list/);
+  assert.equal(faults({ live: ['turkey'], subjects: [{ ...good, live: true }] }), '');
   const { why: _, ...without } = good;
   assert.match(faults({ live: [], subjects: [without] }), /"why" is missing/);
 });

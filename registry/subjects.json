@@ -15,7 +15,8 @@
    ],
    "why": "centre in Macedon",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "event/exchange-of-populations-1923",
@@ -24,7 +25,8 @@
    "also": [],
    "why": "told under Turkey's frame",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "event/partition-1947",
@@ -33,7 +35,8 @@
    "also": [],
    "why": "told under Pakistan's frame",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "group/dutch-east-india-company",
@@ -42,7 +45,8 @@
    "also": [],
    "why": "Batavia",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "person/alexander-the-great",
@@ -56,7 +60,8 @@
    ],
    "why": "centre in Macedon",
    "wikidata": "Q8409",
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "route/central-sahara-roads",
@@ -68,7 +73,8 @@
    ],
    "why": "Ouargla, the Touat, the Hoggar",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "route/damascus-pilgrim-road",
@@ -79,7 +85,8 @@
    ],
    "why": "Damascus",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "route/darb-zubayda",
@@ -88,7 +95,8 @@
    "also": [],
    "why": "Kufa",
    "wikidata": "Q30314152",
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "route/frankincense-route",
@@ -99,7 +107,8 @@
    ],
    "why": "it began in Hadramawt and Shabwa",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "route/grand-trunk-road",
@@ -108,7 +117,8 @@
    "also": [],
    "why": "Peshawar to Lahore on this land",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "route/pilgrim-sea-route-from-the-islands",
@@ -119,7 +129,8 @@
    ],
    "why": "the ports of Aceh and Java",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "route/silk-roads",
@@ -133,7 +144,8 @@
    ],
    "why": "no single centre",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "route/sudan-pilgrim-road",
@@ -142,7 +154,8 @@
    "also": [],
    "why": "Darfur, Sennar, Suakin",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/abbasid-caliphate",
@@ -159,7 +172,8 @@
    ],
    "why": "Baghdad and Samarra",
    "wikidata": "Q12536",
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/aceh-sultanate",
@@ -168,7 +182,8 @@
    "also": [],
    "why": "their own harbours",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/achaemenid-empire",
@@ -183,7 +198,8 @@
    ],
    "why": "centre in Iran",
    "wikidata": "Q389688",
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/aden-protectorates",
@@ -192,7 +208,8 @@
    "also": [],
    "why": "Aden",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/akkad",
@@ -204,7 +221,8 @@
    ],
    "why": "their own cities",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/almohads",
@@ -215,7 +233,8 @@
    ],
    "why": "Marrakesh, Fes",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/almoravids",
@@ -226,7 +245,8 @@
    ],
    "why": "Marrakesh, Fes",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/alwa",
@@ -237,7 +257,8 @@
    ],
    "why": "their own cities",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/anatolian-beyliks",
@@ -248,7 +269,8 @@
    ],
    "why": "Konya",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/anglo-egyptian-sudan",
@@ -259,7 +281,8 @@
    ],
    "why": "Khartoum",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/aram-damascus",
@@ -270,7 +293,8 @@
    ],
    "why": "Damascus, Hamath",
    "wikidata": "Q625649",
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/aramaean-kingdoms",
@@ -281,7 +305,8 @@
    ],
    "why": "Damascus, Hamath",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/assyria",
@@ -293,7 +318,8 @@
    ],
    "why": "their own cities",
    "wikidata": "Q41137",
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/ayyubids",
@@ -307,7 +333,8 @@
    ],
    "why": "Cairo",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/babylon",
@@ -319,7 +346,8 @@
    ],
    "why": "their own cities",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/banten-sultanate",
@@ -328,7 +356,8 @@
    "also": [],
    "why": "their own harbours",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/british-aden",
@@ -337,7 +366,8 @@
    "also": [],
    "why": "Aden",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/british-mandate-for-iraq",
@@ -346,7 +376,8 @@
    "also": [],
    "why": "Baghdad",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/british-rule-in-india",
@@ -357,7 +388,8 @@
    ],
    "why": "centre outside",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/byzantine-empire",
@@ -369,7 +401,8 @@
    ],
    "why": "Constantinople",
    "wikidata": "Q12544",
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/caria",
@@ -378,7 +411,8 @@
    "also": [],
    "why": "their own lands",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/commagene",
@@ -387,7 +421,8 @@
    "also": [],
    "why": "their own lands",
    "wikidata": "Q332137",
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/darfur-sultanate",
@@ -398,7 +433,8 @@
    ],
    "why": "Sennar, al-Fashir, Omdurman",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/delhi-sultanate",
@@ -407,7 +443,8 @@
    "also": [],
    "why": "the only sister on their land; Lahore was a Mughal capital",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/demak-sultanate",
@@ -416,7 +453,8 @@
    "also": [],
    "why": "their own harbours",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/durrani-empire",
@@ -425,7 +463,8 @@
    "also": [],
    "why": "Peshawar, Lahore",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/ebla",
@@ -437,7 +476,8 @@
    ],
    "why": "their own cities",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/fatimid-caliphate",
@@ -450,7 +490,8 @@
    ],
    "why": "Cairo",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/french-algeria",
@@ -459,7 +500,8 @@
    "also": [],
    "why": "Algiers",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/french-mandate-for-syria",
@@ -468,7 +510,8 @@
    "also": [],
    "why": "Damascus",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/funj-sultanate",
@@ -479,7 +522,8 @@
    ],
    "why": "Sennar, al-Fashir, Omdurman",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/gandhara",
@@ -488,7 +532,8 @@
    "also": [],
    "why": "Mohenjo-daro, Harappa, Taxila, Peshawar",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/ghassanids",
@@ -497,7 +542,8 @@
    "also": [],
    "why": "the Hauran",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/ghaznavids",
@@ -506,7 +552,8 @@
    "also": [],
    "why": "Lahore was their second capital; no sister holds Ghazni",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/ghurids",
@@ -515,7 +562,8 @@
    "also": [],
    "why": "Lahore was their second capital; no sister holds Ghazni",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/gowa-sultanate",
@@ -524,7 +572,8 @@
    "also": [],
    "why": "their own harbours",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/great-seljuks",
@@ -537,7 +586,8 @@
    ],
    "why": "centre in Iran",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/hadramawt",
@@ -546,7 +596,8 @@
    "also": [],
    "why": "their own lands",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/hamdanids",
@@ -558,7 +609,8 @@
    ],
    "why": "Aleppo, Damascus",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/hammadids",
@@ -569,7 +621,8 @@
    ],
    "why": "Tahert, Béjaïa, Tlemcen, Algiers",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/himyar",
@@ -578,7 +631,8 @@
    "also": [],
    "why": "their own lands",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/hittite-kingdom",
@@ -589,7 +643,8 @@
    ],
    "why": "Hattusa",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/ilkhanate",
@@ -603,7 +658,8 @@
    ],
    "why": "centres in Iran and beyond",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/indus-civilisation",
@@ -612,7 +668,8 @@
    "also": [],
    "why": "Mohenjo-daro, Harappa, Taxila, Peshawar",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/jalayirids",
@@ -626,7 +683,8 @@
    ],
    "why": "centres in Iran and beyond",
    "wikidata": "Q866716",
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/kerma",
@@ -637,7 +695,8 @@
    ],
    "why": "their own cities",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/kingdom-of-iraq",
@@ -646,7 +705,8 @@
    "also": [],
    "why": "Baghdad",
    "wikidata": "Q149805",
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/kingdom-of-main",
@@ -655,7 +715,8 @@
    "also": [],
    "why": "their own lands",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/kush",
@@ -666,7 +727,8 @@
    ],
    "why": "their own cities",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/kushan-empire",
@@ -675,7 +737,8 @@
    "also": [],
    "why": "Mohenjo-daro, Harappa, Taxila, Peshawar",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/lakhmids",
@@ -684,7 +747,8 @@
    "also": [],
    "why": "al-Hira",
    "wikidata": "Q943191",
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/lycia",
@@ -693,7 +757,8 @@
    "also": [],
    "why": "their own lands",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/lydia",
@@ -702,7 +767,8 @@
    "also": [],
    "why": "their own lands",
    "wikidata": "Q620765",
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/mahdist-state",
@@ -713,7 +779,8 @@
    ],
    "why": "Sennar, al-Fashir, Omdurman",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/majapahit",
@@ -722,7 +789,8 @@
    "also": [],
    "why": "Palembang, Java",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/makuria",
@@ -733,7 +801,8 @@
    ],
    "why": "their own cities",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/mamluk-sultanate",
@@ -746,7 +815,8 @@
    ],
    "why": "Cairo",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/mari",
@@ -758,7 +828,8 @@
    ],
    "why": "their own cities",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/marinids",
@@ -769,7 +840,8 @@
    ],
    "why": "Marrakesh, Fes",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/mataram-kingdom",
@@ -778,7 +850,8 @@
    "also": [],
    "why": "Palembang, Java",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/mataram-sultanate",
@@ -787,7 +860,8 @@
    "also": [],
    "why": "their own harbours",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/mauretania",
@@ -798,7 +872,8 @@
    ],
    "why": "Cirta, Caesarea",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/mitanni",
@@ -810,7 +885,8 @@
    ],
    "why": "its heartland on the Khabur",
    "wikidata": "Q178665",
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/mughal-empire",
@@ -819,7 +895,8 @@
    "also": [],
    "why": "the only sister on their land; Lahore was a Mughal capital",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/muhammad-ali-dynasty",
@@ -832,7 +909,8 @@
    ],
    "why": "Cairo",
    "wikidata": "Q142913",
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/netherlands-indies",
@@ -841,7 +919,8 @@
    "also": [],
    "why": "Batavia",
    "wikidata": "Q188161",
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/nobadia",
@@ -852,7 +931,8 @@
    ],
    "why": "their own cities",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/numidia",
@@ -863,7 +943,8 @@
    ],
    "why": "Cirta, Caesarea",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/ottoman-empire",
@@ -879,7 +960,8 @@
    ],
    "why": "Bursa, Edirne, Istanbul",
    "wikidata": "Q12560",
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/palmyra",
@@ -891,7 +973,8 @@
    ],
    "why": "Palmyra",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/parthian-empire",
@@ -905,7 +988,8 @@
    ],
    "why": "Ctesiphon",
    "wikidata": "Q1986139",
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/pergamon",
@@ -914,7 +998,8 @@
    "also": [],
    "why": "their own lands",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/phrygia",
@@ -923,7 +1008,8 @@
    "also": [],
    "why": "their own lands",
    "wikidata": "Q32579",
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/pontus",
@@ -932,7 +1018,8 @@
    "also": [],
    "why": "their own lands",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/qataban",
@@ -941,7 +1028,8 @@
    "also": [],
    "why": "their own lands",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/rashidun-caliphate",
@@ -955,7 +1043,8 @@
    ],
    "why": "Medina",
    "wikidata": "Q12490507",
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/rasulids",
@@ -964,7 +1053,8 @@
    "also": [],
    "why": "Zabid, Jibla, Ta'izz, Sa'da, Sana'a",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/regency-of-algiers",
@@ -975,7 +1065,8 @@
    ],
    "why": "Tahert, Béjaïa, Tlemcen, Algiers",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/roman-empire",
@@ -990,7 +1081,8 @@
    ],
    "why": "centre in Rome",
    "wikidata": "Q2277",
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/rustamids",
@@ -1001,7 +1093,8 @@
    ],
    "why": "Tahert, Béjaïa, Tlemcen, Algiers",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/saba",
@@ -1010,7 +1103,8 @@
    "also": [],
    "why": "their own lands",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/safavids",
@@ -1024,7 +1118,8 @@
    ],
    "why": "centres in Iran and beyond",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/samudra-pasai",
@@ -1033,7 +1128,8 @@
    "also": [],
    "why": "their own harbours",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/sasanian-empire",
@@ -1047,7 +1143,8 @@
    ],
    "why": "Ctesiphon",
    "wikidata": "Q83891",
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/seleucid-empire",
@@ -1060,7 +1157,8 @@
    ],
    "why": "Antioch, in today's Turkey, for most of its life",
    "wikidata": "Q93180",
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/seljuks-of-rum",
@@ -1071,7 +1169,8 @@
    ],
    "why": "Konya",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/sikh-empire",
@@ -1080,7 +1179,8 @@
    "also": [],
    "why": "Peshawar, Lahore",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/srivijaya",
@@ -1089,7 +1189,8 @@
    "also": [],
    "why": "Palembang, Java",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/sulayhids",
@@ -1098,7 +1199,8 @@
    "also": [],
    "why": "Zabid, Jibla, Ta'izz, Sa'da, Sana'a",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/sumer",
@@ -1110,7 +1212,8 @@
    ],
    "why": "their own cities",
    "wikidata": "Q35355",
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/tahirids",
@@ -1119,7 +1222,8 @@
    "also": [],
    "why": "Zabid, Jibla, Ta'izz, Sa'da, Sana'a",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/ternate-sultanate",
@@ -1128,7 +1232,8 @@
    "also": [],
    "why": "their own harbours",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/tidore-sultanate",
@@ -1137,7 +1242,8 @@
    "also": [],
    "why": "their own harbours",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/timurids",
@@ -1151,7 +1257,8 @@
    ],
    "why": "centres in Iran and beyond",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/ugarit",
@@ -1163,7 +1270,8 @@
    ],
    "why": "their own cities",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/umayyad-caliphate",
@@ -1179,7 +1287,8 @@
    ],
    "why": "Damascus",
    "wikidata": "Q8575586",
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/ur",
@@ -1191,7 +1300,8 @@
    ],
    "why": "their own cities",
    "wikidata": "Q5699",
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/urartu",
@@ -1202,7 +1312,8 @@
    ],
    "why": "Lake Van",
    "wikidata": "Q185068",
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/yamhad",
@@ -1214,7 +1325,8 @@
    ],
    "why": "their own cities",
    "wikidata": "Q617218",
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/zaydi-imams",
@@ -1223,7 +1335,8 @@
    "also": [],
    "why": "Zabid, Jibla, Ta'izz, Sa'da, Sana'a",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/zayyanids",
@@ -1234,7 +1347,8 @@
    ],
    "why": "Tahert, Béjaïa, Tlemcen, Algiers",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/zengids",
@@ -1246,7 +1360,8 @@
    ],
    "why": "Aleppo, Damascus",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/zirids",
@@ -1255,7 +1370,8 @@
    "also": [],
    "why": "founded at Achir",
    "wikidata": "Q205718",
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "state/ziyadids",
@@ -1264,7 +1380,8 @@
    "also": [],
    "why": "Zabid, Jibla, Ta'izz, Sa'da, Sana'a",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "topic/anatolian-hieroglyphs",
@@ -1275,7 +1392,8 @@
    ],
    "why": "their own lands",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "topic/arabic-script",
@@ -1295,7 +1413,8 @@
    ],
    "why": "islam.museum's own subject",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "topic/aramaic-alphabet",
@@ -1307,7 +1426,8 @@
    ],
    "why": "Ugarit and the Aramaean cities",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "topic/carian",
@@ -1318,7 +1438,8 @@
    ],
    "why": "their own lands",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "topic/coffee-trade",
@@ -1331,7 +1452,8 @@
    ],
    "why": "Mocha",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "topic/cuneiform",
@@ -1343,7 +1465,8 @@
    ],
    "why": "Uruk",
    "wikidata": "Q401",
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "topic/greek",
@@ -1352,7 +1475,8 @@
    "also": [],
    "why": "each museum tells its own texts",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "topic/hadrami-diaspora",
@@ -1365,7 +1489,8 @@
    ],
    "why": "Tarim and the valley",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "topic/kawi",
@@ -1374,7 +1499,8 @@
    "also": [],
    "why": "Java, Bali, Sumatra, Sulawesi",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "topic/kharoshthi",
@@ -1383,7 +1509,8 @@
    "also": [],
    "why": "Gandhara",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "topic/latin",
@@ -1392,7 +1519,8 @@
    "also": [],
    "why": "each museum tells its own texts",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "topic/libyco-berber",
@@ -1404,7 +1532,8 @@
    ],
    "why": "written across the Sahara and the Maghrib",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "topic/lycian",
@@ -1415,7 +1544,8 @@
    ],
    "why": "their own lands",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "topic/lydian",
@@ -1426,7 +1556,8 @@
    ],
    "why": "their own lands",
    "wikidata": "Q36095",
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "topic/meroitic",
@@ -1437,7 +1568,8 @@
    ],
    "why": "Meroe, Dongola",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "topic/musnad",
@@ -1446,7 +1578,8 @@
    "also": [],
    "why": "Saba",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "topic/old-nubian",
@@ -1457,7 +1590,8 @@
    ],
    "why": "Meroe, Dongola",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "topic/ottoman-turkish",
@@ -1466,7 +1600,8 @@
    "also": [],
    "why": "each museum tells its own texts",
    "wikidata": "Q36730",
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "topic/persian",
@@ -1475,7 +1610,8 @@
    "also": [],
    "why": "each museum tells its own texts",
    "wikidata": "Q9168",
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "topic/phoenician-alphabet",
@@ -1487,7 +1623,8 @@
    ],
    "why": "Ugarit and the Aramaean cities",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "topic/scripts-of-the-islands",
@@ -1496,7 +1633,8 @@
    "also": [],
    "why": "Java, Bali, Sumatra, Sulawesi",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "topic/spice-trade",
@@ -1509,7 +1647,8 @@
    ],
    "why": "Maluku and Banda",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "topic/syriac",
@@ -1521,7 +1660,8 @@
    ],
    "why": "Edessa, today's Şanlıurfa",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "topic/tifinagh",
@@ -1533,7 +1673,8 @@
    ],
    "why": "written across the Sahara and the Maghrib",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   },
   {
    "id": "topic/ugaritic-alphabet",
@@ -1545,7 +1686,8 @@
    ],
    "why": "Ugarit and the Aramaean cities",
    "wikidata": null,
-   "im": null
+   "im": null,
+   "live": false
   }
  ]
 }

@@ -14,7 +14,7 @@ import { hasPage } from '../lib/floor.ts';
 import { h, num, raw, type Raw } from '../lib/html.ts';
 import { capital, kindLabel } from '../lib/labels.ts';
 import { dataTermsLine, licenceName, textLicence } from '../lib/licence.ts';
-import { tensions } from '../lib/frames.ts';
+import { openTensions } from '../lib/frames.ts';
 import { leavesOf, Notes, prose } from '../lib/prose.ts';
 import type { R, Store } from '../lib/store.ts';
 import type { Story } from '../lib/story.ts';
@@ -61,7 +61,7 @@ function storyPage(ctx: Ctx, story: Story, r: R): void {
 export function storyPages(ctx: Ctx): void {
   const { store } = ctx;
   const list = store.byClass.get('story') ?? [];
-  ctx.page('/stories/', frame(store, { url: '/stories/', title: t('nav.stories') }, h`${crumbs([])}<h1>${t('nav.stories')}</h1>${list.length ? h`<ul>${list.map((r) => h`<li><a href="${r.url}">${r.label}</a> ${r.desc}</li>`)}</ul>` : h`<p>${t('list.empty')}</p>`}${tensions().size ? h`<p><a href="/tensions/">${t('tension.title')}</a></p>` : ''}`), { family: 'stories' });
+  ctx.page('/stories/', frame(store, { url: '/stories/', title: t('nav.stories') }, h`${crumbs([])}<h1>${t('nav.stories')}</h1>${list.length ? h`<ul>${list.map((r) => h`<li><a href="${r.url}">${r.label}</a> ${r.desc}</li>`)}</ul>` : h`<p>${t('list.empty')}</p>`}${openTensions().size ? h`<p><a href="/tensions/">${t('tension.title')}</a></p>` : ''}`), { family: 'stories' });
   for (const r of list) storyPage(ctx, store.stories.get(r.slug)!, r);
   tensionPage(ctx);
 }
@@ -70,7 +70,7 @@ export function storyPages(ctx: Ctx): void {
 function tensionPage(ctx: Ctx): void {
   const { store } = ctx;
   const notes = new Notes();
-  const list = [...tensions().keys()].map((slug) => tensionView(slug, notes));
+  const list = [...openTensions().keys()].flatMap((slug) => tensionView(slug, notes) ?? []);
   if (!list.length) return;
   const [url, title] = ['/tensions/', t('tension.title')];
   const cards = list.map((c) => h`<section id="t-${c.slug}"><h2>${c.question}</h2><p>${c.agreed.title}: ${c.agreed.text}</p><p>${c.open.title}: ${c.open.text}</p><h3>${c.readings.title}</h3><ul>${c.readings.list.map((x) => h`<li><h4>${x.label}</h4><p>${x.says}${cites(...x.notes)}</p></li>`)}</ul></section>`);

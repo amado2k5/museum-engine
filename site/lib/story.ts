@@ -28,6 +28,8 @@ export type Part = {
   place?: string;
   /** The id of the period that this part speaks of. */
   period?: string;
+  /** The period of the part, where its page waits for a second reader (store.ts): the part keeps its place in a long view, and nothing leads to the period. */
+  waits?: string;
   /** Ids of records to go on to. */
   see: string[];
   views: View[];
@@ -158,6 +160,7 @@ export function longViewFaults(story: Story, startOf: (period: string) => number
   let before = -Infinity;
   const per = new Map<string, number>();
   for (const p of story.parts) {
+    if (p.waits) { per.set(p.waits, (per.get(p.waits) ?? 0) + 1); continue; }
     if (!p.period) { faults.push(`${story.file}: the part "${p.title}" of a long view needs its period (":: period period/…")`); continue; }
     const start = startOf(p.period);
     if (start === undefined) { faults.push(`${story.file}: ${p.period} of the part "${p.title}" is not a period with a first year`); continue; }

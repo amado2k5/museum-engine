@@ -23,8 +23,10 @@ a test reads it for every museum. The file holds the whole list of section 2; wh
    its years, one paragraph on what the subject did **on this museum's land**, and the link "The whole story is at
    <home>". The address of the home page is `https://<home>.islam.museum/<class>/<slug>/`, with the same class words
    in every museum of this engine.
-7. **A home that is not live yet gets no link.** The build reads which sisters are live from the registry, and a
-   museum shows the link only then. Until then the short record stands alone.
+7. **A page that is not public yet gets no link.** A museum links to the home page of a subject only when the subject has
+   `live: true` in `registry/subjects.json`. The home museum sets it, in a pull request to the engine, when the page is
+   public; this is a step of its work order "Ready to open", and later of every pull request that adds such a
+   page. Until then the short record stands alone. A record of islam.museum always has its link back (rule 3).
 8. **Every identifier comes from a tool.** The table below has names only. The Wikidata
    identifiers in the file came from the ground work's own index, with the label and the description that came back
    (`registry/subjects.check.tsv`). Work order E-06 fills the open ones in the same way. A subject whose identifier
@@ -142,18 +144,22 @@ assigns them by this rule and sends the doubtful ones to Fable.
       "subjects": [
         { "id": "state/ottoman-empire", "label": "Ottoman Empire", "home": "turkey",
           "also": ["iraq", "syria", "yemen", "sudan", "algeria", "egypt"],
-          "why": "Bursa, Edirne, Istanbul", "wikidata": null, "im": null } ] }
+          "why": "Bursa, Edirne, Istanbul", "wikidata": null, "im": null, "live": false } ] }
 
 - `id` is `<class>/<slug>`, the id of the record in the home museum, so the link can be built from it.
 - `home` is one of the eight slugs, `egypt`, `morocco`, `im` (islam.museum itself), or `null` when the centre lay outside
   all museums.
 - `also` holds slugs of the same set: the museums that have a short record of their own.
 - `wikidata` and `im` (the id of the record at islam.museum) are filled by a tool, never by hand (rule 8).
-- `live` names the museums that are public. The founder's deploys change it; a pull request records each change.
+  Two subjects never share a `wikidata` identifier.
+- `live` of a subject says that its page at the home museum is public (rule 7). It can be true only when the home is in the
+  list `live` of the file. All 142 are `false` until their homes set them.
+- `live` of the file names the museums that are public. The founder's deploys change it; a pull request records each change.
 
 Every key is required and no other key is allowed. The check `registry` reads the file in every museum:
 
-- The file must exist and hold at least one subject. An unknown key, class, slug or home fails.
+- The file must exist and hold at least one subject. An unknown key, class, slug or home fails, and so does an identifier
+  that stands twice, or a live subject whose home is not public.
 - A subject whose home is this museum needs a record with that id, without `own`.
 - A subject with this museum in `also` needs a short record with the same id and `own: "<home>"`; without `own` when
   the home is `null`.

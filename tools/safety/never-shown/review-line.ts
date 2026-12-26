@@ -15,6 +15,8 @@ const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2
 const plain = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 /** A name, or a model with its version: three letters or more, and not one letter again and again. */
 export const isReader = (v: unknown): v is string => typeof v === 'string' && (v.match(/\p{L}/gu) ?? []).length >= 3 && new Set((v.match(/\p{L}/gu) ?? []).map((c) => c.toLowerCase())).size >= 2;
+/** True when two lines name one reader: the letter case and the signs do not count. */
+export const sameReader = (a: string, b: string): boolean => plain(a) === plain(b);
 /** A reason: 30 characters, five words, and not one word again and again. */
 export function isReason(v: unknown): v is string {
   if (typeof v !== 'string' || v.trim().length < 30) return false;
@@ -34,7 +36,7 @@ export function lineFaults(line: { reader?: unknown; date?: unknown; reason?: un
   const second = line.second as Partial<Second> | null | undefined;
   if (!second || typeof second !== 'object' || !isReader(second.reader) || !isDay(second.date)) out.push('"second" must name a second reader and the day of the second look');
   else {
-    if (typeof line.reader === 'string' && plain(second.reader) === plain(line.reader)) out.push('"second" must be another reader than the first');
+    if (typeof line.reader === 'string' && sameReader(second.reader, line.reader)) out.push('"second" must be another reader than the first');
     if (isDay(line.date) && second.date < line.date) out.push('the second look is dated before the first');
   }
   return out;

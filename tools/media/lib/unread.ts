@@ -1,6 +1,6 @@
 // The media records whose files may leave the museum now. A picture that only pages waiting for their second reader use is not made, not packed and not
 // uploaded: `leaveOutUnread` (site/lib/frames.ts) says which, as it does for the site and the graph database.
-import { leaveOutUnread, perspectives } from '../../../site/lib/frames.ts';
+import { leaveOutUnread } from '../../../site/lib/frames.ts';
 import { loadStories, storyPictures, storyRecord } from '../../../site/lib/story.ts';
 import { records } from '../../check/lib.ts';
 import { readLinks } from '../../ingest/lib/pictures.ts';
@@ -8,7 +8,6 @@ import type { Rec } from '../../ingest/lib/types.ts';
 
 /** Every record that is left out today, by id: the framed pages, and the pictures that only they use. */
 export function unreadRecords(): Map<string, Rec> {
-  if (!Object.keys(perspectives().frames).length) return new Map();
   const byId = new Map<string, Rec>();
   for (const { rec } of records()) byId.set(rec.id, rec);
   const stories = loadStories();

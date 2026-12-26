@@ -3,6 +3,7 @@
 // other field holds markup.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { liveSubjects } from '../lib/shared.ts';
 import { country, family, hosting, MUSEUMS } from '../../tools/lib/config.mjs';
 import { ROOT } from '../../tools/lib/paths.ts';
 import { chapterPrecision, type Chapter } from '../../tools/ingest/lib/chronology.ts';
@@ -380,8 +381,11 @@ function identifiers(r: R): RecordView['ids'] {
   return rows;
 }
 
-/** The museum that owns a record that is not this museum's: islam.museum (`im`) or a sister (`own: "<slug>"`). A sister that is not open yet has no address. */
-export function homeOf(r: Pick<R, 'id' | 'own' | 'ext'>): RecordView['home'] {
+/**
+ * The museum that owns a record that is not this museum's: islam.museum (`im`) or a sister (`own: "<slug>"`). The page of a sister has an address here only when
+ * registry/subjects.json says of the subject itself that it is public (docs/engineering/06-registry.md, rule 7), and when the sister is.
+ */
+export function homeOf(r: Pick<R, 'id' | 'own' | 'ext'>, live: ReadonlySet<string> = liveSubjects()): RecordView['home'] {
   if (!r.own || r.own === country().slug) return undefined;
   const { parent, sisters } = family();
   if (r.own === 'im') return { name: parent.name, url: `${parent.url}en/${r.ext?.im ?? r.id}/`, parent: true };
@@ -389,7 +393,7 @@ export function homeOf(r: Pick<R, 'id' | 'own' | 'ext'>): RecordView['home'] {
   const own = `family.${r.own}`;
   const name = hasString(own) ? t(own) : sister?.name ?? MUSEUMS[r.own]?.name;
   if (!name) throw new Error(`${r.id}: own is "${r.own}", which is no museum of registry/countries.json`);
-  return { name: t('rec.home.museum', name), ...(sister ? { url: `${sister.url}${r.id}/` } : {}), parent: false };
+  return { name: t('rec.home.museum', name), ...(sister && live.has(r.id) ? { url: `${sister.url}${r.id}/` } : {}), parent: false };
 }
 
 const LD_TYPE: Record<string, string> = {

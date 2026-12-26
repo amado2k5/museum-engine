@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { nameFaults, ownVoice, ownVoiceCheck, voiceFaults, type OwnVoice } from '../tools/check/own-voice.ts';
+import { labelFaults, labelsReport, nameFaults, ownVoice, ownVoiceCheck, ownVoiceLaunchCheck, recordVoice, textVoice, voiceFaults, writtenVoice, type OwnVoice } from '../tools/check/own-voice.ts';
 import { ENGINE } from '../tools/lib/paths.ts';
+import type { Rec } from '../tools/ingest/lib/types.ts';
 import { mergeSchema, schema } from '../tools/lib/schema.ts';
 
 const list = schema<OwnVoice & { rule: string }>('own-voice');
@@ -44,4 +45,38 @@ test('the check reads the strings, the chapters, the classes and the printed kin
   assert.deepEqual(needs, ['event/conquest', 'event/massacre', 'event/occupation', 'event/revolution']);
   assert.ok(said.some((s) => s.what === 'the string "kind.event.conquest"' && s.text === 'change of rule'));
   assert.deepEqual(await ownVoiceCheck.run(), []);
+});
+
+test('the adjectives of feeling are those of the method, and fail as the words do', () => {
+  const method = readFileSync(join(ENGINE, 'docs', 'engineering', '08-editorial-method.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(method.includes(`No adjectives of feeling: ${list.feeling.join(', ')}.`));
+  for (const w of list.feeling) assert.equal(of(`The ${w} days of 711`), 1, w);
+});
+
+test('every text of the museum itself is read, and accounts, quotations, addresses and the words of others are free', () => {
+  const inText = (body: string, front = '') => voiceFaults(textVoice(`---\nby: X\n${front}---\n${body}`, 'f'), list).length;
+  assert.equal(inText('Plain words.'), 0);
+  assert.equal(inText('Plain.', 'title: The Conquest\nline: A heroic day.\n'), 2);
+  assert.equal(inText('The massacre.\n\n## The uprising\n\nText.\n\n:: view Academic consensus\n\nA massacre.\n\n:: end\n\nThe tragic end.'), 3);
+  assert.equal(inText(':: view Academic consensus\n\nA massacre.\n\n## Next\n\nThe coup.'), 1, 'an account ends with its part');
+  assert.equal(inText('The paper wrote “a massacre” and "a coup" {cite:x "the coup"}.\n\n> A revolution.\n\nSee [this](/event/the-coup/).'), 0);
+  const rec = (more: object) => voiceFaults(recordVoice({ id: 'event/a', kind: 'battle', label: 'A', src: [], prov: { by: 'x', v: 1 }, ...more } as Rec, 'f'), list).length;
+  assert.equal(rec({ desc: 'A coup', tie: 'The coup.', x: { summary: 'The coup.', chapter_lines: { 'period/a': 'The coup.' } } }), 4);
+  assert.equal(rec({ desc: 'A coup', x: { ds: 0 } }), 0, 'the text of a source');
+  assert.equal(rec({ own: 'im', desc: 'A coup', x: { summary: 'The coup.' } }), 0, 'the words of islam.museum');
+  assert.equal(rec({ id: 'media/a', desc: 'A coup' }), 0, 'the words of the holder of a picture');
+  const said = [...writtenVoice()].map((s) => s.file);
+  for (const file of ['content/tensions/test-first-building.json', 'content/en/story/test-walk.md', 'content/en/event/test-expulsion.md']) assert.ok(said.includes(file), file);
+  assert.equal([...writtenVoice()].filter((s) => s.file.startsWith('content/tensions/')).length, 3);
+  assert.ok(said.some((f) => f.startsWith('data/')));
+});
+
+test('a label with such a word fails at once under a frame, and waits for the launch elsewhere', async () => {
+  const at = (id: string, label: string, more: object = {}) => ({ file: 'f', line: 1, rec: { id, label, kind: 'x', src: [], ...more } as unknown as Rec });
+  const recs = [at('event/a', 'The Massacre of A'), at('event/b', 'The Conquest of B'), at('event/c', 'Battle of C'), at('event/d', 'The Coup of D', { own: 'im' }), at('event/e', 'The Famine and Coup of E', { kind: 'famine' })];
+  const of = (l = list) => { const { now, waiting } = labelFaults(recs, l, (need) => new Set(need.map((r) => r.id)), (id) => id === 'event/a'); return { now: now.map((x) => x.id), waiting: waiting.map((x) => x.id) }; };
+  assert.deepEqual(of(), { now: ['event/a', 'event/e'], waiting: ['event/b'] });
+  assert.deepEqual(of({ ...list, names: [{ name: 'The Conquest of B', why: 'x' }] }).waiting, []);
+  assert.match(labelsReport([{ id: 'event/b', label: 'The Conquest of B', file: 'f', line: 1 }]), /- `event\/b`: The Conquest of B\n/);
+  assert.deepEqual(await ownVoiceLaunchCheck.run(), []);
 });

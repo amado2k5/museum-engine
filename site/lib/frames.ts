@@ -1,14 +1,20 @@
 // The editorial frames of a museum (docs/engineering/08-editorial-method.md): which records and stories stand under one, how their
 // texts hold the agreed core and the labelled accounts, and which of these pages a second reader has read. A framed page that nobody
-// has read, or whose text changed since, is not built (store.ts leaves its record out).
+// has read, or whose text changed since, is not built (store.ts leaves its record out). The same holds for a tension card, and for a page
+// that needs a frame and has none. This file needs no npm package: the graph database and the media tools ask it too.
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { records } from '../../tools/check/lib.ts';
 import { ROOT } from '../../tools/lib/paths.ts';
 import { schema } from '../../tools/lib/schema.ts';
 import type { Link } from '../../tools/ingest/lib/pictures.ts';
 import type { Rec } from '../../tools/ingest/lib/types.ts';
-import { lineFaults, type Second } from '../../tools/safety/never-shown/review-line.ts';
+import { lineFaults, sameReader, type Second } from '../../tools/safety/never-shown/review-line.ts';
+import { idOfAddress, ownHosts } from './address.ts';
+import { leavesOf } from './leaves.ts';
+import { partAt } from './source-parts.ts';
+import { hasString, t } from './strings.ts';
 
 /** One frame of a museum, for one record or one story. */
 export type Frame = {
@@ -29,6 +35,10 @@ export type Perspectives = {
   forms: Record<string, string[]>;
   orders: Record<string, { about: string; steps: string[][] }>;
   kinds: Record<string, { name: string; orders: string[] }>;
+  /** The kinds of event and the flags whose record, when the museum has a text of its own on it, must stand under a frame. */
+  needs_frame: { kinds: string[]; flags: string[] };
+  /** The questions of the second reader (section 9), each with the answers that let a page through. */
+  review: Record<string, { question: string; answers: Record<string, string> }>;
   /** The closed list of the museum. */
   labels: string[];
   frames: Record<string, Frame>;
@@ -59,8 +69,10 @@ export const orderOf = (f: Pick<Frame, 'kind' | 'order'>, p: Perspectives): stri
 export function stepOf(label: string, steps: readonly string[][], forms: Perspectives['forms']): number {
   const at = formOf(label, forms);
   if (!at) return -1;
-  return steps.findIndex((step) => step.some((s) => { const [form, word] = s.split(':'); return form === at.form && (!word || new RegExp(`(?<!\\p{L})${word}(?!\\p{L})`, 'u').test(at.who ?? '')); }));
+  return steps.findIndex((step) => step.some((s) => { const [form, word] = s.split(':'); return form === at.form && (!word || ownWord(at.who ?? '', word)); }));
 }
+/** True when a name holds the word as a word of its own: not inside another word ("Sunnite"), not as a part of a compound and not denied ("non-Sunni", "non Sunni"). */
+const ownWord = (name: string, word: string): boolean => new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])(?<![\\p{L}\\p{N}]\\s?\\p{Pd}\\s?)(?<!(?:^|[^\\p{L}])(?:non|not)\\s+)${word}(?![\\p{L}\\p{M}\\p{N}])(?!\\p{Pd}\\p{L})`, 'iu').test(name);
 
 // ---- The texts --------------------------------------------------------------------------------------------------
 
@@ -97,89 +109,228 @@ export function splitViews(body: string, file: string): Matter {
 export const textFile = (id: string): string => `content/en/${id}.md`;
 export const textOf = (id: string): string | undefined => { const f = join(ROOT, textFile(id)); return existsSync(f) ? readFileSync(f, 'utf8') : undefined; };
 
-// ---- The second reader ------------------------------------------------------------------------------------------
+// ---- What needs a frame -----------------------------------------------------------------------------------------
 
-/** What the page of a record prints from the record itself. What only tools read (`prov`, the day on which a source was read) is no text of the page. */
-const PRINTED = ['label', 'kind', 'names', 'desc', 'tie', 'start', 'end', 'geo', 'rel', 'facts', 'stops', 'ext', 'own'] as const;
-/** The text of a framed page as a reader gets it: what the record says and the pictures that it shows, then its account; for a story, its file. */
-export function pageText(rec: Rec, text: string | undefined, links: readonly Link[] = []): string {
-  if (rec.id.startsWith('story/')) return text ?? '';
-  const said: Record<string, unknown> = {};
-  for (const k of PRINTED) if (rec[k] !== undefined) said[k] = rec[k];
-  for (const k of ['summary', 'chapter_lines']) if (rec.x?.[k] !== undefined) said[k] = rec.x[k];
-  const img = [...new Set([...(rec.img ?? []), ...links.filter((l) => l.id === rec.id).flatMap((l) => l.img)])];
-  if (img.length) said.img = img;
-  said.src = rec.src.map(({ at: _at, ...s }) => s);
-  return `${JSON.stringify(said, null, 1)}\n\n${text ?? ''}`;
+/** A story as a file: its id, its title, its text, and the records that it names, by a directive or by a link of any form. */
+export type StoryFile = { id: string; title: string; text: string; names: ReadonlySet<string> };
+export function storyFile(slug: string, text: string): StoryFile {
+  const names = new Set<string>();
+  for (const m of text.matchAll(/^::\s*(?:see|place|period|picture)\s+(.*)$/gm)) for (const id of m[1]!.split(',')) if (id.trim()) names.add(id.trim());
+  // An address at a host of the museum is an address of the museum; one at any other host is not.
+  const here = text.replace(/https?:\/\/([^/\s)>]+)[^\s)>]*/gi, (whole, host: string) => (ownHosts().includes(host.toLowerCase()) ? ` ${whole.slice(whole.indexOf(host) + host.length)}` : ' '));
+  for (const m of here.matchAll(/(?<![\w-])\/[a-z0-9-]+\/[a-z0-9-]+(?=[/\s)>"'?#]|$)/gm)) { const id = idOfAddress(`${m[0]}/`); if (id) names.add(id); }
+  return { id: `story/${slug}`, title: /^title:\s*(.+?)\s*$/m.exec(text)?.[1] ?? slug, text, names };
+}
+export function storyFiles(): StoryFile[] {
+  const dir = join(ROOT, 'content', 'en', 'story');
+  return existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.md') && !f.startsWith('.')).sort().map((f) => storyFile(f.slice(0, -3), readFileSync(join(dir, f), 'utf8'))) : [];
+}
+
+/** True for a record of the museum's own that tells of mass violence, of a forced movement, or of contested matter. A record copied from islam.museum has that museum's words. */
+export function needsFrame(rec: Pick<Rec, 'id' | 'kind' | 'flags' | 'own'>, need = perspectives().needs_frame): boolean {
+  return rec.own !== 'im' && ((rec.id.startsWith('event/') && need.kinds.includes(rec.kind)) || Boolean(rec.flags?.some((f) => need.flags.includes(f))));
+}
+/**
+ * The pages that need a frame and have none, each with the text that asks for it: a record that needs one and has a text of the museum (a file, a summary,
+ * a story that names it), and such a story itself. A story under a frame of its own may name a record that has no text.
+ */
+export function unframedPages(recs: Iterable<Rec>, stories: readonly StoryFile[] = storyFiles(), p: Pick<Perspectives, 'frames' | 'needs_frame'> = perspectives(), hasText = (id: string) => existsSync(join(ROOT, textFile(id)))): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const r of recs) {
+    if (r.id.startsWith('story/') || Object.hasOwn(p.frames, r.id) || !needsFrame(r, p.needs_frame)) continue;
+    const told = stories.filter((s) => s.names.has(r.id) && !Object.hasOwn(p.frames, s.id));
+    const text = hasText(r.id) ? textFile(r.id) : String(r.x?.summary ?? '').trim() ? 'its summary' : told[0] ? textFile(told[0].id) : undefined;
+    if (!text) continue;
+    out.set(r.id, text);
+    for (const s of told) out.set(s.id, `the record ${r.id}, which it names`);
+  }
+  return out;
+}
+
+// ---- The text that a reader gets --------------------------------------------------------------------------------
+
+/** What a page takes from other records: a record by its id, the picture links, and what names a record. */
+export type Around = { rec: (id: string) => Rec | undefined; links: readonly Link[]; into: (id: string) => readonly string[] };
+export function around(byId: ReadonlyMap<string, Rec>, links: readonly Link[], stories: readonly StoryFile[] = storyFiles()): Around {
+  let into: Map<string, string[]> | undefined;
+  const index = () => {
+    const at = new Map<string, string[]>();
+    const add = (id: string, line: string) => { const l = at.get(id); if (!l) at.set(id, [line]); else if (!l.includes(line)) l.push(line); };
+    // The records of the stories come from their files: the graph database has none.
+    for (const r of byId.values()) {
+      if (r.id.startsWith('story/')) continue;
+      for (const [p, id, more] of r.rel ?? []) add(id, `${named(r.id, byId.get(r.id))}: ${relation(p)}${extra(more)}`);
+      for (const s of r.stops ?? []) if (s.id) add(s.id, `${named(r.id, r)}: a stop`);
+    }
+    for (const s of stories) for (const id of s.names) add(id, `${s.title} (${s.id})`);
+    for (const l of at.values()) l.sort();
+    return at;
+  };
+  return { rec: (id) => byId.get(id), links, into: (id) => (into ??= index()).get(id) ?? [] };
+}
+
+const named = (id: string, r: Pick<Rec, 'label'> | undefined): string => `${r?.label ?? '(no such record)'} (${id})`;
+const extra = (v: unknown): string => (v && typeof v === 'object' && Object.keys(v).length ? ` ${JSON.stringify(v)}` : '');
+const relation = (p: string): string => { const key = `relation.${p}`; return hasString(key) ? t(key) : (schema('predicates').predicates as Record<string, { out: string }>)[p]?.out ?? p; };
+function printedKind(rec: Pick<Rec, 'id' | 'kind'>): string {
+  const cls = rec.id.slice(0, rec.id.indexOf('/'));
+  const key = `kind.${cls}.${rec.kind}`;
+  return hasString(key) ? t(key) : (schema('kinds').kinds as Record<string, Record<string, string[]>>)[cls]?.[rec.kind]?.[0] ?? rec.kind;
+}
+
+/** A picture as a page shows it: its caption, its alt text, its file, its credit and its licence. */
+function pictureLines(id: string, m: Rec | undefined): string[] {
+  if (!m) return [`- ${named(id, m)}`];
+  const more = m as Rec & Record<string, unknown>;
+  const said: [string, unknown][] = [['alt text and description', m.desc ?? m.label], ['other titles', m.names?.map((n) => n.t).join('; ')], ['file', more.file], ['file of the record', m.x?.base], ['film, sound or model', more.play],
+    ['credit', more.credit], ['licence', [more.lic, ...(m.facts ?? []).filter((f) => f.k === 'licence').map((f) => f.v), m.x?.licence_url].filter(Boolean).join('; ')],
+    ['page', more.page], ['original', m.src[0]?.url], ['flags', m.flags?.join(', ')]];
+  return [`- ${named(id, m)}`, ...said.filter(([, v]) => v).map(([k, v]) => `  ${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`)];
+}
+
+const CITES = /\{cite:([a-z0-9-]+)(?:\s+([^}]*))?\}/g;
+/** The sources of a text as the page lists them: title, place in the source, and the address that the note opens. */
+function citedLines(texts: readonly string[], cites: string | null, rec: Around['rec']): string[] {
+  const leaves = leavesOf(cites);
+  const out = new Set<string>();
+  for (const text of texts) for (const [, slug, words] of text.matchAll(CITES)) {
+    const loc = (words ?? '').replace(/".*?"/g, '').trim();
+    const at = /^v\.(\S+)\s+p\.(\d+)$/.exec(loc);
+    const part = at ? partAt(`source/${slug}`, at[1], Number(at[2])) : undefined;
+    const id = part?.id ?? `source/${slug}`;
+    out.add(`- ${[named(id, rec(id)), part?.loc ?? loc, part?.url ?? leaves.get(`source/${slug}|${loc}`) ?? ''].filter(Boolean).join(', ')}`);
+  }
+  return [...out];
+}
+
+/**
+ * The text of a framed page as a reader gets it: everything that the page prints of its own record, with the captions of its pictures, the titles of its sources,
+ * the addresses of its citations and the names of the records that it names or that name it; then its account; for a story, its file. What the build works
+ * out for every page alike (the chapter, the neighbours in time, what lies near, the books of the library) is not in it.
+ */
+export function pageText(rec: Rec, text: string | undefined, a: Around): string {
+  const out: string[] = [];
+  const part = (title: string, lines: readonly string[]) => { if (lines.length) out.push(`${title}:`, ...lines, ''); };
+  const line = (title: string, v: unknown) => { if (v !== undefined && v !== '') out.push(`${title}: ${typeof v === 'string' ? v : JSON.stringify(v)}`); };
+  const story = rec.id.startsWith('story/');
+  const file = story ? storyFile(rec.id.slice(6), text ?? '') : undefined;
+  const of = (k: string): unknown => (rec as unknown as Record<string, unknown>)[k];
+  out.push(`Page: ${rec.id}`);
+  line('Title', rec.label); line('Kind', printedKind(rec)); line('Description', rec.desc);
+  if (!story) {
+    line('Line on this museum', rec.tie); line('Start', rec.start); line('End', rec.end); line('Position', rec.geo); line('Kind of position', of('geop'));
+    line('Kept by the museum', rec.own); line('Flags', rec.flags?.join(', ')); line('Identifiers', rec.ext);
+    line('Summary', rec.x?.summary);
+  }
+  out.push('');
+  if (!story) {
+    part('Names', (rec.names ?? []).map((n) => `- ${n.t}${extra({ ...n, t: undefined })}`));
+    part('Facts', (rec.facts ?? []).map((f) => `- ${f.k}: ${f.v}${extra({ ...f, k: undefined, v: undefined })}`));
+    part('Connections', (rec.rel ?? []).map(([p, id, more]) => `- ${relation(p)}: ${named(id, a.rec(id))}${extra(more)}`));
+    part('Stops', (rec.stops ?? []).map((s) => `- ${s.id ? named(s.id, a.rec(s.id)) : s.t}${extra({ ...s, id: undefined, t: undefined })}`));
+    part('Lines of the chapters', Object.entries((rec.x?.chapter_lines ?? {}) as Record<string, string>).map(([id, says]) => `- ${named(id, a.rec(id))}: ${says}`));
+  } else part('Records that it names', [...file!.names].filter((id) => !id.startsWith('media/')).sort().map((id) => `- ${named(id, a.rec(id))}`));
+  part('Named by', a.into(rec.id).map((l) => `- ${l}`));
+  const pictures = story ? [...file!.names].filter((id) => id.startsWith('media/')) : [...(rec.img ?? []), ...a.links.filter((l) => l.id === rec.id).flatMap((l) => l.img)];
+  part('Pictures', [...new Set(pictures)].flatMap((id) => pictureLines(id, a.rec(id))));
+  const cites = join(ROOT, textFile(rec.id).replace(/\.md$/, '.cites.json'));
+  part('Sources of the text', citedLines([text ?? '', ...(story ? [] : [String(rec.x?.summary ?? ''), rec.desc ?? '', rec.tie ?? ''])], text !== undefined && existsSync(cites) ? readFileSync(cites, 'utf8') : null, a.rec));
+  if (!story) part('Sources of the record', rec.src.map(({ id, ...s }, i) => `- ${i}. ${named(id, a.rec(id))}${extra(s)}`));
+  const way = frameOf(rec.id)?.way_out;
+  if (way) out.push(`Way out: ${named(way, a.rec(way))}`, '');
+  return `${out.join('\n')}\n${text ?? ''}`;
 }
 export const pageHash = (text: string): string => createHash('sha256').update(text.normalize('NFC')).digest('hex');
 
+// ---- The second reader ------------------------------------------------------------------------------------------
+
 /** The five questions of section 9, by the key of their answer. */
 export const QUESTIONS = ['left_out', 'labels', 'own_voice', 'hard_block', 'pictures'] as const;
-/** A line of content/reviews/pages.json: a media review line whose reason is the five answers. */
-export type PageReview = { id: string; reader: string; date: string; saw: string; answers: Record<(typeof QUESTIONS)[number], string>; second: Second };
+/** A line of content/reviews/pages.json. Each answer is one of the closed list (`review` of schema/perspectives.json), and `note` says which sources the reader opened. */
+export type PageReview = { id: string; reader: string; date: string; saw: string; answers: Record<(typeof QUESTIONS)[number], string>; note: string; second: Second };
 export const PAGE_REVIEWS = 'content/reviews/pages.json';
+export const NOTE_LENGTH = 40;
 
-/** Reads the list: the sound lines, and one sentence for each mistake. A line with a mistake lets no page through. Pure. */
-export function parsePageReviews(text: string | undefined): { entries: PageReview[]; problems: string[] } {
+/** Who wrote a text and changed it, and the last day on which somebody did. */
+export type Authors = { by: string[]; since: string };
+export function authorsOf(text: string | undefined): Authors {
+  const front = /^---\n([\s\S]*?)\n---\n/.exec(text ?? '')?.[1] ?? '';
+  const revised = [...front.matchAll(/^revised:\s*(.+?),\s*(\d{4}-\d{2}-\d{2})\s*$/gm)];
+  const days = [/^written:\s*(\S+)/m.exec(front)?.[1], ...revised.map((m) => m[2])].filter((d): d is string => Boolean(d)).sort();
+  return { by: [...front.matchAll(/^by:\s*(.+?)\s*$/gm), ...revised].map((m) => m[1]!), since: days.at(-1) ?? '' };
+}
+/** The latest day that it is anywhere on the earth: a reader east of the machine that checks is not in the future. */
+const today = (): string => new Date(Date.now() + 14 * 3_600_000).toISOString().slice(0, 10);
+
+/** Reads the list: the sound lines, and one sentence for each mistake. A line with a mistake lets no page through. Pure, but for the texts that `authors` reads. */
+export function parsePageReviews(text: string | undefined, authors: (id: string) => Authors = (id) => authorsOf(textOf(id)), day = today(), review = perspectives().review): { entries: PageReview[]; problems: string[] } {
   if (text === undefined) return { entries: [], problems: [] };
   let value: { v?: unknown; reviewed?: unknown } | null;
   try { value = JSON.parse(text); } catch { return { entries: [], problems: ['the file is not JSON'] }; }
-  if (value?.v !== 1 || !Array.isArray(value.reviewed)) return { entries: [], problems: [`the file is not { "v": 1, "reviewed": [{ "id", "reader", "date", "saw", "answers": { ${QUESTIONS.map((q) => `"${q}"`).join(', ')} }, "second": { "reader", "date" } }] }`] };
+  if (value?.v !== 1 || !Array.isArray(value.reviewed)) return { entries: [], problems: [`the file is not { "v": 1, "reviewed": [{ "id", "reader", "date", "saw", "answers": { ${QUESTIONS.map((q) => `"${q}"`).join(', ')} }, "note", "second": { "reader", "date" } }] }`] };
   const entries: PageReview[] = [];
   const problems: string[] = [];
   const seen = new Set<string>();
   value.reviewed.forEach((e: Partial<PageReview> | null, i) => {
-    if (typeof e?.id !== 'string') { problems.push(`line ${i + 1}: "id" must be the id of a framed record or story`); return; }
+    if (typeof e?.id !== 'string') { problems.push(`line ${i + 1}: "id" must be the id of a framed record or story, or of a tension card ("tension/<slug>")`); return; }
     if (seen.has(e.id)) { problems.push(`line ${i + 1}: ${e.id} is there twice`); return; }
     seen.add(e.id);
-    const said = QUESTIONS.map((q) => e.answers?.[q]);
-    const answered = said.every((a) => typeof a === 'string' && a.trim());
-    const faults = lineFaults({ ...e, reason: said.join(' ') }).filter((f) => !f.startsWith('"reason"') || answered)
-      .map((f) => (f.startsWith('"reason"') ? '"answers" must say in words what the reader found, not yes or no' : f.startsWith('"saw"') ? '"saw" must be the SHA-256 of the text that was read' : f));
-    if (!answered) faults.push(`"answers" must answer the five questions of the second reader: ${QUESTIONS.join(', ')}`);
-    if (typeof e.saw !== 'string' && !faults.some((f) => f.startsWith('"saw"'))) faults.push('"saw" must be the SHA-256 of the text that was read');
+    const faults = lineFaults({ ...e, reason: e.note }).filter((f) => !f.startsWith('"reason"') && !f.startsWith('"saw"'));
+    if (typeof e.saw !== 'string' || !/^[0-9a-f]{64}$/.test(e.saw)) faults.push('"saw" must be the SHA-256 of the text that was read');
+    if (lineFaults({ reason: e.note }).some((f) => f.startsWith('"reason"')) || e.note!.trim().length < NOTE_LENGTH) faults.push(`"note" must say in ${NOTE_LENGTH} characters or more which sources the reader opened`);
+    for (const q of QUESTIONS) {
+      const may = Object.keys(review[q]?.answers ?? {});
+      if (typeof e.answers?.[q] !== 'string' || !may.includes(e.answers[q])) faults.push(`the answer "${q}" must be one of ${may.join(', ')}`);
+    }
+    for (const k of Object.keys(e.answers ?? {})) if (!(QUESTIONS as readonly string[]).includes(k)) faults.push(`"${k}" is none of the questions ${QUESTIONS.join(', ')}`);
+    const { by, since } = authors(e.id);
+    for (const [who, day_, what] of [[e.reader, e.date, 'the reader'], [e.second?.reader, e.second?.date, 'the second reader']] as const) {
+      if (typeof who === 'string' && by.some((b) => sameReader(b, who))) faults.push(`${what} wrote the text or a part of it: a page is read by somebody else`);
+      if (typeof day_ === 'string' && since && day_ < since) faults.push(`${what} read the page before its text was written (${since})`);
+      if (typeof day_ === 'string' && day_ > day) faults.push(`the day of ${what} lies in the future`);
+    }
     if (faults.length) problems.push(...faults.map((f) => `line ${i + 1}: ${e.id}: ${f}`)); else entries.push(e as PageReview);
   });
   return { entries, problems };
 }
 export const readPageReviews = () => { const f = join(ROOT, PAGE_REVIEWS); return parsePageReviews(existsSync(f) ? readFileSync(f, 'utf8') : undefined); };
 
-/** Why a framed page is not built: nobody has read it, or its text is another one than the text that was read. */
-export type Unread = 'unread' | 'changed';
-/** The framed pages of the museum that are not built, by id. `recOf` gives a record as data/ has it. A frame without a record is a fault of the check `frames` and no page. */
-export function unreadPages(recOf: (id: string) => Rec | undefined, links: () => readonly Link[], frames = perspectives().frames, read = readPageReviews().entries): Map<string, Unread> {
-  const out = new Map<string, Unread>();
-  const ids = Object.keys(frames);
+let asRead = false;
+/** From here on this process takes every page and card as read. Only the count of the addresses that wait (tools/check/waiting.ts) calls it, in a process that writes no file. */
+export const takeAllAsRead = (): void => { asRead = true; };
+/** Why a page is not built: it needs a frame and has none, nobody has read it, or its text is another one than the text that was read. */
+export type Unread = 'unframed' | 'unread' | 'changed';
+const stateOf = (id: string, text: () => string, read: readonly PageReview[]): Unread | undefined => {
+  if (asRead) return undefined;
+  const line = read.find((e) => e.id === id);
+  return !line ? 'unread' : line.saw !== pageHash(text()) ? 'changed' : undefined;
+};
+/** The pages of the museum that are not built, by id. `byId` holds the records as data/ has them. A frame without a record is a fault of the check `frames` and no page. */
+export function unreadPages(byId: ReadonlyMap<string, Rec>, links: () => readonly Link[], p: Pick<Perspectives, 'frames' | 'needs_frame'> = perspectives(), read: readonly PageReview[] = readPageReviews().entries): Map<string, Unread> {
+  if (asRead) return new Map();
+  const stories = storyFiles();
+  const out = new Map<string, Unread>([...unframedPages(byId.values(), stories, p).keys()].filter((id) => byId.has(id)).map((id) => [id, 'unframed']));
+  const ids = Object.keys(p.frames).filter((id) => byId.has(id));
   if (!ids.length) return out;
-  const pictures = links();
-  for (const id of ids) {
-    const rec = recOf(id);
-    if (!rec) continue;
-    const line = read.find((e) => e.id === id);
-    if (!line) out.set(id, 'unread');
-    else if (line.saw !== pageHash(pageText(rec, textOf(id), pictures))) out.set(id, 'changed');
-  }
+  const a = around(byId, links(), stories);
+  for (const id of ids) { const state = stateOf(id, () => pageText(byId.get(id)!, textOf(id), a), read); if (state) out.set(id, state); }
   return out;
 }
 
 type Ties = Pick<Rec, 'rel' | 'stops'>;
-/** A record without its edges to pages that are not built. A stop on a road stays, by its name and its point: the road went there. */
-export function withoutUnread<T extends Ties>(r: T, unread: ReadonlyMap<string, Pick<Rec, 'label' | 'geo'>>): T {
+/** A record without its edges to pages that are not built, and without its stops there: a page that waits leaves no trace. The check `second-reader` names the stops that wait. */
+export function withoutUnread<T extends Ties>(r: T, unread: { has: (id: string) => boolean }): T {
   if (!r.rel?.some((e) => unread.has(e[1])) && !r.stops?.some((s) => s.id && unread.has(s.id))) return r;
-  return {
-    ...r, ...(r.rel ? { rel: r.rel.filter((e) => !unread.has(e[1])) } : {}),
-    ...(r.stops ? { stops: r.stops.map((s) => { const x = s.id ? unread.get(s.id) : undefined; if (!x) return s; const { id: _id, ...rest } = s; return { ...rest, t: x.label, ...(x.geo ? { geo: x.geo } : {}) }; }) } : {}),
-  };
+  return { ...r, ...(r.rel ? { rel: r.rel.filter((e) => !unread.has(e[1])) } : {}), ...(r.stops ? { stops: r.stops.filter((s) => !s.id || !unread.has(s.id)) } : {}) };
 }
 
 /**
- * Takes every framed page that is not built out of the records, with the edges to it and the pictures that no other record shows, and returns what it
+ * Takes every page that is not built out of the records, with the edges to it and the pictures that no other record shows, and returns what it
  * took. The build of the site (store.ts), the graph database (tools/graph/project.ts) and the media tools (tools/media/lib/unread.ts) all ask this,
  * before anything is derived from the records.
  */
 export function leaveOutUnread<T extends Rec>(byId: Map<string, T>, links: () => readonly Link[], read?: PageReview[]): Map<string, T> {
-  const unread = new Map([...unreadPages((id) => byId.get(id), links, undefined, read).keys()].map((id) => [id, byId.get(id)!]));
+  const unread = new Map([...unreadPages(byId, links, undefined, read).keys()].map((id) => [id, byId.get(id)!]));
   if (!unread.size) return unread;
   // A picture belongs to these pages when one of them shows it, by its own list or by a link, or when it is a picture of one. It stays when a public record shows it.
   const theirs = new Set<string>();
@@ -197,9 +348,29 @@ export function leaveOutUnread<T extends Rec>(byId: Map<string, T>, links: () =>
 /** One fact that is read in two ways or more (section 8). No reading is marked as right, and the form has no key for it. */
 export type Tension = { question: string; agreed: string; open: string; readings: { label: string; says: string; sources: string[] }[] };
 export const TENSIONS = 'content/tensions';
-/** The cards of the museum by slug, in the order of the names of their files. */
+/** All cards of the museum by slug, in the order of the names of their files. A page asks `openTensions`. */
 export function tensions(): Map<string, Tension> {
   const dir = join(ROOT, TENSIONS);
   const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.json') && !f.startsWith('.')).sort() : [];
   return new Map(files.map((f) => { try { return [f.slice(0, -5), JSON.parse(readFileSync(join(dir, f), 'utf8')) as Tension]; } catch (e) { throw new Error(`${TENSIONS}/${f} is no JSON: ${(e as Error).message}`); } }));
+}
+
+/** The text of a card as a reader gets it, with the titles of its sources. */
+export function cardText(slug: string, c: Tension, rec: Around['rec']): string {
+  return [`Card: ${cardId(slug)}`, `Question: ${c.question}`, `Agreed: ${c.agreed}`, `Open: ${c.open}`, '',
+    ...(c.readings ?? []).flatMap((r) => [`${r.label}: ${r.says}`, ...(r.sources ?? []).map((id) => `- ${named(id, rec(id))}`), ''])].join('\n');
+}
+/** The id by which content/reviews/pages.json names a card. */
+export const cardId = (slug: string): string => `tension/${slug}`;
+let titles: Map<string, Rec> | undefined;
+const source = (id: string): Rec | undefined => (titles ??= new Map([...records(['source'])].map(({ rec }) => [rec.id, rec]))).get(id);
+/** The cards that no page shows, by their id: a card needs a line of the second reader as a framed page does. */
+export function waitingCards(read: readonly PageReview[] = readPageReviews().entries, cards = tensions(), rec: Around['rec'] = source): Map<string, Unread> {
+  return new Map([...cards].flatMap(([slug, c]) => { const state = stateOf(cardId(slug), () => cardText(slug, c, rec), read); return state ? [[cardId(slug), state] as const] : []; }));
+}
+let open: Map<string, Tension> | undefined;
+/** The cards that have been read: the only ones that a page, a list or an index may show. */
+export function openTensions(): Map<string, Tension> {
+  if (!open) { const waits = waitingCards(); open = new Map([...tensions()].filter(([slug]) => !waits.has(cardId(slug)))); }
+  return open;
 }

@@ -73,7 +73,7 @@ test('the index of the media packs is the file that the deploy looks for, and it
   assert.equal(MEDIA_PACKS, 'derived/media/packs.json');
   assert.ok(existsSync(join(ENGINE, 'tools', 'media', 'pack.ts')));
   assert.ok(existsSync(join(ROOT, MEDIA_PACKS)), 'the test museum has one');
-  assert.deepEqual(LAUNCH.map((c) => c.name), ['verified', 'coverage', 'places-complete', 'ready', 'registry', 'second-reader', 'protected-folder']);
+  assert.deepEqual(LAUNCH.map((c) => c.name), ['verified', 'coverage', 'places-complete', 'ready', 'registry', 'second-reader', 'own-voice', 'protected-folder']);
 });
 
 test('the list of the open points names each one, a check that stops included, and says so when there is none', async () => {

@@ -142,7 +142,13 @@ A tool proves only that a sentence stands on its page. It cannot see what a page
   its sources and answers five questions: Is anything serious left out? Does each perspective stand under the right
   label, in the frame's order? Does the museum's own voice use a word of section 5? Does anything name, quote or
   point to a listed organisation? Does any picture break section 7?
-- The reader's name (a model and its role), the date and the answers are written to `content/reviews/pages.json`.
+- The reader's name (a model and its role), the date, the answers and a note on the sources that the reader opened are
+  written to `content/reviews/pages.json`. The reader is not the writer of the text and nobody who revised it.
+- Each answer is one of a closed list (`review` of the engine's `schema/perspectives.json`). A free "yes" is no answer. A
+  page for which none of the answers is true gets no line: it is corrected and read again.
+- **A program cannot prove that somebody read.** The rule holds the form: the names, the days, the answers, the note and
+  the hash of the text. The fresh reader holds the substance.
+- A tension card is read in the same way before a page shows it.
 - The check `second-reader` holds each page under a frame to that file: section 11 says how.
 - A protective flag is checked a second time by a tool that does not use the flag's own data (decision of Egypt's
   handover).
@@ -159,16 +165,42 @@ question in Turkey. The sentences are in each museum's frames, in a section with
 - **The lists.** `schema/perspectives.json` of the engine holds the forms of section 3, the orders of section 4 and the
   kinds of section 2. A museum's file of the same name holds `labels`, its closed list, and `frames`: for the id of each
   framed record or story its `frame` (the slug that the record carries in `x.frame`), `kind`, `order` (only where the
-  kind may have several), `labels` in their order, `left_to_others` (the words of section 5 for this page) and `way_out`.
+  kind may have several), `labels` in their order (two or more), `left_to_others` (the words of section 5 for this page) and `way_out`.
+- **What needs a frame** (`needs_frame` of the engine's list): an event of the kind `massacre`, `expulsion` or `famine`,
+  and any record with the flag `contested`. As soon as the museum has a text of its own on such a record (a text file, a
+  summary, or a story that names it), the record needs a frame. Without one, `frames` fails, and the record and the
+  story are left out of the build. The story may stand under the frame in place of the record. A record copied from
+  islam.museum (`own: "im"`) needs none.
 - **The text.** `02-architecture.md`, section 5e: the agreed core, then `:: view <label>` for each account.
 - **The kit** (`site/kit/frames.ts`): `frameView`, `tensionView` and `quietNotice`; `recordView` gives a framed record
-  `frame` and `quiet` in the place of `account`. The museum's template styles them.
-- **`museum check frames`**: the labels, their order, the sources of the core and of each account, the words left to
-  others in the museum's own voice, and the tension cards. It names a word by its number in the list.
-- **`museum check second-reader`**: a line of `content/reviews/pages.json` has `id`, `reader`, `date`, `saw`, `answers`
-  (`left_out`, `labels`, `own_voice`, `hard_block`, `pictures`) and `second` (`reader`, `date`). `saw` is the SHA-256 of
-  the text that was read; `node tools/check/second-reader.ts <id>` prints the text and the hash. A change of the text
-  makes the line stale, and the check fails. A page without a sound line is left out of the build, with no stub at its
-  address and no link to it, and out of the graph database, and `museum check:launch` lists it.
+  `frame` and `quiet` in the place of `account`. `tensionView` gives nothing for a card that waits for its reader. The museum's template styles them.
+- **`museum check frames`**: the frames that are missing, the labels, their order, the sources of the core and of each
+  account, and the tension cards. On a framed page the museum's own voice uses none of the words left to others, none of
+  the words of section 5 and no adjective of feeling. The check names a word by its number in its list.
+- **`museum check own-voice`**: the words of section 5 and the adjectives of feeling (`words` and `feeling` of
+  `schema/own-voice.json`) in every text of the museum itself: strings, chapters, classes and kinds; the description, the
+  summary, the line `tie` and the chapter lines of its records; every text and story outside labelled accounts and
+  quotations; the question, the agreed part and the open part of a card. A description that is the text of a source
+  (`x.ds`), and the words of the holder of a picture, are not the museum's. The only exception is a settled name in the
+  museum's `names`, with its reason.
+- **Labels.** The label of a record of the museum's own that holds such a word fails at once when its page has a frame or
+  needs one. Any other waits: `node tools/check/own-voice.ts` writes the list `reports/own-voice-labels.md`, `museum check`
+  counts it, and `museum check:launch` fails until each has another label or stands in `names`.
+- **`museum check second-reader`**: a line of `content/reviews/pages.json` has `id` (for a card `tension/<slug>`), `reader`,
+  `date`, `saw`, `answers` (`left_out`, `labels`, `own_voice`, `hard_block`, `pictures`), `note` (40 characters or more: which
+  sources the reader opened) and `second` (`reader`, `date`). Both readers differ from the text's `by` and `revised`, and
+  both days lie between the last change of the text and today. A card names no writer and no day, so there the
+  check cannot compare them.
+- **The text that is read.** `node tools/check/second-reader.ts <id>` prints it with its hash, `saw`: what the page prints of
+  its record, with the names of the records that it names and that name it; the caption, alt text, file, credit and
+  licence of each picture; the title of each source and the address of each citation; the way out; and the account.
+  A change of any of these makes the line stale, and the check fails. The file of a picture counts by its name and size,
+  not by its bytes. What the build works out for every page alike is not in the text: the chapter, the neighbours in time,
+  what lies near, and the books of the library.
+- **A page or a card without a sound line is not in the museum.** It has no page and no stub, and it is in no list,
+  index, open data file or graph. A link to it, in whatever form Markdown allows, becomes plain words. A road
+  is built without the stop, and `museum check` says which stop waits. A long view skips the chapter and still
+  counts it. An address that is empty only because its pages wait, such as the list of a kind, stays in
+  `site/addresses.lock`, and `museum check:built` says that it waits. `museum check:launch` lists every such page and card.
 - **What no tool sees:** whether two positions stand under `Academic debate`, whether a figure has its counter and its
   range, and whether something is left out. The second reader looks at these.

@@ -10,7 +10,9 @@ import { ROOT } from '../../tools/lib/paths.ts';
 import { findMarkers } from '../../tools/cite/markers.ts';
 import { writeShards } from '../../tools/ingest/lib/jsonl.ts';
 import { classOf, type Rec } from '../../tools/ingest/lib/types.ts';
-import { PAGE_REVIEWS, pageHash, pageText, textOf } from '../../site/lib/frames.ts';
+import { around, cardId, cardText, PAGE_REVIEWS, pageHash, pageText, tensions, textOf } from '../../site/lib/frames.ts';
+import { records } from '../../tools/check/lib.ts';
+import { readLinks } from '../../tools/ingest/lib/pictures.ts';
 import { writeIndex } from '../../tools/media/lib/pack-index.ts';
 import { markReviewed } from '../../tools/ingest/lib/media-review.ts';
 import { cardKey, publishedKeys } from '../../tools/media/lib/published.ts';
@@ -179,13 +181,16 @@ put('content/tensions/test-first-building.json', `${JSON.stringify({
   question: 'Which building of the test museum is the oldest?', agreed: 'The two made-up buildings stand in one town.', open: 'No made-up source dates both of them.',
   readings: [{ label: 'Academic debate', says: 'The temple is older, by the shape of its stones.', sources: ['source/test-book'] }, { label: "The Gammans' own account", says: 'The church is older, by the memory of the families.', sources: ['source/test-dataset', 'source/test-book'] }],
 }, null, 1)}\n`);
-// The two made-up readers have read the framed page as it is now.
-const expulsion = recs.find((r) => r.id === 'event/test-expulsion')!;
-put(PAGE_REVIEWS, `${JSON.stringify({ v: 1, reviewed: [{
-  id: expulsion.id, reader: 'Test Reader One', date: '2026-12-26', saw: pageHash(pageText(expulsion, textOf(expulsion.id))),
-  answers: { left_out: 'Nothing is left out: the made-up sources say no more.', labels: 'Each account stands under its label, in the order of the frame.', own_voice: 'The museum itself uses no word that the frame leaves to others.', hard_block: 'The page names no organisation at all.', pictures: 'The page has no picture.' },
-  second: { reader: 'Test Reader Two', date: '2026-12-26' },
-}] }, null, 1)}\n`);
+// The two made-up readers have read the framed page and the card as they are now. The chapters, the areas and the sources come from base.ts, which has run before.
+const everything = new Map([...records()].map(({ rec }) => [rec.id, rec]));
+const readBy = (id: string, text: string, labels: string) => ({
+  id, reader: 'Test Reader One', date: '2026-12-26', saw: pageHash(text),
+  answers: { left_out: 'nothing-serious', labels, own_voice: 'none', hard_block: 'no-organisation', pictures: 'no-picture' },
+  note: 'The reader opened the made-up test book at every page that is cited, and the test dataset.', second: { reader: 'Test Reader Two', date: '2026-12-26' },
+});
+const expulsion = everything.get('event/test-expulsion')!;
+put(PAGE_REVIEWS, `${JSON.stringify({ v: 1, reviewed: [readBy(expulsion.id, pageText(expulsion, textOf(expulsion.id), around(everything, readLinks())), 'right-and-in-order'),
+  ...[...tensions()].map(([slug, card]) => readBy(cardId(slug), cardText(slug, card, (id) => everything.get(id)), 'right-and-in-order'))] }, null, 1)}\n`);
 
 // The index of the media packs: the files do not exist, so a hash is the hash of the key.
 const byId = new Map(recs.map((r) => [r.id, r]));

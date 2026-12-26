@@ -1,7 +1,7 @@
 // What a page of contested or painful history has to say, as data (docs/engineering/08-editorial-method.md): the agreed core and the
 // labelled accounts in their fixed order, a tension card, and the notice of a quiet page. The words of the interface come from
 // site/strings; a text arrives as finished HTML, because its citations are numbered while it is read. Nothing here has a look.
-import { frameOf, perspectives, formOf, tensions, type Matter } from '../lib/frames.ts';
+import { frameOf, perspectives, formOf, openTensions, tensions, type Matter } from '../lib/frames.ts';
 import { hasPage } from '../lib/floor.ts';
 import type { Raw } from '../lib/html.ts';
 import { anchorHeadings, type Leaves, type Notes, prose } from '../lib/prose.ts';
@@ -28,7 +28,7 @@ export function frameView(id: string, m: Matter, notes: Notes, leaves?: Leaves):
   const f = frameOf(id);
   if (!f) return undefined;
   const { forms } = perspectives();
-  const core = raw(anchorHeadings(prose(m.text, notes, 1, leaves).s));
+  const core = raw(anchorHeadings(prose(m.text, notes, 1, leaves).s, notes.anchors));
   if (m.views.length !== f.labels.length) throw new Error(`${id}: the text has ${m.views.length} labelled accounts and its frame lists ${f.labels.length}; run the check "frames"`);
   const list = f.labels.map((label): Perspective => {
     const v = m.views.find((x) => x.label === label);
@@ -36,7 +36,7 @@ export function frameView(id: string, m: Matter, notes: Notes, leaves?: Leaves):
     const text = prose(v.text, notes, 2, leaves);
     return { label, form: formOf(label, forms)?.form ?? '', text, notes: notesIn(text) };
   });
-  return { kind: f.kind, core: { title: t('frame.core'), text: core }, accounts: { title: t('story.views'), list }, ...(m.after ? { after: raw(anchorHeadings(prose(m.after, notes, 1, leaves).s)) } : {}) };
+  return { kind: f.kind, core: { title: t('frame.core'), text: core }, accounts: { title: t('story.views'), list }, ...(m.after ? { after: raw(anchorHeadings(prose(m.after, notes, 1, leaves).s, notes.anchors)) } : {}) };
 }
 
 /** What the page of a framed subject says of itself: the mark of a quiet page, the sentence on the order, the one on the verdict, and the way out, which is the last line of the page. */
@@ -56,8 +56,9 @@ export type TensionView = {
   readings: { title: string; list: { label: string; form: string; says: string; notes: number[] }[] };
   verdict: string;
 };
-export function tensionView(slug: string, notes: Notes, card = tensions().get(slug)): TensionView {
-  if (!card) throw new Error(`the museum has no card content/tensions/${slug}.json`);
+/** The card of a slug, or nothing while it waits for its second reader: the page then has no trace of it. */
+export function tensionView(slug: string, notes: Notes, card = openTensions().get(slug)): TensionView | undefined {
+  if (!card) { if (tensions().has(slug)) return undefined; throw new Error(`the museum has no card content/tensions/${slug}.json`); }
   const { forms } = perspectives();
   return {
     slug, question: card.question, agreed: { title: t('tension.agreed'), text: card.agreed }, open: { title: t('tension.open'), text: card.open },

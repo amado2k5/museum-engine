@@ -4,9 +4,7 @@
 // `schema/english-titles.json` gives the English title of each of these records, written by hand from the words of
 // the source. The title of the source is not lost: it becomes a name of the record with its language, so the page
 // shows it, the search finds it, and the gallery of early pictures reads its place names from it.
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { ROOT } from '../../lib/paths.ts';
+import { museumSchema } from '../../lib/schema.ts';
 
 /**
  * `own` is true when the source describes the picture in English: then that description stays. An English title of the
@@ -14,14 +12,14 @@ import { ROOT } from '../../lib/paths.ts';
  * it does not say what the picture shows (the name of a camera file, or the letters of an auction house for a coin).
  */
 export type EnglishTitle = { id: string; lang: string; en: string; own?: true; why?: string };
-export const TITLES_FILE = join('schema', 'english-titles.json');
+export const TITLES_FILE = 'schema/english-titles.json';
 /** The longest title that a caption shows whole. */
 export const TITLE_LIMIT = 90;
 
 let table: Map<string, EnglishTitle> | undefined;
 export function englishTitles(): Map<string, EnglishTitle> {
   if (!table) {
-    const file = JSON.parse(readFileSync(join(ROOT, TITLES_FILE), 'utf8')) as { titles: EnglishTitle[] };
+    const file = museumSchema<{ titles: EnglishTitle[] }>('english-titles', { titles: [] });
     const wrong = titleProblems(file.titles);
     if (wrong.length) throw new Error(`${TITLES_FILE}:\n  ${wrong.join('\n  ')}`);
     table = new Map(file.titles.map((t) => [t.id, t]));

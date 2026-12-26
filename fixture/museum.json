@@ -1,0 +1,59 @@
+{
+ "about": "The test museum of the engine. Testland does not exist, and nothing in this folder is a statement about the world.",
+ "country": {
+  "slug": "testland",
+  "name": "Testland",
+  "wikidata": "Q0",
+  "iso": "ZZ"
+ },
+ "engine": {
+  "ref": "v0.0.0-test"
+ },
+ "lang": "en",
+ "title": "The Museum of Testland",
+ "short_title": "Testland",
+ "tagline": "A test museum with made-up records.",
+ "themes": {
+  "dark": "Test Dark",
+  "light": "Test Light"
+ },
+ "scripts": [
+  {
+   "id": "arab",
+   "lang": "ar"
+  },
+  {
+   "id": "hebr",
+   "lang": "he"
+  },
+  {
+   "id": "syrc",
+   "lang": "syc"
+  },
+  {
+   "id": "xsux",
+   "lang": "akk"
+  }
+ ],
+ "map": {
+  "frame": [
+   0,
+   0,
+   10,
+   10
+  ],
+  "known": {
+   "north_of": [
+    "place/test-town-alpha",
+    "place/test-town-beta"
+   ],
+   "east_of": [
+    "place/test-town-beta",
+    "place/test-town-alpha"
+   ]
+  }
+ },
+ "floors": {
+  "connections": 2
+ }
+}

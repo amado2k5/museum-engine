@@ -43,7 +43,7 @@ export type FixFile = {
 
 let file: FixFile | undefined;
 export function fixesFile(): FixFile {
-  return file ??= museumSchema('record-fixes') as FixFile;
+  return file ??= museumSchema<FixFile>('record-fixes', { about: '', leftOut: [], labels: [], words: [], descs: [], dates: [], rels: [], names: [], notes: [], texts: [], wikidataOf: [], imSame: [], onePerson: [], pleiadesOf: [], former: [] });
 }
 
 type Entity = { ar?: string; aar?: string[]; aen?: string[]; q: string; en?: string; den?: string; dar?: string; c: Record<string, unknown[]> };

@@ -10,7 +10,7 @@ export type Office = { id: string; under?: boolean };
 /** The last year of an office that has no end: a build reads no clock, so an open office stands to the end of the century. */
 const OPEN_END = 2099;
 /** A museum without schema/rulers.json has no line of rulers. */
-const NO_RULERS = { offices: [], houses: [] } as unknown as RulerRules;
+const NO_RULERS = { offices: [], office_facts: [], generic_offices: [], ruler_of: [], words: [], consort: [], houses: [], doubt: [], exclude: [] } satisfies RulerRules;
 
 /** The rules of the page of the rulers. `chapters` gives the years of an office that is rule in the years of one chapter. */
 export function rulerRules(chapters: { id: string; start: number; end: number | null }[], source: RulerRules = museumSchema<RulerRules>('rulers', NO_RULERS)): RulerRules {

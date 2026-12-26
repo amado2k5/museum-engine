@@ -1,0 +1,21 @@
+{
+ "about": "The administrative tree of Testland.",
+ "unit_key": "unit",
+ "levels": [
+  {
+   "kind": "country",
+   "rank": 5
+  },
+  {
+   "kind": "province",
+   "rank": 4,
+   "words": [
+    "Province"
+   ]
+  },
+  {
+   "kind": "commune",
+   "rank": 3
+  }
+ ]
+}

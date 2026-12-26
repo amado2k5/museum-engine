@@ -25,7 +25,7 @@ const ENTITY: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', 
 /** The words that a reader sees in a piece of HTML, without the numbers of the notes. */
 export function plainOf(html: string): string {
   return html
-    .replace(/<sup class="cite">[\s\S]*?<\/sup>/g, '')
+    .replace(/<sup class="m-cite">[\s\S]*?<\/sup>/g, '')
     .replace(/<(?:br|\/p|\/li|\/h[1-6]|\/td|\/th|\/tr|\/blockquote|\/figcaption|\/caption|\/dt|\/dd)\b[^>]*>/g, ' ')
     .replace(/<[^>]*>/g, '')
     .replace(/&(?:#x([0-9a-f]+)|#(\d+)|([a-z]+));/gi, (m, hex?: string, dec?: string, name?: string) =>

@@ -37,6 +37,16 @@ function lists(store: Store): Lists {
   return lists;
 }
 
+/** The address of the page of the A–Z index on which a record stands: the letter, and the page of that letter. */
+export function rowAddress(store: Pick<Store, 'byClass'>, r: R, index: string, perPage = 100): string {
+  const letter = (x: R) => (/^[a-z]/.test(x.sort) ? x.sort[0]! : '0-9');
+  const own = letter(r);
+  // `byClass` is in the order of the names, as the index is.
+  const at = (store.byClass.get(r.cls) ?? []).filter((x) => letter(x) === own).indexOf(r);
+  const page = Math.floor(at / perPage) + 1;
+  return `${index}${own}/${page > 1 ? `${page}/` : ''}`;
+}
+
 /** The neighbours of a record in its list, and the list. `index` is the address of the list of all records of the class. */
 export function listWay(store: Store, r: R, index: string): ListWay {
   const { of, kinds } = lists(store);

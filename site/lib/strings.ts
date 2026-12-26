@@ -1,10 +1,15 @@
 // The interface strings. Every fixed word of the interface comes from site/strings/<lang>.json, so that a second
-// language can be added without a change to the templates.
-import { readFileSync } from 'node:fs';
+// language can be added without a change to the templates. The engine holds the words that its own parts print; a
+// museum adds its words in its own site/strings/en.json, and may say any of the engine's in its own way.
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ROOT } from '../../tools/lib/paths.ts';
+import { ENGINE, ROOT } from '../../tools/lib/paths.ts';
 
-const table: Record<string, string> = JSON.parse(readFileSync(join(ROOT, 'site', 'strings', 'en.json'), 'utf8'));
+const read = (root: string): Record<string, string> => {
+  const file = join(root, 'site', 'strings', 'en.json');
+  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) as Record<string, string> : {};
+};
+const table: Record<string, string> = { ...read(ENGINE), ...read(ROOT) };
 
 /** The string for a key, with `{0}`, `{1}` replaced. A missing key stops the build. */
 export function t(key: string, ...args: (string | number)[]): string {

@@ -11,7 +11,7 @@ import type { Src } from '../../tools/ingest/lib/types.ts';
 
 const md = new MarkdownIt({ html: false, linkify: false, typographer: false });
 // A wide table scrolls inside its own frame, and not the page.
-md.renderer.rules.table_open = () => '<div class="table-wrap"><table>\n';
+md.renderer.rules.table_open = () => '<div class="m-table"><table>\n';
 // Words in other scripts inside prose get their language, as everywhere else (site/lib/html.ts).
 md.renderer.rules.text = (tokens, idx) => markText(md.utils.escapeHtml(tokens[idx].content));
 md.renderer.rules.table_close = () => '</table></div>\n';
@@ -42,7 +42,7 @@ export class Notes {
 
   mark(s: Src): Raw {
     const n = this.add(s);
-    return raw(`<sup class="cite"><a href="#src-${n}" aria-label="Source ${n}">${n}</a></sup>`);
+    return raw(`<sup class="m-cite"><a href="#src-${n}" aria-label="Source ${n}">${n}</a></sup>`);
   }
 }
 
@@ -136,7 +136,7 @@ function withCites(html: string, notes: Notes, leaves?: Leaves): string {
 export function anchorHeadings(html: string): string {
   const seen = new Map<string, number>();
   return html.replace(/<h([2-6])>([\s\S]*?)<\/h\1>/g, (_m, n: string, inner: string) => {
-    const words = inner.replace(/<sup class="cite">[\s\S]*?<\/sup>/g, '').replace(/<[^>]*>|&[#a-z0-9]+;/gi, '').normalize('NFKD').toLowerCase().replace(/[\u0300-\u036f]/g, '')
+    const words = inner.replace(/<sup class="m-cite">[\s\S]*?<\/sup>/g, '').replace(/<[^>]*>|&[#a-z0-9]+;/gi, '').normalize('NFKD').toLowerCase().replace(/[\u0300-\u036f]/g, '')
       .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/, '') || 'part';
     const k = (seen.get(words) ?? 0) + 1;
     seen.set(words, k);
@@ -211,7 +211,7 @@ const words = (html: string): string => html.replaceAll(SIGN, ' ').replaceAll(FO
  * The builder adds the honorifics to the account and not to the line, so they do not count.
  */
 export function opensWith(account: string, line: string): boolean {
-  const first = /<section class="account"[^>]*>[\s\S]*?<p[^>]*>([\s\S]*?)<\/p>/.exec(account)?.[1];
+  const first = /<section class="m-account"[^>]*>[\s\S]*?<p[^>]*>([\s\S]*?)<\/p>/.exec(account)?.[1];
   const said = words(line.replace(/[&<>]/g, ' '));
   if (!first || !said) return false;
   // A few words are a label ("Sufi poet") and stay, unless they are the whole first sentence of the account.
@@ -232,8 +232,8 @@ export function accountSection(text: string, file: string, notes: Notes, cites: 
     ...(front.revised ?? []).map((r) => t('rec.revised', r.by, date(r.on))), t('rec.written.check')].join(' ');
   const html = anchorHeadings(prose(body, notes, 1, leaves).s);
   take?.(html);
-  const line = `<p class="written">${esc(who)} <a href="/about/method/">${esc(t('rec.written.how'))}</a>.</p>`;
-  return raw(`<section class="account" aria-labelledby="h-account"><h2 id="h-account">${esc(t('rec.account'))}</h2>${html}${line}</section>`);
+  const line = `<p class="m-written">${esc(who)} <a href="/about/method/">${esc(t('rec.written.how'))}</a>.</p>`;
+  return raw(`<section class="m-account" aria-labelledby="h-account"><h2 id="h-account">${esc(t('rec.account'))}</h2>${html}${line}</section>`);
 }
 
 /** Plain text with citation markers (a summary copied from islam.museum) to paragraphs. */

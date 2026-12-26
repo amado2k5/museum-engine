@@ -11,6 +11,7 @@ import { num } from './html.ts';
 import type { Out } from './out.ts';
 import { capital } from './labels.ts';
 import type { Store } from './store.ts';
+import { rowAddress } from './ways.ts';
 import { dataFiles, dataLicence, dataTermsLine, licenceName, textLicence } from './licence.ts';
 import { TEXTS_FILE, writings } from './writings.ts';
 
@@ -20,7 +21,7 @@ const SITEMAP_MAX = 45000;
 export const origin = (): string => hosting().environments.production.origin;
 
 /** What the build hands in: the counts of the page families, the number of pages, the list page of each class (`classIndex` of site/museum.ts) and the museum's own lines for llms.txt. */
-export type MetaInfo = { counts: Record<string, number>; pages: number; classIndex?: Record<string, string>; llms?: string };
+export type MetaInfo = { counts: Record<string, number>; pages: number; partial?: boolean; classIndex?: Record<string, string>; llms?: string };
 
 export function emitMeta(store: Store, out: Out, info: MetaInfo): void {
   const at = origin();
@@ -69,6 +70,14 @@ ${about.length ? about.join('\n') + '\n' : ''}- Source code and data: https://gi
   for (const [cls, base] of Object.entries(index)) for (const first of new Set([cls, pathOf(cls)])) if (!out.has(`${first}/index.html`)) redirects[`/${first}/`] = base;
   const heir = new Map<string, string>();
   for (const r of store.byId.values()) for (const a of r.aliases ?? []) { redirects[addressOf(a)] = r.url; heir.set(a, r.url); }
+  // A record below the floor has no page. Its address, which the search names, leads to its row in the list of its class.
+  for (const r of store.byId.values()) {
+    if (!r.low) continue;
+    if (!index[r.cls]) throw new Error(`site/museum.ts must name the A–Z list of the class "${r.cls}" in classIndex: ${r.id} has no page of its own (the floor), and its address must lead to its row`);
+    const to = rowAddress(store, r, index[r.cls]!);
+    if (!has(to) && !info.partial) throw new Error(`${r.id} has no page of its own, and the museum wrote no list at ${to}, where its row should stand`);
+    redirects[r.url] = to;
+  }
   // The records that left when two were joined (tools/ingest/former.ts). In a part build the heir may be missing.
   const { former } = museumSchema<{ former: Record<string, string> }>('former', { former: {} });
   for (const [from, to] of Object.entries(former)) {

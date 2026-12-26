@@ -7,6 +7,7 @@ import { CHAPTERS, chapterForYear, type Chapter } from '../../tools/ingest/lib/c
 import { ROOT } from '../../tools/lib/paths.ts';
 import { museumSchema, schema } from '../../tools/lib/schema.ts';
 import { addressOf } from './address.ts';
+import { applyFloor } from './floor.ts';
 import { LINK_CLASSES, readLinks, type Link } from '../../tools/ingest/lib/pictures.ts';
 import type { Rec } from '../../tools/ingest/lib/types.ts';
 import { loadStories, storyRecord, type Story } from './story.ts';
@@ -32,6 +33,8 @@ export type R = Rec & {
   within?: string[];
   /** The year used to put the record in time order. */
   ty?: number;
+  /** True for a record below the floor (floor.ts): it stands in the lists and in the search, and has no page. */
+  low?: true;
   /** Neighbours in time: earlier and later (record ids). */
   nb?: { e?: string; l?: string };
 };
@@ -228,6 +231,7 @@ export function load(): Store {
     },
   };
   derive(store);
+  applyFloor(store);
   return store;
 }
 

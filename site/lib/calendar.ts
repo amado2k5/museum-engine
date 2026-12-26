@@ -595,7 +595,7 @@ type Surprise = Item & { chapter?: string; area?: string };
  * does every area for its places: without this rule one age and one area would fill most of the list. A record
  * with an account comes before one without, and the classes of a chapter take turns.
  */
-export function surpriseList<T extends Surprise>(records: Iterable<T>, hasPicture: (r: T) => boolean, hasText: (r: T) => boolean, most = 8): T[] {
+export function surpriseList<T extends Surprise>(records: Iterable<T>, hasPicture: (r: T) => boolean, hasText: (r: T) => boolean, most: number): T[] {
   const groups = new Map<string, T[]>();
   const out: T[] = [];
   for (const r of records) {

@@ -204,5 +204,5 @@ export async function searchProblems(): Promise<Problem[]> {
   return problems;
 }
 
-export const searchCheck: Check = { name: 'search', about: 'every record is found by each of its names, in English, in Arabic and in the other spellings, and by its numbers in other lists', run: searchProblems };
+export const searchCheck: Check = { name: 'search', about: 'every record is found by each of its names, in every script and in the other spellings, and by its numbers in other lists', run: searchProblems };
 export const textCheck: Check = { name: 'texts', about: 'every passage of prose is found by its own words, and its address leads to its place on a page', run: textProblems };

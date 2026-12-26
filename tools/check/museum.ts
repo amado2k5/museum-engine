@@ -1,7 +1,8 @@
-// Three checks of the museum as a member of the family.
+// Four checks of the museum as a member of the family.
 //
 // check:engine-pin   the museum runs the engine that museum.json names, and its workflows call the same version.
 // check:own-design   the museum imports nothing from the reference theme and ships no file of it.
+// check:class-paths  the address of a record begins with the same class word in every museum.
 // check:registry     a subject that several museums tell is written by its home museum alone (registry/subjects.json).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -9,6 +10,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { config, country, OWNER } from '../lib/config.mjs';
 import { ENGINE } from '../lib/paths.ts';
+import { schema } from '../lib/schema.ts';
 import type { Rec } from '../ingest/lib/types.ts';
 import { records, ROOT, trackedFiles, read, isText, type Check, type Problem } from './lib.ts';
 
@@ -92,6 +94,24 @@ export const ownDesignCheck: Check = {
       const message = takenFromReference(read(file), isText(file), reference);
       return message ? [{ file, message }] : [];
     });
+  },
+};
+
+type ClassPaths = Record<string, { path?: string }>;
+/** The base classes whose address does not begin with the engine's word. `all` is the list with what the museum adds. */
+export function classPathFaults(base: ClassPaths, all: ClassPaths): string[] {
+  return Object.keys(base).flatMap((cls) => {
+    const [want, got] = [base[cls]!.path ?? cls, all[cls]?.path ?? cls];
+    return got === want ? [] : [`the class "${cls}" has the path "${got}", and in every museum its addresses begin with /${want}/: the other museums link to a shared subject at https://<home>.islam.museum/${want}/<slug>/. A page of the museum's own structure may have a word of its own`];
+  });
+}
+
+export const classPathsCheck: Check = {
+  name: 'class-paths',
+  about: 'the address of a record begins with the same class word in every museum, so that a link to a shared subject holds',
+  run() {
+    const base = JSON.parse(readFileSync(join(ENGINE, 'schema', 'classes.json'), 'utf8')) as { classes: ClassPaths };
+    return classPathFaults(base.classes, schema<{ classes: ClassPaths }>('classes').classes).map((message) => ({ file: 'schema/classes.json', message }));
   },
 };
 

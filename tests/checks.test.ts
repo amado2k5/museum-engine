@@ -5,8 +5,9 @@ import { claimProblems, typedFigures } from '../tools/check/claims.ts';
 import { contrastProblems, type Jobs } from '../tools/check/contrast.ts';
 import { candidates, missingFlags } from '../tools/check/depiction.ts';
 import { belowFloor, rawLede } from '../tools/check/floor.ts';
-import { pinFaults, registryFaults, takenFromReference, workflowFaults } from '../tools/check/museum.ts';
+import { classPathFaults, pinFaults, registryFaults, takenFromReference, workflowFaults } from '../tools/check/museum.ts';
 import { heaps, knownFaults, positionFault, type Placed } from '../tools/check/positions.ts';
+import { mergeSchema, schema } from '../tools/lib/schema.ts';
 import { standsAbove } from '../site/lib/floor.ts';
 
 test('claims: a figure that the museum says of itself is counted, and never typed', () => {
@@ -82,6 +83,21 @@ test('own-design: a museum neither copies nor names the reference theme', () => 
   assert.match(takenFromReference(Buffer.from('hello world'), true, twin)!, /is a copy of site\/reference\/shell\.ts/);
   assert.match(takenFromReference(Buffer.from("import x from '../engine/site/reference/shell.ts';"), true, twin)!, /takes nothing/);
   assert.equal(takenFromReference(Buffer.from("import x from '../engine/site/kit/parts.ts';"), true, twin), undefined);
+});
+
+test('class-paths: a museum keeps the class words of the engine in its addresses, and gives a class of its own any word', () => {
+  type Classes = { classes: Record<string, { path?: string; label?: string; plural?: string; page?: boolean }> };
+  const base = schema<Classes>('classes');
+  const faults = (own: Classes['classes']) => classPathFaults(base.classes, mergeSchema<Classes>('classes', base, { classes: own }).classes);
+  assert.deepEqual(faults({}), []);
+  for (const cls of Object.keys(base.classes)) {
+    assert.match(faults({ [cls]: { path: 'own-word' } }).join(), new RegExp(`^the class "${cls}" has the path "own-word", .* begin with /${cls}/`), cls);
+    assert.deepEqual(faults({ [cls]: { path: cls, label: 'a word of the page', plural: 'words' } }), [], 'the words that a visitor reads are the museum\'s own');
+  }
+  assert.deepEqual(faults({ voyage: { path: 'sailing', label: 'voyage', plural: 'voyages', page: true } }), []);
+  // A path that the engine itself gives is the one that counts.
+  assert.deepEqual(classPathFaults({ area: { path: 'land' } }, { area: { path: 'land' } }), []);
+  assert.equal(classPathFaults({ area: { path: 'land' } }, { area: {} }).length, 1);
 });
 
 test('registry: a shared subject is written by its home museum', () => {

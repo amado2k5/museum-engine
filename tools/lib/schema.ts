@@ -14,7 +14,7 @@ export const BASE_SCHEMAS = ['classes', 'kinds', 'predicates', 'flags', 'licence
   'quran-suras', 'quran-grams'] as const;
 export type BaseSchema = (typeof BASE_SCHEMAS)[number];
 
-/** The words of a class are the museum's own; what the class means is not. */
+/** The words of a class are the museum's own; what the class means is not. A changed `path` of a class of the engine is found by the check `class-paths`. */
 const OWN_WORDS: Partial<Record<string, readonly string[]>> = { classes: ['path', 'label', 'plural'] };
 /** In these files an array is one value ("city", "cities") and not a list that a museum makes longer. */
 const ARRAY_IS_VALUE = new Set(['kinds']);

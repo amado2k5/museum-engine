@@ -1,5 +1,6 @@
 // The address of a record's page. An id is `<class>/<slug>` and never changes. The first part of the address is the
-// museum's own word for the class (`path` in its schema/classes.json), or the id of the class. Every tool that turns an
+// `path` of the class in schema/classes.json, or the id of the class. It is the same in every museum for every class of
+// the engine (check `class-paths`); a class that a museum adds may have a word of its own. Every tool that turns an
 // id into an address, or an address into an id, asks here.
 import { schema } from '../../tools/lib/schema.ts';
 
@@ -25,10 +26,10 @@ function tables(): void {
   ({ paths, classes } = pathTables(schema('classes').classes as Classes));
 }
 
-/** The first part of the addresses of a class: "place", or the museum's own word. */
+/** The first part of the addresses of a class: "place", or the `path` of a class that has one. */
 export function pathOf(cls: string): string { tables(); return paths!.get(cls) ?? cls; }
 
-/** `area/java` → `/island/java/` in a museum that calls its areas islands. */
+/** `area/java` → `/area/java/`. */
 export function addressOf(id: string): string {
   const cut = id.indexOf('/');
   return `/${pathOf(id.slice(0, cut))}/${id.slice(cut + 1)}/`;
@@ -37,7 +38,7 @@ export function addressOf(id: string): string {
 /** The class whose pages stand under this first part of an address; undefined for a page that is no record. */
 export function classOfPath(path: string): string | undefined { tables(); return classes!.get(path); }
 
-/** `/island/java/` → `area/java`; undefined for an address that is not the page of a record. A query or an anchor is left out. */
+/** `/area/java/` → `area/java`; undefined for an address that is not the page of a record. A query or an anchor is left out. */
 export function idOfAddress(url: string): string | undefined {
   const m = /^\/([a-z0-9-]+)\/([^/?#]+)\/?(?:[?#].*)?$/.exec(url);
   const cls = m && classOfPath(m[1]!);

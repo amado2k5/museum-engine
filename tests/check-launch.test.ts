@@ -1,79 +1,75 @@
-// The launch check: it names what stands between the museum and its launch, and it never passes on an empty museum.
+// The launch checks: they name what stands between the museum and its opening, and never pass on an empty museum.
 import assert from 'node:assert/strict';
-import { readdirSync, existsSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { MEDIA_PACKS, TERRITORY_NOTE, TERRITORY_STORY, count, hasRecord, launchPoints } from '../tools/check/launch.ts';
-import { PERSPECTIVES } from '../site/templates/territory.ts';
+import { coverageFaults, coverageOf, LAUNCH, measure, MEDIA_PACKS, openNotes, unitFaults, wayFaults, type Coverage } from '../tools/check/launch.ts';
+import { load } from '../site/lib/store.ts';
+import { ENGINE, ROOT } from '../tools/lib/paths.ts';
 
-// The deploy tools are plain scripts without type declarations, so this one is loaded by its path.
-const smokeParts: string = '../tools/deploy/smoke-parts.mjs';
-const { PARTS, partFiles } = await import(smokeParts) as { PARTS: string[]; partFiles: (o: { parts: string[]; tilesList: string; mediaIndex: string }) => { part: string; file: string; tool: string }[] };
-
-const ROOT = join(import.meta.dirname, '..');
-
-test('the count of a class is the number of its records', () => {
-  assert.equal(count('no-such-class'), 0);
-  const dir = join(ROOT, 'data', 'period');
-  assert.ok(existsSync(dir) && readdirSync(dir).length > 0);
-  assert.equal(count('period'), 21);
+const FLOORS = { chapter_words: 10, chapter_citations: 2, chapter_pages: 3, cornerstone_accounts: 1, major_accounts: 0.5 };
+const share = (records: number, pages: number, accounts: number, pictures = 0) => ({ records, pages, accounts, pictures });
+const coverage = (more: Partial<Coverage> = {}): Coverage => ({
+  about: '', classes: {}, importance: { 1: share(2, 2, 2), 2: share(4, 4, 2), 3: share(9, 9, 0) },
+  chapters: { 'period/one': { ...share(5, 3, 0), words: 10, citations: 2 } }, ...more,
 });
 
-test('a hall with no record, an empty list and a note to verify are each a point', () => {
-  const points = launchPoints(null);
-  const about = (re: RegExp) => points.filter((p) => re.test(p.message));
-  // While the museum is built this test follows it: a class is a point exactly when it has no record.
-  for (const cls of ['person', 'place', 'story', 'object']) {
-    assert.equal(about(new RegExp(`no record of the class "${cls}"`)).length, count(cls) === 0 ? 1 : 0, cls);
+test('the words of an account are its words: no front part, no marker, no address', () => {
+  assert.deepEqual(measure('---\ntitle: Not counted\n---\nOne two {cite:a} [three](/place/x/) well-known.{cite:b}'), { words: 4, citations: 2 });
+  assert.deepEqual(measure(''), { words: 0, citations: 0 });
+});
+
+test('a museum at its floors passes, and each number under its floor is one fault that names both', () => {
+  assert.deepEqual(coverageFaults(coverage(), FLOORS), []);
+  assert.deepEqual(coverageFaults(coverage({ chapters: { 'period/one': { ...share(5, 2, 0), words: 9, citations: 1 } } }), FLOORS, () => 'Chapter One'), [
+    'the account of Chapter One has 9 words; the floor is 10', 'the account of Chapter One has 1 citations; the floor is 2', 'Chapter One has 2 record pages; the floor is 3']);
+  assert.deepEqual(coverageFaults(coverage({ importance: { 1: share(2, 2, 1), 2: share(4, 4, 1), 3: share(0, 0, 0) } }), FLOORS), [
+    '1 of 2 cornerstone records have an account; the floor is 100%', '1 of 4 major records have an account; the floor is 50%']);
+});
+
+test('a floor that the museum does not state is a fault, and never a default of the engine', () => {
+  const faults = coverageFaults(coverage(), {});
+  assert.equal(faults.length, 5);
+  for (const [i, k] of Object.keys(FLOORS).entries()) assert.ok(faults[i]!.includes(`"floors.${k}"`), faults[i]);
+  assert.equal(wayFaults({ stories: 9, guides: 9, start_people: 9, typed_queries: 9 }, {}).length, 4);
+});
+
+test('the coverage of the test museum counts each record once in its class, and media and sources in none', () => {
+  const store = load();
+  const c = coverageOf(store);
+  assert.ok(!c.classes.media && !c.classes.source);
+  for (const [cls, x] of Object.entries(c.classes)) {
+    assert.equal(x.records, store.byClass.get(cls)!.length, cls);
+    assert.ok(x.pages <= x.records && x.accounts <= x.records && x.pictures <= x.records, cls);
   }
-  for (const p of points) assert.ok(p.file && p.message, 'every point names a file and says what is open');
-  // A note to verify is reported with the file and the line of the note.
-  for (const p of about(/not yet verified/)) assert.ok(p.file.startsWith('content/') && p.line! > 0);
+  assert.deepEqual(Object.keys(c.chapters), store.chapters.map((x) => x.id));
+  const none = coverageOf(store, () => undefined);
+  assert.equal(none.importance[1].accounts + none.importance[2].accounts + none.importance[3].accounts, 0);
 });
 
-test('a museum without the index of its media packs is not ready: a deploy would stop before it publishes', () => {
-  const media = (points: { file: string; message: string }[]) => points.filter((p) => p.file === MEDIA_PACKS);
-  // The file is the one that a deploy looks for before it publishes, and the tool that the point names is there.
+test('a unit of the country needs a page, its names, a position and a line for every chapter', () => {
+  const u = { unit: 'T1', kind: 'province', name: 'Unit One' };
+  const chapters = ['period/one', 'period/two'];
+  const whole = { page: true, label: 'Unit One', names: [{ t: '\u0648\u062d\u062f\u0629', lang: 'ar' }], geo: [1, 2] as [number, number], x: { chapter_lines: { 'period/one': 'A line.', 'period/two': 'A line.' } } };
+  assert.deepEqual(unitFaults(u, whole, chapters), []);
+  assert.deepEqual(unitFaults(u, undefined, chapters), ['Unit One (province T1) has no record']);
+  assert.match(unitFaults(u, { ...whole, page: false }, chapters).join(), /has no page/);
+  assert.match(unitFaults(u, { ...whole, names: [{ t: 'Unité', lang: 'fr' }] }, chapters).join(), /no name in a script of the country/);
+  assert.match(unitFaults(u, { ...whole, geo: undefined }, chapters).join(), /no position/);
+  assert.deepEqual(unitFaults(u, { ...whole, x: { chapter_lines: { 'period/one': 'A line.', 'period/two': ' ' } } }, chapters), ['Unit One has no line for 1 of 2 chapters (period/two)']);
+});
+
+test('a note to verify is found with its line, and the ways into the museum are held to their floors', () => {
+  assert.deepEqual(openNotes('A claim.\n<!-- verify-at-launch: the year of the test -->\nMore.'), [{ line: 2, says: 'the year of the test' }]);
+  assert.deepEqual(openNotes('A claim. <!-- a note -->'), []);
+  const floors = { stories: 2, guides: 1, start_people: 0, typed_queries: 0 };
+  assert.deepEqual(wayFaults({ stories: 2, guides: 1, start_people: 0, typed_queries: 0 }, floors), []);
+  assert.deepEqual(wayFaults({ stories: 1, guides: 1, start_people: 0, typed_queries: 0 }, floors), ['1 stories; the floor is 2']);
+});
+
+test('the index of the media packs is the file that the deploy looks for, and its tool is there', () => {
   assert.equal(MEDIA_PACKS, 'derived/media/packs.json');
-  const asked = partFiles({ parts: PARTS, tilesList: 'derived/tiles/tiles.json', mediaIndex: 'derived/media' }).find((f) => f.part === 'media')!;
-  assert.deepEqual([asked.file, asked.tool], [MEDIA_PACKS, 'tools/media/pack.ts']);
-  assert.ok(existsSync(join(ROOT, asked.tool)));
-  // Absent: one point, which names the file and the tool that writes it.
-  const absent = media(launchPoints(null, (file) => file !== MEDIA_PACKS));
-  assert.equal(absent.length, 1);
-  assert.equal(absent[0]!.message, 'the index of the media packs is not in git, so a deploy stops before it publishes; tools/media/pack.ts writes it');
-  // There: no point. No other point depends on the file.
-  const there = launchPoints(null, () => true);
-  assert.deepEqual(media(there), []);
-  assert.deepEqual(launchPoints(null, (file) => file !== MEDIA_PACKS).filter((p) => p.file !== MEDIA_PACKS), there.filter((p) => p.file !== MEDIA_PACKS));
-  // The repository as it is: the point stands exactly while the file is not in git.
-  assert.equal(media(launchPoints(null)).length, existsSync(join(ROOT, MEDIA_PACKS)) ? 0 : 1);
-});
-
-test('the museum is not ready while the sourced note on Western Sahara or the story of the positions is not written', () => {
-  // The check and the page ask for the same file and the same story.
-  assert.equal(TERRITORY_STORY, PERSPECTIVES);
-  assert.equal(TERRITORY_NOTE, 'content/en/note/western-sahara.md');
-  // The two points of this rule. A note to verify in a page text may also name Western Sahara: it is another point.
-  const about = (points: { file: string; message: string }[]) => points.filter((p) => p.file === TERRITORY_NOTE || p.message.includes(`"${TERRITORY_STORY}"`));
-  // Both absent: two points. Each alone: one point. Both there: none.
-  assert.equal(about(launchPoints(null, (file) => file !== TERRITORY_NOTE, () => false)).length, 2);
-  const noNote = about(launchPoints(null, (file) => file !== TERRITORY_NOTE, () => true));
-  assert.deepEqual(noNote.map((p) => p.file), [TERRITORY_NOTE]);
-  const noStory = about(launchPoints(null, () => true, (id) => id !== TERRITORY_STORY));
-  assert.deepEqual(noStory.map((p) => p.file), ['data/story/']);
-  assert.deepEqual(about(launchPoints(null, () => true, () => true)), []);
-  // A record is found by its whole id, not by a part of it.
-  assert.equal(hasRecord('period/marinids'), true);
-  assert.equal(hasRecord('period/marinid'), false);
-  // The repository as it is: the points stand exactly while the two are not there.
-  assert.equal(about(launchPoints(null)).length, (existsSync(join(ROOT, TERRITORY_NOTE)) ? 0 : 1) + (hasRecord(TERRITORY_STORY) ? 0 : 1));
-});
-
-test('the built site is asked only when a folder is given', () => {
-  const without = launchPoints(null).filter((p) => p.file.startsWith('dist/'));
-  assert.deepEqual(without, []);
-  const missing = launchPoints(join(ROOT, 'no-such-dist')).filter((p) => p.file.startsWith('dist/'));
-  assert.equal(missing.length, 1);
-  assert.match(missing[0]!.message, /not built/);
+  assert.ok(existsSync(join(ENGINE, 'tools', 'media', 'pack.ts')));
+  assert.ok(existsSync(join(ROOT, MEDIA_PACKS)), 'the test museum has one');
+  assert.deepEqual(LAUNCH.map((c) => c.name), ['verified', 'coverage', 'places-complete', 'ready']);
 });

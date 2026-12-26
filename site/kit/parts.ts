@@ -105,7 +105,7 @@ function player(m: R, poster: string | undefined, ratio: number): Raw | '' {
 
 export type FigureOpts = {
   /** The record on whose page the picture stands. A picture is never shown as the picture of a person who is never shown. */
-  of?: Pick<R, 'flags'>;
+  of?: Pick<R, 'flags' | 'x'>;
   /** The first picture of a page: the browser asks for it early. */
   lead?: boolean;
   /** How wide the picture stands, for the browser's choice of a file. */
@@ -125,6 +125,8 @@ export type FigureOpts = {
  */
 export function figure(store: Pick<Store, 'byId' | 'schema'>, mediaId: string, o: FigureOpts = {}): Raw | '' {
   if (o.of && neverShown(o.of)) return '';
+  // islam.museum withholds the pictures of this record, and nobody has looked yet.
+  if (o.of?.flags?.includes('image-withheld') && waitsForReview(o.of)) return withheld(undefined, 'notHere.review');
   const m = store.byId.get(mediaId);
   if (!m) return '';
   // This test comes before every other, so that a record with a file by mistake shows nothing either.

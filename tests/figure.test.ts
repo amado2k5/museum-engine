@@ -1,7 +1,10 @@
 // The caption of a picture and the notice for a picture that the museum does not show.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { captionLicence, figure, hasThumb, notShownNotice, originalFile } from '../site/templates/parts.ts';
+import { captionLicence, figure, originalFile, thumb, withheld } from '../site/kit/parts.ts';
+import { recordView } from '../site/kit/views.ts';
+import { hasThumb, neverShown, picturesOf } from '../site/lib/labels.ts';
+import { schema } from '../tools/lib/schema.ts';
 
 const CLASSES = {
   pd: { label: 'Public domain', url: 'https://creativecommons.org/publicdomain/mark/1.0/' },
@@ -10,16 +13,12 @@ const CLASSES = {
   'cc-by-sa': { label: 'CC BY-SA', url: 'https://creativecommons.org/licenses/by-sa/4.0/' },
 };
 
-test('a record flagged as a depiction of a prophet gets the notice with the link to its holder', () => {
-  const text = (x: unknown): string => (x as { s: string }).s;
-  const html = text(notShownNotice(['prophet-depiction'], 'https://example.org/works/1'));
+test('the notice for a picture that is not shown stands with the way to its holder, and without one', () => {
+  const html = withheld('https://example.org/works/1').s;
   assert.match(html, /does not show pictures of prophets/);
   assert.match(html, /href="https:\/\/example\.org\/works\/1"/);
-  // No holder address: the notice still stands.
-  assert.match(text(notShownNotice(['prophet-depiction'], undefined)), /does not show pictures of prophets/);
-  // No flag, no notice.
-  assert.equal(notShownNotice(undefined, 'https://example.org/'), '');
-  assert.equal(notShownNotice(['human-remains'], 'https://example.org/'), '');
+  assert.match(withheld().s, /does not show pictures of prophets/);
+  assert.doesNotMatch(withheld('javascript:alert(1)').s, /href/);
 });
 
 test('the caption names the exact licence and links only to the address of that version', () => {
@@ -42,15 +41,8 @@ test('the caption names the exact licence and links only to the address of that 
 });
 
 // ── A person who is never shown ───────────────────────────────────────────────────────────────────────────
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { CHAPTERS } from '../tools/ingest/lib/chronology.ts';
-import { ROOT } from '../tools/lib/paths.ts';
 import type { R, Store } from '../site/lib/store.ts';
-import { neverShown, picturesOf, thumb } from '../site/templates/parts.ts';
-import { recordPage } from '../site/templates/record.ts';
-
-const readJson = (...parts: string[]) => JSON.parse(readFileSync(join(ROOT, ...parts), 'utf8'));
 /** A small store with the real schema and the given records. */
 function storeOf(recs: Partial<R>[]): Store {
   const byId = new Map<string, R>();
@@ -62,13 +54,9 @@ function storeOf(recs: Partial<R>[]): Store {
     byClass.set(cls, [...(byClass.get(cls) ?? []), r]);
   }
   return {
-    byId, byClass, chapters: CHAPTERS, lands: [], quarters: [], doors: [],
-    inChapter: new Map(), inLand: new Map(), inCrossing: new Map(), inDoor: new Map(),
-    schema: {
-      classes: readJson('schema', 'classes.json').classes, kinds: readJson('schema', 'kinds.json').kinds,
-      predicates: readJson('schema', 'predicates.json').predicates, licences: readJson('schema', 'licences.json').classes,
-    },
-    site: readJson('site', 'config', 'site.json'), stories: new Map(), texts: [], library: new Map(),
+    byId, byClass, chapters: CHAPTERS, areas: [], admin: { levels: [] }, inChapter: new Map(), inArea: new Map(), inCrossing: new Map(),
+    schema: { classes: schema('classes').classes, kinds: schema('kinds').kinds, predicates: schema('predicates').predicates, licences: schema('licences').classes },
+    stories: new Map(), texts: [], library: new Map(),
   };
 }
 const PICTURE: Partial<R> = {
@@ -87,10 +75,10 @@ test('picturesOf gives the pictures of a record, and none for a person who is ne
 
 test('figure shows a picture on the page of a person, and nothing on the page of a person who is never shown', () => {
   const store = storeOf([PICTURE]);
-  assert.match(html(figure(store, 'media/commons-7', true, { flags: [] })), /<img src="\/media\/commons\/7-960\.avif"/);
-  assert.match(html(figure(store, 'media/commons-7', true)), /<img src="\/media\/commons\/7-960\.avif"/);
-  assert.equal(figure(store, 'media/commons-7', true, { flags: ['no-depiction'] }), '');
-  assert.equal(figure(store, 'media/commons-7', false, { flags: ['contested', 'no-depiction'] }), '');
+  assert.match(html(figure(store, 'media/commons-7', { lead: true, of: { flags: [] } })), /<img src="\/media\/commons\/7-960\.avif"/);
+  assert.match(html(figure(store, 'media/commons-7', { lead: true })), /<img src="\/media\/commons\/7-960\.avif"/);
+  assert.equal(figure(store, 'media/commons-7', { lead: true, of: { flags: ['no-depiction'] } }), '');
+  assert.equal(figure(store, 'media/commons-7', { of: { flags: ['contested', 'no-depiction'] } }), '');
 });
 
 test('a list shows no thumbnail of a person who is never shown', () => {
@@ -107,19 +95,17 @@ test('the page of a person who is never shown has no picture, even when the reco
     { id: 'person/a-painter', label: 'A painter', img: ['media/commons-7'] },
     { id: 'person/a-companion', label: 'A Companion', img: ['media/commons-7'], flags: ['no-depiction'] },
   ]);
-  const shown = recordPage(store, store.byId.get('person/a-painter')!).html;
-  assert.match(shown, /<figure class="fig lead">/);
-  assert.match(shown, /commons\/7-960\.avif/);
-  const never = recordPage(store, store.byId.get('person/a-companion')!).html;
-  assert.doesNotMatch(never, /<figure/);
-  assert.doesNotMatch(never, /commons\/7/);
-  assert.match(shown, /og:image" content="[^"]*\/media\/share\/commons\/7\.jpg"/);
-  assert.match(never, /og:image" content="[^"]*\/share\.jpg"/, 'the card of the museum, and no picture of the person');
-  assert.doesNotMatch(never, /media\/share/);
+  const shown = recordView(store, store.byId.get('person/a-painter')!);
+  assert.equal(shown.pictures.lead, 'media/commons-7');
+  assert.equal(shown.card, '/media/cards/person/a-painter.jpg');
+  const never = recordView(store, store.byId.get('person/a-companion')!);
+  assert.deepEqual([never.pictures.lead, never.pictures.more], [undefined, []]);
+  assert.equal(never.card, undefined, 'the card of the museum stands, and no picture of the person');
 });
 
 // ── The caption, the notices and the small pictures ─────────────────────────────────────────────────────────
 // A store with one media record is all that figure() asks for.
+const SEEN = { x: { reviewed: { by: 'A reviewer', at: '2026-12-24' } } };
 const oneStore = (m: Record<string, unknown>) => ({ byId: new Map([[m.id as string, m]]), schema: { licences: CLASSES } }) as unknown as Parameters<typeof figure>[0];
 const picture = (more: Record<string, unknown> = {}) => ({
   id: 'media/met-1', kind: 'image', label: 'Mummy of Nesiamun', desc: 'Mummy: Mummy of Nesiamun', lic: 'cc0',
@@ -142,14 +128,14 @@ test('a caption links to the page of the holder and gives the address of the ori
 });
 
 test('a veiled picture is not in the page before the visitor opens the notice, with scripts or without', () => {
-  const page = figHtml(picture({ flags: ['human-remains'] }));
+  const page = figHtml(picture({ flags: ['human-remains'], ...SEEN }));
   // The only <img> is the blurred preview. The sharp picture is a link inside the closed notice: nothing can
   // fetch it before the visitor opens the notice and follows the link, or the script puts the picture there.
   const imgs = page.match(/<img\b[^>]*>/g) ?? [];
   assert.equal(imgs.length, 1);
   assert.match(imgs[0], /src="\/media\/met\/1-veil\.avif"/);
   assert.doesNotMatch(page, /srcset|<source\b|preload|background/);
-  assert.match(page, /<details><summary>.*This picture shows human remains.*<\/summary><p class="veil-open"><a href="\/media\/met\/1-960\.avif" data-w="960" data-h="480" data-alt="Mummy: Mummy of Nesiamun">Show the picture<\/a><\/p><\/details>/);
+  assert.match(page, /<details><summary>.*This picture shows human remains.*<\/summary><p class="m-veil-open"><a href="\/media\/met\/1-960\.avif" data-w="960" data-h="480" data-alt="Mummy: Mummy of Nesiamun">Show the picture<\/a><\/p><\/details>/);
   assert.doesNotMatch(page, /<details open/);
   assert.match(page, /never without this notice/);
   // The caption keeps the link to the holder and gives no direct address of the picture.
@@ -167,7 +153,32 @@ test('a hidden picture gives the notice and the link to the holder, and nothing 
 test('a list shows the small picture of a record only when the picture is neither hidden nor veiled', () => {
   const plain = picture();
   assert.ok(hasThumb(oneStore(plain), { img: ['media/met-1'] }));
-  assert.ok(!hasThumb(oneStore(picture({ flags: ['human-remains'] })), { img: ['media/met-1'] }));
+  assert.ok(!hasThumb(oneStore(picture({ flags: ['human-remains'], ...SEEN })), { img: ['media/met-1'] }));
   assert.ok(!hasThumb(oneStore(plain), { img: [] }));
   assert.ok(!hasThumb(oneStore(plain), {}));
+});
+
+test('human remains stand behind their notice only after somebody has looked; until then no picture is there', () => {
+  const waits = figHtml(picture({ flags: ['human-remains'] }));
+  assert.match(waits, /<aside class="m-notice">/);
+  assert.match(waits, /href="https:\/\/www\.metmuseum\.org/);
+  assert.doesNotMatch(waits, /<img|\/media\/|<details/);
+  assert.match(figHtml(picture({ flags: ['human-remains'], ...SEEN })), /1-veil\.avif/);
+});
+
+test('a picture that islam.museum withholds waits too, on its own record and on the page of its subject', () => {
+  assert.doesNotMatch(figHtml(picture({ flags: ['image-withheld'] })), /<img|\/media\//);
+  assert.match(figHtml(picture({ flags: ['image-withheld'], ...SEEN })), /<img src="\/media\/met\/1-960\.avif"/);
+  const on = (of: object) => (figure(oneStore(picture()), 'media/met-1', { of }) as { s: string }).s;
+  assert.doesNotMatch(on({ flags: ['image-withheld'] }), /<img|\/media\//);
+  assert.match(on({ flags: ['image-withheld'], ...SEEN }), /<img/);
+});
+
+test('no review mark opens the depiction of a holy figure, not even beside another flag', () => {
+  for (const flags of [['prophet-depiction'], ['no-depiction'], ['human-remains', 'prophet-depiction'], ['image-withheld', 'prophet-depiction']]) {
+    const page = figHtml(picture({ flags, ...SEEN }));
+    assert.match(page, /m-notice/, flags.join());
+    assert.doesNotMatch(page, /<img|\/media\//, flags.join());
+  }
+  assert.equal(figure(oneStore(picture()), 'media/met-1', { of: { flags: ['no-depiction'], ...SEEN } }), '');
 });

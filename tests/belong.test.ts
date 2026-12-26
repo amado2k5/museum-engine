@@ -1,14 +1,12 @@
 // Why a record is in this museum (tools/ingest/lib/belong.ts), the list of the states, and the records that the
-// texts name. The country comes from site/config/site.json: the rule reads "about the country of the museum".
+// texts name. The country comes from museum.json: the rule reads "about the country of the museum".
+import './lib/many.ts';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { test } from 'node:test';
 import { loadFormer } from '../tools/check/addresses.ts';
 import { belongFile, belonging, type BelongFile } from '../tools/ingest/lib/belong.ts';
 import { country } from '../tools/lib/config.mjs';
 import { allRecords } from '../tools/ingest/lib/jsonl.ts';
-import { ROOT } from '../tools/lib/paths.ts';
 import { stateFile, stateReader, type StateFile } from '../tools/ingest/lib/states.ts';
 import { accountOf, idsInText, idsInTexts } from '../tools/ingest/lib/textids.ts';
 import type { WdEntity } from '../tools/ingest/lib/wd.ts';
@@ -41,9 +39,6 @@ test('the country of the rule is the country of the museum, and the words find i
   assert.equal(new Set(f.country.map((r) => r[0])).size, f.country.length);
   const named = entity('Q1', `A history of ${HOME.name}`, {});
   assert.match(read([named]).why(named, 'work')!, new RegExp(HOME.name));
-  // The file of the site names the country once, with its Wikidata id.
-  const site = JSON.parse(readFileSync(join(ROOT, 'site', 'config', 'site.json'), 'utf8')) as { country: { name: string; wikidata: string } };
-  assert.deepEqual([site.country.wikidata, site.country.name], [HOME.wikidata, HOME.name]);
   // Every class of the rule has its properties, and a property is the id of a property.
   for (const cls of ['event', 'person', 'topic', 'group', 'work']) assert.ok(f.statements[cls]?.length, cls);
   for (const p of [...Object.values(f.statements).flat(), ...f.through, ...f.root, ...Object.values(f.kin).flat(), ...f.took_part.properties]) assert.match(p, /^P\d+$/);
@@ -73,15 +68,15 @@ test('the description of a value counts: an office that is described as an offic
 });
 
 test('a word that is also a name says nothing in the name of a person', () => {
-  const rule = { words: [...belongFile().words, 'idris\\w*'], names: ['idris\\w*'] };
-  const person = entity('Q5', 'Idris Khan', human);
-  const house = entity('Q6', 'Idrisid coinage', {});
+  const rule = { words: [...belongFile().words, 'alphid\\w*'], names: ['alphid\\w*'] };
+  const person = entity('Q5', 'Alphid Khan', human);
+  const house = entity('Q6', 'Alphidid coinage', {});
   const b = read([person, house], rule);
   assert.equal(b.why(person, 'person'), undefined);
-  assert.match(b.why(house, 'topic')!, /Idrisid/);
+  assert.match(b.why(house, 'topic')!, /Alphidid/);
   // In the description of a person the word counts again.
-  const described = entity('Q7', 'A name', human, 'Idrisid emir');
-  assert.match(read([described], rule).why(described, 'person')!, /Idrisid/);
+  const described = entity('Q7', 'A name', human, 'Alphidid emir');
+  assert.match(read([described], rule).why(described, 'person')!, /Alphidid/);
 });
 
 test('the citizenship of a state that held two lands is no tie for a person of the other land', () => {

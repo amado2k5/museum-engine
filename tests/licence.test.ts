@@ -19,12 +19,12 @@ const cases: [string, string, boolean][] = [
   ['gov-work', 'pd', true],
   ['OGL', 'ogl', true],
   ['ODbL 1.0 (OpenStreetMap contributors)', 'odbl', true],
-  // The sentences of the harvest of this museum (manifests/harvest_manifest.jsonl).
-  ['Official text, excluded from protection by Moroccan Law 2-00 Art. 8', 'official', true],
-  ['Official document, excluded from protection by Moroccan Law 2-00 Art. 8', 'official', true],
-  ['Official text, excluded from protection by Moroccan Law 2-00 Art. 8; PDF prepared by the Constitute Project (its terms not checked)', 'read-only', false],
-  ['Official text, excluded from protection by Moroccan Law 2-00 Art. 8; transcription by the Digithèque MJP (Jean-Pierre Maury, Université de Perpignan); site terms not stated, so the transcription is read and cited, the text itself is official', 'read-only', false],
-  ["Public domain in Morocco by the author's death (Law 2-00 as amended by Law 34-05); US status not checked: read and cite, republish only after checking", 'morocco-pd', false],
+  // Sentences as the manifests of a harvest write them.
+  ['Official text, excluded from protection by the law of Testland, Art. 8', 'official', true],
+  ['Official document, excluded from protection by the law of Testland, Art. 8', 'official', true],
+  ['Official text, excluded from protection by the law of Testland, Art. 8; PDF prepared by the Constitute Project (its terms not checked)', 'read-only', false],
+  ['Official text, excluded from protection by the law of Testland, Art. 8; transcription by the Digithèque MJP (Jean-Pierre Maury, Université de Perpignan); site terms not stated, so the transcription is read and cited, the text itself is official', 'read-only', false],
+  ["Public domain in Testland by the author's death; US status not checked: read and cite, republish only after checking", 'read-only', false],
   ['Edition may be in copyright: read and cite only, never republish', 'read-only', false],
   ['Historic Hansard (UK Parliament); read and cite', 'read-only', false],
   ['CC BY-NC-SA 4.0', 'nc', false],

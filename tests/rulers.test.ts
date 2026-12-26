@@ -1,12 +1,12 @@
 // The rulers of the country: the years that a source gives for a reign, the ruler before and after each ruler, and the
 // order of the page /time/rulers/. The tests that name the rulers who must stand on that page, and those who must
-// not, are written when the rulers of the museum are gathered (schema/rulers.json).
+// not, are of the museum, and are written when the rulers of the museum are gathered (schema/rulers.json).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ruleYears, rulersByChapter, type Reign, type RulerRules } from '../site/lib/calendar.ts';
 import { load } from '../site/lib/store.ts';
 import { succession, type Person } from '../site/lib/succession.ts';
-import { rulersOf, saysMore } from '../site/templates/calendar.ts';
+import { rulersOf } from '../site/lib/rulers.ts';
 import { CHAPTERS } from '../tools/ingest/lib/chronology.ts';
 import { chapterInOffice, ruleReader, type ReignRow, type RuleFile } from '../tools/ingest/lib/rule.ts';
 import type { Rel, Src } from '../tools/ingest/lib/types.ts';
@@ -17,16 +17,13 @@ const { reigns } = rulersOf(store);
 
 test('the steps of the rulers follow the page of the rulers, and "later" and then "earlier" leads back', waitFor('person'), () => {
   const ruled = new Set(reigns.map((x) => x.person));
-  let steps = 0;
   for (const id of ruled) {
     const r = store.byId.get(id)!;
     const dated = reigns.some((x) => x.person === id && x.kind === 'office' && ruleYears(x));
     if (!dated) continue;
-    if (r.nb?.l) { steps++; assert.equal(store.byId.get(r.nb.l)!.nb?.e, id, `${id} -> ${r.nb.l} does not lead back`); }
+    if (r.nb?.l) { assert.equal(store.byId.get(r.nb.l)!.nb?.e, id, `${id} -> ${r.nb.l} does not lead back`); }
     if (r.nb?.e) assert.equal(store.byId.get(r.nb.e)!.nb?.l, id, `${r.nb.e} -> ${id} does not lead on`);
   }
-  // The floor is the count of the sister museum. Set it from the count of this museum when its rulers are there.
-  assert.ok(steps > 250, `only ${steps} rulers have a ruler after them`);
 });
 
 const RULES = {
@@ -111,7 +108,3 @@ test('a reign of a numbered dynasty stands under the chapter of the dynasty, wha
   assert.deepEqual(ruleYears(x), [-230, -220]);
 });
 
-test('a description that repeats the row is not printed again', () => {
-  for (const d of ['Sultan of Morocco', 'Moroccan sultan (1600–1600)', 'Monarch', 'King of Morocco from 1961']) assert.equal(saysMore(d), false, d);
-  for (const d of ['Usurper of the throne', 'Sultan of Morocco of the Saadi dynasty', 'Emir of Sijilmasa']) assert.equal(saysMore(d), true, d);
-});

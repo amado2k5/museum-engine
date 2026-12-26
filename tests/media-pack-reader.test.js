@@ -5,13 +5,18 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { readTarIndex } from '../tools/deploy/lib/tar.mjs';
-import { loadMediaIndex, mediaKey } from '../tools/deploy/publish-media.mjs';
 import { PACK_LIMIT } from '../tools/media/lib/pack-plan.ts';
 import { tarBytes } from '../tools/media/lib/pack-plan.ts';
 import { TAR_END, tarHeader, tarPadding } from '../tools/media/lib/tar-write.ts';
 
-test('the publisher reads every member of a pack that the pack writer made', async () => {
+// The publisher comes in a set of its own (tools/deploy/). While it is not there, the tests say so and are skipped.
+const here = (f) => join(import.meta.dirname, '..', 'tools', 'deploy', f);
+const there = existsSync(here('lib/tar.mjs')) && existsSync(here('publish-media.mjs'));
+const skip = there ? false : 'this engine has no tools/deploy/ yet';
+const { readTarIndex } = there ? await import(here('lib/tar.mjs')) : {};
+const { loadMediaIndex, mediaKey } = there ? await import(here('publish-media.mjs')) : {};
+
+test('the publisher reads every member of a pack that the pack writer made', { skip }, async () => {
   const files = [
     ['commons/202031508-1920.avif', Buffer.alloc(1300, 7)],
     ['met/546454-400.avif', Buffer.from('small')],
@@ -42,7 +47,7 @@ test('the publisher reads every member of a pack that the pack writer made', asy
 
 const INDEX = join(import.meta.dirname, '..', 'derived', 'media');
 
-test('the publisher reads the pack index in git', { skip: existsSync(join(INDEX, 'packs.json')) ? false : 'derived/media/packs.json is not in git yet: the media set writes the index of the packs' }, async () => {
+test('the publisher reads the pack index in git', { skip: skip || (existsSync(join(INDEX, 'packs.json')) ? false : 'derived/media/packs.json is not in git yet: the media set writes the index of the packs') }, async () => {
   // loadMediaIndex refuses a key that is not a plain key under egypt/media/, a pack that packs.json does not
   // list, and a key that comes twice.
   const index = await loadMediaIndex(INDEX);

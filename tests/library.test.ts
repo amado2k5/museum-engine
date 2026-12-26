@@ -6,7 +6,7 @@ import {
   volumeInTitle, type Scan,
 } from '../tools/ingest/lib/library.ts';
 
-const CLASSES = { pd: {}, 'morocco-pd': {}, 'read-only': {}, official: {}, nc: {}, unknown: {} };
+const CLASSES = { pd: {}, 'read-only': {}, official: {}, nc: {}, unknown: {} };
 
 test('catalogue titles and authors are cleaned', () => {
   assert.equal(cleanTitle('The Nile &amp; its banks :'), 'The Nile & its banks');
@@ -88,14 +88,13 @@ test('periodicals and languages', () => {
 test('the licence class of a scan', () => {
   const list = (lic: string): Scan => ({ indexed: false, ia: 'x', list: { label: 'A', lic, lang: 'en', list: 'books-list.json' } });
   assert.equal(licenceOf(list('pd'), CLASSES).cls, 'pd');
-  assert.equal(licenceOf(list('morocco-pd'), CLASSES).cls, 'morocco-pd');
   assert.equal(licenceOf(list('read-only'), CLASSES).cls, 'read-only');
   assert.equal(licenceOf({ indexed: true, ia: 'x' }, CLASSES).cls, 'unknown', 'nothing stated');
   assert.equal(licenceOf({ indexed: true, pg: '12' }, CLASSES).cls, 'pd');
   const manifest = (license: string[], rights: string[] = []): Scan =>
     ({ indexed: false, ia: 'x', manifest: { license, rights, pdfs: 1, bytes: 1 } });
   assert.equal(licenceOf(manifest(['Public domain']), CLASSES).cls, 'pd');
-  assert.equal(licenceOf(manifest(["Public domain in Morocco by the author's death (Law 2-00 as amended by Law 34-05); US status not checked: read and cite, republish only after checking"]), CLASSES).cls, 'morocco-pd');
+  assert.equal(licenceOf(manifest(["Public domain in Testland by the author's death; US status not checked: read and cite, republish only after checking"]), CLASSES).cls, 'read-only');
   assert.equal(licenceOf(manifest(['Public domain', 'CC BY-NC-SA 4.0']), CLASSES).cls, 'nc', 'the least open class wins');
   const restricted = licenceOf(manifest(['Public domain'], ['This work is protected by copyright']), CLASSES);
   assert.equal(restricted.cls, 'read-only', 'a statement of the uploader that restricts reuse wins');
@@ -104,7 +103,7 @@ test('the licence class of a scan', () => {
   assert.equal(restriction('Not in copyright in the United States'), undefined);
   assert.equal(restriction('https://creativecommons.org/licenses/by-nc-nd/4.0/'), 'nc');
   assert.equal(restriction(undefined), undefined);
-  assert.equal(stricter('pd', 'morocco-pd'), 'morocco-pd');
+  assert.equal(stricter('pd', 'read-only'), 'read-only');
   assert.equal(stricter('unknown', 'pd'), 'unknown');
 });
 
@@ -122,7 +121,7 @@ test('the key of a scan', () => {
 test('an item with several files in the index is one book with a volume for each file', () => {
   const part = (name: string, label: string, text = 300): Scan => ({
     book: 'RMZ', ia: 'RMZ', indexed: true, files: 3, folder: `books/RMZ/${name}`, pdf: `${name}.pdf`, pages: text + 5,
-    text_pages: text, list: { label, lic: 'morocco-pd', lang: 'ar', list: 'l' },
+    text_pages: text, list: { label, lic: 'read-only', lang: 'ar', list: 'l' },
   });
   const label = 'Muhammad Ramzi (d. 1945), al-Qamus al-Jughrafi, 5 parts (GEBO 1994 reprint): every village of Egypt; author dead 50+ years';
   const scans = [part('03 third', label), part('01 first', label), part('02 second', label)];

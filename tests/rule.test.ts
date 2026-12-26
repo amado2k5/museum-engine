@@ -105,13 +105,13 @@ test('schema/rulers.json: every office has a Wikidata id of its own, and an offi
   assert.equal(new Set(file.offices.map((o) => o.id)).size, file.offices.length);
   const states = new Set(file.jurisdictions.map((j) => j.id));
   for (const o of file.offices) for (const s of o.of ?? []) assert.ok(states.has(s), `${o.id}: ${s} is not a listed jurisdiction`);
-  assert.equal(file.about_dates.qualifier, 'P1480');
-  assert.ok(file.about_dates.values.length > 0);
+  // The qualifier that marks an approximate date, with its values: both, or neither for a museum that reads no statement of rule.
+  assert.equal(/^P\d+$/.test(file.about_dates.qualifier), file.about_dates.values.length > 0);
 });
 
 test('an office of rule with no year is not told of a person whom the source describes as somebody else', () => {
-  for (const d of ['Moroccan architect', 'Queen consort of Morocco, c. 1560–1530', 'wife of the Moroccan sultan Mohammed al-Shaykh', 'Moroccan prince and vizier', 'treasurer of the court', 'eldest son of a sultan of Morocco'])
+  for (const d of ['Testlandish architect', 'Queen consort of Testland, c. 1560–1530', 'wife of the Testlandish sultan Mohammed al-Shaykh', 'Testlandish prince and vizier', 'treasurer of the court', 'eldest son of a sultan of Testland'])
     assert.equal(describedAsNoKing(d), true, d);
-  for (const d of [undefined, 'Sultan of Morocco', 'Moroccan prince or king', 'Marinid prince, ruler of Sijilmasa', 'Moroccan judge', 'Queen regnant and wife of a king', 'Idrisid emir', 'Almohad caliph'])
+  for (const d of [undefined, 'Sultan of Testland', 'Testlandish prince or king', 'Alphid prince, ruler of Test Town', 'Testlandish judge', 'Queen regnant and wife of a king', 'Betid emir', 'Gammid caliph'])
     assert.equal(describedAsNoKing(d), false, d);
 });

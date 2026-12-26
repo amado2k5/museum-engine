@@ -3,12 +3,24 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { ROOT } from '../tools/check/lib.ts';
-import { indexName, nameGroups, namesOf, provincesOf, shards, COMMON_ABOVE, GROUP_ABOVE, NAME_MAX, SPLIT_ABOVE } from '../site/lib/search.ts';
+import { readySearch } from '../site/lib/search-rules.ts';
+import { ENGINE } from '../tools/lib/paths.ts';
+import { indexName, nameGroups, namesOf, unitsOf, shards, COMMON_ABOVE, GROUP_ABOVE, NAME_MAX, SPLIT_ABOVE } from '../site/lib/search.ts';
 import { typedForms } from '../tools/check/search.ts';
-import { museumNumber } from '../site/templates/parts.ts';
+import { museumNumber } from '../site/lib/labels.ts';
 import type { R } from '../site/lib/store.ts';
-import { classOf, cut, fileOf, idKeys, idUrl, keysOf, lookup, norm, score, scoreLoose, scopeOf, scriptOf, shardOf, inProvince, skeleton, skeletonsOf, statusOf, untitled, within, type Index, type IndexFile } from '../site/scripts/search-keys.js';
+import { classOf, cut, fileOf, idKeys, idUrl, keysOf, lookup, norm, score, scoreLoose, scopeOf, scriptOf, shardOf, inUnit, skeleton, skeletonsOf, statusOf, untitled, useRules, within, type Index, type IndexFile } from '../site/scripts/search-keys.js';
+
+// The rules of a museum with names in Arabic that English and French maps write in many ways: every fold for them, and the words of its units.
+const LEVELS = [{ kind: 'province', rank: 4, words: ['Province', 'إقليم'] }, { kind: 'prefecture', rank: 4, words: ['Prefecture', 'عمالة'] }];
+// The rules of the test museum come first, once: what is set here then stays for the file.
+readySearch();
+useRules({
+  folds: ['latin', 'signs', 'arabic', 'hebrew', 'french-dj', 'digraphs', 'jim-qaf', 'z-s', 'v-f', 'vowels'], words: ['en', 'ar'],
+  own: { titles: 'السيد الرئيس', kinds: 'دوار', around: 'province prefecture إقليم عمالة' },
+  pages: { '/collection/pictures/': 'pictures' },
+  scripts: [['\\u0600-\\u06ff', 'ar', 'rtl'], ['\\u0590-\\u05ff', 'he', 'rtl'], ['\\u2d30-\\u2d7f', 'zgh', 'ltr'], ['\\u0370-\\u03ff', 'el', 'ltr']],
+});
 
 test('the plain form: no accents, no vowel marks, one form of alef, ya and ta marbuta', () => {
   assert.equal(norm('Al-Qāhirah'), 'al qahirah');
@@ -118,7 +130,7 @@ function build(records: R[]) {
   };
   put('idx', a);
   put('sk', b);
-  const index: Index = { v: 1, records: records.length, names: 0, split: a.split, common: a.common, sk: b.split, skCommon: b.common, provinces: provincesOf(records) };
+  const index: Index = { v: 1, records: records.length, names: 0, split: a.split, common: a.common, sk: b.split, skCommon: b.common, units: unitsOf(records, LEVELS) };
   return { index, a, find: (q: string) => lookup(q, index, (url) => files.get(url) ?? null) };
 }
 
@@ -200,7 +212,7 @@ test('a name that very many objects share is one group; the museum number is nev
   for (let i = 0; i <= GROUP_ABOVE; i++) objects.push(object(i, i % 3 ? 'Amulet' : 'amulet', '1'));
   for (let i = 0; i < GROUP_ABOVE; i++) objects.push(object(1000 + i, 'Scarab', '1'));
   objects.push({ id: 'place/amulet', kind: 'village', label: 'Amulet' } as unknown as R);
-  const groups = nameGroups(objects);
+  const groups = nameGroups(objects, '/collection/named/');
   // One more than the limit makes a group; exactly the limit does not. Every object has the number "1": no group.
   assert.deepEqual([...groups.keys()], ['amulet']);
   const g = groups.get('amulet')!;
@@ -214,9 +226,9 @@ test('a name that very many objects share is one group; the museum number is nev
 test('the address of a group whose name is not in plain Latin letters is a stable code', () => {
   const objects: R[] = [];
   for (let i = 0; i <= GROUP_ABOVE; i++) objects.push(object(i, 'جعران'));
-  const url = [...nameGroups(objects).values()][0].url;
+  const url = [...nameGroups(objects, '/collection/named/').values()][0].url;
   assert.match(url, /^\/collection\/named\/x-[0-9a-f]{12}\/$/);
-  assert.equal([...nameGroups(objects).values()][0].url, url);
+  assert.equal([...nameGroups(objects, '/collection/named/').values()][0].url, url);
 });
 
 test('a number of Wikidata, Pleiades, GeoNames or VIAF is read from the forms that a visitor may paste', () => {
@@ -326,7 +338,7 @@ test('a title before a name is dropped when no record has the name with it', asy
   assert.deepEqual([none.as, none.hits.length], [undefined, 0]);
 });
 
-test('a town is found as Egyptians write it in Latin letters, short words included', async () => {
+test('a town is found as people write it in Latin letters, short words included', async () => {
   const { find } = build([rec('place/mit-ghamr', 'Mit Ghamr', ['ميت غمر']), rec('place/shibin-el-kom', 'Shibin El Kom', ['شبين الكوم']), rec('place/sers', 'Sirs al Layyānah'), rec('place/ghamra', 'Ghamra'),
     rec('place/minya-al-qamh', 'Minya al-Qamh'), rec('place/mit-abu-el-kom', 'Mit Abu El Kom')]);
   for (const [q, url] of [['Meet Ghamr', '/place/mit-ghamr/'], ['Shebeen El Kom', '/place/shibin-el-kom/'], ['Sers El Lyan', '/place/sers/'],
@@ -351,16 +363,16 @@ test('a village is found with its province behind it, in English, in French and 
     rec('place/ait-ouallal-2', 'Ait Ouallal', ['آيت ولال'], 3, { hint: 'Commune · Zagora Province' }),
     rec('place/sidi-ghanem', 'Sidi Ghanem', ['سيدي غانم'], 3, { hint: 'Commune · Chichaoua Province' }),
   ]);
-  assert.deepEqual(index.provinces?.map((p) => p.length), [4, 3, 3, 2]);
+  assert.deepEqual(index.units?.map((p) => p.length), [4, 3, 3, 2]);
   for (const [q, url] of [['Ait Ouallal, Zagora', '/place/ait-ouallal-2/'], ['ait ouallal zagoura', '/place/ait-ouallal-2/'], ['Ait Ouallal in Meknès Prefecture', '/place/ait-ouallal/'],
     ['آيت ولال زاكورة', '/place/ait-ouallal-2/'], ['دوار آيت ولال عمالة مكناس', '/place/ait-ouallal/'], ['Sidi Ghanim Chichaoua', '/place/sidi-ghanem/']]) {
     const r = await find(q);
     assert.deepEqual([...r.hits, ...r.loose].map((h) => h.url), [url], q);
-    assert.match(r.province ?? '', /(?:Province|Prefecture)$/, q);
+    assert.match(r.unit ?? '', /(?:Province|Prefecture)$/, q);
   }
   assert.deepEqual((await find('Tafraout Tiznit')).hits.map((h) => h.url), ['/place/tafraout/', '/object/photo/']);
-  assert.equal(inProvince('Zagora', index.provinces), null);
-  assert.equal((await find('Ait Ouallal')).province, undefined);
+  assert.equal(inUnit('Zagora', index.units), null);
+  assert.equal((await find('Ait Ouallal')).unit, undefined);
   assert.deepEqual((await find('Ait Ouallal, Chichaoua')).hits, []);
 });
 
@@ -438,28 +450,16 @@ test('a name in a result takes its language mark from its letters', () => {
   assert.deepEqual(scriptOf('ⴼⴰⵙ (1912)'), { lang: 'zgh', dir: 'ltr' });
 });
 
-test('the search page: every word that the script says is given, no live list, and a line without scripts', () => {
-  const script = readFileSync(join(ROOT, 'site', 'scripts', 'search.js'), 'utf8');
-  const keys = readFileSync(join(ROOT, 'site', 'scripts', 'search-keys.js'), 'utf8');
-  const halls = readFileSync(join(ROOT, 'site', 'templates', 'halls.ts'), 'utf8');
-  const strings = JSON.parse(readFileSync(join(ROOT, 'site', 'strings', 'en.json'), 'utf8')) as Record<string, string>;
-  const given = new Set(/function searchStrings\(\)[^\n]*\n\s*const keys = \[([^\]]*)\]/.exec(halls)![1].split(',').map((k) => k.trim().replace(/'/g, '')));
+test('the words of the reference search page: each word that the script says is given, in one short live line', () => {
+  const script = readFileSync(join(ENGINE, 'site', 'reference', 'scripts', 'search.js'), 'utf8');
+  const keys = readFileSync(join(ENGINE, 'site', 'scripts', 'search-keys.js'), 'utf8');
+  const page = readFileSync(join(ENGINE, 'site', 'reference', 'pages.ts'), 'utf8');
+  const strings = JSON.parse(readFileSync(join(ENGINE, 'site', 'strings', 'en.json'), 'utf8')) as Record<string, string>;
   const used = new Set<string>();
-  for (const m of `${script}\n${keys.slice(keys.indexOf('export function statusOf'))}`.matchAll(/\bS\.([A-Za-z][A-Za-z0-9]*)/g)) used.add(m[1]);
-  assert.deepEqual([...used].filter((k) => !given.has(k)), [], 'the script reads a word that the page does not give');
-  assert.deepEqual([...given].filter((k) => !used.has(k)), [], 'the page gives a word that the script does not read');
-  for (const k of given) assert.ok((strings[`search.${k}`] ?? '').trim().length > 0, `search.${k}`);
+  for (const m of `${script}\n${keys.slice(keys.indexOf('export function statusOf'))}`.matchAll(/\bS\.([A-Za-z][A-Za-z0-9]*)/g)) used.add(m[1]!);
+  for (const k of used) assert.ok((strings[`search.${k}`] ?? '').trim().length > 0, `search.${k}`);
   // The list of the results is no live region: it is built again at every letter. One short line is.
-  const page = halls.slice(halls.indexOf("hall('/search/', 'search'"));
   assert.doesNotMatch(/<div id="results"[^>]*>/.exec(page)![0], /aria-live|role="(?:status|alert|log)"/);
-  assert.match(page, /<p id="find-status" class="vh" role="status"><\/p>/);
-  assert.match(script, /getElementById\('find-status'\)/);
-  // Without scripts the page says that it did not look the word up, and where every list is.
-  assert.match(page, /<noscript><p class="find-off">\$\{t\('hall\.search\.noscript'\)\}<\/p><\/noscript>/);
-  assert.match(strings['hall.search.noscript'], /needs a script/);
-  assert.match(strings['hall.search.noscript'], /halls in the header/);
-  // The name of a result is marked by its letters, and no longer "und" for every script but Arabic.
-  assert.match(script, /scriptOf\(hit\.name\)/);
-  assert.doesNotMatch(script, /'und'/);
+  assert.match(page, /<p id="find-status"[^>]*role="status"><\/p>/);
+  assert.match(page, /<noscript>/);
 });
-

@@ -1,4 +1,5 @@
 // The repairs of single records (schema/record-fixes.json) and the rules of dates that go with them.
+import './lib/many.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { betterLine, fixesFile, formerTable, leftOutReader, textReader, withFormer } from '../tools/ingest/lib/fixes.ts';
@@ -50,13 +51,13 @@ test('every row of the table has its evidence', () => {
 test('a state stands in the chapters that it lived in', () => {
   const y = (n: number) => ({ y: n, p: 'year' as const });
   // A state that began a few years before the end of a chapter is a state of the chapter after it.
-  assert.deepEqual(chaptersOfSpan(y(1040), y(1147)), ['period/almoravids']);
-  assert.deepEqual(chaptersOfSpan(y(1259), y(1465)), ['period/marinids']);
+  assert.deepEqual(chaptersOfSpan(y(1040), y(1147)), ['period/house-one']);
+  assert.deepEqual(chaptersOfSpan(y(1259), y(1465)), ['period/house-three']);
   // The first chapter in which it lived for 20 years or more is named too.
-  assert.deepEqual(chaptersOfSpan(y(1215), y(1465)), ['period/marinids', 'period/almohads']);
+  assert.deepEqual(chaptersOfSpan(y(1215), y(1465)), ['period/house-three', 'period/house-two']);
   // And a chapter that it filled almost as long as its longest.
-  assert.deepEqual(chaptersOfSpan(y(1672), y(1830)), ['period/moulay-ismail-successors', 'period/sidi-mohammed-to-isly']);
-  assert.deepEqual(chaptersOfSpan(y(1899), y(1956)), ['period/protectorates']);
+  assert.deepEqual(chaptersOfSpan(y(1672), y(1830)), ['period/house-five', 'period/long-peace']);
+  assert.deepEqual(chaptersOfSpan(y(1899), y(1956)), ['period/under-others']);
   assert.deepEqual(chaptersOfSpan(y(1899), undefined), []);
   assert.deepEqual(chaptersOfSpan(y(1956), y(1899)), []);
   // Every chapter that is named is a chapter of the model.

@@ -24,7 +24,7 @@ const LIST = /\blist\b/i;
  */
 type Later = { later_languages?: [language: string, from: number][]; public_life_from?: number };
 const said = museumSchema<Later>('periods', {});
-const laterFrom = (language: string): number | undefined => (said.later_languages ?? []).find(([word]) => language === word || language.endsWith(` ${word}`))?.[1];
+const laterFrom = (language: string): number | undefined => /^(?:Old|Ancient|Archaic|Proto)\b/i.test(language) ? undefined : (said.later_languages ?? []).find(([word]) => language === word || language.endsWith(` ${word}`))?.[1];
 /**
  * The wife of a king did not rule, and no more did a king's daughter who was a priestess: the source uses
  * one word for all of them, and its description tells them apart.

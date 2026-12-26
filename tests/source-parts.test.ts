@@ -1,11 +1,12 @@
 // Parts of a scan that are a work of their own (schema/source-parts.json, site/lib/source-parts.ts).
+import { ROOT as MUSEUM } from '../tools/lib/paths.ts';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { partAt, sourceParts, type SourcePart } from '../site/lib/source-parts.ts';
 
-const ROOT = resolve(import.meta.dirname, '..');
+const ROOT = MUSEUM;
 
 // A made-up table: one whole volume that is a translation, and two modern studies bound before an old text.
 const LIST: SourcePart[] = [

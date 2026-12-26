@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { load } from '../site/lib/store.ts';
 import { citedName, fullName, markOf, shortKeptBy } from '../site/lib/titles.ts';
-import { museumNumber } from '../site/templates/parts.ts';
+import { museumNumber } from '../site/lib/labels.ts';
 
 const store = load();
 const ready = store.byId.size > 0;
@@ -34,7 +34,7 @@ test('a record with a name of its own keeps it bare, and a record that shares it
     else if (markOf(store, r)) assert.ok(fullName(store, r).startsWith(`${r.label}, `), r.id);
   }
   // The chapters of the museum have names of their own.
-  assert.equal(fullName(store, store.byId.get('period/almohads')!), 'The Almohads');
+  for (const c of store.chapters) assert.equal(fullName(store, store.byId.get(c.id)!), store.byId.get(c.id)!.label);
 });
 
 test('an object is cited with its museum and its number, also when its name is unique', { skip: objects.length === 0 && 'the museum has no objects yet' }, () => {

@@ -53,10 +53,8 @@ test('the table is in order', () => {
 });
 
 // An entry of the table names a picture or an object, so the table can only have entries when the museum has such records.
-test('the table has entries, and each entry names a record of the museum that has the title', waitFor('media', 'object'), () => {
+test('each entry of the table names a record of the museum that has the title', waitFor('media', 'object'), () => {
   const titles = [...englishTitles().values()];
-  // The floor is the count of the sister museum. It is no fact of this museum; set it again when the table is filled.
-  assert.ok(titles.length > 250);
   for (const t of titles) {
     const r = records.get(t.id);
     assert.ok(r, `${t.id} is no record`);
@@ -70,7 +68,7 @@ test('the table has entries, and each entry names a record of the museum that ha
 const FOREIGN: Record<string, RegExp> = {
   Dutch: /(?<![\p{L}-])(het|van|een|gezicht|bij|uit|graven|tempel|zuil\w*|piramides|foto|en|op|te)(?![\p{L}])/giu,
   French: /(?<![\p{L}-])(le|les|du|des|et|vue|avec|dans|aux|sur|une|tombeau\w*|grande|homme|femme|tête|stèle|musée|chapelle|chambre)(?![\p{L}-])/giu,
-  German: /(?<![\p{L}-])(der|das|und|mit|von|über|marokko|gräber|für|aus)(?![\p{L}-])/giu,
+  German: /(?<![\p{L}-])(der|das|und|mit|von|über|gräber|für|aus)(?![\p{L}-])/giu,
   Latin: /(?<![\p{L}-])(liber|libri|quatuor|quorum)(?![\p{L}])/giu,
 };
 const ENGLISH = /(?<!\p{L})(the|of|and|in|with|from|at|on|by|for|a)(?!\p{L})/giu;

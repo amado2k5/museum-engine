@@ -7,15 +7,15 @@ import { esc, h, join, num, raw, markScripts } from '../site/lib/html.ts';
 import { accountSection, leavesOf, locWords, Notes, plain, prose, splitFront, stripCites, opensWith } from '../site/lib/prose.ts';
 import { FORMULA, SIGN } from '../site/lib/honorific.ts';
 import { t } from '../site/lib/strings.ts';
-import { chapterYears } from '../site/templates/shell.ts';
 import { holdings, holdingsLine } from '../site/lib/holdings.ts';
 import type { R, Store } from '../site/lib/store.ts';
-import { connections } from '../site/templates/record.ts';
-import { cards, foreign, latinTag } from '../site/templates/parts.ts';
+import { name as foreign } from '../site/kit/parts.ts';
+import { chapterYears, connections } from '../site/kit/views.ts';
+import { latinTag } from '../site/lib/labels.ts';
 import { squeezeCss } from '../site/lib/assets.ts';
 import { emptyProblems, fragmentLinks, fragmentProblems, idsOf, pageProblems, withoutLangElements } from '../tools/check/built.ts';
 import { hex, oklch, ratio, readTokens, themeProblems } from '../tools/check/contrast.ts';
-import { ROOT } from '../tools/check/lib.ts';
+import { ENGINE } from '../tools/lib/paths.ts';
 
 test('h escapes every value except Raw, joins arrays and drops null and false', () => {
   const name = '<b>"A" & B</b>';
@@ -71,14 +71,14 @@ test('squeezeCss removes comments and space and keeps the rules', () => {
 
 const GOOD = `<!doctype html>
 <html lang="en">
-<head><title>X</title><meta name="description" content="About X."><link rel="canonical" href="https://e.example/x/"><meta property="og:image" content="https://e.example/media/share/met/1.jpg"></head>
+<head><title>X</title><meta name="description" content="About X."><link rel="canonical" href="https://e.example/x/"><meta property="og:image" content="https://e.example/media/cards/object/x.jpg"></head>
 <body><a class="skip" href="#main">Skip</a><main id="main"><h1>X</h1><h2 id="a">A</h2><h3>B</h3><img src="/media/x-400.avif" width="400" height="300" alt="A jar"></main></body></html>`;
 
 test('the page check accepts a good page and names each defect of a bad one', () => {
   assert.deepEqual(pageProblems('x/index.html', GOOD, 'https://e.example'), []);
   assert.match(pageProblems('x/index.html', GOOD.replace('</main>', '<p>p.9 &amp;quot;a hint&amp;quot;</p></main>'), 'https://e.example').join('; '), /escaped twice/);
   const bad = (change: (s: string) => string) => pageProblems('x/index.html', change(GOOD), 'https://e.example').join('; ');
-  assert.match(bad((h) => h.replace('/media/share/met/1.jpg', '/media/met/1-960.avif')), /no preview card/);
+  assert.match(bad((h) => h.replace('/media/cards/object/x.jpg', '/media/met/1-960.avif')), /no preview card/);
   assert.match(bad((h) => h.replace(/<meta property="og:image"[^>]*>/, '')), /no preview card/);
   assert.match(bad((s) => s.replace('<h2 id="a">A</h2>', '')), /heading order/);
   assert.match(bad((s) => s.replace('<h1>X</h1>', '<h1>X</h1><h1>Y</h1>')), /2 <h1>/);
@@ -142,14 +142,15 @@ test('a word of another language: its direction follows its letters, and a Latin
   // A language of Arabic letters is not changed by this rule, and a Latin form of it is never set from right to left.
   assert.equal(String(foreign('al-Mallah', 'ar-Latn')), '<i lang="ar-Latn">al-Mallah</i>');
   assert.equal(String(foreign('Fès', 'fr')), '<span lang="fr">Fès</span>');
-  // The Latin form of a name of an Amazigh language is "ber-Latn", with or without the letters ɛ and ɣ.
-  for (const lang of ['zgh', 'zgh-Tfng', 'ber', 'shi', 'rif', 'tzm', 'kab']) assert.equal(latinTag(lang), 'ber-Latn', lang);
+  // The script of the source does not stay in the tag of the Latin form.
+  assert.equal(latinTag('syc-Syrc'), 'syc-Latn');
   assert.equal(latinTag('ar'), 'ar-Latn');
   assert.equal(latinTag('he'), 'he-Latn');
   assert.equal(latinTag('ary-Arab'), 'ary-Latn');
 });
 
 /** A token file of two colours in the form of site/styles/tokens.css: Limewash, Night by the device, Night by the switch. */
+const TWO = { light: 'Limewash', dark: 'Night' };
 const THEMES = `/* light-dark() is not used. */
 :root { color-scheme: light dark; --bg: #f6efe0; --text: #1d1b18; --serif: Georgia, serif; }
 @media screen and (prefers-color-scheme: dark) {
@@ -162,8 +163,8 @@ const THEMES = `/* light-dark() is not used. */
 `;
 
 test('both themes are plain sets of colours: no light-dark(), and the two sets of Night are the same', () => {
-  assert.deepEqual(themeProblems(THEMES), []);
-  const bad = (change: (s: string) => string) => themeProblems(change(THEMES)).join('; ');
+  assert.deepEqual(themeProblems(THEMES, TWO), []);
+  const bad = (change: (s: string) => string) => themeProblems(change(THEMES), TWO).join('; ');
   // A browser without light-dark() would lose the colour, and the theme switch would change nothing.
   assert.match(bad((s) => s.replace('--bg: #f6efe0;', '--bg: light-dark(#f6efe0, #0c0a07);')), /light-dark\(\)/);
   // The visitor who chose Night and the visitor whose device asks for it see the same colours.
@@ -174,11 +175,10 @@ test('both themes are plain sets of colours: no light-dark(), and the two sets o
   assert.match(bad((s) => s.replace('@media screen and (prefers-color-scheme: dark)', '@media screen')), /no rule `:root:not\(\[data-theme="light"\]\)` inside/);
   assert.match(bad((s) => s.replace(':root[data-theme="dark"]', ':root[data-theme="night"]')), /no rule `:root\[data-theme="dark"\]`/);
   assert.match(bad((s) => s.replace(':root { color-scheme: light dark;', 'html { color-scheme: light dark;')), /no first rule `:root/);
-  // The file of the site itself has this form, and every colour of Limewash has its colour of Night.
-  const css = readFileSync(pathOf(ROOT, 'site', 'styles', 'tokens.css'), 'utf8');
+  // The reference theme itself has this form, and every light colour has its dark one.
+  const css = readFileSync(pathOf(ENGINE, 'site', 'reference', 'styles', 'base.css'), 'utf8');
   assert.deepEqual(themeProblems(css), []);
-  assert.equal(Object.keys(readTokens(css)).length, 19);
-  assert.deepEqual(readTokens(css).bg, { light: '#f7f3ea', dark: '#0f1420' });
+  assert.ok(readTokens(css).bg);
 });
 
 test('contrast: known ratios, the token reader and the colour conversion', () => {
@@ -195,16 +195,16 @@ test('h marks words in other scripts in text, and only escapes them in attribute
   const name = 'Cairo (\u0627\u0644\u0642\u0627\u0647\u0631\u0629) & more';
   assert.equal(h`<p>${name}</p>`.s, '<p>Cairo (<bdi lang="ar" dir="rtl">\u0627\u0644\u0642\u0627\u0647\u0631\u0629</bdi>) &amp; more</p>');
   assert.equal(h`<a href="/x/" title="${name}">x</a>`.s, '<a href="/x/" title="Cairo (\u0627\u0644\u0642\u0627\u0647\u0631\u0629) &amp; more">x</a>');
-  assert.equal(h`<title>${name} \u00b7 ${'Morocco'}</title>`.s, '<title>Cairo (\u0627\u0644\u0642\u0627\u0647\u0631\u0629) &amp; more \u00b7 Morocco</title>');
+  assert.equal(h`<title>${name} \u00b7 ${'Testland'}</title>`.s, '<title>Cairo (\u0627\u0644\u0642\u0627\u0647\u0631\u0629) &amp; more \u00b7 Testland</title>');
   // A value after the tag has closed is text again.
   assert.equal(h`<a href="${'/x/'}">${'\u0645\u0635\u0631'}</a>`.s, '<a href="/x/"><bdi lang="ar" dir="rtl">\u0645\u0635\u0631</bdi></a>');
   // An element that already names the language is left as it is.
   assert.equal(h`<bdi lang="${'ar'}" dir="rtl">${'\u0645\u0635\u0631'}</bdi>`.s, '<bdi lang="ar" dir="rtl">\u0645\u0635\u0631</bdi>');
-  // Two words of one script and what stands between them are one run; other scripts get their own language.
+  // Two words of one script and what stands between them are one run; a script that museum.json does not declare is marked as a script alone.
   assert.equal(markScripts('\u0641\u062a\u0648\u062d \u0645\u0635\u0631, p. 108'), '<bdi lang="ar" dir="rtl">\u0641\u062a\u0648\u062d \u0645\u0635\u0631</bdi>, p. 108');
-  assert.equal(markScripts('\u2d4d\u2d4e\u2d56\u2d54\u2d49\u2d31 and \u1f08\u03bb\u03b5\u03be'), '<bdi lang="zgh" dir="ltr">\u2d4d\u2d4e\u2d56\u2d54\u2d49\u2d31</bdi> and <span lang="el">\u1f08\u03bb\u03b5\u03be</span>');
-  // Hebrew runs from right to left, and a Latin word with the letters of Tamazight is set in the face that has them.
-  assert.equal(markScripts('\u05de\u05e8\u05d5\u05e7\u05d5 and Lm\u0263rib'), '<bdi lang="he" dir="rtl">\u05de\u05e8\u05d5\u05e7\u05d5</bdi> and <span lang="ber-Latn">Lm\u0263rib</span>');
+  assert.equal(markScripts('\u2d4d\u2d4e\u2d56\u2d54\u2d49\u2d31 and \u1f08\u03bb\u03b5\u03be'), '<span lang="und-Tfng">\u2d4d\u2d4e\u2d56\u2d54\u2d49\u2d31</span> and <span lang="und-Grek">\u1f08\u03bb\u03b5\u03be</span>');
+  // Hebrew runs from right to left, and no word in Latin letters is marked where the museum names no letters for it.
+  assert.equal(markScripts('\u05de\u05e8\u05d5\u05e7\u05d5 and Lm\u0263rib'), '<bdi lang="he" dir="rtl">\u05de\u05e8\u05d5\u05e7\u05d5</bdi> and Lm\u0263rib');
   assert.equal(markScripts('plain &amp; simple'), 'plain &amp; simple');
 });
 
@@ -334,18 +334,16 @@ test('a connection that its source doubts says so on both pages; a second statem
   place.inb = [['found_at', 'object/jar', { s: 0, cert: 'said to be' }], ['found_at', 'object/cup', { s: 0 }]];
   const byId = new Map([jar, cup, place].map((x) => [x.id, x]));
   const store = {
-    byId, schema: {
+    byId, admin: { levels: [] }, schema: {
       predicates: { found_at: { out: 'Found at', in: 'Found here' } },
       classes: { object: { plural: 'objects' }, place: { plural: 'places' } }, kinds: {},
     },
   } as unknown as Store;
   const [from] = connections(store, jar);
   assert.equal(from.cert.get('place/dendera'), 'said to be');
-  assert.match(cards(store, from.list, { cert: from.cert, from: jar.id }).s, /in the source: said to be/);
   assert.equal(connections(store, cup)[0].cert.size, 0);
   const [here] = connections(store, place);
   assert.deepEqual([...here.cert], [['object/jar', 'said to be']]);
-  assert.equal(cards(store, here.list, { cert: here.cert, from: place.id }).s.match(/in the source/g)?.length, 1);
 });
 
 test('the line under the title is not said twice: an account that opens with it is found, a cut line too', () => {

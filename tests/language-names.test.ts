@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { DATA as data, ENGINE } from '../tools/lib/paths.ts';
 
 test('every language of a name in the records has a word in the texts of the site', () => {
-  const data = join(import.meta.dirname, '..', 'data');
-  const strings = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'site', 'strings', 'en.json'), 'utf8')) as Record<string, string>;
+  const strings = JSON.parse(readFileSync(join(ENGINE, 'site', 'strings', 'en.json'), 'utf8')) as Record<string, string>;
   const without = new Set<string>();
   for (const cls of readdirSync(data)) {
     if (cls === 'media' || cls.includes('.')) continue;

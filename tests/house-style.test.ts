@@ -101,12 +101,11 @@ test('the ending of a number is English', () => {
 
 test('the names of peoples, lands and faiths have a capital', () => {
   for (const [from, to] of [
-    ['Coin (billon), roman period (moroccan), 243-244', 'Coin (billon), Roman period (Moroccan), 243-244'],
+    ['Coin (billon), roman period (arab), 243-244', 'Coin (billon), Roman period (Arab), 243-244'],
     ['Textile, berber (historically identified as)', 'Textile, Berber (historically identified as)'],
     ['A roman-era fort', 'A Roman-era fort'],
-    ['Social and sports club in Rabat, morocco', 'Social and sports club in Rabat, Morocco'],
     ['an arabic inscription and an arab coin', 'an Arabic inscription and an Arab coin'],
-    ['an arabesque, the romance of a berberist, www.morocco.org/rabat', 'an arabesque, the romance of a berberist, www.morocco.org/rabat'],
+    ['an arabesque, the romance of a berberist, www.arab.org/x', 'an arabesque, the romance of a berberist, www.arab.org/x'],
   ]) assert.equal(properNames(from), to);
 });
 

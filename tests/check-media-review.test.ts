@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { baseOfMediaId, flagsOfNames, reviewProblems } from '../tools/check/media-review.ts';
-import { MediaReview } from '../tools/ingest/lib/media-review.ts';
+import { markReviewed, MediaReview } from '../tools/ingest/lib/media-review.ts';
 import type { Rec } from '../tools/ingest/lib/types.ts';
 
 const list = (more: Record<string, unknown> = {}, pictures = 3) => new MediaReview({ 'test.json': {
@@ -34,7 +34,7 @@ test('a list that agrees with the records has no problem', () => {
     clear: [{ id: 'media/test-3', flag: 'human-remains', why: 'a closed jar' }, { id: 'object/test-5', flag: 'prophet-depiction', why: 'calligraphy; no figure' }],
     drop: [{ id: 'object/test-4', why: 'not of Egypt' }, { id: 'media/test-6', why: 'a nude studio photograph' }],
   });
-  const m = [hidden('media/test-1'), media('media/test-2', { flags: ['human-remains'] }), media('media/test-3')];
+  const m = [hidden('media/test-1'), media('media/test-2', { flags: ['human-remains'], x: { reviewed: { by: 'A reviewer', at: '2026-12-24' } } }), media('media/test-3')];
   const objects = new Map([['object/test-5', object()]]);
   assert.deepEqual(messages(r, m, objects, ['test/2-400.avif', 'test/2-veil.avif', 'test/3-400.avif'], ['test/2-400.avif', 'test/3-400.avif']), []);
 });
@@ -88,9 +88,9 @@ test('no file of a hidden or dropped picture is in the pack index or in the work
   const m = [hidden('media/test-1'), hidden('media/test-3')];
   const got = messages(r, m, new Map(), ['test/1-400.avif', 'test/2-960.avif', 'test/3-400.avif', 'test/4-400.avif'], ['test/1-1920.avif', 'test/2-veil.avif', 'test/3-400.avif', 'test/4-400.avif']);
   assert.deepEqual(got, [
-    'test/1-400.avif is a file of a picture that is hidden or dropped; it must not be in a pack',
-    'test/2-960.avif is a file of a picture that is hidden or dropped; it must not be in a pack',
-    'test/3-400.avif is a file of a picture that is hidden or dropped; it must not be in a pack',
+    'test/1-400.avif is a file of a picture that is hidden, dropped or without the review mark that its flag asks for ("seen" in schema/media-review/); it must not be in a pack',
+    'test/2-960.avif is a file of a picture that is hidden, dropped or without the review mark that its flag asks for ("seen" in schema/media-review/); it must not be in a pack',
+    'test/3-400.avif is a file of a picture that is hidden, dropped or without the review mark that its flag asks for ("seen" in schema/media-review/); it must not be in a pack',
     'a file of a picture that the list hides or drops lies in the work folder of the derived pictures; delete it',
     'a file of a picture that the list hides or drops lies in the work folder of the derived pictures; delete it',
   ]);
@@ -115,4 +115,28 @@ test('every published picture belongs to a set that the list names under looked'
   ]);
   // A hidden picture is not published, so it does not count.
   assert.deepEqual(messages(list({}, 3), m.slice(0, 4), new Map(), []), []);
+});
+
+test('the files of a flagged picture stay out of the packs until the list names who looked and when', () => {
+  const waits = media('media/test-1', { flags: ['human-remains'] });
+  const clear = list({ clear: [] }, 1);
+  assert.match(messages(clear, [waits], new Map(), ['test/1-400.avif']).join(), /without the review mark/);
+  const seen = list({ seen: [{ id: 'media/test-1', by: 'A reviewer', at: '2026-12-24', says: 'a closed coffin with a hand' }] }, 1);
+  const rec = structuredClone(waits.rec) as unknown as Record<string, unknown>;
+  markReviewed(rec, seen.seen);
+  assert.deepEqual(rec.x, { reviewed: { by: 'A reviewer', at: '2026-12-24' } });
+  assert.deepEqual(messages(seen, [{ ...waits, rec: rec as unknown as Rec }], new Map(), ['test/1-400.avif']), []);
+  // Nobody types a mark into a record: without its row in the list it goes when the record is written.
+  markReviewed(rec, new Map());
+  assert.equal('x' in rec, false);
+});
+
+test('a review mark says who looked, when, and what the look found', () => {
+  const faults = (e: Record<string, unknown>) => { try { list({ seen: [e] }); return ''; } catch (x) { return String(x); } };
+  const good = { id: 'media/test-1', by: 'A reviewer', at: '2026-12-24', says: 'a skull' };
+  assert.equal(faults(good), '');
+  assert.match(faults({ ...good, by: '' }), /who or what looked/);
+  assert.match(faults({ ...good, at: 'last week' }), /must be a day/);
+  assert.match(faults({ ...good, says: ' ' }), /what the look found/);
+  assert.match(faults({ id: 'media/test-1', by: 'A reviewer', at: '2026-12-24' }), /the keys must be/);
 });

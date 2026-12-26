@@ -1,7 +1,8 @@
+import './lib/many.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { allRecords } from '../tools/ingest/lib/jsonl.ts';
-import { CHAPTERS, FIRST_DATED_YEAR, chapterPrecision } from '../tools/ingest/lib/chronology.ts';
+import { CHAPTERS, firstDatedYear, chapterPrecision } from '../tools/ingest/lib/chronology.ts';
 import { guardEarlyYears } from '../tools/ingest/lib/early-years.ts';
 import { waitFor } from './lib/records.ts';
 
@@ -13,15 +14,15 @@ const CHAPTER_SURE = (() => {
   for (let y = years[0]; y <= years[years.length - 1]; y++) if (chapterPrecision(y) === 'year') return y;
   throw new Error('no year of the chapters is exact');
 })();
-// The first year that an event or a life may have exactly (decision D42).
-const SURE = FIRST_DATED_YEAR;
+// The first year that an event or a life may have exactly (Morocco D42).
+const SURE = firstDatedYear();
 
 test('the chapters have a first sure year, and every year before it is an approximate one', () => {
   assert.equal(chapterPrecision(CHAPTER_SURE), 'year');
   assert.equal(chapterPrecision(CHAPTER_SURE - 1), 'circa');
 });
 
-test('a battle of the Roman record keeps its day, though the boundary of its chapter is approximate', () => {
+test('a battle of a dated record keeps its day, though the boundary of its chapter is approximate', () => {
   assert.ok(SURE < CHAPTER_SURE, 'an event is dated earlier than a chapter boundary');
   const battle = { start: { y: CHAPTER_SURE - 1, m: 4, d: 6, p: 'day', s: 0 }, src: wd };
   assert.equal(guardEarlyYears(battle), 0);

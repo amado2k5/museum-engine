@@ -30,6 +30,7 @@ export function idsInTexts(): Map<string, string> {
     for (const id of idsInText(readFileSync(path, 'utf8'))) if (!out.has(id)) out.set(id, file);
   };
   const walk = (dir: string): void => {
+    if (!existsSync(dir)) return;
     for (const d of readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
       const path = join(dir, d.name);
       if (d.isDirectory()) walk(path); else if (d.name.endsWith('.md')) read(path);

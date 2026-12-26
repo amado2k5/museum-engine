@@ -1,9 +1,10 @@
 // The people who are never shown: the marks that give the flag `no-depiction`, the schema file and the checks.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { entityProblems, imMarks, labelProblems, listedMark, loadMarks, neverShown, wdMarks, type Marks } from '../tools/ingest/lib/no-depiction.ts';
-import { entityProblems as recordsOfEntities, flagProblems, listedProblems, unflaggedProphet } from '../tools/check/records.ts';
+import { entityProblems, flagBeforeRules, imFlags, imMarks, labelProblems, listedMark, loadMarks, neverShown, unflaggedProphet, wdMarks, type Marks } from '../tools/ingest/lib/no-depiction.ts';
+import { entityProblems as recordsOfEntities, flagProblems, listedProblems } from '../tools/check/records.ts';
 import { licenceProblems } from '../tools/check/media.ts';
+import { recordLine } from '../tools/ingest/lib/jsonl.ts';
 import { schema } from '../tools/lib/schema.ts';
 
 const MARKS = loadMarks();
@@ -152,13 +153,15 @@ test('the check licences reports a person who is never shown and has a picture',
     id: 'media/commons-1', kind: 'image', label: 'A picture', lic: 'cc0', credit: 'A', page: 'https://example.org/1',
     file: { base: 'commons/1', w: [400], fmt: 'avif' }, src: [{ id: 'source/test' }], prov: { by: 'test', v: 1 },
   } }];
-  const index = { packs: [{ name: 'pack-0001.tar', sha256: 'b'.repeat(64), bytes: 4096, files: 1 }, { name: 'share-0001.tar', sha256: 'b'.repeat(64), bytes: 4096, files: 1 }],
-    lines: [{ k: 'commons/1-400.avif', h: 'a'.repeat(64), n: 10, p: 'pack-0001.tar' }, { k: 'share/commons/1.jpg', h: 'a'.repeat(64), n: 10, p: 'share-0001.tar' }] };
+  const index = { packs: [{ name: 'pack-0001.tar', sha256: 'b'.repeat(64), bytes: 4096, files: 1 }, { name: 'cards-0001.tar', sha256: 'b'.repeat(64), bytes: 4096, files: 1 }],
+    lines: [{ k: 'commons/1-400.avif', h: 'a'.repeat(64), n: 10, p: 'pack-0001.tar' }, { k: 'cards/object/b.jpg', h: 'a'.repeat(64), n: 10, p: 'cards-0001.tar' }] };
+  const other = { file: 'data/object/test-00.jsonl', line: 1, id: 'object/b', img: ['media/commons-1'], flags: [] };
   const person = (flags: string[], img: string[]) => [{ file: 'data/person/test-00.jsonl', line: 3, id: 'person/a', img, flags }];
-  const messages = (flags: string[], img: string[]) => licenceProblems(media, person(flags, img), index, { cc0: { copy: true } }).map((p) => p.message);
+  const messages = (flags: string[], img: string[]) => licenceProblems(media, [other, ...person(flags, img)], index, { cc0: { copy: true } }).map((p) => p.message);
   assert.deepEqual(messages(['no-depiction'], ['media/commons-1']), ['person/a: is flagged no-depiction (a person who is never shown) and has a picture in img']);
   assert.deepEqual(messages(['no-depiction'], []), []);
-  assert.deepEqual(messages(['contested'], ['media/commons-1']), []);
+  // A person who may be shown has a card of their own, and the index of this test has none.
+  assert.deepEqual(messages(['contested'], ['media/commons-1']), ['person/a: the preview card cards/person/a.jpg is not in the pack index (tools/media/share.ts)']);
 });
 
 test('a person who is described as a prophet or a Companion and lost the flag is found; a priest of Amun is not', () => {
@@ -181,4 +184,32 @@ test('a record that is made from an entity of the hand list carries the flag', (
   assert.match(got[0], /^person\/a is made from Q90000001 \("A person"\), which the hand list names, and does not carry the flag no-depiction/);
   // An entity that no record is made from is no problem: the list is ahead of the ingest.
   assert.deepEqual(recordsOfEntities(entities, []), []);
+});
+
+test('the flag is read before a rule of the house can take away the statement that it comes from', () => {
+  // The occupation "prophet" is a word that the lists of a museum do not print: the record that is written has the flag and not the word.
+  const rec = { id: 'person/a-made-up-name', kind: 'person', label: 'A made-up name', facts: [{ k: 'occupation', v: 'prophet', s: 0 }], rel: [], src: [{ id: 'source/wikidata' }], prov: { by: 'ingest/wikidata', v: 1 }, start: { y: 1990, p: 'year' } };
+  const line = JSON.parse(recordLine(structuredClone(rec) as never)) as { flags?: string[]; facts?: unknown[] };
+  assert.deepEqual(line.flags, ['no-depiction']);
+  assert.deepEqual(line.facts ?? [], [], 'the rule of the house took the statement away, and the flag stayed');
+  const poet = JSON.parse(recordLine({ ...structuredClone(rec), facts: [{ k: 'occupation', v: 'poet', s: 0 }] } as never)) as { flags?: string[] };
+  assert.equal(poet.flags, undefined);
+});
+
+test('a person whom somebody cleared by name, with a reason, does not get the flag from words alone', () => {
+  const rec = (): Record<string, unknown> => ({ id: 'person/a', label: 'A', desc: 'Companion of the Prophet' });
+  const flagged = rec(); flagBeforeRules(flagged, MARKS);
+  assert.deepEqual(flagged.flags, ['no-depiction']);
+  const cleared = rec(); flagBeforeRules(cleared, { ...MARKS, cleared: [{ id: 'person/a', why: 'the title of a modern order' }] });
+  assert.equal(cleared.flags, undefined);
+});
+
+test('what an entity said before a statement was left out is kept with it', () => {
+  assert.deepEqual(wdMarks({ q: 'Q900', c: {}, never: ['Wikidata P106 Q168827 (prophet of Islam)'] }, MARKS, []), ['Wikidata P106 Q168827 (prophet of Islam)']);
+});
+
+test('islam.museum withholds a picture by a field of its own', () => {
+  assert.deepEqual(imFlags({ image_withheld: true }), ['image-withheld']);
+  assert.deepEqual(imFlags({ image_withheld: 'a depiction' }), ['image-withheld']);
+  assert.deepEqual(imFlags({}), []);
 });

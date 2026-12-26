@@ -6,28 +6,30 @@ import { test } from 'node:test';
 import { firstNames, guideFile, guides, peopleToStartWith, wordFaults, type FirstSource, type GuideSource } from '../site/lib/guides.ts';
 import { loadStories } from '../site/lib/story.ts';
 import type { Store } from '../site/lib/store.ts';
-import { answer, guideKey, norm, type GuideFile, type Index } from '../site/scripts/search-keys.js';
+import { answer, guideKey, norm, useRules, type GuideFile, type Index } from '../site/scripts/search-keys.js';
 import { museumSchema } from '../tools/lib/schema.ts';
+import { ROOT } from '../tools/lib/paths.ts';
 
-const ROOT = join(import.meta.dirname, '..');
+// The rules of a museum of Testland that has names in Arabic: the words of both languages, and its own name as a word that says nothing.
+useRules({ folds: ['latin', 'signs', 'arabic'], words: ['en', 'ar'], own: { filler: 'testland testlandish تستلاند' } });
 const file = museumSchema('search-guides') as { guides: GuideSource[]; first: FirstSource[]; start: { people: Record<string, number> } };
 
 test('the words that do not name a subject are left out of a query', () => {
-  assert.equal(guideKey('the kasbahs of ancient Morocco'), 'kasbahs');
-  assert.equal(guideKey('Moroccan carpets'), 'carpets');
-  assert.equal(guideKey('What did they eat in Morocco?'), 'they eat');
-  assert.equal(guideKey('Valley of the Draa'), 'valley draa');
+  assert.equal(guideKey('the towers of ancient Testland'), 'towers');
+  assert.equal(guideKey('Testlandish carpets'), 'carpets');
+  assert.equal(guideKey('What did they eat in Testland?'), 'they eat');
+  assert.equal(guideKey('Valley of the Alpha'), 'valley alpha');
   assert.equal(guideKey("women's rights"), 'womens rights');
-  // A query of such words only keeps them: it asks for Morocco itself.
-  assert.equal(guideKey('Ancient Morocco'), 'ancient morocco');
-  assert.equal(guideKey('the history of Morocco'), 'history morocco');
+  // A query of such words only keeps them: it asks for Testland itself.
+  assert.equal(guideKey('Ancient Testland'), 'ancient testland');
+  assert.equal(guideKey('the history of Testland'), 'history testland');
   assert.equal(guideKey('museums'), 'museums');
   assert.equal(guideKey('  '), '');
   // The same in Arabic, and the article of each word goes too.
-  assert.equal(guideKey('المرأة في المغرب'), guideKey('مرأة'));
+  assert.equal(guideKey('المرأة في تستلاند'), guideKey('مرأة'));
   assert.equal(guideKey('المدن العتيقة'), guideKey('مدن عتيقة'));
-  assert.equal(guideKey('الزوايا في المغرب'), guideKey('زوايا'));
-  assert.equal(guideKey('تاريخ المغرب'), 'تاريخ مغرب');
+  assert.equal(guideKey('الزوايا في تستلاند'), guideKey('زوايا'));
+  assert.equal(guideKey('تاريخ تستلاند'), 'تاريخ تستلاند');
 });
 
 test('each word leads to one guide, and a query can reach it', () => {
@@ -37,11 +39,6 @@ test('each word leads to one guide, and a query can reach it', () => {
   assert.equal(wordFaults([{ words: ['cat'], title: 'A', to: ['a/b', 'a/c'], lead: { 'a/c': ['cat'] } }]).length, 0);
   assert.equal(wordFaults([{ words: ['cat'], title: 'A', to: ['a/b'], lead: { 'a/c': ['dog'] } }]).length, 2);
   for (const g of file.guides) assert.ok(g.to.length >= 2 && g.to.length <= 7, `${g.title}: ${g.to.length} pages`);
-});
-
-// The guides are written when the museum has its records. The check of the launch refuses a museum without them.
-test('the museum has guides for the words that visitors search most', { skip: file.guides.length === 0 && 'the guides are not written yet' }, () => {
-  assert.ok(file.guides.length >= 50);
 });
 
 test('every page of a guide and every person to start with is in the museum', () => {
@@ -74,9 +71,7 @@ test('every page of a guide and every person to start with is in the museum', ()
   const people = Object.keys(file.start.people);
   for (const id of people) if (!ids.has(id)) wrong.push(`people: ${id}`);
   assert.deepEqual(wrong, []);
-  // The list of the people is written when the museum has its people; then it is a long list.
-  if (people.length) assert.ok(people.length >= 40);
-  // The hall shows them in the order of time.
+  // The page shows them in the order of time.
   const years = Object.values(file.start.people);
   assert.ok(years.every((y, i) => i === 0 || y >= years[i - 1] - 60), 'the people stand in the order of time');
 });
@@ -94,14 +89,6 @@ test('the guides of the build: names, the parts of a story, and a page that is m
   assert.deepEqual(f.k, { pasha: 0, pashas: 0 });
   assert.equal(f.g[0][0], 'Pashas: where to begin');
   assert.throws(() => guides(store, [{ words: ['x y'], title: 'X', to: ['topic/none', 'story/war#3'] }]), /topic\/none[^]*story\/war#3/);
-});
-
-test('every guide, every exhibit and every hall can be asked for in Arabic', { skip: file.guides.length === 0 && 'the guides are not written yet' }, () => {
-  const arabic = file.guides.filter((g) => g.ar?.some((w) => /\p{Script=Arabic}/u.test(w)));
-  assert.deepEqual(file.guides.filter((g) => !arabic.includes(g)).map((g) => g.title), []);
-  const pages = new Set(arabic.flatMap((g) => g.to.map((to) => (Array.isArray(to) ? to[0] : to).split('#')[0])));
-  assert.deepEqual(loadStories().map((s) => `story/${s.slug}`).filter((id) => !pages.has(id)), []);
-  assert.deepEqual(['/time/', '/land/', '/doors/', '/people/', '/collection/', '/library/', '/stories/'].filter((hall) => !pages.has(hall)), []);
 });
 
 test('the famous names: each query puts its records first, whatever else has the name', async () => {
@@ -132,7 +119,7 @@ test('a word of a guide can put its own page first, and a title before the word 
   const page = (n: string): [string, string, string] => [`/person/${n}/`, n, ''];
   const f: GuideFile = { v: 1, k: { sultan: 0, ismail: [0, 2], [guideKey('إسماعيل')]: [0, 2] }, g: [['Sultans', [page('rashid'), page('abdallah'), page('ismail')]]], f: { [norm('إدريس')]: [['/monument/idris/', 'Idris', '']] } };
   const ask = async (q: string) => { const r = await answer(q, index, () => null, f); return [r.guide?.[1][0][1], r.hits[0]?.url]; };
-  assert.deepEqual(await ask('sultans of Morocco'), [undefined, undefined]);
+  assert.deepEqual(await ask('sultans of Testland'), [undefined, undefined]);
   assert.deepEqual(await ask('sultan'), ['rashid', undefined]);
   assert.deepEqual(await ask('Ismail'), ['ismail', undefined]);
   assert.deepEqual(await ask('Sultan Ismail'), ['ismail', undefined]);

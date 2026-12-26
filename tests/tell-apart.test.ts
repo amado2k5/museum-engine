@@ -58,11 +58,11 @@ test('a label that another tool has already given is taken', () => {
 test('the word of a title and the place of a description', () => {
   assert.equal(wordOfTitle('Al-Fath Mosque', 'Al-Fath Mosque (Zagazig)'), 'Zagazig');
   assert.equal(wordOfTitle('Heliopolis', 'Heliopolis (ancient Egypt)'), 'ancient Egypt');
-  assert.equal(wordOfTitle('Azrou', 'Azrou, Morocco'), undefined);
+  assert.equal(wordOfTitle('Azrou', 'Azrou, Testland'), undefined);
   assert.equal(placeInDescription('Mosque in Zagazig, Egypt'), 'Zagazig');
-  assert.equal(placeInDescription('Mosque in Morocco'), undefined);
-  assert.equal(placeInDescription('Mosque in Meknes, Morocco'), 'Meknes');
-  assert.equal(placeInDescription('Kasbah in Azilal Province'), 'Azilal');
+  assert.equal(placeInDescription('Mosque in Testland'), undefined);
+  assert.equal(placeInDescription('Mosque in Meknes, Testland'), 'Meknes');
+  assert.equal(placeInDescription('Fortress in Azilal Province'), 'Azilal');
   assert.equal(placeInDescription('Monastery located west of Qamula, Egypt'), 'west of Qamula');
 });
 

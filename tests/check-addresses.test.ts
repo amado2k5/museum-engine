@@ -28,15 +28,22 @@ test('the list of former addresses is well formed', () => {
 
 test('a hidden picture may stand nowhere, and human remains only inside their notice', () => {
   const rules: PictureRules = new Map([['met/1', 'hidden'], ['met/2', 'veiled']]);
-  const veil = '<figure class="fig veil"><details><summary><img src="/media/met/2-veil.avif"></summary><img src="/media/met/2-960.avif"></details></figure>';
-  assert.deepEqual(pictureProblems(`<img src="/media/met/3-960.avif">${veil}<img class="thumb" src="/media/met/2-veil.avif">`, rules), []);
+  const veil = '<figure class="m-fig m-veil"><details><summary><img src="/media/met/2-veil.avif"></summary><img src="/media/met/2-960.avif"></details></figure>';
+  assert.deepEqual(pictureProblems(`<img src="/media/met/3-960.avif">${veil}<img class="m-thumb" src="/media/met/2-veil.avif">`, rules), []);
   assert.equal(pictureProblems('<img src="/media/met/1-400.avif">', rules).length, 1);
   assert.equal(pictureProblems('<img src="/media/met/1-veil.avif">', rules).length, 1);
-  assert.equal(pictureProblems('<meta property="og:image" content="https://morocco.islam.museum/media/met/2-960.avif">', rules).length, 1);
-  assert.equal(pictureProblems('<meta property="og:image" content="https://morocco.islam.museum/media/share/met/2.jpg">', rules).length, 1);
-  assert.equal(pictureProblems('<meta property="og:image" content="https://morocco.islam.museum/media/share/met/1.jpg">', rules).length, 1);
-  assert.deepEqual(pictureProblems('<meta property="og:image" content="https://morocco.islam.museum/media/share/met/12.jpg">', rules), []);
+  assert.equal(pictureProblems('<meta property="og:image" content="https://testland.islam.museum/media/met/2-960.avif">', rules).length, 1);
+  // The preview card of a record that is guarded: `card:<class>/<slug>` in the rules.
+  const guarded: PictureRules = new Map([['card:object/a', 'hidden']]);
+  assert.equal(pictureProblems('<meta property="og:image" content="https://testland.islam.museum/media/cards/object/a.jpg">', guarded).length, 1);
+  assert.deepEqual(pictureProblems('<meta property="og:image" content="https://testland.islam.museum/media/cards/object/ab.jpg">', guarded), []);
   assert.equal(pictureProblems(`${veil}<img srcset="/media/met/2-400.avif 400w, /media/met/2-960.avif 960w">`, rules).length, 1);
   // The base must be the whole name: met/12 is another picture than met/1.
   assert.deepEqual(pictureProblems('<img src="/media/met/12-400.avif">', rules), []);
+});
+
+test('a flagged picture that nobody has reviewed may not stand on a page, not even inside its notice', () => {
+  const veil = '<figure class="m-fig m-veil"><details><summary><img src="/media/met/2-veil.avif"></summary><img src="/media/met/2-960.avif"></details></figure>';
+  assert.match(pictureProblems(veil, new Map([['met/2', 'waits']])).join(), /review mark/);
+  assert.deepEqual(pictureProblems(veil, new Map([['met/2', 'veiled']])), []);
 });

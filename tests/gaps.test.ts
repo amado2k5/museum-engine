@@ -1,4 +1,5 @@
 // The well-known subjects (schema/gaps.json): a record or a written reason, and never a silent loss.
+import './lib/many.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { country } from '../tools/lib/config.mjs';

@@ -19,7 +19,7 @@ const records: Rec[] = [
   // The village and its ruins: two records of one name.
   rec('place/tell-rock', 'village', 'Tell Rock', { geo: [33.9, -5.5], ext: { pleiades: '1' } }),
   rec('monument/tell-rock', 'archaeological-site', 'Tell Rock', { geo: [33.9, -5.5] }),
-  rec('place/douar-one', 'douar', 'Ait One'),
+  rec('place/hamlet-one', 'hamlet', 'Ait One'),
   rec('place/ancient-one', 'ancient-city', 'Ancient One'),
   rec('place/town-one', 'town', 'Town One/Second Name'),
   rec('monument/twin-a', 'tower', 'Twin Tower'),

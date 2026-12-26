@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { licenceProblems } from '../tools/check/media.ts';
 import type { Rec } from '../tools/ingest/lib/types.ts';
-import { shareKey } from '../tools/media/lib/published.ts';
+import { cardKey } from '../tools/media/lib/published.ts';
 
-const licences = { cc0: { copy: true }, 'egypt-pd': { copy: false } };
+const licences = { cc0: { copy: true }, 'read-only': { copy: false } };
 const media = (id: string, more: Partial<Rec> = {}): { file: string; line: number; rec: Rec } => ({
   file: 'data/media/test-00.jsonl', line: 1,
   rec: {
@@ -13,29 +13,32 @@ const media = (id: string, more: Partial<Rec> = {}): { file: string; line: numbe
     src: [{ id: 'source/test' }], prov: { by: 'test', v: 1 }, ...more,
   },
 });
+/** Human remains that somebody has looked at: only then the files are published. */
+const REMAINS: Partial<Rec> = { flags: ['human-remains'], x: { reviewed: { by: 'A reviewer', at: '2026-12-24' } } };
 const line = (k: string, p = 'pack-0001.tar') => ({ k, h: 'a'.repeat(64), n: 10, p });
 const packs = (files: number) => [{ name: 'pack-0001.tar', sha256: 'b'.repeat(64), bytes: 4096, files }];
 const picture = (id: string, img: string[], flags: string[] = []) => ({ file: 'data/object/test-00.jsonl', line: 1, id, img, flags });
 const bare = (...args: Parameters<typeof licenceProblems>) => licenceProblems(...args).map((p) => p.message);
 /** The problems of a set whose preview cards are all there, so that a test names only the files that it is about. */
 const messages: typeof bare = (m, pictures, index, ...rest) => {
-  const cards = m.map(({ rec }) => shareKey(rec)).filter((k) => k !== undefined).sort().map((k) => line(k, 'share-0001.tar'));
-  const pack = cards.length ? [{ ...packs(cards.length)[0]!, name: 'share-0001.tar' }] : [];
+  const byId = new Map(m.map(({ rec }) => [rec.id, rec]));
+  const cards = pictures.map((p) => cardKey(p, byId.get(p.img[0] ?? ''))).filter((k) => k !== undefined).sort().map((k) => line(k, 'cards-0001.tar'));
+  const pack = cards.length ? [{ ...packs(cards.length)[0]!, name: 'cards-0001.tar' }] : [];
   return bare(m, pictures, { packs: [...index.packs, ...pack], lines: [...index.lines, ...cards] }, ...rest);
 };
 
 test('a full and matching set has no problem', () => {
-  const m = [media('media/met-1'), media('media/met-2', { flags: ['human-remains'] })];
+  const m = [media('media/met-1'), media('media/met-2', REMAINS)];
   const index = { packs: packs(3), lines: [line('met/1-400.avif'), line('met/2-400.avif'), line('met/2-veil.avif')] };
   assert.deepEqual(messages(m, [picture('object/met-1', ['media/met-1'])], index, licences), []);
 });
 
 test('a media record needs a licence that allows copying, a credit and the address of its original', () => {
-  const m = [media('media/met-1', { lic: 'egypt-pd' }), media('media/met-2', { credit: '' }), media('media/met-3', { page: 'not an address' })];
+  const m = [media('media/met-1', { lic: 'read-only' }), media('media/met-2', { credit: '' }), media('media/met-3', { page: 'not an address' })];
   const index = { packs: packs(3), lines: [line('met/1-400.avif'), line('met/2-400.avif'), line('met/3-400.avif')] };
   const got = messages(m, [], index, licences);
   assert.equal(got.length, 3);
-  assert.match(got[0], /media\/met-1: the licence class "egypt-pd" does not allow copying/);
+  assert.match(got[0], /media\/met-1: the licence class "read-only" does not allow copying/);
   assert.match(got[1], /media\/met-2: no credit/);
   assert.match(got[2], /media\/met-3: no address/);
 });
@@ -46,17 +49,20 @@ test('img must point to a media record', () => {
 });
 
 test('every file of a picture that may be shown must be in the pack index', () => {
-  const got = messages([media('media/met-1', { flags: ['human-remains'] })], [], { packs: packs(1), lines: [line('met/1-400.avif')] }, licences);
+  const got = messages([media('media/met-1', REMAINS)], [], { packs: packs(1), lines: [line('met/1-400.avif')] }, licences);
   assert.deepEqual(got, ['media/met-1: the file met/1-veil.avif is not in the pack index']);
 });
 
-test('a picture has a preview card, and human remains have none', () => {
+test('a record has the preview card of its first picture, and a record that is guarded has none', () => {
   const lines = [line('met/1-400.avif'), line('met/2-400.avif'), line('met/2-veil.avif')];
-  const m = [media('media/met-1'), media('media/met-2', { flags: ['human-remains'] })];
-  assert.deepEqual(bare(m, [], { packs: packs(3), lines }, licences), ['media/met-1: the file share/met/1.jpg is not in the pack index']);
-  const share = { ...packs(2)[0]!, name: 'share-0001.tar' };
-  const cards = [line('share/met/1.jpg', 'share-0001.tar'), line('share/met/2.jpg', 'share-0001.tar')];
-  assert.deepEqual(bare(m, [], { packs: [...packs(3), share], lines: [...lines, ...cards] }, licences), ['share/met/2.jpg is in the pack index and no media record publishes it']);
+  const m = [media('media/met-1'), media('media/met-2', REMAINS)];
+  const of = [picture('object/a', ['media/met-1']), picture('object/b', ['media/met-2']), picture('object/c', ['media/met-1'], ['human-remains']), picture('object/d', ['media/met-1'], ['image-withheld'])];
+  assert.deepEqual(bare(m, of, { packs: packs(3), lines }, licences), ['object/a: the preview card cards/object/a.jpg is not in the pack index (tools/media/share.ts)']);
+  const share = { ...packs(4)[0]!, name: 'cards-0001.tar' };
+  const cards = ['a', 'b', 'c', 'd'].map((x) => line(`cards/object/${x}.jpg`, 'cards-0001.tar'));
+  const got = bare(m, of, { packs: [...packs(3), share], lines: [...lines, ...cards] }, licences);
+  assert.equal(got.length, 3);
+  for (const [i, x] of ['b', 'c', 'd'].entries()) assert.match(got[i]!, new RegExp(`^cards/object/${x}\\.jpg is a preview card of a record that has none`));
 });
 
 test('a model, a film and a sound need their own file in the pack index, and a picture must not have one', () => {
@@ -112,4 +118,10 @@ test('each family of packs has its own order, and a file stands in a pack of its
   assert.deepEqual(wrong, ['description/1-400.avif is of the family "plates" and is in pack-0001.tar']);
   const torn = messages([...m, media('media/met-2')], [], { packs: [packs(2)[0], both[1]], lines: [met, plate, line('met/2-400.avif')] }, licences);
   assert.deepEqual(torn, ['the lines of the family "main" do not stand together at met/2-400.avif']);
+});
+
+test('human remains that nobody has looked at have no file in a pack', () => {
+  const m = [media('media/met-1', { flags: ['human-remains'] })];
+  assert.deepEqual(messages(m, [], { packs: [], lines: [] }, licences), []);
+  assert.match(messages(m, [], { packs: packs(1), lines: [line('met/1-400.avif')] }, licences).join(), /no media record publishes it/);
 });

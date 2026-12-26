@@ -1,3 +1,4 @@
+import './lib/many.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { aiMade, authorOf, authorUnknown, captionOf, categoriesOf, commonsFlags, commonsLicence, commonsMediaRecord, creditLine, creditOf, fileTitle, localPd, lookedProblems, originOf, plain, usGroundProblems } from '../tools/ingest/lib/commons-media.ts';
@@ -250,24 +251,24 @@ test('"No restrictions" is the statement of a holder, with a class of its own; i
   assert.deepEqual(made.rec.facts!.find((f) => f.k === 'licence'), { k: 'licence', v: 'No known copyright restrictions', s: 0 });
 });
 
-test('a file that is public domain on the ground of the law of Morocco alone is not copied', () => {
+test('a file that is public domain on the ground of the law of Testland alone is not copied', () => {
   const why = (categories: string, license = 'Public domain') => commonsLicence({ license, categories });
-  assert.equal(why('PD Morocco|Women of Morocco').cls, 'morocco-pd');
-  assert.equal(why('PD Morocco|Women of Morocco').copy, false);
-  assert.equal(why('PD-Morocco-stamp|Stamps of Morocco').cls, 'morocco-pd');
-  assert.equal(why('PD Morocco|PD-old missing SDC copyright status|CC-PD-Mark').cls, 'morocco-pd');
+  assert.equal(why('PD Testland|Women of Testland').cls, 'read-only');
+  assert.equal(why('PD Testland|Women of Testland').copy, false);
+  assert.equal(why('PD-Testland-stamp|Stamps of Testland').cls, 'read-only');
+  assert.equal(why('PD Testland|PD-old missing SDC copyright status|CC-PD-Mark').cls, 'read-only');
   // A second ground makes it the public domain; so does a licence that is not the public domain at all.
-  assert.deepEqual(why('PD Morocco|PD US expired'), { cls: 'pd', copy: true, name: 'Public domain' });
-  assert.deepEqual(why('CC-PD-Mark|PD Morocco|PD Old'), { cls: 'pd', copy: true, name: 'Public domain' });
+  assert.deepEqual(why('PD Testland|PD US expired'), { cls: 'pd', copy: true, name: 'Public domain' });
+  assert.deepEqual(why('CC-PD-Mark|PD Testland|PD Old'), { cls: 'pd', copy: true, name: 'Public domain' });
   assert.deepEqual(why('PD-old-100-expired|Karnak'), { cls: 'pd', copy: true, name: 'Public domain' });
   assert.deepEqual(why('Karnak'), { cls: 'pd', copy: true, name: 'Public domain' });
-  assert.deepEqual(why('CC-Zero|PD Morocco', 'CC0'), { cls: 'cc0', copy: true, name: 'CC0' });
-  assert.match((commonsMediaRecord({ ...side, categories: 'PD Morocco|Cairo' }, picture) as { why: string }).why, /public domain in Morocco only/);
+  assert.deepEqual(why('CC-Zero|PD Testland', 'CC0'), { cls: 'cc0', copy: true, name: 'CC0' });
+  assert.match((commonsMediaRecord({ ...side, categories: 'PD Testland|Cairo' }, picture) as { why: string }).why, /public domain in Testland only/);
 });
 
 test('a file that is public domain by the law of one other country alone is not copied either', () => {
   const why = (categories: string) => commonsLicence({ license: 'Public domain', categories });
-  for (const c of ['PD Israel|Jaffa', 'PD-Syria', 'PD France|Postcards of Alexandria', 'PD China|PD Morocco', 'PD Egypt|Cairo', 'PD-Algeria', 'PD-New Zealand', 'PD China 1996', 'PD-Ottoman', 'PD-Tunisia']) {
+  for (const c of ['PD Israel|Jaffa', 'PD-Syria', 'PD France|Postcards of Alexandria', 'PD China|PD Testland', 'PD-Indonesia', 'PD-Pakistan', 'PD-Yemen', 'PD Egypt|Cairo', 'PD-Algeria', 'PD-New Zealand', 'PD China 1996', 'PD-Ottoman', 'PD-Tunisia']) {
     assert.deepEqual({ cls: why(c).cls, copy: why(c).copy }, { cls: 'read-only', copy: false }, c);
     assert.match(why(c).why!, /law of one country only/);
   }
@@ -276,31 +277,31 @@ test('a file that is public domain by the law of one other country alone is not 
     assert.deepEqual(why(c), { cls: 'pd', copy: true, name: 'Public domain' }, c);
   }
   // Commons names the long death of the author in a category of its own.
-  assert.equal(why('PD Morocco|Author died more than 100 years ago public domain images|CC-PD-Mark').cls, 'pd');
+  assert.equal(why('PD Testland|Author died more than 100 years ago public domain images|CC-PD-Mark').cls, 'pd');
   assert.equal(why('PD-Ottoman|Author died more than 70 years ago public domain images').cls, 'pd');
-  assert.equal(why('PD Morocco|Author died more than 50 years ago public domain images').cls, 'morocco-pd');
+  assert.equal(why('PD Testland|Author died more than 50 years ago public domain images').cls, 'read-only');
 });
 
 // Commons keeps photographs on the ground of the law of one country alone. Such a file is copied only when a person
 // read the file page and wrote down why it is free in the United States too.
 test('a word on the United States lets in a file that is public domain by the law of one country', () => {
-  const home = { ...side, categories: 'PD Morocco|1955 in Morocco' };
-  const why = 'Printed in Morocco in 1955; free there before 1 January 1996, so the United States did not restore it.';
+  const home = { ...side, categories: 'PD Testland|1955 in Testland' };
+  const why = 'Printed in Testland in 1955; free there before 1 January 1996, so the United States did not restore it.';
   assert.equal(commonsLicence(home).copy, false);
   assert.deepEqual([commonsLicence(home, why).copy, commonsLicence(home, why).cls], [true, 'pd']);
   assert.deepEqual([localPd(home), localPd(side), localPd({ ...side, license: 'CC BY-SA 4.0', categories: '' })], [true, false, false]);
   // "PD-self" is the word of the person who sent the file, who is not always the photographer: a ground may stand beside it.
-  assert.equal(localPd({ ...side, categories: 'PD Morocco|PD-self' }), true);
+  assert.equal(localPd({ ...side, categories: 'PD Testland|PD-self' }), true);
   const made = commonsMediaRecord(home, picture, undefined, (f) => f, why) as { rec: { facts: { k: string; v: string }[] } };
   assert.equal(made.rec.facts.find((f) => f.k === 'public domain in the United States')?.v, why, 'the page shows the ground');
   // The word opens no other door: a licence that forbids copies and a picture of an AI tool stay out.
   assert.equal(commonsLicence({ ...side, license: 'CC BY-NC 4.0' }, why).copy, false);
-  assert.ok('why' in commonsMediaRecord({ ...home, categories: 'PD Morocco|AI-generated images' }, picture, undefined, (f) => f, why));
+  assert.ok('why' in commonsMediaRecord({ ...home, categories: 'PD Testland|AI-generated images' }, picture, undefined, (f) => f, why));
 });
 
 test('each ground for the United States names one file and gives a reason that can be read', () => {
   assert.deepEqual(usGroundProblems(museumSchema('commons-us-grounds')), []);
-  const why = 'Printed in Morocco in 1955; free there before 1 January 1996.';
+  const why = 'Printed in Testland in 1955; free there before 1 January 1996.';
   assert.equal(usGroundProblems({ grounds: [{ id: 'media/commons-1', why }, { id: 'media/commons-1', why }, { id: 'met-1', why }, { id: 'media/commons-2', why: 'old' }] }).length, 3);
   assert.equal(usGroundProblems({}).length, 1);
 });

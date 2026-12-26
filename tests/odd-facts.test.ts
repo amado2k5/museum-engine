@@ -1,9 +1,12 @@
+import './lib/many.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BEFORE_CONQUEST, oddFact, outsideLife } from '../tools/ingest/lib/odd-facts.ts';
+import { PUBLIC_LIFE_FROM, oddFact, outsideLife } from '../tools/ingest/lib/odd-facts.ts';
 
-// The year that the rule of the public life names. It is the first year of the chapter of the Arab conquest.
-const YEAR = new RegExp(String(BEFORE_CONQUEST));
+// The museum states the year from which "politician" can be a word for a public life of its country, and the years from which a
+// language was spoken there (schema/periods.json).
+const FROM = PUBLIC_LIFE_FROM!;
+const YEAR = /a word of today for a person of the past/;
 
 test('a list, a word for our own time and a trait of a person are no facts of a thing', () => {
   assert.match(oddFact('monument', { k: 'part of', v: 'list of World Heritage in Danger' })!, /list/);
@@ -24,9 +27,9 @@ test('what a visitor can use stays', () => {
   assert.equal(oddFact('monument', { k: 'part of', v: 'Pachomian monasteries' }), undefined);
 });
 
-test('nobody spoke Arabic here before the Arab conquest, and a person of the caliphate did', () => {
+test('nobody spoke the language of today before the year that the museum states', () => {
   assert.match(oddFact('person', { k: 'language', v: 'Arabic' }, -1500)!, /Arabic/);
-  assert.match(oddFact('person', { k: 'language', v: 'Moroccan Arabic' }, 540)!, /Arabic/);
+  assert.match(oddFact('person', { k: 'language', v: 'Testlandish Arabic' }, 540)!, /Arabic/);
   assert.equal(oddFact('person', { k: 'language', v: 'Arabic' }, 833), undefined);
   assert.equal(oddFact('person', { k: 'language', v: 'Arabic' }), undefined);
   assert.equal(oddFact('person', { k: 'language', v: 'Old Arabic' }, -30), undefined);
@@ -53,18 +56,18 @@ test('a princess who was a priestess was no sovereign', () => {
   assert.equal(oddFact('person', { k: 'occupation', v: 'sovereign' }, -1186, 'Egyptian pharaoh of the 20th dynasty'), undefined);
 });
 
-test('no king, queen or vizier before the Arab conquest is a politician, unless the source describes a public life', () => {
+test('no king, queen or vizier before that year is a politician, unless the source describes a public life', () => {
   assert.match(oddFact('person', { k: 'occupation', v: 'politician' }, -2566, 'Fourth Dynasty ancient Egyptian pharaoh')!, YEAR);
   assert.match(oddFact('person', { k: 'occupation', v: 'statesperson' }, 217, 'Roman emperor from 211 to 217')!, YEAR);
   assert.match(oddFact('person', { k: 'occupation', v: 'politician' }, -2200)!, YEAR);
   // A person without years: the description says that the person is of antiquity.
-  assert.match(oddFact('person', { k: 'occupation', v: 'statesperson' }, undefined, 'king of Mauretania')!, YEAR);
-  assert.match(oddFact('person', { k: 'occupation', v: 'politician' }, undefined, 'ancient Berber king')!, YEAR);
+  assert.match(oddFact('person', { k: 'occupation', v: 'statesperson' }, undefined, 'king of ancient Testland')!, YEAR);
+  assert.match(oddFact('person', { k: 'occupation', v: 'politician' }, undefined, 'king (3rd century BCE)')!, YEAR);
   assert.match(oddFact('person', { k: 'occupation', v: 'politician' }, undefined, 'Numidian king (died 148 BC)')!, YEAR);
-  assert.equal(oddFact('person', { k: 'occupation', v: 'politician' }, undefined, 'Moroccan politician'), undefined);
-  // The year of the rule is the first year of the chapter of the conquest: the year before it is old, the year itself is not.
-  assert.match(oddFact('person', { k: 'occupation', v: 'politician' }, BEFORE_CONQUEST - 1, 'king')!, YEAR);
-  assert.equal(oddFact('person', { k: 'occupation', v: 'politician' }, BEFORE_CONQUEST, 'king'), undefined);
+  assert.equal(oddFact('person', { k: 'occupation', v: 'politician' }, undefined, 'Testlandish politician'), undefined);
+  // The year before it is old, the year itself is not.
+  assert.match(oddFact('person', { k: 'occupation', v: 'politician' }, FROM - 1, 'king')!, YEAR);
+  assert.equal(oddFact('person', { k: 'occupation', v: 'politician' }, FROM, 'king'), undefined);
   assert.equal(oddFact('person', { k: 'occupation', v: 'politician' }, -48, 'Ancient Roman politician, consul in 49 BCE'), undefined);
   assert.equal(oddFact('person', { k: 'occupation', v: 'statesperson' }, -44, 'Roman general and dictator'), undefined);
   assert.equal(oddFact('person', { k: 'occupation', v: 'politician' }, 682, 'Governor of Egypt'), undefined);

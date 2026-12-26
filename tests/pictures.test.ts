@@ -369,11 +369,6 @@ test('a person can choose the picture that leads a page, among the pictures that
   assert.deepEqual(veiled.links[0].img, ['media/commons-1', 'media/commons-2']);
 });
 
-// A chosen lead picture names a media record, so the list can only have rows when the museum has pictures.
-test('the list of chosen lead pictures has rows', waitFor('media'), () => {
-  assert.ok(readLeads().length > 0);
-});
-
 test('the list of chosen lead pictures is well formed', () => {
   // The reader stops on a row with a problem, so a list that is read is a list in order.
   assert.ok(Array.isArray(readLeads()));

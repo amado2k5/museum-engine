@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { FORMULA, SIGN, SIGN_WORDS, honNames, honorify, newHonState } from '../site/lib/honorific.ts';
 import { Notes, plain, prose } from '../site/lib/prose.ts';
-import { ROOT } from '../tools/check/lib.ts';
+import { ENGINE } from '../tools/lib/paths.ts';
 
 const names = honNames({
   companions: [
@@ -30,7 +30,7 @@ test('the sign has a name that a screen reader can say, and looks as it did', ()
   assert.match(SIGN_WORDS, /^[\u0621-\u064a ]+$/);
   assert.ok(SIGN.includes(`aria-label="${SIGN_WORDS}"`));
   // The file of the builder still holds no typed Arabic word: the words come from the sign.
-  assert.doesNotMatch(readFileSync(join(ROOT, 'site', 'lib', 'honorific.ts'), 'utf8'), /[\u0600-\u06ff]/);
+  assert.doesNotMatch(readFileSync(join(ENGINE, 'site', 'lib', 'honorific.ts'), 'utf8'), /[\u0600-\u06ff]/);
 });
 
 test('the Prophet takes the sign once on a page, at the first mention', () => {

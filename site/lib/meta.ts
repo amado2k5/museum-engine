@@ -114,7 +114,7 @@ ${about.length ? about.join('\n') + '\n' : ''}- Source code and data: https://gi
     v: 2,
     about: `The work of the museum on a record is ${dataLicence()}. "terms" of a file is "cc0", "credit" or "odbl". A file with "credit" has records made from sources that ask for credit: credit the sources in "credit", each under its own licence. Records from OpenStreetMap are in files of their own under the ODbL 1.0. The descriptions and the summaries of the records kept by islam.museum (the fields desc and x.summary of a record with own = "im") are text of islam.museum, under CC BY-SA 4.0; "im_text" is the number of such records in a file. The description of a record with x.ds is the text of the source at that index of its src list, under the licence of that source.`,
     files: data,
-    texts: { file: `/data/${TEXTS_FILE}`, texts: texts.length, bytes: textsGz.length, licence: textLicence(), about: 'The accounts, chapters and stories written for this museum: by, written, revised, the sources in cites, and the Markdown in text.' },
+    texts: { file: `/data/${TEXTS_FILE}`, texts: texts.length, bytes: textsGz.length, licence: textLicence(), about: 'The accounts, chapters and stories written for this museum by AI models: by, written, revised, the sources in cites, and the Markdown in text.' },
   }, null, 1) + '\n');
 
   // The build report holds counts only. Times change from run to run and are printed, not written.

@@ -5,7 +5,11 @@ import { accountSection, anchorHeadings, Notes } from '../site/lib/prose.ts';
 import type { Out } from '../site/lib/out.ts';
 import type { Store } from '../site/lib/store.ts';
 import { emitTexts, partsOf, plainOf, PASSAGES_PER_FILE, type TextPage } from '../site/lib/texts.ts';
+import { useRules } from '../site/scripts/search-keys.js';
 import { snippet, stem, termsOf, textLookup, wordsOf, type PassageFile, type TextIndex, type WordFile } from '../site/scripts/search-text.js';
+
+// The rules that a museum with Arabic names takes.
+useRules({ folds: ['latin', 'signs', 'arabic'], words: ['en', 'ar'] });
 
 /** Builds an index of some pages in memory, and gives the function that loads its files. */
 function build(texts: TextPage[]) {

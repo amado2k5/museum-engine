@@ -145,10 +145,11 @@ export type CommonsLicence = { cls: string; copy: boolean; name: string; why?: s
  */
 /** A ground of the public domain that is the law of one country other than the United States. */
 // The list names every country whose law alone is no ground for a copy. No country may be taken out of it.
-const LOCAL_PD = /^PD[- ](?:Egypt|France|Israel|Syria|Lebanon|Palestine|Jordan|Iraq|Saudi Arabia|Tunisia|Algeria|Morocco|Iran|Turkey|Ottoman|Sudan|Libya|China|India|Japan|Russia|Italy|Germany|Sweden|New Zealand|Australia|Canada)\b/i;
+const LOCAL_PD = /^PD[- ](?:Egypt|France|Israel|Syria|Lebanon|Palestine|Jordan|Iraq|Saudi Arabia|Tunisia|Algeria|Morocco|Iran|Turkey|Ottoman|Sudan|Libya|China|India|Japan|Russia|Italy|Germany|Sweden|New Zealand|Australia|Canada|Indonesia|Pakistan|Yemen)\b/i;
 /** The ground of the law of the museum's own country: the reason names it, because a reader of the list looks for it. */
 const HOME = country().name;
-const HOME_PD = new RegExp(`^PD[- ]${HOME}`, 'i');
+const HOME_PD = new RegExp(`^PD[- ]${HOME.replace(/[^\p{L}\d ]/gu, '\\$&')}(?![\\p{L}])`, 'iu');
+const byOneLaw = (c: string): boolean => LOCAL_PD.test(c) || HOME_PD.test(c);
 /** A ground that holds nearly everywhere: the author died seventy years ago or more. */
 const LONG_DEAD = /^Author died more than (?:[7-9]\d|\d{3,}) years ago\b/i;
 
@@ -163,7 +164,7 @@ export function commonsLicence(s: Sidecar, elsewhere?: string): CommonsLicence {
   if (lic.cls === 'pd' && !elsewhere) {
     const cats = rawCategories(s);
     const grounds = cats.filter((c) => /^PD(?:[- ]|$)/i.test(c) && !/missing SDC/i.test(c));
-    if (grounds.length && grounds.every((c) => LOCAL_PD.test(c)) && !cats.some((c) => LONG_DEAD.test(c))) {
+    if (grounds.length && grounds.every(byOneLaw) && !cats.some((c) => LONG_DEAD.test(c))) {
       if (grounds.every((c) => HOME_PD.test(c))) {
         return { cls: 'read-only', copy: false, name, why: `public domain in ${HOME} only (the one ground on Commons is "PD ${HOME}")` };
       }
@@ -192,7 +193,7 @@ export function usGroundProblems(v: unknown): string[] {
 }
 /** True when Commons names the law of one country among the grounds of the public domain, so that a word on the United States has a sense. */
 export function localPd(s: Sidecar): boolean {
-  return normaliseLicence(s.license).cls === 'pd' && rawCategories(s).some((c) => LOCAL_PD.test(c));
+  return normaliseLicence(s.license).cls === 'pd' && rawCategories(s).some(byOneLaw);
 }
 
 /** Words of a title or a category that say an AI tool made or changed the picture. The museum takes no such picture. */

@@ -11,8 +11,6 @@ import {
   reignWords, reignYears, ruleYears, rulersByChapter, surpriseList, whenWords, yearsBetween, yearsOf, yearsOfAt, yearsWords, yearUrl,
   type Item, type Reign, type RulerRules,
 } from '../site/lib/calendar.ts';
-import { spansChapters } from '../site/lib/store.ts';
-import { monthLists } from '../site/templates/calendar.ts';
 import { museumSchema } from '../tools/lib/schema.ts';
 
 const item = (cls: string, more: Partial<Item> = {}): Item => ({ id: `${cls}/x`, cls, label: 'X', ...more });
@@ -153,22 +151,6 @@ test('every day of the calendar has a day before and a day after: 29 February is
   }
   assert.equal(seen.size, 366);
   assert.deepEqual(at, [1, 1]);
-});
-
-test('the months of the calendar: a link to a day shows its number and is named with its month', () => {
-  const html = String(monthLists());
-  const links = [...html.matchAll(/<a href="\/day\/(\d\d)-(\d\d)\/">([\s\S]*?)<\/a>/g)];
-  assert.equal(links.length, 366);
-  const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  const names = new Set<string>();
-  for (const [, m, d, inner] of links) {
-    // The eye sees the number alone: the month is in an element that only a screen reader reads.
-    assert.equal(inner, `${Number(d)}<span class="vh"> ${months[Number(m) - 1]}</span>`);
-    names.add(inner.replace(/<[^>]*>/g, ''));
-  }
-  // The name of each link is its own: "1 January", "29 February". No two links of the page share a name.
-  assert.equal(names.size, 366);
-  assert.ok(names.has('1 January') && names.has('29 February') && names.has('31 December'));
 });
 
 test('the chapters of a span of years: a chapter holds its first year and not its last', () => {
@@ -342,13 +324,6 @@ test('a relation "held office" carries the mark of an approximate date and a dat
   assert.equal(reignsOf(pharaoh({ fromd: { y: -2960, p: 'decade' } }, { desc: 'A prince' }), rules, isHouse).length, 1);
   // An office that is not loose stays with no date (the sultan of the first test).
   assert.equal(reignsOf(item('person', { id: 'person/s', desc: 'A prince', rel: [['held_office', 'topic/sultan', {}]] }), RULES, isHouse).length, 1);
-});
-
-test('an office or a script that lasted through more than one chapter says nothing about the chapter of its holder or its signs', () => {
-  assert.equal(spansChapters({ start: { y: 1631 }, end: { y: 1912 } }), true);
-  assert.equal(spansChapters({ start: { y: 1672 }, end: { y: 1727 } }), false);
-  assert.equal(spansChapters({ start: { y: 1961 } }), false);
-  assert.equal(spansChapters({}), false);
 });
 
 const reign = (person: string, from?: number, to?: number): Reign => ({ person, kind: 'office', via: 'fact', office: 'o', from, to });

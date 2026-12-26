@@ -23,7 +23,7 @@ const run = (html: string, state = newHonState()) => honorify(html, state, names
 test('the sign has a name that a screen reader can say, and looks as it did', () => {
   // The visible text of the element is the one sign, and nothing else.
   assert.equal(SIGN.replace(/<[^>]*>/g, ''), '\uFDFA&lrm;');
-  assert.match(SIGN, /^<bdi class="hon" lang="ar" role="img" aria-label="[^"]+">\uFDFA<\/bdi>&lrm;$/);
+  assert.match(SIGN, /^<bdi class="m-hon" lang="ar" role="img" aria-label="[^"]+">\uFDFA<\/bdi>&lrm;$/);
   // The name is the spelling of the sign in the Unicode Standard: four Arabic words, computed and not typed.
   assert.equal(SIGN_WORDS, '\uFDFA'.normalize('NFKD'));
   assert.equal(SIGN_WORDS.split(' ').length, 4);
@@ -102,7 +102,7 @@ test('headings, tables and the numbers of notes are left alone', () => {
 test('prose and plain text of one page share the state of the page', { skip: !existsSync(join(import.meta.dirname, '..', 'derived', 'names', 'honorifics.json')) && 'the list of names is not made yet' }, () => {
   const notes = new Notes();
   const a = prose('Amr ibn al-As led the army {cite:butler-the-arab-conquest-of-egypt-1902 p.200}.', notes).s;
-  assert.match(a, /Amr ibn al-As \(may God be pleased with him\) led the army<sup class="cite">/);
+  assert.match(a, /Amr ibn al-As \(may God be pleased with him\) led the army<sup class="m-cite">/);
   const b = plain('Amr ibn al-As founded Fustat.', notes).s;
   assert.doesNotMatch(b, /may God be pleased/);
   assert.doesNotMatch(prose('The priests and the prophets of an old god served the temple.', new Notes()).s, /hon/);

@@ -100,7 +100,7 @@ test('a verse of the Qur\'an is cited by its numbers, linked to the reader, and 
   // In prose the marker becomes a numbered note; the note carries the words and the address.
   const notes = new Notes();
   const html = prose('The sura tells that he was sold in Egypt. {cite:quran 12:21}', notes).s;
-  assert.match(html, /<sup class="cite">/);
+  assert.match(html, /<sup class="m-cite">/);
   assert.equal(notes.list.length, 1);
   assert.equal(notes.list[0].id, 'source/quran');
   assert.equal(notes.list[0].loc, 'sura 12 (Yusuf), verse 21');

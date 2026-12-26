@@ -34,7 +34,7 @@ test('a word is filed under its singular, and nothing else is cut', () => {
 });
 
 test('the text of a passage is what a reader sees, without the numbers of the notes', () => {
-  assert.equal(plainOf('<p>Wheat &amp; barley<sup class="cite"><a href="#src-1" aria-label="Source 1">1</a></sup>.</p><p>Then <bdi lang="ar" dir="rtl">برسيم</bdi>, the farmer&#39;s clover.</p>'),
+  assert.equal(plainOf('<p>Wheat &amp; barley<sup class="m-cite"><a href="#src-1" aria-label="Source 1">1</a></sup>.</p><p>Then <bdi lang="ar" dir="rtl">برسيم</bdi>, the farmer&#39;s clover.</p>'),
     "Wheat & barley. Then برسيم, the farmer's clover.");
 });
 
@@ -82,7 +82,7 @@ test('one page does not fill the list', async () => {
 });
 
 test('the formulas of honour are shown and are not looked up', async () => {
-  const { find, passage } = build([page('/period/x/', 'X', ['a', 'Conquest', '<p>Amr ibn al-As (may God be pleased with him) led the army. The Prophet <span class="hon" lang="ar">\uFDFA</span> had died.</p>'])]);
+  const { find, passage } = build([page('/period/x/', 'X', ['a', 'Conquest', '<p>Amr ibn al-As (may God be pleased with him) led the army. The Prophet <span class="m-hon" lang="ar">\uFDFA</span> had died.</p>'])]);
   assert.deepEqual((await find('pleased')).urls, []);
   assert.deepEqual((await find('amr army')).urls, ['/period/x/#a']);
   assert.match(passage(0)[4], /\(may God be pleased with him\)/);

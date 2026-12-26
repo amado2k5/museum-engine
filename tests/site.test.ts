@@ -33,8 +33,8 @@ test('citation markers become numbered notes, and the same source keeps its numb
   const out = plain('First fact. {cite:book-a p. 12} Second fact. {cite:book-b} Again. {cite:book-a p. 12}', notes).s;
   assert.equal(notes.list.length, 2);
   assert.deepEqual(notes.list[0], { id: 'source/book-a', loc: 'p. 12' });
-  assert.match(out, /First fact\.<sup class="cite"><a href="#src-1"/);
-  assert.match(out, /Again\.<sup class="cite"><a href="#src-1"/);
+  assert.match(out, /First fact\.<sup class="m-cite"><a href="#src-1"/);
+  assert.match(out, /Again\.<sup class="m-cite"><a href="#src-1"/);
   assert.equal(stripCites('A fact. {cite:book-a p. 12} More.'), 'A fact. More.');
 });
 
@@ -349,7 +349,7 @@ test('a connection that its source doubts says so on both pages; a second statem
 });
 
 test('the line under the title is not said twice: an account that opens with it is found, a cut line too', () => {
-  const account = '<section class="account" aria-labelledby="h-account"><h2 id="h-account">The account</h2><p>Al-Azhar at Cairo: founded by the Fatimids<sup class="cite">1</sup> as a mosque, then a school &amp; more.</p></section>';
+  const account = '<section class="m-account" aria-labelledby="h-account"><h2 id="h-account">The account</h2><p>Al-Azhar at Cairo: founded by the Fatimids<sup class="m-cite">1</sup> as a mosque, then a school &amp; more.</p></section>';
   assert.equal(opensWith(account, 'Al-Azhar at Cairo: founded by the Fatimids as a mosq…'), true);
   assert.equal(opensWith(account, 'Al-Azhar at Cairo: founded by the Fatimids as a mosque, then a school & more.'), true);
   assert.equal(opensWith(account, 'Al-Azhar at Cairo: founded by the Tulunids as a mosque'), false);
@@ -357,10 +357,10 @@ test('the line under the title is not said twice: an account that opens with it 
   assert.equal(opensWith(account, 'Al-Azhar at Cairo'), false);
   assert.equal(opensWith('', 'Al-Azhar at Cairo: founded by the Fatimids as a mosque'), false);
   // The builder adds the honorifics to the account alone.
-  const companion = `<section class="account"><p>Close companion of the Prophet ${SIGN} and of Umar ${FORMULA.m}, the first caliph (r. 632–634 CE). He was born at Mecca.</p></section>`;
+  const companion = `<section class="m-account"><p>Close companion of the Prophet ${SIGN} and of Umar ${FORMULA.m}, the first caliph (r. 632–634 CE). He was born at Mecca.</p></section>`;
   assert.equal(opensWith(companion, 'Close companion of the Prophet and of Umar, the first caliph (r. 632–634 CE).'), true);
   // A short line counts when it is the whole first sentence, and not when it only begins one.
-  const king = '<section class="account"><p>King of Libya (1889–1983). Born at Jaghbub, he succeeded his cousin.</p></section>';
+  const king = '<section class="m-account"><p>King of Libya (1889–1983). Born at Jaghbub, he succeeded his cousin.</p></section>';
   assert.equal(opensWith(king, 'King of Libya (1889–1983).'), true);
   assert.equal(opensWith(king, 'King of Libya'), false);
 });

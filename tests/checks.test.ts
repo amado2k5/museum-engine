@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { claimProblems, typedFigures } from '../tools/check/claims.ts';
-import { contrastProblems, type Jobs } from '../tools/check/contrast.ts';
+import { coloursIn, surfaceProblems, undeclaredColours, type Design } from '../tools/check/contrast.ts';
 import { candidates, missingFlags } from '../tools/check/depiction.ts';
 import { belowFloor, rawLede } from '../tools/check/floor.ts';
 import { classPathFaults, pinFaults, registryFaults, takenFromReference, workflowFaults } from '../tools/check/museum.ts';
@@ -110,14 +110,45 @@ test('registry: a shared subject is written by its home museum', () => {
   assert.match(registryFaults([{ id: 'person/shared', own: 'testland' }], homes, 'homeland')[0]!.message, /home is this museum/);
 });
 
-test('contrast: every colour has a job, and reaches the ratio of its job in both themes', () => {
-  const names = { light: 'Day', dark: 'Dusk' };
-  const jobs: Jobs = { background: ['bg'], text: ['ink'], graphic: ['line'] };
-  const good = { bg: { light: '#ffffff', dark: '#000000' }, ink: { light: '#222222', dark: '#eeeeee' }, line: { light: '#777777', dark: '#888888' } };
-  assert.deepEqual(contrastProblems(good, names, jobs), []);
-  assert.match(contrastProblems({ ...good, ink: { light: '#222222', dark: '#444444' } }, names, jobs).join(), /^Dusk: --ink on --bg is [\d.]+:1; it needs 4\.5:1$/);
-  assert.match(contrastProblems({ ...good, glow: good.ink }, names, jobs).join(), /--glow stands in no list/);
-  assert.match(contrastProblems({ bg: good.bg, line: good.line }, names, jobs).join(), /--ink is missing/);
+const BANDS: Design = { themes: {
+  light: { surfaces: [{ name: 'limestone', ground: '#F3EEE2', text: ['#23201C', '#1D6746'], ui: ['#857C6D'] }, { name: 'basalt', ground: '#1b1c1e', text: ['#f0ece2'], ui: ['#8d8a84'] }] },
+  dark: { surfaces: [{ name: 'ground', ground: '#101113', text: ['#f0ece2'], ui: ['#8d8a84'] }] },
+} };
+const surface = (more: object): Design => ({ themes: { ...BANDS.themes, dark: { surfaces: [{ name: 'ground', ground: '#101113', text: ['#f0ece2'], ui: ['#8d8a84'], ...more }] } } });
+
+test('contrast: one theme may have a light surface and a dark one, and each colour is measured on its own ground', () => {
+  assert.deepEqual(surfaceProblems(BANDS), []);
+  assert.match(surfaceProblems(surface({ text: ['#6a6a6a'] })).join(), /^dark, the surface "ground": the text colour #6a6a6a on #101113 is 3\.\d\d:1; it needs 4\.5:1$/);
+  assert.deepEqual(surfaceProblems(surface({ ui: ['#6a6a6a'] })), [], 'what is no word needs 3:1');
+  assert.match(surfaceProblems(surface({ ui: ['#333333'] })).join(), /the ui colour #333333 .* needs 3:1/);
+});
+
+test('contrast: both themes state at least one whole surface', () => {
+  assert.equal(surfaceProblems({}).length, 2);
+  assert.match(surfaceProblems({ themes: { light: BANDS.themes!.light!, dark: { surfaces: [] } } }).join(), /^the theme "dark" has no surface/);
+  assert.match(surfaceProblems({ themes: { light: BANDS.themes!.light! } }).join(), /^the theme "dark" has no surface/);
+  assert.match(surfaceProblems(surface({ ground: 'black' })).join(), /"black" is not a six-digit colour/);
+  assert.match(surfaceProblems(surface({ text: undefined })).join(), /a surface is \{/);
+  assert.match(surfaceProblems(surface({ txt: [] })).join(), /"txt" is no key/);
+  assert.match(surfaceProblems(surface({ text: [] })).join(), /names no colour of text/);
+});
+
+test('contrast: a colour that no surface of its theme names is found, with its file and its line', () => {
+  const faults = (css: string) => undeclaredColours([{ file: 'site/styles/a.css', css }], BANDS);
+  const themes = ':root { --bg: #f3eee2; --ink: #23201c; }\n@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #101113; --ink: #f0ece2; } }\n:root[data-theme="dark"] { --bg: #101113; --ink: #f0ece2; }\n';
+  assert.deepEqual(faults(`${themes}a { color: var(--ink); background: transparent; border: 1px solid currentColor; }`), []);
+  // A custom property, in the theme where it stands.
+  assert.deepEqual(faults(themes.replace(/--ink: #f0ece2; \}$/m, '--ink: #abcdef; }')).map((p) => [p.file, p.line, p.message.slice(0, 45)]), [['site/styles/a.css', 3, 'dark: the colour #abcdef of --ink is in no su']]);
+  // A literal in a plain rule holds in both themes; one that the dark theme replaces holds in the light one alone.
+  assert.deepEqual(faults('/* a\n note */\n.x { color: #1d6746 }').map((p) => [p.line, p.message.slice(0, 5)]), [[3, 'dark:']]);
+  assert.deepEqual(faults('.x { color: #1d6746 }\n[data-theme="dark"] .x { color: #f0ece2 }'), []);
+  assert.equal(faults('.x { color: #1d6746 }\n[data-theme="dark"] .y { color: #f0ece2 }').length, 1);
+  // Every way to write a colour: a name, a short form, a function, a part of a shadow; what cannot be measured is refused.
+  for (const [css, said] of [['color: tomato', 'tomato'], ['color: #abc', '#aabbcc'], ['color: rgb(1 2 3)', '#010203'], ['box-shadow: 0 1px 2px #00000033', '#00000033'], ['background: linear-gradient(#123456, transparent)', '#123456'], ['color: color-mix(in srgb, var(--a) 40%, #fff)', 'color-mix(in srgb, var(--a) 40%, #fff)']] as const) {
+    assert.ok(faults(`.x { ${css} }`).every((p) => p.message.includes(`the colour ${said} of`)) && faults(`.x { ${css} }`).length === 2, css);
+  }
+  assert.deepEqual(faults('.x { font-family: Tan, "Red"; background: url(#abc); mask: linear-gradient(#000, transparent); color: #0000 } @media print { .x { color: #000 } }'), []);
+  assert.deepEqual(coloursIn('color', 'RGBA(255, 255, 255, 1)'), ['#ffffff']);
 });
 
 const NO_MARKS = { wikidata: [], records: [], entities: [] } as unknown as Parameters<typeof missingFlags>[1];

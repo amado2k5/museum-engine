@@ -614,7 +614,7 @@ A museum may set a lower number in `coins_per_mint_and_period` of `ingest/object
 | Iraq | 206 | 206 | 23 (3 groups) | 183 |
 | Syria | 79 | 79 | 35 (7 groups) | 44 |
 
-**The numbers are provisional.** No museum has a `schema/periods.json` yet, so the periods of each museum's `docs/engineering/01-concept.md` were used: working dates. In Iraq 195 of the coins are of one mint, Babylon. In Turkey 223 coins have no date. Indonesia has no coins of this cabinet.
+**The numbers are provisional.** `schema/periods.json` of the museum makes them final. No museum has this file yet, so the periods of each museum's `docs/engineering/01-concept.md` were used: working dates. In Iraq 195 of the coins are of one mint, Babylon. In Turkey 223 coins have no date. Indonesia has no coins of this cabinet.
 
 **Penn and the unit `nmnhanthro` are off by default.**
 

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Museum | engine |
-| Needs | E-13 merged (it brings `tools/ingest/lib/picture.ts`); the repair of the derive tool on `main` (step 2). For a real import of Commons, not for the code: manifest lines for the Commons sidecars (`manifests/harvest_manifest-commons-sidecars.jsonl`; on 26 December 2026 the ground work had written Turkey's and was writing the others) |
+| Needs | E-13 merged (it brings `tools/ingest/lib/picture.ts`); the repair of the derive tool on `main` (step 2). For a real import of Commons, not for the code: manifest lines for the Commons sidecars (`manifests/harvest_manifest-commons-sidecars.jsonl`; on 26 December 2026 Turkey has them but for 1,758 pictures; Iraq, Syria and Indonesia have no Commons pictures yet) |
 | May run beside | orders that do not change `tools/ingest/`. The orders of the family `wikidata` may run at the same time in their own files |
 | Model | Sonnet |
 | Size | Turkey 15,379 lines of Commons (13,605 files). Others: Turkey 162 pictures, Iraq 319 and one web page, Syria 111, Indonesia 1. 1,598 files for the queue of the first run. New code: about 7 files |
@@ -81,7 +81,8 @@ Must not be touched: every other line of `gate.ts` and `licence-class.ts`; `sche
    | `pd-old-100-expired` (small letters) | not copied: letter for letter |
 
    **The field `templates`.** `pdReason` also reads the names in the field `templates` of the sidecar, when it is there, against the same list. No sidecar has the field yet: it is asked of `ground-work` (contract, section 4, rule 2). **The importer never fetches it.**
-   Right result, by tests: `PD Old` in `categories` and `PD-old-100-expired` in `templates` is copied; the same without the field is held; a template that is on no list opens nothing and is counted by its name.
+   **The template step starts only when the field is there.** The importer looks at two things: the row of the country in `/Volumes/LaCie/country-museums/HARVEST-STATUS.md` (any state but NOT STARTED), and the key `templates` on the lines of `manifests/harvest_manifest-commons-sidecars.jsonl` of the museum. When one of them is missing, the step does not start; the lines stay held and are counted, and the report says "the templates are not there yet". When only some lines have the key, the files of the other lines stay held.
+   Right result, by tests: `PD Old` in `categories` and `PD-old-100-expired` in `templates` is copied; the same without the field is held; the same with the field in the sidecar and no key on the line is held; a museum without that manifest file is no error; a template that is on no list opens nothing and is counted by its name.
 
    **"No restrictions".** Copy the list of rule 4 into `schema/commons-institutions.json` and write `institutionReason`. This is the founder's decision of 26 December 2026. Right result, by at least one test for each row (all with `license` "No restrictions"):
 
@@ -94,9 +95,10 @@ Must not be touched: every other line of `gate.ts` and `licence-class.ts`; `sche
    | the same, no date; also `Taken in 1915` | out: date |
    | the same, without the category `Files from Flickr's 'The Commons'` | out: institution |
    | `credit` on the account `internetarchivebookimages`, date `1885` | out: institution |
-   | `credit` on the account `saltonline`, `artist` a photographer, date `1921` | copied, SALT Research |
-   | the category and the credit of the Brooklyn Museum, no `license_url`, date `1903` | copied |
-   | the same, date `2014-02-25 10:00:54`, with the category "1903 in Istanbul" | out: date |
+   | `credit` on the account `statelibraryofnsw`, `artist` a photographer, date `1915` | copied, the State Library of New South Wales |
+   | the same, date `2014-02-25 10:00:54`, with the category "1915 in Turkey" | out: date |
+   | `credit` on the account `saltonline`, date `1921` | out: private |
+   | the category and the credit of the Brooklyn Museum, no `license_url`, date `1903` | out: private |
 
    And: a sidecar with another `pageid` stops the step; the tests that were there before still pass, unchanged.
 5. **Write `picture-queue.ts`**: pure functions that give the groups A to E of section 8, and the group (`age`, `us`, `old`, `one-law`, `none`) of a file of the public domain that is not copied. Copy the word lists exactly.
@@ -115,7 +117,7 @@ Must not be touched: every other line of `gate.ts` and `licence-class.ts`; `sche
    Right result, by tests: a file name equal to `x.p18` links, also when one has `_` and the other a space; `x.depicts` with the item number of the record links; a category links nothing, for a place as for a person, and gives one line of the list; a file name that only looks like the subject links nothing; a `hand` row links; a flagged picture is not linked. (The records of the tests carry `x.p18` and `x.commonscat`. In a real museum the importer `wikidata` writes them.)
 8. **Write `tools/media/look.ts`**: for each line of the queue make the derived files with **the same function, widths and format** as `derive.ts`, into `$MUSEUM_WORK/look/`, and add the SHA-256 of the widest one to the line as `saw`. Nothing goes into the repository or to a server.
    Right result, by a test: for one made-up picture the hash of the looking copy equals the hash of the file that `derive.ts` makes. If it does not, stop and ask.
-9. **Test the whole step** on a scratch copy of `fixture/`. The made-up harvest has: one CC BY-SA picture in two sets; one "Public domain" with only `PD Old` in its sidecar; one "Public domain" with `PD-old-100-expired` in its sidecar; one "No restrictions" of a listed institution, dated 1890, and one dated 2014; one "Licence Ouverte"; one made by artificial intelligence; one `svg`; one for each group of the queue; one of ESA with its record file.
+9. **Test the whole step** on a scratch copy of `fixture/`. The made-up harvest has: one CC BY-SA picture in two sets; one "Public domain" with only `PD Old` in its sidecar; one "Public domain" with `PD-old-100-expired` in its sidecar; one "No restrictions" of an institution of the group `public`, dated 1890, one dated 2014, and one of the group `private`, dated 1903; one "Licence Ouverte"; one made by artificial intelligence; one `svg`; one for each group of the queue; one of ESA with its record file.
    Right result: records only for the first, the third, the "No restrictions" of 1890 and the ESA picture; the fact `licence` of the third holds its reason word for word; the second stands in `commons-licence.jsonl`; each one of the queue has one line in `commons-queue.jsonl` and no record; every other one is refused with its reason; a second run writes nothing.
    Then take the line of one sidecar out: the run stops, the message names the request, and nothing is written.
 10. **Prove the whole way in the test museum:** in that scratch copy run a real import (`--on 2026-12-27`) and then `derive.ts`. Right result: the small files of the CC BY-SA picture are there, and the tool names no failure.
@@ -123,8 +125,8 @@ Must not be touched: every other line of `gate.ts` and `licence-class.ts`; `sche
     ```sh
     MUSEUM_ROOT=/Volumes/country-build/work/e-14/trial-turkey MUSEUM_WORK=/Volumes/country-build/work/e-14/work node bin/museum.ts ingest --plan --quick --raw /Volumes/LaCie/turkey-museum-raw base commons > /Volumes/country-build/work/e-14/plan-turkey.txt
     ```
-    Right result **while the sidecars have no manifest line**: the run stops with the message of section 4 of the contract, and 13,605 or fewer sidecars are counted in it. That is correct. Write it so. Then take `wikimedia-commons` out of `sources` and run again: the plan ends in the usual way.
-    When the lines are there: `media/commons-77538353` equals section 10.1 of the contract, `media/commons-166204942` equals 10.2, and `94494585` is in `commons-licence.jsonl` (10.3). The counts are near those of sections 4 and 8: 8,472 files pass rules 1 and 2, with 1,598 of them in the queue; 121 more files pass rule 4, and some of these are in the queue too.
+    Right result **while a sidecar has no manifest line** (1,758 pictures on 26 December 2026): the run stops with the message of section 4 of the contract, and the number is in it. That is correct. Write it so. Then take `wikimedia-commons` out of `sources` and run again: the plan ends in the usual way.
+    When all the lines are there: `media/commons-77538353` equals section 10.1 of the contract, `media/commons-166204942` equals 10.2, and `94494585` is in `commons-licence.jsonl` (10.3). The counts are near those of sections 4 and 8: 8,472 files pass rules 1 and 2, with 1,598 of them in the queue; 101 more files pass rule 4, and some of these are in the queue too.
 12. **Try it on Iraq** in the same way (`trial-iraq`), for `esa`, `nasa` and `gertrude-bell`. Right result: ESA has four pictures, each a record or a row of the queue; the web page of the War Memorial gives nothing.
 13. **Commit, push, open the pull request** in `amado2k5/museum-engine`. Do not merge it.
 
@@ -144,7 +146,7 @@ Must not be touched: every other line of `gate.ts` and `licence-class.ts`; `sche
 ## Done when
 
 - `npm run ci` ends without an error.
-- `MUSEUM_ROOT=fixture node --test tests/commons.test.ts tests/pd-reason.test.ts` shows at least 58 tests and no failure.
+- `MUSEUM_ROOT=fixture node --test tests/commons.test.ts tests/pd-reason.test.ts` shows at least 60 tests and no failure.
 - `grep -n "readFileSync" tools/ingest/commons.ts` shows no line that reads a file of the harvest.
 - The plans of steps 11 (the second run) and 12 end with `This was a plan: nothing was written but ingest/reports/manifest.md.`
 - `git status --short` shows only the files of this order.

@@ -166,7 +166,7 @@ export function coloursIn(prop: string, value: string): string[] {
   return out;
 }
 
-type Declared = { prop: string; value: string; line: number; themes: Theme[]; key: string };
+export type Declared = { prop: string; value: string; line: number; themes: Theme[]; key: string };
 /** The themes in which a selector holds, and the selector without the words of the theme. */
 function themesOfSelector(selector: string): { themes: Theme[]; key: string } {
   const bare = selector.replace(/:not\(\s*\[data-theme[^\]]*\]\s*\)/g, '');
@@ -174,7 +174,7 @@ function themesOfSelector(selector: string): { themes: Theme[]; key: string } {
   return { themes: said ? [said] : [...THEMES], key: bare.replace(/\[data-theme[^\]]*\]/g, '').replace(/^\s*(?::root|html)(?![\w-])\s*/, '').replace(/\s+/g, ' ').trim() };
 }
 /** Every declaration of a style sheet with the themes in which it holds. What stands under `print` or `forced-colors` is left out: there the device chooses the colours. */
-function declarations(css: string): Declared[] {
+export function declarations(css: string): Declared[] {
   const plain = withoutComments(css).replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, (m) => (/^.(?:light|dark).$/.test(m) ? m : m.replace(/[{};]/g, ' ')))
     .replace(/url\([^)"']*\)/gi, (m) => m.replace(/[{};]/g, ' '));
   const out: Declared[] = [];

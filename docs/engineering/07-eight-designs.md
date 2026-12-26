@@ -180,16 +180,17 @@ These belong to the engine and are the same in every museum. A visitor does not 
 
 | Museum | Its own addresses | Its header words |
 |---|---|---|
-| Turkey | `/level/<level>/`, `/across/<level>/<region>/` | Dig, Levels, Finds, People, Scripts, Stories |
-| Iraq | `/series/<series>/<n>/`, `/seat/<city>/` | Read, Cities, Seats, Things, Scripts, Where am I? |
-| Syria | `/course/<age>/`, `/door/<slug>/` | Ages, Places, Alphabets, Crafts, People |
-| Indonesia | `/voyage/<age>/`, `/island/<island>/` | Islands, Voyages, Things, People, Aksara |
-| Pakistan | `/age/<seal>/`, `/tongue/<language>/` | Places, Ages, People, Things, Tongues, Verse |
-| Yemen | `/height/<zone>/`, `/age/<age>/` | Heights, Ages, Inscriptions, Builders, Trade |
-| Sudan | `/ring/<age>/`, `/toward/<direction>/` | Rings, Directions, People, Things, Tongues |
-| Algeria | `/share/<facet>/`, `/land/<land>/` | Lands, Ages, Peoples, Things, Holders |
+| Turkey | `/level/<slug>/`, `/across/<level>/<region>/`, `/script/<slug>/` | Dig, Levels, Finds, People, Scripts, Stories |
+| Iraq | `/series/<slug>/`, `/seat/<slug>/`, `/script/<slug>/` | Read, Cities, Seats, Peoples, Things, Writing, Where am I? |
+| Syria | `/course/<slug>/`, `/gate/<slug>/`, `/script/<slug>/` | The wall, Places, Alphabets, Crafts, People |
+| Indonesia | `/voyage/<slug>/`, `/island/<slug>/`, `/script/<slug>/` | Islands, Voyages, Things, People, Aksara |
+| Pakistan | `/age/<slug>/`, `/tongue/<slug>/` | Places, Ages, People, Things, Tongues |
+| Yemen | `/height/<slug>/`, `/era/<slug>/` | Heights, Eras, Peoples, Inscriptions, Builders, Trade |
+| Sudan | `/ring/<slug>/`, `/toward/<slug>/`, `/language/<slug>/` | Rings, Directions, People, Things, Languages |
+| Algeria | `/share/<facet>/`, `/region/<slug>/`, `/region/<slug>/<period>/` | Lands, Periods, Peoples, Things, Holders |
 
-No museum has "Today" or "Surprise me", a Room switch, or the footer words of Egypt and Morocco.
+The table is read from the designs in `registry/designs/`. No museum has "Today" or "Surprise me", or a Room switch. Of the footer words of Egypt and Morocco
+only "Open data" is used, by a ruling.
 
 ## 6. Typefaces
 
@@ -217,13 +218,18 @@ Rules that go with the table:
   the reading face, also inside the header and the lists. The interface face sets only the museum's own words and
   figures. Plus Jakarta Sans lacks four letters used in transliteration (ʿ, ʾ, ʻ, ʼ), so this rule matters most for
   Indonesia.
-- **`check fonts` reads the built pages.** For every piece of text it compares the characters with the character
-  map of the first family of its font stack, and fails where a character would fall to a fallback face. The lab
-  measured the files; this check proves the pages (work order E-08).
+- **`check fonts` reads the built pages.** It compares every character with the character map of the face that sets them:
+  the first family of the font stack that reaches the text. That family must be a face of the museum; a face of the device may stand
+  only behind it. What the first family lacks must be held by a later face of the museum in the same stack: the interface face
+  of Indonesia must have the reading face after it. The page needs a stack on `body`, and each script one through its language
+  (`:lang(ar)`); Arabic under the Latin stack of the page fails. Italics are compared with the italic files, and a letter and its mark
+  must be in one file. The lab measured the files; this check proves the pages (work order E-08, built: `tools/check/fonts.ts`,
+  whose first lines say what a static check cannot see). It does not know which rule with a class sets which word, so "the
+  reading face sets every name" is still seen by eye.
 - **Weight on the wire.** Fonts are repository files, split by Unicode range, so a page fetches only the ranges it
   uses. The first two files of the reading face are preloaded; nothing else is. Charis SIL and Harmattan are the
-  heaviest (113 KB and 133 KB at regular weight); the build cuts each museum's font files down to the characters its
-  records use (work order E-08), and the page-weight check counts them.
+  heaviest (113 KB and 133 KB at regular weight); `museum fonts:subset` cuts each museum's font files down to the characters its
+  pages show (work order E-08, built: `tools/fonts/subset.ts`), and the check `weight` counts them against `budgets.fonts`.
 - **Not yet proved.** The lab read character maps. It rendered nothing, so the placing of combining marks, the
   joining of Arabic, Nastaliq layout and the conjuncts of the Indic and Indonesian scripts are tested in each thin
   slice, in a browser, with a picture per script kept in `docs/engineering/notes/`.
@@ -246,12 +252,31 @@ the script uses that face. These faces are specimens, not a museum's voice, so t
 
 Each museum states its design in one small file, `site/design.json`: its name, its title pattern, its header words,
 its words for moving, its typefaces by role, its two grounds and its link colour in each theme, and the radius of its
-corners. The engine compares the eight files pair by pair (`tools/check/fingerprint.mjs`, work order E-07):
+corners. The engine compares the eight files pair by pair (work order E-07, built:
+`tools/check/fingerprint.ts`, with the copies and the rulings in `registry/designs/`):
 
-- no two museums have the same typeface in the same role;
-- no two have the same header words or the same words for moving;
-- no two have link colours closer than a stated distance on the same kind of ground;
-- none uses a name, a word or an address from the list in section 1.
+- no two museums have the same typeface, whatever its role and however its name is written;
+- no two have the same header words or the same words for moving, and a header word of one is not a move word of another;
+- no two share an address: the lists, the graph and the addresses of its own are one set;
+- no two have first grounds, second grounds or link colours closer than a stated distance (CIEDE2000) in the same theme, each
+  compared with its own kind, except by a ruling;
+- no two have the same type numbers, corners, curve of a movement, layout or caption, or the same words in the search field. A number
+  within 2 per cent of another is the same number, and `2` is `2px`;
+- none uses a name, a word or an address from the list in section 1;
+- none has a typeface, a ground, a second ground, a link colour, type numbers, corners, a curve or a duration of Egypt or Morocco.
+  Their designs are in the registry too (`egypt.json`, `morocco.json`, each with the commit and the files it was read from), and a
+  ruling for all museums does not open a value of theirs: only one that names the pair does.
+
+The distances are in units of CIEDE2000: a ground or a second ground nearer than 4 to another museum's, or a link nearer than 10, is a
+fault. The lead set these numbers from the table of all pairs of the ten designs. Nothing is shared today without a ruling: the list in
+`tests/fingerprint.test.ts` (`OPEN`) is empty, and a new likeness fails that test and the check in the museum.
+
+A design states a colour by its role, in `tokens` and in a surface; the three must agree. `check painted` then holds the built style
+sheets to them: the custom properties, the background of the page, the colour of a link and the second ground.
+
+A museum changes its design in two places: its own `site/design.json`, and the engine's copy, by
+`MUSEUM_ENGINE_DEV=1 node .engine/bin/museum.ts design:copy` and a pull request in the engine. The footer words and the
+faces of the other scripts are not compared.
 
 Before phase A is reported done, the eight home pages and one record page of each are also laid side by side at the
 same sizes, and any museum that has drifted towards another is changed (`08-eight-designs-compared.md`).

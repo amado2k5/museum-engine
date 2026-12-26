@@ -1,30 +1,30 @@
 #!/usr/bin/env python3
 """Cut the typefaces of the museum into web files and write site/fonts/fonts.json and site/styles/fonts.css.
 
-The full typefaces are files of the museum's repository, in site/fonts/src/, each with its licence beside it. The engine
-never downloads a typeface.
+`museum fonts:subset` (tools/fonts/subset.ts) runs this program: it finds the characters, and hands over on the standard input
+which code points each face must hold, sorted into the cuts of tools/fonts/ranges.ts. The full typefaces are files of the museum's
+repository, in site/fonts/src/, each with its licence beside it. The engine never downloads a typeface.
 
-Run:
-    uv run --with 'fonttools[woff]' --with brotli python .engine/tools/fonts/subset-text.py
+It needs the packages of tools/fonts/requirements.txt, in exactly those versions: another version may write other bytes.
 
 The museum names its faces in site/fonts/sources.json, under "faces":
 
     { "family": "Some Serif", "file": "Some-VF.ttf", "weight": "400 700", "style": "normal",
-      "subsets": ["latin", "latin-ext", "arab"],            the cuts below, and scripts of site/lib/scripts.ts
+      "subsets": ["hebr"],                                  scripts that the face sets besides its role in site/design.json;
+                                                            with --whole, the cuts to make (optional for a face with a role)
       "axes": { "opsz": 20, "wght": [400, 700] },           the limits of a variable font (optional)
       "regular": { "opsz": 20, "wght": 400 },               the cut that the fallback face is measured against
       "fallback": ["Georgia", "/System/Library/Fonts/Supplemental/Georgia.ttf"],
-      "covers": "āīū…",                                     letters that the file must carry
+      "covers": "āīū…",                                     letters that the source must carry (optional)
       "licence": "OFL-Some.txt" }
 
 What it does:
 1. Checks the coverage: every letter of "covers" must be in the file. A missing letter stops the run.
-2. Cuts each family into files by script (`unicode-range`), so a page downloads only the scripts it shows. The ranges
-   of a script come from the engine's one table (tools/fonts/ranges.ts).
+2. Cuts each face into one file for each cut (`unicode-range`), so a page downloads only the ranges it shows.
 3. Names each file by the hash of its content, so it can be cached for a year.
 4. Writes the @font-face rules, and for a face with "fallback" a face of the device with adjusted metrics, so the swap
-   does not move the lines. Writes the list of the files with the code points that each holds, which the pages
-   (preloads) and the check `scripts` read.
+   does not move the lines. Writes the manifest: for each file the code points that it holds, the scripts that its family
+   sets and the mark of its source. The pages (preloads) and the checks `scripts` and `fonts` read it.
 
 The output is committed. CI does not run this tool; it uses the committed files.
 """
@@ -33,58 +33,34 @@ from __future__ import annotations
 import hashlib
 import io
 import json
-import subprocess
 import sys
+from importlib import metadata
 from pathlib import Path
 
-from fontTools import subset
-from fontTools.ttLib import TTFont
-from fontTools.varLib import instancer
-
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
-from museum import ENGINE, ROOT, guarded  # noqa: E402
+from museum import ROOT, guarded  # noqa: E402
+
+for line in (Path(__file__).parent / "requirements.txt").read_text(encoding="utf-8").splitlines():
+    if line.startswith("#") or not line.strip():
+        continue
+    package, version = line.strip().split("==")
+    try:
+        found = metadata.version(package)
+    except metadata.PackageNotFoundError:
+        found = "missing"
+    if found != version:
+        print(f"Cutting typefaces needs the Python package {package} {version}; here it is {found}.", file=sys.stderr)
+        sys.exit(3)
+
+from fontTools import subset  # noqa: E402
+from fontTools.ttLib import TTFont  # noqa: E402
+from fontTools.varLib import instancer  # noqa: E402
 
 SRC = ROOT / "site" / "fonts" / "src"
 OUT = ROOT / "site" / "fonts" / "text"
 CSS = ROOT / "site" / "styles" / "fonts.css"
-FACES = json.loads((ROOT / "site" / "fonts" / "sources.json").read_text(encoding="utf-8"))["faces"]
-SCRIPTS = json.loads(subprocess.run(["node", str(ENGINE / "tools" / "fonts" / "ranges.ts")], check=True, capture_output=True, text=True, cwd=ROOT).stdout)
-
-
-def rng(*parts: str) -> list[int]:
-    out: list[int] = []
-    for p in parts:
-        if "-" in p:
-            a, b = p.split("-")
-            out.extend(range(int(a, 16), int(b, 16) + 1))
-        else:
-            out.append(int(p, 16))
-    return out
-
-
-# The cuts of the Latin script. Every other cut is a script of site/lib/scripts.ts.
-LATIN: dict[str, list[str]] = {
-    "latin": ["0020-007E", "00A0-00FF", "0131", "0152-0153", "02C6", "02DA", "02DC", "2010-2015", "2018-201A",
-              "201C-201E", "2020-2022", "2026", "2030", "2032-2033", "2039-203A", "2044", "20AC", "2122", "2190-2193",
-              "2212", "2215"],
-    # Transliteration, and the languages of Europe: Latin Extended-A, modifier letters (the hamza and ayin signs),
-    # combining marks and Latin Extended Additional.
-    "latin-ext": ["0100-017F", "02B0-02FF", "0300-036F", "1E00-1EFF"],
-    # Rarer letters: Latin Extended-B, IPA and Latin Extended-C.
-    "latin-more": ["0180-024F", "0250-02AF", "2C60-2C7F"],
-}
-# The joiners and the marks of direction go with every script that is written from right to left.
-RTL_MORE = range(0x200C, 0x2010)
-
-
-def codepoints(name: str) -> list[int]:
-    if name in LATIN:
-        return rng(*LATIN[name])
-    if name not in SCRIPTS:
-        sys.exit(f'site/fonts/sources.json names the subset "{name}": it is no cut of the Latin script and no script of site/lib/scripts.ts')
-    out = [cp for a, b in SCRIPTS[name]["ranges"] for cp in range(a, b + 1)]
-    return out + (list(RTL_MORE) if SCRIPTS[name]["dir"] == "rtl" else [])
-
+PLAN = json.loads(sys.stdin.read())
+FACES = [p["face"] for p in PLAN]
 
 # Letter frequencies of English text, for the average width of a line of text.
 FREQ = {" ": 18.0, "e": 10.2, "t": 7.5, "a": 6.5, "o": 6.2, "i": 5.7, "n": 5.7, "s": 5.3, "r": 5.0, "h": 5.0,
@@ -115,6 +91,8 @@ def check_coverage() -> None:
 def cut(path: Path, codepoints: list[int], limits: dict | None, keep_all: bool = False) -> tuple[bytes, list[int]]:
     # recalcTimestamp=False: the same input gives the same bytes, so a file name changes only with its content.
     font = TTFont(path, recalcTimestamp=False)
+    if not set(codepoints) & set(font.getBestCmap()):
+        return b"", []
     if limits:
         # Save and read the narrowed font again: the subsetter needs the variation data in its final form.
         narrowed = io.BytesIO()
@@ -161,11 +139,13 @@ def main() -> int:
         old.unlink()
     rules: list[str] = []
     report: list[dict] = []
-    for face in FACES:
+    for part in PLAN:
+        face = part["face"]
         family, source, weight, style = face["family"], face["file"], face["weight"], face.get("style", "normal")
         limits = {k: tuple(v) if isinstance(v, list) else v for k, v in face["axes"].items()} if face.get("axes") else None
-        for name in face["subsets"]:
-            data, have = cut(SRC / source, codepoints(name), limits, keep_all=(name not in LATIN))
+        for one in part["cuts"]:
+            name = one["name"]
+            data, have = cut(SRC / source, one["codes"], limits, keep_all=one["script"] is not None)
             if not have:
                 continue
             digest = hashlib.sha256(data).hexdigest()[:10]
@@ -176,7 +156,8 @@ def main() -> int:
             file = f"{slug}-{tag}-{name}-{digest}.woff2"
             (OUT / file).write_bytes(data)
             report.append({"family": family, "weight": weight, "style": style, "subset": name, "file": f"text/{file}",
-                           "bytes": len(data), "range": css_range(have), **({} if name in LATIN else {"script": name})})
+                           "bytes": len(data), "range": css_range(have), **({"script": one["script"]} if one["script"] else {}),
+                           "scripts": part["scripts"], "source": part["source"]})
             rules.append(
                 f'@font-face {{ font-family: "{family}"; font-style: {style}; font-weight: {weight}; font-display: swap; '
                 f'src: url("/assets/fonts/text/{file}") format("woff2"); unicode-range: {css_range(have)}; }}')
@@ -200,7 +181,7 @@ def main() -> int:
             f'size-adjust: {adjust * 100:.2f}%; ascent-override: {hhea.ascent / upm / adjust * 100:.2f}%; '
             f'descent-override: {-hhea.descent / upm / adjust * 100:.2f}%; line-gap-override: {hhea.lineGap / upm / adjust * 100:.2f}%; }}')
     CSS.write_text(
-        "/* Made by tools/fonts/subset-text.py. Do not edit by hand. */\n"
+        "/* Made by `museum fonts:subset`. Do not edit by hand. */\n"
         + "\n".join(rules) + "\n", encoding="utf-8")
     (OUT.parent / "fonts.json").write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8")
     for name in sorted({f["licence"] for f in FACES if f.get("licence")}):

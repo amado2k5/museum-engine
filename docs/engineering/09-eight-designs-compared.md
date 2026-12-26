@@ -11,8 +11,8 @@
 | Name | Turkey in Layers | The Catchline | Two Stones | Tanah Air | Naqsh | The Terraces | The Confluence | The Share |
 | Header | Dig, Levels, Finds, People, Scripts, Stories | Read, Cities, Seats, Peoples, Things, Writing, Where am I? | The wall, Places, Alphabets, Crafts, People | Islands, Voyages, Things, People, Aksara | Places, Ages, People, Things, Tongues (later Verse) | Heights, Eras, Peoples, Inscriptions, Builders, Trade | Rings, Directions, People, Things, Languages | Lands, Periods, Peoples, Things, Holders |
 | Move words | Down, Up, Across | Read on, Turn over | Tell, Show | Sail on, Go ashore | Open the note | Climb, Go down | Outward, Inward, Round | Follow the channel |
-| Field in the header | "Find a place" | "Find a name" | "Name a place" | "Find an island or a town" | "Type a name" | "Find a town or a village" | "Look for a name" | "Find in the museum" |
-| Own structures | `/level/<slug>/` `/across/<level>/<region>/` `/script/<slug>/` | `/series/<slug>/` `/seat/<slug>/` `/script/<slug>/` | `/course/<slug>/` `/door/<slug>/` `/script/<slug>/` | `/voyage/<slug>/` `/island/<slug>/` `/script/<slug>/` | `/age/<slug>/` `/tongue/<slug>/` | `/height/<slug>/` `/era/<slug>/` | `/ring/<slug>/` `/toward/<slug>/` `/language/<slug>/` | `/share/<facet>/` `/land/<slug>/` `/land/<slug>/<period>/` |
+| Field in the header | "Dig for a place or a name" | "Find a name" | "Name a place" | "Find an island or a town" | "Type a name" | "Find a town or a village" | "Look for a name" | "Find in the museum" |
+| Own structures | `/level/<slug>/` `/across/<level>/<region>/` `/script/<slug>/` | `/series/<slug>/` `/seat/<slug>/` `/script/<slug>/` | `/course/<slug>/` `/gate/<slug>/` `/script/<slug>/` | `/voyage/<slug>/` `/island/<slug>/` `/script/<slug>/` | `/age/<slug>/` `/tongue/<slug>/` | `/height/<slug>/` `/era/<slug>/` | `/ring/<slug>/` `/toward/<slug>/` `/language/<slug>/` | `/share/<facet>/` `/region/<slug>/` `/region/<slug>/<period>/` |
 | Lists by name | `/list/` | `/index/` | `/az/` | `/pile/` | `/names/` | `/register/` | `/by-name/` | `/ledger/` |
 | Two records tied | `/ties/` | `/path/` | `/pair/` | `/passage/` | `/between/` | `/stair/` | `/meeting/` | `/channel/` |
 
@@ -32,15 +32,15 @@
 
 | | Turkey | Iraq | Syria | Indonesia | Pakistan | Yemen | Sudan | Algeria |
 |---|---|---|---|---|---|---|---|---|
-| Light ground | `#EDF0F1` | `#E6D6BA` | `#E9E4D8` | `#F8EFD6` | `#E9E1C2` | `#F8EDE4` | `#F1E3BC` | `#FDFCFA` |
-| Light second ground | `#E4E6E1` | `#D9C7A6` | `#2A2C2F` | `#ECE4D0` | `#E2D9BE` | `#EBE2D3` | `#E6D5A6` | `#EDE2CC` |
+| Light ground | `#E6ECEF` | `#E6D6BA` | `#DFDCD4` | `#FCF2D6` | `#E4DEC2` | `#F7E8E0` | `#F1E3BC` | `#FEFEFE` |
+| Light second ground | `#DBDFDB` | `#D9C7A6` | `#2A2C2F` | `#DEE3C0` | `#D9D3B8` | `#F2DFD3` | `#E6D5A6` | `#EED7B6` |
 | Light text | `#1B1D1F` | `#2A211A` | `#23201C` | `#1B2550` | `#151413` | `#2B1E16` | `#1C1A17` | `#1F1B16` |
-| Light link | `#0A6770` | `#2A211A` | `#1D6746` | `#2433A0` | `#981B33` | `#2B6731` | `#6A1E47` | `#1F1B16` |
+| Light link | `#0A6770` | `#2A211A` | `#1D6746` | `#2433A0` | `#981B33` | `#32671F` | `#6A1E47` | `#1F1B16` |
 | Light accent | `#A93420` | `#1C3C8C` | `#8F6F1F` | `#E0A91E` | `#2C3B8F` | `#7B4B33` | `#14110F` | `#9E6113` |
-| Dark ground | `#11171C` | `#221A12` | `#212325` | `#10173A` | `#121110` | `#1C191F` | `#121826` | `#1D2019` |
-| Dark link | `#62CBD1` | `#E9DDC8` | `#74CFA4` | `#AEBBFF` | `#F0909F` | `#A9D27C` | `#EBA9CB` | `#F3EEE2` |
+| Dark ground | `#11171C` | `#221A12` | `#212325` | `#10173A` | `#1D1B18` | `#1C191F` | `#101E20` | `#1D2019` |
+| Dark link | `#62CBD1` | `#E9DDC8` | `#74CFA4` | `#BABAFF` | `#F0909F` | `#A9D27C` | `#EBA9CB` | `#F3EEE2` |
 | Dark accent | `#F07A5E` | `#93B2FF` | `#D9B45A` | `#F0BE3C` | `#A3B2FF` | `#94593D` | `#070A11` | `#8FA0FF` |
-| Focus ring on the accent, light and dark | `#EDF0F1` `#11171C` | `#E6D6BA` `#221A12` | `#E9E4D8` `#212325` | `#2433A0` `#10173A` | `#E9E1C2` `#121110` | `#F8EDE4` `#F1E9DC` | `#F0AFCF` `#EBA9CB` | `#FDFCFA` `#1D2019` |
+| Focus ring on the accent, light and dark | `#E6ECEF` `#11171C` | `#E6D6BA` `#221A12` | `#DFDCD4` `#212325` | `#2433A0` `#10173A` | `#E4DEC2` `#1D1B18` | `#F7E8E0` `#F1E9DC` | `#F0AFCF` `#EBA9CB` | `#FEFEFE` `#1D2019` |
 
 ## 4. Shape and motion
 
@@ -49,61 +49,50 @@
 | Layout | bands | tablet | courses | strips | text and margin | terraces | band and panels | comb |
 | Corners: control, panel, figure | 6, 0, 0 | 3, 14, 2 | 4, 0, 0 | 10, 18, 6 | 0, 0, 0 | 6px 6px 0 0, 0, a half circle on top | 999, 20, 12 | 2, 2, 0 |
 | Texture | four hatchings of section drawings (stone, mud brick, ash, fill) as CSS line patterns in a 12 px band edge | ruled lines 1 px between entries; a 2 px inner line along the edge of the tablet | the joint of the masonry between two courses: one line 2 px high in the colour of mortar (`rule`) | one binding dot at the left end of a strip | a double rule around the text block: 1 px, a 3 px gap, 1 px | one plain line 2 px high closes a terrace, on the home page and wherever no craft is named below; on the pages of the highlands and their towns only: a zigzag rule 6 px high closes a terrace, as the brick bands of a tower house, and the marks of coloured glass stand beside records; on the pages of Hadramawt only: a band 24 px high of three courses of mud brick, as lines of 1 px in `rule`, closes a terrace; on the pages of the Tihama only: the carved brick and plaster of Zabid closes a terrace, as a band 16 px high of squares in `accent` on `ground`; on the pages of Mahra and of the islands: the plain line and no craft | the coil of a tabaq as rings, drawn as SVG by the build | a band 3 px high under every link and at the head of a part; a hairline of 1 px between two blocks |
-| Movements | across: 260 ms; down: 0 ms | readOn: 320 ms; turnOver: 120 ms | fold: 240 ms | sailOn: 300 ms | openNote: 180 ms | climb: 280 ms | round: 360 ms | follow: 280 ms |
+| Movements | across: 260 ms; down: 0 ms | readOn: 320 ms; turnOver: 140 ms | fold: 240 ms | sailOn: 300 ms | openNote: 180 ms | climb: 280 ms | round: 420 ms | follow: 280 ms |
 
 ## 5. Footers and captions
 
 | | Turkey | Iraq | Syria | Indonesia | Pakistan | Yemen | Sudan | Algeria |
 |---|---|---|---|---|---|---|---|---|
 | Own words in the footer | "About this dig", "Sources and licences", "Open data" | "Colophon of the museum", "The code and the records", "Sister museums" | "How this museum knows", "Sources and licences", "Open data" | "About Tanah Air", "Sources and licences", "Open data" | "About Naqsh", "Sources and licences", "Open data" | "About The Terraces", "Sources and licences", "Open data" | "About The Confluence", "Sources and licences", "Open data" | "How the shares are counted", "Sources and licences", "Open data" |
-| Where a thing is kept | "Now in &lt;holder&gt;, &lt;city&gt;" | "Held by &lt;holder&gt;, &lt;city&gt;" | "Shown at &lt;holder&gt;, &lt;city&gt;", "Stored at &lt;holder&gt;, &lt;city&gt;", "At &lt;holder&gt;, &lt;city&gt;" | "In the collection of &lt;holder&gt;, &lt;city&gt;" | "Kept at &lt;holder&gt;, &lt;city&gt;" | "In &lt;holder&gt;, &lt;city&gt;" | "In the care of &lt;holder&gt;, &lt;city&gt;" | "Holder: &lt;holder&gt;, &lt;city&gt;" |
+| Where a thing is kept | "Now in &lt;holder&gt;, &lt;city&gt;" | "Today at &lt;holder&gt;, &lt;city&gt;" | "Shown at &lt;holder&gt;, &lt;city&gt;", "Stored at &lt;holder&gt;, &lt;city&gt;", "At &lt;holder&gt;, &lt;city&gt;" | "In the collection of &lt;holder&gt;, &lt;city&gt;" | "Kept at &lt;holder&gt;, &lt;city&gt;" | "In &lt;holder&gt;, &lt;city&gt;" | "In the care of &lt;holder&gt;, &lt;city&gt;" | "Holder: &lt;holder&gt;, &lt;city&gt;" |
 
 Every caption is worded in one museum only, and none has "From here." before it. "Sources and licences" and "Open data"
 stand in seven footers. They are plain names of pages and stay.
 
-## 6. What two museums still share
+## 6. What the check found against Egypt and Morocco, and what changed
 
-The script compares every pair. It reports a word, an address, a face, a number or a timing that two museums have in
-common, a ground closer than 4 units of colour distance, and a link colour closer than 12. It found 32 shared or near
-values. Before the review of section 8 it found 35.
+The engine's check `fingerprint` compares every museum with the other seven and with Egypt and Morocco. Their two
+designs were read from their repositories into `registry/designs/`. It reports a word, an address, a face, a number
+or a timing that two museums have in common. It measures colours with CIEDE2000: a ground or a second ground nearer
+than 4 to another museum's is a fault, and a link nearer than 10. On 26 December 2026 it found 63 values that no
+ruling allowed. This is what changed.
 
-- own address: "script" in turkey and iraq
-- header word: "People" in turkey and syria
-- own address: "script" in turkey and syria
-- header word: "People" in turkey and indonesia
-- own address: "script" in turkey and indonesia
-- header word: "People" in turkey and pakistan
-- header word: "People" in turkey and sudan
-- own address: "script" in iraq and syria
-- header word: "Things" in iraq and indonesia
-- own address: "script" in iraq and indonesia
-- header word: "Things" in iraq and pakistan
-- header word: "Peoples" in iraq and yemen
-- header word: "Things" in iraq and sudan
-- header word: "Peoples" in iraq and algeria
-- header word: "Things" in iraq and algeria
-- header word: "People" in syria and indonesia
-- own address: "script" in syria and indonesia
-- header word: "Places" in syria and pakistan
-- header word: "People" in syria and pakistan
-- header word: "People" in syria and sudan
-- header word: "Things" in indonesia and pakistan
-- header word: "People" in indonesia and pakistan
-- header word: "Things" in indonesia and sudan
-- header word: "People" in indonesia and sudan
-- header word: "Things" in indonesia and algeria
-- header word: "People" in pakistan and sudan
-- header word: "Things" in pakistan and sudan
-- header word: "Things" in pakistan and algeria
-- header word: "Peoples" in yemen and algeria
-- header word: "Things" in sudan and algeria
-- near light link: iraq #2A211A and algeria #1F1B16 (distance 4.6)
-- near dark link: iraq #E9DDC8 and algeria #F3EEE2 (distance 7.9)
+| What the check found | What changed |
+|---|---|
+| Pakistan's dark ground stood 1.5 from Egypt's | The lamp black is `#1D1B18` |
+| Sudan's dark grounds stood 1.6 and 2.1 from Morocco's | The river night is a green-black, `#101E20` and `#1A2B2D` |
+| Algeria's sand stood 0.5 from a ground of Egypt's | The sand is `#EED7B6` and the plaster `#FEFEFE` |
+| The light grounds of Syria, Yemen and Indonesia stood under 4 from Egypt's or Morocco's | Limestone `#DFDCD4`, plaster with brick dust `#F7E8E0`, cotton `#FCF2D6` |
+| Three pairs of light grounds among the eight stood under 4 (Turkey and Algeria, Pakistan and Sudan, Indonesia and Pakistan) | Marble `#E6ECEF` with `#DBDFDB`; paper `#E4DEC2` with `#D9D3B8` |
+| The green links of Syria and Yemen stood 6.4 apart | Yemen's green of the terraces is a leaf green, `#32671F` |
+| Indonesia's link in the dark theme stood 7.3 from Morocco's | An indigo tint, `#BABAFF` |
+| Turkey's movement had the curve of Egypt and Morocco | A curve of its own, `cubic-bezier(.45,.05,.15,1)` |
+| Iraq's 120 ms and Sudan's 360 ms are durations of Egypt and Morocco | 140 ms and 420 ms |
+| Syria's `/door/` and Algeria's `/land/` are addresses of Morocco | `/gate/` (the pairs are gates in the wall) and `/region/` |
+| Turkey's field said "Find a place", as Morocco's does | "Dig for a place or a name" |
+| Iraq's caption began "Held by", as both sisters' captions do | "Today at &lt;holder&gt;, &lt;city&gt;" |
+| Sudan's footer said "How it was made", as both sisters' footers do | "Who built The Confluence, and how" |
+
+After these changes the check finds 62 shared values. Each has a ruling in `registry/designs/rulings.json`, and
+none is open. A ruling for the eight does not open a value of Egypt or Morocco: only a ruling that names the pair does.
 
 ## 7. Ruling on what is shared
 
-- **Plain nouns for a class may repeat:** People, Peoples, Things, Places. They are the English names of what stands
-  behind the door. A museum's move words, the words of its field, its list address and its graph address are its own,
+- **Plain nouns for a class may repeat:** People, Peoples, Things, Places, and with Egypt and Morocco also Stories and
+  Writing. They are the English names of what stands behind the door. "Open data" is the name by which people look
+  for the downloads of a site, and stays in seven footers. A museum's move words, the words of its field, its list address and its graph address are its own,
   and none repeats.
 - **"Peoples" stands in three headers** (Iraq, Yemen, Algeria). The review asked for this door in Iraq and in Yemen,
   so that the communities and faiths of the land are found from every page.
@@ -116,9 +105,12 @@ values. Before the review of section 8 it found 35.
   1 px in Iraq, a band of 3 px in ochre or indigo in Algeria. This stays.
 - **Dark grounds** are all close to black, as they must be for contrast. Each has its own cast: obsidian blue
   (Turkey), bitumen brown (Iraq), basalt grey (Syria), indigo (Indonesia), lamp black (Pakistan), violet basalt
-  (Yemen), river blue (Sudan), olive night (Algeria). No two are closer than 4 units.
-- The engine's check `fingerprint` (work order E-07) runs this comparison in CI against the other seven museums'
-  published `site/design.json`, and fails for a new shared value that this section does not allow.
+  (Yemen), river green-black (Sudan), olive night (Algeria). No two are closer than 4 units, and none is closer than
+  4 to Egypt's or Morocco's.
+- **Square corners** are in Pakistan and in Morocco. A square corner is the lack of a rounding, not a chosen shape;
+  Pakistan's controls and panels are known by their double rule.
+- The engine's check `fingerprint` (work order E-07) runs this comparison in every museum against the other nine
+  designs, and fails for a new shared value that no ruling allows.
 
 ## 8. What two fresh reviewers objected to, and what changed
 

@@ -722,6 +722,31 @@ number in `tools/safety/blocked.ts`.
 - **Two redactors.** The names of the hard block leave every line through `tools/safety/guard.ts`, and the summaries through `redact`. The guard prints
   the text of an error that nothing caught; the sync takes that listener away (`staySilent` in `sync.ts`), because such a text can name the host (E14).
 
+## Set 6b: fingerprint and fonts
+
+26 December 2026. Work orders E-07 and E-08 of `07-eight-designs.md`.
+
+- **`fingerprint`** began with the measure of the comparison script (`fingerprint-draft.mjs`, CIE76). It now uses CIEDE2000
+  (`tools/lib/colour.ts`), because CIE76 is weak for saturated blues: `#1430B4` is 13.5 from Indonesia's link by the old measure and 2.9 by the new. The eight copies
+  share 32 values that seven rulings allow, all from section 7 of `09-eight-designs-compared.md`.
+- **Egypt and Morocco are read from their style sheets and strings**, not from the digest. They have several search fields and two second grounds (raised and
+  sunken), so their files hold a list for the one and `ground3` for the other. Both are compared.
+- **What is shared without a ruling** stands in `tests/fingerprint.test.ts` (`OPEN`). The list allows nothing: the check fails in the museum.
+- **The rulings on the footer words and on the faces of the ancient scripts** have no row: among the eight the check compares neither. The footer words are compared with Egypt and Morocco.
+- **A stale copy** fails when `engine.ref` is a version such as `v1.2.3`, also with `MUSEUM_ENGINE_DEV=1`: `museum design:copy` then mends it.
+- **`fonts:subset` reads the built pages**, not the records: only a page shows the language of a text and the words of the templates.
+  The first cut has no pages, so `--whole` cuts the whole ranges once.
+- **`subset-text.py`** was run by hand and cut whole ranges. It now takes its characters from the command, and it refuses other versions of
+  fonttools and brotli than `tools/fonts/requirements.txt` names, because they may write other bytes. CI installs neither: the test that really cuts a
+  font is skipped there and runs where `MUSEUM_PYTHON` has them.
+- **No fontkit.** `tools/fonts/cmap.ts` reads the character map of TrueType, OpenType and WOFF2 with Node alone.
+- **`budgets.fonts` is new.** Typefaces counted in no budget before. The number is the most that a page can load: every weight and style.
+- **`site/fonts/src/` is not served any more**: a source that is a WOFF2 file was copied into the build.
+- **`fonts` judges text by the stack that reaches it**: the root stack, or the rule for its language (`tools/fonts/selectors.ts` reads that much of CSS and no more).
+  A run of a script inside the text of a class is judged by its language, never by the class. The first lines of `tools/check/fonts.ts` list what stays unseen.
+- **A mark goes where its letter is.** U+0331 alone is in `latin-ext`, h in `latin`; ẖ then came from two files. CI tests the sorting and the check on made-up files; the
+  test with fonttools runs only where the packages are.
+
 ## Set 6a: editorial tools and the registry
 
 - `site/lib/frames.ts` reads the frames, the texts, the review lines and the tension cards; `site/kit/frames.ts` gives them to a template; `tools/check/frames.ts` and

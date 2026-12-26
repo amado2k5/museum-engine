@@ -80,7 +80,7 @@ The one file that names the museum. `tools/lib/config.mjs` is the only reader; i
   "scripts": [ { "id": "arab", "lang": "ar" }, { "id": "grek", "lang": "grc" } ],
   "map": { "frame": [25.0, 35.5, 45.0, 42.5],
            "known": { "north_of": ["place/sinop", "place/antakya"], "east_of": ["place/van", "place/izmir"] } },
-  "budgets": { "scripts": 60000 }
+  "budgets": { "scripts": 60000, "fonts": 200000 }
 }
 ```
 
@@ -99,6 +99,8 @@ Which graph database belongs to the museum stands in no file, because a part of 
 deploy (`tools/deploy/graph-stamp.mjs`) and the graph Worker refuse a database that carries another stamp.
 
 `budgets.scripts` is the number of bytes of all scripts that one page may load, with the ones they import.
+`budgets.fonts` is the number of bytes of all typeface files that one page may load: those that its head asks for, and
+every file whose `unicode-range` holds a character of the page, in every weight and style.
 
 A museum may keep keys of its own in `museum.json` for its templates (its name in its scripts, the names of its
 navigation). `raw`, the whole path of the folder of the harvest, is needed only where it is not on the drive of the harvest. The engine reads only the keys of `MuseumConfig`.
@@ -223,10 +225,15 @@ templates read.
 
 | File | Holds | Read by |
 |---|---|---|
-| `site/design.json` | the surfaces of the design: each ground, with the colours of the text and the controls on it, in both themes (E22) | `contrast` |
-| `site/check-pages.json` | `families`: one address of every page family, and under `method` the page that says how the museum was made; `scripted`: the parts that a script fills, each with the name of the part in `fills` (the value of `data-fills`) | `fills`, `method`, the browser check |
+| `site/design.json` | the design as values: the surfaces, each ground with the colours of the text and the controls on it, in both themes (E22); the header and move words, the addresses of its own, the typeface of each role (`faces`), the numbers of the type, the corners and the movements | `contrast`, `fingerprint`, `painted`, `fonts`, `museum fonts:subset` |
+| `registry/designs/<slug>.json` (engine) | a copy of each museum's `site/design.json`; `museum design:copy` writes it into a working copy of the engine. `egypt.json` and `morocco.json` were read from those repositories; each names the commit and the files | `fingerprint` |
+| `registry/designs/rulings.json` (engine) | the values that two or more museums may share, each with its reason (`09-eight-designs-compared.md`, section 7) | `fingerprint` |
+| `site/fonts/sources.json`, `site/fonts/src/` | the full typefaces with their licences, and what to cut from each (`tools/fonts/subset-text.py` explains the keys) | `museum fonts:subset`, `fonts` |
+| `site/fonts/fonts.json`, `site/fonts/text/`, `site/styles/fonts.css` | written by `museum fonts:subset`: the manifest (for each file its characters, the scripts that its family sets and the mark of its source), the files, and their `@font-face` rules | the build, `scripts`, `fonts`, `weight` |
+| `site/check-pages.json` | `families`: one address of every page family, and under `method` the page that says how the museum was made; `scripted`: the parts that a script fills, each with the name of the part in `fills` (the value of `data-fills`) | `fills`, `fonts`, `method`, the browser check |
 | `site/addresses.lock` | the address of every page that is not at the address of a class; `museum addresses:lock` writes it | `addresses` |
 | `museum.json`, `budgets.scripts` | the bytes of scripts that one page may load | `weight` |
+| `museum.json`, `budgets.fonts` | the bytes of typefaces that one page may load; asked of a museum that serves any | `weight` |
 | `schema/search.json` | the spellings that are one in the museum's names, and its article (section 9) | the build, `search` |
 | `schema/graph.json` | `steps`: the order in which the records are loaded into the graph, most important first (`05-graph.md`, section 3) | `graph`, `museum graph:plan`, the sync |
 | `schema/own-voice.json` | only where a settled name holds a word that the museum's own voice does not use: the name and the reason | `own-voice` |
@@ -318,8 +325,8 @@ each script is given (`und-Arab` when the museum does not say). From the table:
 
 - `h` (the HTML builder) puts every run of another script into `<bdi lang dir="rtl">` or `<span lang>`; a
   parenthesis that touches a right-to-left run is isolated with U+2066 and U+2069.
-- `tools/fonts/` lists every character that the records and the prose use, per script, and subsets the museum's
-  typeface for that script. The engine downloads nothing at build time: a museum's typefaces are files in its
+- `museum fonts:subset` (`tools/fonts/`) lists every character that the built pages show, per script, and cuts the
+  museum's typeface for that script to them, one file for each range of `tools/fonts/ranges.ts`; a combining mark goes into every file that holds a letter it follows. The engine downloads nothing at build time: a museum's typefaces are files in its
   repository, each with its licence beside it. The check `scripts` fails if a character has no typeface, or a string has no `lang`.
 - The search folds each script to its plain form (section 9).
 
@@ -358,7 +365,9 @@ read the records and need no package: the workflow `neo4j-sync` waits for it bef
 
 Records and sources: `hygiene`, `encoding`, `engine-pin`, `own-design`, `safety`, `honorifics`, `quran`, `ids`,
 `addresses`, `gaps`, `closed`, `schema`, `sources`, `values`, `rawtext`, `lives`, `licences`, `originals`, `depiction`,
-`reviewed`, `cites`, `accounts`, `textlinks`, `doclinks`, `contrast`, `scripts`, `positions`, `floor`, `ledes`,
+`reviewed`, `cites`, `accounts`, `textlinks`, `doclinks`, `contrast`, `fingerprint` (the design shares no value with
+another museum's copy in `registry/designs/`, Egypt and Morocco included, except by a ruling; on a release of the engine the museum's own copy must be
+its design), `scripts`, `positions`, `floor`, `ledes`,
 `claims`, `class-paths`, `registry` (a shared subject is written only by its home museum), `own-voice` (no word that
 carries a judgment and no adjective of feeling in any text of the museum itself), `frames` (a framed page
 has its core and its labels, in order and with sources), `second-reader` (the reading of a framed page is of its text of today), `graph` (the records fit
@@ -367,7 +376,9 @@ into the graph database, and its fixed questions name only what the sync writes)
 Built site: `html`, `head` (the elements of the kit's head in their order, and preview cards of the right size),
 `links`, `empty`, `images`, `weight`, `shell`, `sitemaps`, `manifest`, `fills` (every part that a script fills is tested in
 its three states), `method` (one page says that AI agents built the museum), `addresses` (every locked address is a page
-or a redirect), `class-paths` (every record answers at `/<class>/<slug>/`), `claims`, `search`, `texts`.
+or a redirect), `class-paths` (every record answers at `/<class>/<slug>/`), `claims`, `painted` (the colours of the
+design are the custom properties and the paint of the built styles), `fonts` (every character is in the face of the museum that sets it,
+the first family of the stack that reaches it, by the character maps of the files, and the manifest is true), `search`, `texts`.
 
 `images` looks at addresses and not at class names, because each museum lays out its figures itself: the page of a record
 that is never shown, wherever it stands, holds no file of that record and no picture of which nobody can say whose it is.

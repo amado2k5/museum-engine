@@ -5,11 +5,15 @@
 // `ingest/stamps.json`. A step whose inputs are those of its stamp, after steps that are current too, does nothing. A step that
 // is asked for by name runs only when the steps before it ran on the inputs of today.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ENGINE, ROOT } from '../lib/paths.ts';
-import { GATE_V, ImportRun, INGEST, missing, REPORTS, type StepResult } from './lib/gate.ts';
+import { GATE_V, ImportRun, type StepResult } from './lib/gate.ts';
+import { INGEST } from './lib/harvest.ts';
+import { manifestRows } from './lib/manifest-report.ts';
+import { BLOCKED_FILE } from './lib/reports.ts';
+import { waysOf } from './lib/ways.ts';
 
 /** The order of section 6. The flags and the odd facts are no steps: the gate applies them to every record that it writes. */
 export const STAGES = ['base', 'places', 'im', 'wikidata', 'objects', 'media', 'routes', 'library'] as const;
@@ -59,6 +63,10 @@ export function readOrder(value: unknown): Step[] {
 async function importerOf(step: Step): Promise<Importer> {
   const own = Object.hasOwn(ENGINE_IMPORTERS, step.run) ? join(ENGINE, 'tools', 'ingest', ENGINE_IMPORTERS[step.run]!) : resolve(ROOT, step.run);
   if (!Object.hasOwn(ENGINE_IMPORTERS, step.run) && !own.startsWith(join(ROOT, 'tools', 'ingest') + sep)) throw new Error(`${step.run} lies outside tools/ingest/ of the museum`);
+  if (!Object.hasOwn(ENGINE_IMPORTERS, step.run)) {
+    const ways = waysOf(own, join(ROOT, 'tools'), realpathSync(ENGINE));
+    if (ways.length) throw new Error(`${step.run} is refused: an importer writes records through the gate alone.\n  ${ways.join('\n  ')}`);
+  }
   const got = (await import(pathToFileURL(own).href) as { importer?: Importer }).importer;
   if (!got || typeof got.run !== 'function' || typeof got.inputs !== 'function' || !Number.isInteger(got.v)) throw new Error(`${step.run} exports no "importer" with v, inputs and run`);
   return got;
@@ -80,10 +88,10 @@ function rulesOfToday(): string {
   return sha(...parts);
 }
 
-export type IngestOptions = { on?: string; plan?: boolean; blockedReport?: string; only?: readonly string[]; print?: (line: string) => void; check?: () => Promise<number> };
+export type IngestOptions = { on?: string; plan?: boolean; /** Do not compare every line of the manifests with its file. */ quick?: boolean; blockedReport?: string; only?: readonly string[]; print?: (line: string) => void; check?: () => Promise<number> };
 
 /** Runs the import. Returns the exit code: that of `museum check`, or 0 for a plan. */
-export async function ingest({ on, plan = false, blockedReport, only = [], print = console.log, check }: IngestOptions): Promise<number> {
+export async function ingest({ on, plan = false, quick = false, blockedReport, only = [], print = console.log, check }: IngestOptions): Promise<number> {
   if (!existsSync(join(ROOT, ORDER))) throw new Error(`the museum has no ${ORDER}`);
   const steps = readOrder(JSON.parse(fileText(ORDER)));
   const unknown = only.filter((n) => !steps.some((s) => s.name === n));
@@ -91,10 +99,11 @@ export async function ingest({ on, plan = false, blockedReport, only = [], print
   if (!plan && !on) throw new Error('an import writes its day into the ledger: say which (--on 2026-12-27), or ask for a plan (--plan)');
   const run = new ImportRun({ ...(on ? { on } : {}), plan, ...(blockedReport ? { blockedReport } : {}), steps: steps.map((s) => s.name) });
   const old = new Map((existsSync(STAMPS) ? (JSON.parse(readFileSync(STAMPS, 'utf8')) as { steps: Stamp[] }).steps : []).map((s) => [s.name, s]));
+  // What the manifests say is about the harvest, so a plan writes it too.
+  run.report('manifest.md', 'What the manifests of the harvest say', 'Written by every `museum ingest`. A line that cannot be read stops nothing; a line for a person to decide is not copied until somebody decides.', await manifestRows(run.harvest, !quick));
   const stamps: Stamp[] = [];
   const rules = rulesOfToday();
   let after = '';
-  let ran = 0;
   for (const step of steps) {
     const importer = await importerOf(step);
     const inputs = sha(rules, JSON.stringify(step), String(importer.v), ...await importer.inputs({ run, fileText }, step));
@@ -107,24 +116,24 @@ export async function ingest({ on, plan = false, blockedReport, only = [], print
     }
     if (current) print(`${step.name}: nothing new`);
     else {
-      ran++;
       for (const r of await importer.run(run, step)) {
         print(`${step.name}: lines: ${r.fresh} new, ${r.changed} changed, ${r.same} as before, ${r.gone} taken back, ${r.waiting} not finished; records: ${r.records} given, ${r.written.length} ${plan ? 'to write' : 'written'}, ${r.removed.length} ${plan ? 'to remove' : 'removed'}`);
         if (plan) { for (const id of r.written) print(`  write  ${id}`); for (const id of r.removed) print(`  remove ${id}`); }
       }
-      if (plan) for (const held of run.said.get(step.name) ?? []) print(`  held   ${held}`);
+      if (plan) for (const held of run.held(step.name)) print(`  held   ${held}`);
     }
-    stamps.push({ name: step.name, inputs, after });
-    after = sha(after, step.name, inputs);
-    if (!plan && !current) writeStamps([...stamps, ...steps.slice(stamps.length).flatMap((s) => old.get(s.name) ?? [])]);
+    const kept = current || run.keepBlocked();
+    if (!kept) print(`${step.name}: the count of what the content-safety rule held back could be kept nowhere: name a file (--blocked-report). The step gets no stamp.`);
+    // A step that refused a file is not finished: without a stamp the next run looks again. What comes after it runs again too, once the file is whole.
+    const refused = run.refused(step.name);
+    if (refused.length) print(`${step.name}: ${refused.length} file(s) are not those of their lines; the step gets no stamp, and the next run looks again (reports/held.md)`);
+    if (kept && !refused.length) stamps.push({ name: step.name, inputs, after });
+    after = sha(after, step.name, inputs, ...refused);
+    if (!plan && !current) writeStamps([...stamps, ...steps.slice(steps.indexOf(step) + 1).flatMap((s) => old.get(s.name) ?? [])]);
   }
-  if (run.blockedCount) print(`the content-safety rule held back ${run.blockedCount} line(s) or record(s)${blockedReport ? `; the numbers of the entries are in ${blockedReport}` : '; --blocked-report <file outside the repository> writes the numbers of the entries'}`);
-  if (plan) { print(`This was a plan: nothing was written.`); return 0; }
-  run.writeBlocked();
-  if (ran) {
-    mkdirSync(REPORTS, { recursive: true });
-    writeFileSync(join(REPORTS, 'missing.json'), JSON.stringify({ v: 1, about: 'For each class, how many records have no date, no place, no picture, no licence and no second source. Written by "museum ingest".', classes: missing(run.shards.recs) }, null, 1) + '\n');
-  }
+  if (run.blockedCount) print(`the content-safety rule held back ${run.blockedCount} line(s) or record(s)${blockedReport ? `; the numbers of the entries are in ${blockedReport}` : `; the numbers of the entries are in ${BLOCKED_FILE}`}`);
+  if (plan) { for (const row of run.open()) print(`  waits  ${row}`); print('This was a plan: nothing was written but ingest/reports/manifest.md.'); return 0; }
+  if (!run.keepBlocked()) print('the count of what the content-safety rule held back could be kept nowhere: name a file (--blocked-report)');
   return check ? check() : (await import('../check/run.ts')).runChecks('sources', [], print);
 }
 

@@ -18,7 +18,9 @@ const HELP = `museum <command>
   check:launch     checks that the museum is full enough to open (--list: prints the open points and never fails)
   ingest [step …]  runs the steps of ingest/order.json that have something new, and ends with "check"
       --on <day>              the day that the ledger and the reports name (2026-12-27); an import needs it
-      --plan                  says what would be imported, changed and removed, and writes nothing
+      --plan                  says what would be imported, changed and removed, and writes nothing but ingest/reports/manifest.md
+      --quick                 does not compare every line of the manifests with its file (minutes on a slow disk)
+      --raw <folder>          the harvest of the country, in the place of "raw" in museum.json
       --blocked-report <file> a file outside every repository for the count of what the content-safety rule held back
   graph:plan       counts what the graph database would hold, and writes derived/graph-plan.json (no network)
       --summary <file>        adds the plan to this file
@@ -92,9 +94,10 @@ try {
       break;
     }
     case 'ingest': {
-      const { values, on, words } = flags(rest, ['on', 'blocked-report'], ['plan']);
+      const { values, on, words } = flags(rest, ['on', 'blocked-report', 'raw'], ['plan', 'quick']);
+      if (values.raw) process.env.MUSEUM_RAW = values.raw;
       const { ingest } = await import('../tools/ingest/run.ts');
-      process.exitCode = await ingest({ plan: on.has('plan'), only: words, ...(values.on ? { on: values.on } : {}), ...(values['blocked-report'] ? { blockedReport: values['blocked-report'] } : {}) });
+      process.exitCode = await ingest({ plan: on.has('plan'), quick: on.has('quick'), only: words, ...(values.on ? { on: values.on } : {}), ...(values['blocked-report'] ? { blockedReport: values['blocked-report'] } : {}) });
       break;
     }
     case 'graph:plan': {

@@ -270,11 +270,11 @@ test('without --write the command is a plan: it opens no connection and reads no
     const env = new Proxy({}, { get: (_t, name) => assert.fail(`the plan read ${String(name)}`) });
     const { code, text } = await command(argv, { env });
     assert.equal(code, 0);
-    assert.match(text, /43 of 55 records[\s\S]*No database was asked, and nothing was written/);
+    assert.match(text, /44 of 57 records[\s\S]*No database was asked, and nothing was written/);
   }
-  const few = await command(['--min-nodes', '44']);
+  const few = await command(['--min-nodes', '45']);
   assert.equal(few.code, 1);
-  assert.match(few.text, /43 nodes; the least is 44/);
+  assert.match(few.text, /44 nodes; the least is 45/);
 });
 
 test('the command line: the least number, the time and the commit must be given', async () => {
@@ -331,7 +331,7 @@ test('a real run through the real client writes the test museum and its summary,
   const { code, text } = await command([...WRITE, '--summary', summary], { env, open: undefined });
   assert.equal(code, 0, text);
   assert.ok(asked() > 10);
-  assert.deepEqual([fake.nodes.size, fake.rels.length], [43, 63]);
+  assert.deepEqual([fake.nodes.size, fake.rels.length], [44, 66]);
   const { engine, at, commit, stamp } = fake.meta.get('sync');
   const { version } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
   assert.deepEqual({ engine, at, commit, stamp }, { engine: version, at: AT, commit: COMMIT, stamp: STAMP });
@@ -386,7 +386,7 @@ test('the test museum, loaded by the sync, has an answer for every question of t
     return res.json();
   };
   const health = await ask('health');
-  assert.deepEqual([health.status, health.graph.records, health.graph.edges, health.graph.commit], ['ok', 43, 63, COMMIT]);
+  assert.deepEqual([health.status, health.graph.records, health.graph.edges, health.graph.commit], ['ok', 44, 66, COMMIT]);
   assert.deepEqual((await ask('search?q=test+coin')).results.map((r) => r.id), ['object/test-coin']);
   const near = await ask('neighbours?id=person/test-ruler-one');
   assert.equal(near.counts.edges, want.rels.filter((r) => [r.a, r.b].includes('person/test-ruler-one')).length);

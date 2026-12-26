@@ -9,18 +9,18 @@ import type { Rec } from '../tools/ingest/lib/types.ts';
 
 const A = { id: 'source/a', loc: '1' }, B = { id: 'source/b', loc: '2' };
 const rec = (id: string, more: Partial<Rec> = {}): Rec => ({ id, kind: 'vessel', label: id, src: [A], prov: { by: 'ingest/test', v: 1 }, ...more });
-const led = (path: string, made: Record<string, string[]>, more: Partial<LedgerLine> = {}): LedgerLine => ({ path, sha256: 'x', at: '2026-12-26T00:00:00Z', class: 'cc0', by: 'ingest/test', v: 1, made: Object.keys(made), cites: made, on: '2026-12-27', ...more });
+const led = (path: string, made: Record<string, string[]>, more: Partial<LedgerLine> = {}): LedgerLine => ({ path, sha256: 'x', at: '2026-12-26T00:00:00Z', class: 'cc0', statement: 's', by: 'ingest/test', v: 1, made: Object.keys(made), cites: made, on: '2026-12-27', ...more });
 const map = (...recs: Rec[]) => new Map(recs.map((r) => [r.id, r]));
 
 test('the four cases of the contract, and the two that keep a museum safe', () => {
   const states: Record<string, State> = {
-    new: { state: 'live', sha256: 'x', class: 'cc0' }, same: { state: 'live', sha256: 'x', class: 'cc0' }, bytes: { state: 'live', sha256: 'y', class: 'cc0' }, class: { state: 'live', sha256: 'x', class: 'read-only' },
-    withdrawn: { state: 'withdrawn' }, away: { state: 'waiting' }, late: { state: 'waiting' }, blocked: { state: 'blocked' }, dropped: { state: 'live', sha256: 'x', class: 'cc0' },
+    new: { state: 'live', sha256: 'x', class: 'cc0', statement: 's' }, same: { state: 'live', sha256: 'x', class: 'cc0', statement: 's' }, bytes: { state: 'live', sha256: 'y', class: 'cc0', statement: 's' }, class: { state: 'live', sha256: 'x', class: 'read-only', statement: 's' },
+    withdrawn: { state: 'withdrawn' }, away: { state: 'waiting' }, late: { state: 'waiting' }, blocked: { state: 'blocked' }, words: { state: 'live', sha256: 'x', class: 'cc0', statement: 'other' }, dropped: { state: 'live', sha256: 'x', class: 'cc0', statement: 's' },
   };
   const at = (p: string): State => states[p] ?? { state: 'none' };
-  const ledger = ['same', 'bytes', 'class', 'withdrawn', 'away', 'blocked', 'dropped', 'lost'].map((p) => led(p, {}));
-  const got = compare(ledger, ['new', 'same', 'bytes', 'class', 'withdrawn', 'away', 'late', 'blocked', 'lost', 'unheard'], at, 1);
-  assert.deepEqual([got.fresh, got.changed, got.same], [['new'], ['bytes', 'class'], ['away', 'same']]);
+  const ledger = ['same', 'bytes', 'class', 'words', 'withdrawn', 'away', 'blocked', 'dropped', 'lost'].map((p) => led(p, {}));
+  const got = compare(ledger, ['new', 'same', 'bytes', 'class', 'words', 'withdrawn', 'away', 'late', 'blocked', 'lost', 'unheard'], at, 1);
+  assert.deepEqual([got.fresh, got.changed, got.same], [['new'], ['bytes', 'class', 'words'], ['away', 'same']]);
   assert.deepEqual(got.gone.map((g) => g.line.path), ['blocked', 'dropped', 'lost', 'withdrawn']);
   assert.deepEqual([got.waiting, got.nowhere], [['late'], ['unheard']]);
   assert.deepEqual(compare([led('same', {})], ['same'], at, 2).changed, ['same'], 'another version of the importer');

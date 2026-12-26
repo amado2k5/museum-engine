@@ -101,7 +101,7 @@ deploy (`tools/deploy/graph-stamp.mjs`) and the graph Worker refuse a database t
 `budgets.scripts` is the number of bytes of all scripts that one page may load, with the ones they import.
 
 A museum may keep keys of its own in `museum.json` for its templates (its name in its scripts, the names of its
-navigation). The engine reads only the keys of `MuseumConfig`.
+navigation). `raw`, the whole path of the folder of the harvest, is needed only where it is not on the drive of the harvest. The engine reads only the keys of `MuseumConfig`.
 
 ## 5. The data model
 
@@ -338,7 +338,7 @@ and `museum check:launch`. None is ever weakened to pass. `museum check:records`
 read the records and need no package: the workflow `neo4j-sync` waits for it before it writes.
 
 Records and sources: `hygiene`, `encoding`, `engine-pin`, `own-design`, `safety`, `honorifics`, `quran`, `ids`,
-`addresses`, `gaps`, `closed`, `schema`, `sources`, `values`, `rawtext`, `lives`, `licences`, `depiction`,
+`addresses`, `gaps`, `closed`, `schema`, `sources`, `values`, `rawtext`, `lives`, `licences`, `originals`, `depiction`,
 `reviewed`, `cites`, `accounts`, `textlinks`, `doclinks`, `contrast`, `scripts`, `positions`, `floor`, `ledes`,
 `claims`, `class-paths`, `registry` (a shared subject is written only by its home museum), `own-voice` (no word that
 carries a judgment in the museum's own strings, chapter titles, class names and printed kinds), `graph` (the records fit
@@ -439,11 +439,14 @@ The contract is `03-data-and-ingest.md`. What exists:
 
 | Part | Where |
 |---|---|
-| The command | `museum ingest [step …] --on <day>`, `--plan`, `--blocked-report <file>`; `tools/ingest/run.ts`. It runs the steps of the museum's `ingest/order.json`, keeps a stamp of the inputs of each in `ingest/stamps.json`, and ends with `museum check` |
-| The one reader of the manifests | `tools/ingest/lib/manifest.ts`; `node tools/ingest/manifest.ts --raw <folder>` prints its counts |
-| The ledger | `tools/ingest/lib/ledger.ts`; `ingest/ledger/<source>.jsonl` of the museum |
-| The licence classes of the manifests | `schema/manifest-classes.json`, `tools/ingest/lib/licence-class.ts`. A museum cannot change them |
-| The gate | `tools/ingest/lib/gate.ts`: the only way for an import to write a record. It has the key of the shard writer and applies the rules of section 7 of the contract |
+| The command | `museum ingest [step …] --on <day>`, `--plan`, `--quick`, `--raw <folder>`, `--blocked-report <file>`; `tools/ingest/run.ts`. It runs the steps of the museum's `ingest/order.json`, keeps a stamp of the inputs of each in `ingest/stamps.json`, and ends with `museum check`. A step that refused a file for its hash or its size gets no stamp, so the next run looks again |
+| The harvest | the folder of `--raw` or `MUSEUM_RAW`, else `"raw"` in `museum.json`, else `/Volumes/LaCie/<slug>-museum-raw` (`tools/lib/paths.ts`). `tools/media/derive.ts` reads the originals of the imported pictures there |
+| The one reader of the manifests | `tools/ingest/lib/manifest.ts`; `node tools/ingest/manifest.ts --raw <folder>` prints its counts. Every import writes `ingest/reports/manifest.md` from it |
+| The ledger | `tools/ingest/lib/ledger.ts`; `ingest/ledger/<source>.jsonl` of the museum. A line holds the path, its `sha256`, `class` and `statement` (the hash of the licence statement), the importer, `made` (the records that it gave something to) and `cites` (the rows of `src` that stand for it in each) |
+| What waits | `ingest/state.json`: edges and pictures that name a record which is not there yet (`tools/ingest/lib/shards.ts`), so that one run and two give the same bytes |
+| The licence classes of the manifests | `schema/manifest-classes.json`, `tools/ingest/lib/licence-class.ts`. A museum cannot change them. `us-gov` keeps a class of its own in `schema/licences.json`; it is not `official` |
+| The gate | `tools/ingest/lib/gate.ts`: the only way for an import to write a record. It has the key of the shard writer, keeps the records and the ledger private, and applies the rules of section 7 of the contract. `tools/ingest/lib/ways.ts` refuses an importer of a museum that has another way to a file |
+| The reports | `tools/ingest/lib/reports.ts`: every row passes the hard block before it is written into the repository |
 | Importers | `tools/ingest/base.ts` (the lists that the museum writes by hand), `tools/ingest/selected.ts` (chosen records) |
 | Contracts | `contracts/README.md`, `contracts/selected.md` |
 

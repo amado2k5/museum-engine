@@ -199,8 +199,8 @@ const SHARD_BYTES = 6 * 1024 * 1024;
 
 let gateKey: symbol | undefined;
 /**
- * The gate of the importer (gate.ts) takes the one key when it is loaded. From then on nobody else in the process writes a
- * shard: an importer cannot go round the rules that the gate keeps.
+ * The one key of the shard writer. The gate of the importer (gate.ts) takes it when it is loaded, and nobody writes a shard without
+ * it. The one other taker is the tool that makes the records of the test museum (tests/lib/fixture.ts).
  */
 export function takeShardKey(): symbol {
   if (gateKey) throw new Error('the key of the shard writer is taken: write records through tools/ingest/lib/gate.ts');
@@ -213,7 +213,7 @@ export function takeShardKey(): symbol {
  * A record that a join made the heir of a former id (schema/record-fixes.json) gets that id among its aliases.
  */
 export function writeShards(cls: string, source: string, recs: Rec[], shardsWanted?: number, key?: symbol): number {
-  if (gateKey && key !== gateKey) throw new Error(`${cls}/${source}: an import writes its records through the gate (tools/ingest/lib/gate.ts), never through the shard writer`);
+  if (!gateKey || key !== gateKey) throw new Error(`${cls}/${source}: an import writes its records through the gate (tools/ingest/lib/gate.ts), never through the shard writer`);
   const dir = join(DATA, cls);
   mkdirSync(dir, { recursive: true });
   const seen = new Set<string>();

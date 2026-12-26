@@ -1,7 +1,7 @@
 {
  "about": "Written by \"museum graph:plan\": what of the records goes into the graph database, in the order of schema/graph.json, and what is left out (docs/engineering/05-graph.md).",
  "museum": "testland",
- "rev": "9c5824dcc651829a",
+ "rev": "93b056e1b55e522c",
  "limits": {
   "nodes": 200000,
   "relationships": 400000,
@@ -11,9 +11,9 @@
   "nodes": 170000,
   "relationships": 340000
  },
- "records": 55,
- "nodes": 43,
- "relationships": 63,
+ "records": 57,
+ "nodes": 44,
+ "relationships": 66,
  "used_percent": {
   "nodes": 0.02,
   "relationships": 0.02
@@ -24,7 +24,7 @@
   "Group": 2,
   "Holder": 1,
   "Monument": 3,
-  "Object": 6,
+  "Object": 7,
   "Period": 2,
   "Person": 7,
   "Place": 10,
@@ -41,10 +41,10 @@
   "DIED_IN": 1,
   "FOLLOWS": 2,
   "FOUNDED_IN": 1,
-  "FOUND_AT": 3,
+  "FOUND_AT": 4,
   "HAD_PARTICIPANT": 1,
-  "HELD_BY": 6,
-  "IN_REIGN_OF": 1,
+  "HELD_BY": 7,
+  "IN_REIGN_OF": 2,
   "LIVED_IN": 2,
   "LOCATED_IN": 12,
   "MADE_IN": 1,
@@ -75,8 +75,8 @@
   },
   {
    "name": "objects with a find-spot",
-   "records": 3,
-   "loaded": 3,
+   "records": 4,
+   "loaded": 4,
    "left_out": 0
   },
   {
@@ -106,7 +106,7 @@
  ],
  "left_out": {
   "never": {
-   "media": 6,
+   "media": 7,
    "source": 6
   },
   "no_step": 0,

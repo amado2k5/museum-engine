@@ -49,15 +49,22 @@ One reader, `tools/ingest/lib/manifest.ts`, is used by every importer. No import
    time, the one that is withdrawn wins; otherwise the later line of the later file by name. Two equal lines are
    one line.
 3. **A withdrawn path is never imported.** The ground work marks a withdrawn file in three ways, and the reader takes
-   all three: a line with `license_class: "withdrawn"`; a line with a key `withdrawn` or with `"status": "withdrawn"`;
+   all three: a line with `license_class: "withdrawn"`; a line with a key `withdrawn` or with `"status": "withdrawn"` (in
+   small or large letters, with or without spaces around it);
    and a line for the path in `manifests/withdrawn.jsonl`, where a country has that file (its lines carry `date`, a
-   day, in place of `timestamp_utc`; the reader takes the end of that day). An older live line never brings a
+   day, in place of `timestamp_utc`; the reader takes the end of that day, or the time where it is later). An older live line never brings a
    withdrawn path back; only a live line with a strictly later time does. (Turkey holds 2,943 older live lines for
    withdrawn paths, Iraq 859.)
 4. A file on the disk that no line names is not finished: it is skipped and counted.
 5. A line whose file is missing, or whose size differs from `file_size_bytes`, is not finished: skipped and
    counted. The importer checks `sha256` when it reads the bytes of a file that it imports.
 6. The reader's result is the same for the same manifests on every machine, in the order of `local_path`.
+7. A path has one spelling: Unicode form NFC, without `./`. A withdrawal counts against every path that differs from its own
+   only in this or in upper and lower case. A withdrawal that names no path is reported.
+8. A line of the museum's own manifest (section 9) never names a path that the harvest withdrew: that stops the run.
+9. A file that a symbolic link leads out of the raw folder is refused.
+10. Every run writes `ingest/reports/manifest.md`: the lines, those that cannot be read by their reason, what waits, what is
+   not copied by its class, and what a person must decide, each with its count and at most ten examples.
 
 ## 4. The ledger
 
@@ -66,16 +73,21 @@ manifest line that an importer used, sorted by `local_path`.
 
 ```json
 {"path":"images/cleveland/1915.534/1915.534_web.jpg","sha256":"…","at":"2026-12-26T01:55:07Z","class":"cc0",
- "by":"ingest/objects","v":1,"made":["object/…","media/…"],"on":"2026-12-27"}
+ "statement":"…","by":"ingest/objects","v":1,"made":["object/…","media/…"],"cites":{"object/…":["source/… | 1915.534 | https://…"]},"on":"2026-12-27"}
 ```
+
+`statement` is the SHA-256 of the licence statement in `license`, which is all that the gate reads of a licence. `cites` gives,
+for each record, the rows of `src` that stand for the line: without them nobody can say what "cited only that line". A line that
+gave nothing has no ledger line, and the next run looks at it again.
 
 An import run compares the reader's result with the ledger:
 
 | Case | The importer |
 |---|---|
 | The path is not in the ledger | imports the line and writes a ledger line |
-| The path is in the ledger with another `sha256` | imports again; the records keep their ids |
-| The path is in the ledger with the same `sha256` and the same importer version | does nothing |
+| The path is in the ledger with another `sha256`, another licence class, another licence statement or another importer version | imports again; the records keep their ids, and what the line gave before and does not give now is removed (below) |
+| The path is in the ledger and all of these are the same | does nothing |
+| The path is in the ledger and its file is not there today | does nothing, and takes nothing back |
 | The path is in the ledger and is now withdrawn, or has no line any more | removes what the line gave (below) and removes the ledger line |
 
 **Removing what a line gave.** A media record made from the line is removed, and every `img` that names it. A fact,
@@ -99,17 +111,20 @@ for a person.
 | `pd`, `pdm` | `pd` | yes | The statement must name the reason or the holder's mark |
 | `cc-by` | `cc-by` | yes | The credit line is kept word for word |
 | `cc-by-sa` | `cc-by-sa` | yes | The same licence is stated on the museum's page of that file |
-| `us-gov` | `official` | yes | A work of the United States government; the law is named in the engine's schema |
+| `us-gov` | `us-gov` | yes | A work of the United States government; the statement must name that government |
 | `official` | `official` | yes, when the museum's schema names the law | A free work of another government |
 | `odbl` | `odbl` | data only | Map data, with share-alike kept; never a picture or a text |
 | `copernicus` | `copernicus` | data only | Terrain; the exact credit line stands on every map made from it |
 | `ofl` | `ofl` | fonts only | |
-| `unknown`, `read-only` | `link-only` | no | Cited by link; a tool may read it to check a fact, never copy from it |
+| `unknown`, `read-only` | `link-only` | no | Cited by link; a tool may read it to check a fact, never copy from it. The gate writes no record that rests on such a line |
+| `nkcr`, `ogl`, `unicode` and every other class | none | no | Not in the table (`schema/manifest-classes.json`): listed for a person |
 | "no known restrictions" in any class | `no-known-restrictions` | no | Listed for a person; never decided by a tool |
 | `withdrawn` | none | no | Section 4 |
 
 A statement with "non-commercial", "no derivatives", "all rights reserved" or "in copyright" in any language is
-never an open class, whatever the class of the line says.
+never an open class, whatever the class of the line says. The same holds for a statement that denies what would make the work
+free ("not in the public domain"). A statement that speaks of the metadata, the data or the record never lets a picture
+through: it is listed for a person. An address or a number alone is no reason for the public domain.
 
 ## 6. The order of the tools
 
@@ -137,7 +152,8 @@ Each rule names the engine module that holds it. An importer that does not call 
   description and writes what it compared to `ingest/reports/joins.md`. A join that rests on a name alone is not
   made.
 - **Every identifier comes from a tool, and its label is checked.** The importer fetches or reads the identifier
-  and compares the label that comes back with the record's name. No identifier is typed.
+  and compares the label that comes back with the record's name. No identifier is typed: one joins two records only when a
+  file that the step asked for holds it beside the name that is meant.
 - **Names from Wikidata pass the name guard** (`names-guard`): labels and aliases that are insults, obscenities or
   slurs in any of the museum's languages are dropped and counted.
 - **Offices and occupations are checked against the years of the life** (`odd-facts`): an office that began after
@@ -154,6 +170,7 @@ Each rule names the engine module that holds it. An importer that does not call 
   it comes from the frozen source with its reference.
 - **The hard block is applied at the door.** A manifest line whose title, address or publisher matches the list is
   not imported; it is counted by the number of the list's entry, in a report that stays out of the repository.
+  Every row of a report inside the repository passes the same reading; a row that it catches is written without its words.
 - **No picture of a person who is never shown** is imported as that person's picture, and a figurative picture of
   a religious subject is imported only with a review line (`content/reviews/media.json`).
 - **Human remains and the modern dead**: flagged at import from the holder's words; the picture rules of the

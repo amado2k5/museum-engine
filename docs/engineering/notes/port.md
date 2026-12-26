@@ -681,9 +681,8 @@ number in `tools/safety/blocked.ts`.
   A withdrawal without a time is never undone. A time without a zone is no time: it would be another one on another machine.
 - **Section 15e.** The gate calls `registry`, `resolve`, `odd-facts`, `names-guard`, `living`, `no-depiction`, `media-review`, `flags` and `licence`, for every importer.
   The other modules that say "yes" there are for the importers of their families, and each contract must name them.
-- **The shard writer has a key.** When `gate.ts` is loaded, `writeShards` refuses every other caller. `base.ts` writes through the gate too, with the same bytes as before.
-- **A line of the ledger has one key more than the contract shows**: `cites`, the rows of `src` that stand for the line in each record.
-  Without it nobody can say which fact "cited only that line".
+- **The shard writer has a key.** `writeShards` refuses every caller without it, and `gate.ts` takes it; the maker of the test museum (`tests/lib/fixture.ts`) is the one other taker. `base.ts` writes through the gate too, with the same bytes as before.
+- **A line of the ledger** holds `cites` and `statement` (contract, section 4). The gate reads no sidecar of a licence, only the line, so the hash is that of the line's statement.
 - **Cases that the table of the contract does not name.** A line whose licence class changed is imported again, also with the same bytes. A file that is not
   finished takes nothing back. A harvest without any manifest stops the run when the ledger names its files: the disk is away.
 - **`us-gov` stays a class of its own** (`schema/licences.json`), and is not `official`: the check `schema` asks a museum with an `official` record for the law of its own country.
@@ -694,8 +693,13 @@ number in `tools/safety/blocked.ts`.
 - **A redirect to the list of a class** is a row of `schema/former.json` whose target is the name of the class (`"object/x": "object"`). `site/lib/meta.ts` and the check `addresses` read it.
 - **`trackedFiles`** leaves out a file that is deleted and not yet committed: an import can empty a shard, and the checks that read files would stop.
 - **The hard block at the door** is `entriesOf` of `tools/check/hard-block.ts`, the same reading as the check `safety`.
-- **Pictures are not derived from a manifest path yet.** `tools/media/lib/originals.ts` knows the folders of the earlier harvest. A picture of `selected`
-  names its file in `x.original`; the derive tool must learn to read it before a museum packs such pictures.
+- **Pictures are derived from a manifest path.** `x.original` names the path, the ledger its hash (`tools/media/lib/ledger-originals.ts`). `tools/media/lib/originals.ts`
+  still knows the folders of the earlier harvest, for the pictures that no ledger names. The check `originals` compares the originals where the harvest is mounted, and
+  says how many it could not compare where it is not.
+- **Edges wait.** An edge to a record that a later step brings is kept in `ingest/state.json`. A step joins by name only to the records of the steps before it,
+  also when a later step has run already: otherwise a second run would give other records than the first.
+- **A line that a person must decide is not copied for its words either.** The gate refuses a record that rests on a line of a closed class; a fact of a `read-only`
+  file can be checked (`look`), and its record rests on another source.
 
 ## Set 4: graph tools
 

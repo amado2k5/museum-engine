@@ -3,6 +3,7 @@
 // what is new or changed, and takes back what the harvest withdrew.
 //
 // Everything here is pure but `readLedger` and `writeLedger`. The gate (gate.ts) is the caller.
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Rec, Src } from './types.ts';
@@ -11,6 +12,8 @@ export type LedgerLine = {
   path: string; sha256: string;
   /** The time and the class of the manifest line that was imported. */
   at: string; class: string;
+  /** The hash of the licence statement that the gate read (`statementHash`): with other words the line is read again. */
+  statement: string;
   by: string; v: number;
   /** The records that the line gave something to. */
   made: string[];
@@ -19,6 +22,8 @@ export type LedgerLine = {
   /** The day of the import, as the command was given it. */
   on: string;
 };
+/** The hash of a licence statement. The words of the line are all that the gate reads of a licence; spaces and line ends say nothing. */
+export const statementHash = (statement: string): string => createHash('sha256').update(statement.normalize('NFC').replace(/\s+/g, ' ').trim()).digest('hex');
 export type Entry = { source: string; line: LedgerLine };
 
 const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
@@ -43,7 +48,7 @@ export function readLedger(dir: string): Entry[] {
 /** The text of one ledger line: fixed keys, sorted lists. */
 export function ledgerText(l: LedgerLine): string {
   const cites = Object.fromEntries(Object.keys(l.cites).sort(byText).map((id) => [id, [...new Set(l.cites[id])].sort(byText)]));
-  return JSON.stringify({ path: l.path, sha256: l.sha256, at: l.at, class: l.class, by: l.by, v: l.v, made: [...new Set(l.made)].sort(byText), cites, on: l.on });
+  return JSON.stringify({ path: l.path, sha256: l.sha256, at: l.at, class: l.class, statement: l.statement, by: l.by, v: l.v, made: [...new Set(l.made)].sort(byText), cites, on: l.on });
 }
 
 /** Writes the ledger, one file for each source, sorted by path. A source with no line left has no file. */
@@ -56,7 +61,7 @@ export function writeLedger(dir: string, entries: readonly Entry[]): void {
 }
 
 /** What the manifests say of a path today. `waiting`: it has a line, and its file is not finished. `blocked`: the hard block holds the line at the door. */
-export type State = { state: 'live' | 'waiting' | 'withdrawn' | 'blocked' | 'none'; sha256?: string; class?: string };
+export type State = { state: 'live' | 'waiting' | 'withdrawn' | 'blocked' | 'none'; sha256?: string; class?: string; statement?: string };
 export type Compared = {
   fresh: string[]; changed: string[]; same: string[];
   /** Ledger lines whose gift is taken back, each with the reason. */
@@ -67,7 +72,7 @@ export type Compared = {
 
 /**
  * The four cases of the contract for the lines of one importer. `wanted` are the paths that the importer asks for. A file that
- * is not finished takes nothing back: the disk may be away. A line whose class changed counts as changed, like one with other
+ * is not finished takes nothing back: the disk may be away. A line whose class or licence statement changed counts as changed, like one with other
  * bytes: a file that is no longer open must not stay because its bytes are the same.
  */
 export function compare(ledger: readonly LedgerLine[], wanted: Iterable<string>, stateOf: (path: string) => State, v: number): Compared {
@@ -85,7 +90,7 @@ export function compare(ledger: readonly LedgerLine[], wanted: Iterable<string>,
     else if (now.state === 'none') out.nowhere.push(path);
     else if (now.state !== 'live') continue;
     else if (!old) out.fresh.push(path);
-    else if (old.sha256 !== now.sha256 || old.v !== v || old.class !== now.class) out.changed.push(path);
+    else if (old.sha256 !== now.sha256 || old.v !== v || old.class !== now.class || old.statement !== now.statement) out.changed.push(path);
     else out.same.push(path);
   }
   return out;
@@ -175,8 +180,9 @@ export type TakenOut = { changed: Map<string, Rec>; removed: Set<string> };
 /**
  * Takes out what the lines `gone` gave. A picture made from one of them goes. Of every other record the rows of `src` go that
  * no other ledger line of `left` stands behind, with the names, facts, edges and dates that cited only them; a record without a source goes.
+ * `names`: false leaves the names of the removed records in the others: the shards hold them open (shards.ts).
  */
-export function takeOut(recs: ReadonlyMap<string, Rec>, gone: readonly LedgerLine[], left: readonly LedgerLine[]): TakenOut {
+export function takeOut(recs: ReadonlyMap<string, Rec>, gone: readonly LedgerLine[], left: readonly LedgerLine[], names = true): TakenOut {
   const held = new Set(left.flatMap((l) => Object.entries(l.cites).flatMap(([id, rows]) => rows.map((k) => `${id} ${k}`))));
   const lost = new Map<string, Set<string>>();
   for (const l of gone) for (const id of l.made) lost.set(id, new Set([...(lost.get(id) ?? []), ...(l.cites[id] ?? [])]));
@@ -190,7 +196,7 @@ export function takeOut(recs: ReadonlyMap<string, Rec>, gone: readonly LedgerLin
     const next = withoutRows(rec, rows);
     if (!next) removed.add(id); else if (next !== rec) changed.set(id, next);
   }
-  for (const r of withoutRecords([...recs.values()].map((x) => changed.get(x.id) ?? x), removed)) changed.set(r.id, r);
+  if (names) for (const r of withoutRecords([...recs.values()].map((x) => changed.get(x.id) ?? x), removed)) changed.set(r.id, r);
   return { changed, removed };
 }
 

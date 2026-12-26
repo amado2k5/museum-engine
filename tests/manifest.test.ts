@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { harvestMonth, isWithdrawn, lineFault, manifestFiles, readFileOf, readManifest, textLines, type ManifestLine } from '../tools/ingest/lib/manifest.ts';
+import { harvestMonth, isWithdrawn, lineFault, manifestFiles, pathKey, readFileOf, readManifest, textLines, type ManifestLine } from '../tools/ingest/lib/manifest.ts';
 
 type T = { after(f: () => void): void };
 const BYTES = 'made-up bytes';
@@ -92,6 +92,34 @@ test('a line from before the withdrawal does not bring a file back, and a file t
   assert.equal(found.get('x/again')!.title, 'second');
 });
 
+test('a mark counts however it is spelled, and a withdrawal reaches a path in every spelling', (t) => {
+  for (const mark of [{ status: 'Withdrawn' }, { status: ' withdrawn ' }, { license_class: 'WITHDRAWN ' }]) assert.ok(isWithdrawn({ license_class: 'cc0', ...mark }), JSON.stringify(mark));
+  const early = '2026-12-26T01:00:00Z', late = '2026-12-26T02:00:00Z';
+  const raw = harvest(t, {
+    'harvest_manifest-a.jsonl': [line('a/one.jpg', early), line('a/Two.jpg', early), line('a/caf\u00e9.jpg', early), line('./a/four.jpg', early), line('a/five.jpg', '2026-12-27T01:00:00Z'), line('a/six.jpg', early)],
+    'harvest_manifest-b.jsonl': [line('./a/one.jpg', late, GONE), line('A/two.JPG', late, GONE), line('a/cafe\u0301.jpg', late, GONE), line('a//four.jpg', late, GONE), { ...GONE, status: 'Withdrawn', reason: 'a line without a path' }],
+    // The time is that of the harvest, the day that of the withdrawal.
+    'withdrawn.jsonl': [{ local_path: 'a/five.jpg', date: '2026-12-26' }, { local_path: 'a/six.jpg', date: '2026-12-27', timestamp_utc: '2026-12-25T01:00:00Z' }],
+  });
+  const got = readManifest(raw, { disk: false });
+  assert.deepEqual([...got.lines.keys()], ['a/five.jpg']);
+  assert.equal(got.counts.withdrawn, 5);
+  assert.deepEqual([got.counts.lostWithdrawals, got.counts.lacks], [1, { 'a withdrawal that withdraws nothing: lacks local_path': 1 }]);
+});
+
+test('a symbolic link that leads out of the raw folder is refused, also when a folder is the link', (t) => {
+  const raw = harvest(t, { 'harvest_manifest.jsonl': [line('a/link'), line('b/file'), line('c/inside')] }, ['a/real']);
+  const out = harvest(t, {}, ['file']);
+  symlinkSync(join(out, 'file'), join(raw, 'a/link'));
+  symlinkSync(out, join(raw, 'b'));
+  symlinkSync(join(raw, 'a'), join(raw, 'c'));
+  writeFileSync(join(raw, 'a/inside'), BYTES);
+  const got = readManifest(raw);
+  assert.deepEqual([[...got.lines.keys()], got.counts.outside], [['c/inside'], 2]);
+  for (const p of ['a/link', 'b/file']) assert.throws(() => readFileOf(line(p), raw), /leads out of the raw folder/);
+  assert.equal(readFileOf(line('c/inside'), raw).toString(), BYTES);
+});
+
 test('at the same time the later line of the later file wins, and times are compared as times', (t) => {
   const raw = harvest(t, {
     'harvest_manifest-b.jsonl': [line('x', undefined, { title: 'b1' }), line('x', undefined, { title: 'b2' }), line('y', '2026-12-02T01:00:00+02:00', { title: 'earlier' })],
@@ -143,7 +171,7 @@ for (const country of ['turkey', 'iraq']) {
     const paths = [...lines.keys()];
     assert.equal(new Set(paths).size, paths.length);
     for (let i = 1; i < paths.length; i++) assert.ok(paths[i - 1]! < paths[i]!, paths[i]);
-    for (const [path, l] of lines) { assert.ok(!withdrawn.has(path) && !isWithdrawn(l), path); assert.equal(l.local_path, path); }
+    for (const [path, l] of lines) { assert.ok(!withdrawn.has(path) && !isWithdrawn(l), path); assert.equal(pathKey(l.local_path), path); }
     assert.equal(counts.paths, lines.size + withdrawn.size);
   });
 }

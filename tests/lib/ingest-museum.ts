@@ -72,6 +72,38 @@ export class TestMuseum {
       env: { ...process.env, MUSEUM_ROOT: this.root, MUSEUM_RAW: this.raw, MUSEUM_OWN_RAW: OWN, MUSEUM_WORK: join(this.dir, 'work'), MUSEUM_BASE_REF: 'published', ...env } });
     return { code: r.status ?? -1, text: `${r.stdout}${r.stderr}`.split('\n').filter((l) => !l.startsWith('ok ')).join('\n') };
   }
+  /** The steps of the museum after "base". */
+  steps(...steps: object[]): void { this.write('ingest/order.json', { steps: [{ name: 'base', run: 'base', stage: 'base' }, ...steps] }); }
+  /**
+   * An importer of the museum itself that gives the new and the changed records alone. What it gives stands in
+   * `ingest/<name>.json`: `want`, the paths that it asks for, and `give`, the records with the options of the gate.
+   */
+  partial(name: string, give: { rec: object; lines?: string[][]; reads?: string[] }[], more: { want?: string[]; all?: boolean; code?: string; whole?: boolean } = {}): object {
+    const want = more.want ?? [...new Set(give.flatMap((g) => [...(g.lines ?? []).flat(), ...(g.reads ?? [])]))];
+    this.write(`ingest/${name}.json`, { want, give });
+    this.write(`tools/ingest/${name}.ts`, `import { readFileSync } from 'node:fs';
+import { Gate } from ${JSON.stringify(join(ENGINE, 'tools', 'ingest', 'lib', 'gate.ts'))};
+const file = ${JSON.stringify(join(this.root, 'ingest', `${name}.json`))};
+export const importer = {
+  v: 1,
+  inputs: ({ run }) => [readFileSync(file, 'utf8'), ...JSON.parse(readFileSync(file, 'utf8')).want.map((p) => { const f = run.harvest.find(p); return f ? JSON.stringify(f.line) + f.state : String(run.harvest.isWithdrawn(p)); })],
+  run(run, step) {
+    const { want, give } = JSON.parse(readFileSync(file, 'utf8'));
+    const gate = new Gate(run, { by: 'ingest/${name}', v: 1, step: step.name, shard: '${name}', whole: ${more.whole ?? false} });
+    const { fresh, changed } = gate.want(want);
+    const now = new Set([...fresh, ...changed]);
+    for (const p of now) gate.look(p);
+    for (const g of give) {
+      const of = [...(g.lines ?? []).flat(), ...(g.reads ?? [])];
+      if (${more.all ?? false} || (of.some((p) => now.has(p)) && of.every((p) => gate.usable(p)))) gate.add({ prov: { by: 'ingest/${name}', v: 1 }, ...g.rec }, { lines: g.lines, reads: g.reads });
+    }
+    ${more.code ?? ''}
+    return [gate.finish()];
+  },
+};
+`);
+    return { name, run: `tools/ingest/${name}.ts`, stage: 'objects' };
+  }
   /** Every file of the museum with its text. */
   snapshot(): Record<string, string> {
     const out: Record<string, string> = {};

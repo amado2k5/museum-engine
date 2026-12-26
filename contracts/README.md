@@ -22,13 +22,23 @@ source. It becomes a step in the museum's `ingest/order.json`, and `museum inges
 
 It writes records in one way: it opens a `Gate` (`tools/ingest/lib/gate.ts`), asks for its manifest lines with `want`, and
 hands each record over with `add`, together with the lines that each row of `src` stands for. `finish` applies the rules, writes
-the records and the ledger, and takes back what the harvest withdrew. The shard writer refuses everybody else.
+the records and the ledger, and takes back what the harvest withdrew and what a changed line does not give any more.
+
+There is no second way. The records in memory, the ledger and the reports are private to the run and the gate: `run.record(id)` gives
+a copy. The shard writer needs a key that the gate alone holds in an import. `add` stops the step for a line that it did not ask
+for with `want`, or that is withdrawn, blocked or not finished, and takes no record that rests on a line that may not be copied. Before
+the importer of a museum runs, `tools/ingest/lib/ways.ts` reads it, and refuses it when it names the shard writer, its key, a function
+that writes files, or another program.
+
+A step with `whole: true` gives all its records in each run. One with `whole: false` gives those of the new and the changed lines;
+the gate then keeps in the ledger what the untouched lines gave before.
 
 | The importer does | The gate does |
 |---|---|
 | reads the fields of its files, checked against the hash (`look`) | reads the manifests, compares them with the ledger |
 | asks before it copies a file (`licence`) | reads the licence statement again; refuses a picture without one |
-| gives the name, the years and the description of what it wants to join (`join`) | compares them, and writes `reports/joins.md` |
+| gives the name, the years and the description of what it wants to join (`join`), and each identifier with the file in which it stands | compares them, reads the identifier beside the name in that file, and writes `reports/joins.md` |
+| may name a record that a later step brings | keeps the edge open in `ingest/state.json`, and writes it when the record stands |
 | takes the id of a new entity from `registry.mint` | refuses an id that belongs to another record |
 | gives the words of the holder (`words`), the record of islam.museum (`im`), the descriptions of the sources (`raw`) | sets the flags, applies the hard block, the name guard and the odd facts, and refuses a raw description |
 

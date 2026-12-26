@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path';
 import { country } from '../../tools/lib/config.mjs';
 import { ROOT } from '../../tools/lib/paths.ts';
 import { findMarkers } from '../../tools/cite/markers.ts';
-import { allRecords, writeShards } from '../../tools/ingest/lib/jsonl.ts';
+import { allRecords, takeShardKey, writeShards } from '../../tools/ingest/lib/jsonl.ts';
 import { classOf, type Rec } from '../../tools/ingest/lib/types.ts';
 import { writeIndex } from '../../tools/media/lib/pack-index.ts';
 import { markReviewed } from '../../tools/ingest/lib/media-review.ts';
@@ -95,7 +95,9 @@ add('source/test-closed-book', 'book', 'Test Closed Book', { lic: 'read-only', p
 
 const classes = new Map<string, Rec[]>();
 for (const r of recs) classes.set(classOf(r.id), [...(classes.get(classOf(r.id)) ?? []), r]);
-for (const [cls, list] of classes) writeShards(cls, 'test', list);
+// The one tool beside the gate that takes the key: it makes the records of the test museum, which have no harvest.
+const KEY = takeShardKey();
+for (const [cls, list] of classes) writeShards(cls, 'test', list, undefined, KEY);
 
 // The texts, with a checked result for every citation.
 const put = (path: string, text: string) => { const f = join(ROOT, path); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, text); };

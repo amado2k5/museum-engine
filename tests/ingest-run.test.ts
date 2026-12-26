@@ -4,7 +4,9 @@ import { existsSync, readdirSync, readFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { readOrder } from '../tools/ingest/run.ts';
-import { identifierFits, listFaults, type SelectedList } from '../tools/ingest/selected.ts';
+import { listFaults, type SelectedList } from '../tools/ingest/selected.ts';
+import { identifierFits } from '../tools/ingest/lib/identifiers.ts';
+import { waysIn } from '../tools/ingest/lib/ways.ts';
 import { BLOCKED, findBlocked } from '../tools/safety/blocked.ts';
 import { schema } from '../tools/lib/schema.ts';
 import { ENGINE, TestMuseum } from './lib/ingest-museum.ts';
@@ -239,10 +241,15 @@ test('an identifier needs its own name beside it in the file', () => {
   assert.equal(identifierFits(file, 'Q3', ['Test Cup']), undefined);
 });
 
-test('no tool of the import writes a shard but the gate', async () => {
+test('no tool of the import has a way to the shard writer but the gate', async () => {
   const dir = join(ENGINE, 'tools', 'ingest');
-  const own = new Set(['lib/jsonl.ts', 'lib/shards.ts']);
-  for (const f of readdirSync(dir, { recursive: true }) as string[]) if (f.endsWith('.ts') && !own.has(f)) assert.ok(!/\bwriteShards\b/.test(readFileSync(join(dir, f), 'utf8')), f);
+  // The gate with its parts, the runner that keeps the stamps, and the tools that a person runs by hand on files that are no records of an import.
+  const own = ['content-ids.ts', 'former.ts', 'honorifics.ts', 'lib/gate.ts', 'lib/jsonl.ts', 'lib/ledger.ts', 'lib/manifest.ts', 'lib/reports.ts', 'lib/shards.ts', 'lib/ways.ts', 'quran-grams.ts', 'retidy.ts', 'run.ts'];
+  const found = (readdirSync(dir, { recursive: true }) as string[]).filter((f) => f.endsWith('.ts') && waysIn(readFileSync(join(dir, f), 'utf8')).length).sort();
+  assert.deepEqual(found, own);
+  for (const text of ["import { writeShards } from 'x'", "const { takeShardKey: k } = m", "import * as fs from 'node:fs'", "import fs from 'fs'", "import { writeFileSync as w } from 'node:fs'", "import { rm } from 'node:fs/promises'", "await import('node:fs')", 'await import(name)', "await import('a' + b)",
+    "import { execFileSync } from 'node:child_process'", "process.getBuiltinModule('fs')", 'new Function(t)', "import { Shards } from './x'", "import x from './lib/shards.ts'", 'writeLedger(a, b)', "export * from 'node:fs'"]) assert.ok(waysIn(text).length, text);
+  for (const text of ["import { existsSync, readFileSync } from 'node:fs'", "import { Gate, type ImportRun } from './lib/gate.ts'", "await import('sharp')"]) assert.deepEqual(waysIn(text), [], text);
   await import('../tools/ingest/lib/gate.ts');
   const { takeShardKey, writeShards } = await import('../tools/ingest/lib/jsonl.ts');
   assert.throws(() => writeShards('object', 'test-none', []), /through the gate/);

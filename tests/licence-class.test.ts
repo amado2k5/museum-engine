@@ -78,3 +78,38 @@ test('data is no picture, and a typeface is nothing else', () => {
   assert.deepEqual((['picture', 'text', 'data', 'font'] as const).map((u) => mayCopy(verdict('fonts'), u)), [false, false, false, true]);
   assert.ok(!mayCopy(verdict('yes', 'a doubt'), 'picture'));
 });
+
+test('the closed forms of every language stop a line, in every way to write the letters', () => {
+  for (const s of ['kommerzielle Nutzung nicht gestattet', 'Bearbeitung nicht erlaubt', 'Bütün hakları saklıdır', 'BÜTÜN HAKLARI SAKLIDIR', 'TİCARİ OLMAYAN', 'TICARI OLMAYAN', 'ticarî olmayan', 'Ticari kullanım yasaktır', 'حقوق الطبع محفوظة', 'حُقُوقُ الطَّبْعِ مَحْفُوظَة', 'حقـــوق الطبع محفوظة',
+    'Tidak untuk tujuan komersial', 'Dilindungi hak cipta', "Interdiction d'usage commercial", 'Interdiction d\u2019usage commercial', 'Prohibido el uso comercial', 'uso comercial prohibido', 'Uso commerciale vietato', 'Uso comercial proibido', 'commercieel gebruik niet toegestaan', 'استفاده تجاری ممنوع است', 'تجارتی استعمال ممنوع ہے', 'Commercial use is not permitted']) {
+    const v = of('cc-by', `CC BY 4.0. ${s}`);
+    assert.equal(v.copied, 'no', s);
+    assert.ok(v.look, s);
+  }
+  for (const s of ['CC BY 4.0', 'CC BY 4.0, commercial use allowed', 'CC BY 4.0. Kommerzielle Nutzung gestattet', '© Test Name, CC BY 4.0']) assert.equal(of('cc-by', s).copied, 'yes', s);
+});
+
+test('"no known restrictions" is no licence in any language', () => {
+  for (const s of ['Keine bekannten Urheberrechtsbeschränkungen', 'Keine bekannten Einschränkungen', 'Bilinen bir telif hakkı kısıtlaması yoktur', 'لا توجد قيود معروفة', 'Tidak ada pembatasan hak cipta yang diketahui', 'Aucune restriction connue', 'Sin restricciones conocidas']) {
+    const v = of('pd', `Public domain, published 1890. ${s}`);
+    assert.deepEqual([v.cls, v.copied], ['no-known-restrictions', 'no'], s);
+  }
+});
+
+test('a statement on the metadata, the data or the record lets no picture through, and an open licence beside a © does', () => {
+  const open = [['cc0', 'CC0 metadata; image © 2015 The Museum'], ['cc0', 'CC0 1.0 for the data'], ['cc0', 'CC0 1.0 (Metadaten)'], ['cc0', 'CC0 1.0 pour les métadonnées'], ['cc0', 'CC0 1.0, metadatos'], ['cc0', 'CC0 1.0, üstveri'], ['cc0', 'CC0 1.0, metadata saja'], ['cc0', 'CC0 1.0، البيانات الوصفية'], ['cc0', 'This record is CC0 1.0']] as const;
+  for (const [cls, s] of open) assert.ok(!mayCopy(of(cls, s), 'picture'), s);
+  assert.ok(mayCopy(of('cc0', 'CC0 1.0 for the data'), 'data'));
+  assert.ok(mayCopy(of('cc-by-sa', '© Test Name, CC BY-SA 4.0'), 'picture'));
+  assert.ok(mayCopy(of('cc0', 'CC0 1.0 (Open Data of a test museum)'), 'picture'));
+});
+
+test('a negation refuses, and an address or a number is no reason', () => {
+  for (const [cls, s] of [['us-gov', 'Not a work of the U.S. Government'], ['us-gov', 'Public domain; not a work of the U.S. Government'], ['us-gov', 'Public domain, never a work of the United States Government'], ['pd', 'nicht gemeinfrei; public domain in the US, published 1950'], ['pd', 'not in the public domain, published 1950'], ['cc0', 'CC0 1.0 requested; not in the public domain'], ['pd', "n'est pas dans le domaine public, 1950"], ['pd', 'nicht gemeinfrei, published 1950']] as const) assert.equal(of(cls, s).copied, 'no', s);
+  assert.equal(of('pd', 'Public domain: not in copyright, published 1890').copied, 'yes');
+  for (const s of ['Public domain', 'Public domain https://collection.example/published/1900', 'Public domain 1234567', 'https://collection.example/publicdomain/', 'Public domain 1900']) {
+    const v = of('pd', s);
+    assert.equal(v.copied, 'no', s);
+    assert.ok(v.look, s);
+  }
+});

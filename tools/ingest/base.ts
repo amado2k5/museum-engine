@@ -1,7 +1,7 @@
 // The records that come from the schema files of the museum: the chapters, the areas, the sources and the holders. Run
 // it first; every other ingest tool points to these records.
 //
-//   museum ingest base --on <day>, or alone: node .engine/tools/ingest/base.ts
+//   museum ingest base --on <day>, or alone: node .engine/tools/ingest/base.ts [--on <day>]
 import { CHAPTERS, chapterPrecision, yearText, type BoundarySource } from './lib/chronology.ts';
 import { Gate, ImportRun } from './lib/gate.ts';
 import type { Importer } from './run.ts';
@@ -98,6 +98,17 @@ export const importer: Importer = {
 };
 
 if (import.meta.main) {
-  const results = await importer.run(new ImportRun(), { name: 'base', run: 'base', stage: 'base' });
+  const at = process.argv.indexOf('--on');
+  const on = at < 0 ? undefined : process.argv[at + 1];
+  const step = { name: 'base', run: 'base', stage: 'base' } as const;
+  // Whether a day is needed is known before the first byte is written.
+  const plan = await importer.run(new ImportRun({ plan: true }), step);
+  if (!on && plan.some((r) => r.removed.length)) {
+    console.error(`${plan.flatMap((r) => r.removed).length} record(s) would be removed, and the report of that names the day: say which (--on 2026-12-27). Nothing was changed.`);
+    process.exit(2);
+  }
+  const run = new ImportRun(on ? { on } : {});
+  const results = await importer.run(run, step);
+  run.keepBlocked();
   console.log(`periods ${periods.length}, areas ${areas.length}, sources ${sources.length}, holders ${holders.length}, records from books ${books.length}; ${results.flatMap((r) => r.written).length} written`);
 }

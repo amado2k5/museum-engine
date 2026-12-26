@@ -23,7 +23,7 @@ of each record. The importer checks what was written against the files, and pass
 | `id` | `<class>/<slug>`, for good. It never changes, also when the label does |
 | `kind`, `label`, `names`, `desc`, `tie`, `start`, `end`, `geo`, `geop`, `facts`, `stops`, `img`, `imp`, `flags`, `x` | as in `docs/engineering/02-architecture.md`, section 5. `desc` is the museum's own sentence |
 | `src` | the sources. A row with `line` (a path, or a list of paths) stands for these manifest lines; `loc` and `url` come from the line when the list gives none, `at` always does. A row without `line` names a place in a source that the museum has: `{ "id": "source/…", "loc": "p. 30" }` |
-| `rel` | an edge `[predicate, id, { "s": 0 }]`, or a target that is known by name: `{ "rel", "name", "class", "start", "end", "desc", "q": { "s": 0 } }` |
+| `rel` | an edge `[predicate, id, { "s": 0 }]`, or a target that is known by name: `{ "rel", "name", "class", "start", "end", "desc", "ext": { "wikidata": { "id": "Q…", "line": "<path>" } }, "q": { "s": 0 } }` |
 | `ext` | `{ "wikidata": { "id": "Q…", "line": "<path>" } }`: the file in which the identifier stands beside a name of the record |
 | `credit`, `page` | of a picture, when its line has no `credit`, and when the page of the original is not `source_url` |
 
@@ -40,11 +40,13 @@ stroke (`media/met-546454` is `met/546454`), and `x.original` names the harveste
 
 1. A row of `src` whose lines are all withdrawn, blocked or not finished is left out, with every statement that rests on it alone. A
    record without a row left is not made. A picture needs all its lines.
-2. A target that is known by name is joined when an identifier joins it, or when the name, the years and the description
+2. A target that is known by name is joined when an identifier joins it, which stands in a file of the harvest beside that name, or when the name, the years and the description
    agree. A place or a holder that has no years is therefore named by its id.
 3. A new record that is one that the museum has already, by the same rule, is not written; the edges to it lead to that one.
-4. An identifier that its file does not hold, or holds beside another name, is left out.
-5. A picture is copied only when the class of its line and the engine's reading of the statement agree. Its longer side has 200 pixels or more.
+4. An identifier that its file does not hold, or holds beside another name, is left out. A description in any of the identifier files is a raw one: it is
+   never `desc`.
+5. A picture is copied only when the class of its line and the engine's reading of the statement agree, and the statement does not speak of the metadata.
+   Its longer side has 200 pixels or more.
 6. The list is given as a whole in each run: a record that is taken out of it is removed, and its published address gets a row
    in the redirect table.
 
@@ -77,7 +79,7 @@ The record that comes out has the source rows of the line, and the ruler is join
 {"id":"object/test-cup", …,"rel":[["found_at","place/test-ruin-delta",{"s":0}],["in_reign_of","person/test-ruler-one",{"s":1}]],
  "ext":{"wikidata":"Q90000020"},"img":["media/test-cup"],"x":{"s":{"desc":0,"ext":0}},
  "src":[{"id":"source/test-collection","loc":"T.7","url":"https://collection.example/7","at":"2026-12-26"},{"id":"source/test-book","loc":"p. 30"}],
- "prov":{"by":"ingest/selected-first","v":1}}
+ "prov":{"by":"ingest/selected-first","v":2}}
 ```
 
 `ingest/reports/joins.md` says why:
@@ -94,7 +96,8 @@ museum ingest --on 2026-12-27 --blocked-report ~/blocked.json
 ```
 
 After an import with pictures, `museum check` fails until the pictures are derived and packed: the check `licences` asks for
-every file in the index of the media.
+every file in the index of the media. `node tools/media/derive.ts` finds the original by its manifest path, below the same raw folder, and
+compares its hash with the ledger; `--raw <folder>` names another one. Then `tools/media/pack.ts`, `share.ts`, and `pack.ts --family cards`.
 
 ## 6. Its report
 
@@ -103,4 +106,6 @@ every file in the index of the media.
 - `ingest/reports/held.md`: what was left out, for a person: licences that disagree, files that are not finished, identifiers, refused descriptions, offices outside a life.
 - `ingest/reports/missing.json`: for each class, how many records have no date, place, picture, licence or second source.
 - `ingest/reports/withdrawn-<date>.md`: what was taken back.
+- `ingest/reports/manifest.md`: what the manifests say, and what of it a person must decide. A plan writes it too.
 - The file of `--blocked-report`: how many lines the content-safety rule held back, by the number of the entry. It names nothing and stays out of every repository.
+  Without the option the counts are kept in `$MUSEUM_WORK/ingest/blocked.json`; the next run that names a file gives them all.

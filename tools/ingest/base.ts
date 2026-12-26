@@ -1,10 +1,10 @@
 // The records that come from the schema files of the museum: the chapters, the areas, the sources and the holders. Run
 // it first; every other ingest tool points to these records.
 //
-//   node .engine/tools/ingest/base.ts
+//   museum ingest base --on <day>, or alone: node .engine/tools/ingest/base.ts
 import { CHAPTERS, chapterPrecision, yearText, type BoundarySource } from './lib/chronology.ts';
-import { writeShards } from './lib/jsonl.ts';
-import { classOf } from './lib/types.ts';
+import { Gate, ImportRun } from './lib/gate.ts';
+import type { Importer } from './run.ts';
 import { country } from '../lib/config.mjs';
 import { museumSchema } from '../lib/schema.ts';
 import type { Rec, Src } from './lib/types.ts';
@@ -79,13 +79,25 @@ const holders: Rec[] = museumSchema<{ holders: any[] }>('holders', { holders: []
   src: [{ id: h.source }], prov: PROV, imp: 2,
 }) satisfies Rec);
 
-// Records whose source is a book of the library (schema/book-records.json).
-const books = new Map<string, Rec[]>();
-for (const r of museumSchema<{ records: Omit<Rec, 'prov'>[] }>('book-records', { records: [] }).records) {
-  const cls = classOf(r.id);
-  books.set(cls, [...(books.get(cls) ?? []), { ...r, prov: PROV }]);
-}
-for (const [cls, recs] of books) console.log(`${cls} from books ${writeShards(cls, 'books', recs)}`);
+/** Records whose source is a book of the library (schema/book-records.json). They stand in shards of their own. */
+const books: Rec[] = museumSchema<{ records: Omit<Rec, 'prov'>[] }>('book-records', { records: [] }).records.map((r) => ({ ...r, prov: PROV }));
 
-console.log(`periods ${writeShards('period', 'schema', periods)}, areas ${writeShards('area', 'schema', areas)}, ` +
-  `sources ${writeShards('source', 'schema', sources)}, holders ${writeShards('holder', 'schema', holders)}`);
+/** The files that this tool reads. */
+const READS = ['periods', 'areas', 'sources', 'holders', 'book-records'];
+export const importer: Importer = {
+  v: PROV.v,
+  inputs: ({ fileText }) => READS.map((f) => fileText(`schema/${f}.json`)),
+  run(run, step) {
+    const parts: [shard: string, recs: Rec[]][] = [['schema', [...periods, ...areas, ...sources, ...holders]], ['books', books]];
+    return parts.map(([shard, recs]) => {
+      const gate = new Gate(run, { by: PROV.by, v: PROV.v, step: step.name, shard, whole: true });
+      for (const r of recs) gate.add(r);
+      return gate.finish();
+    });
+  },
+};
+
+if (import.meta.main) {
+  const results = await importer.run(new ImportRun(), { name: 'base', run: 'base', stage: 'base' });
+  console.log(`periods ${periods.length}, areas ${areas.length}, sources ${sources.length}, holders ${holders.length}, records from books ${books.length}; ${results.flatMap((r) => r.written).length} written`);
+}

@@ -46,12 +46,13 @@ export function lostIds(before: Iterable<string>, today: Set<string>, list: Form
   return [...new Set(before)].filter((id) => !today.has(id) && !today.has(list.former[id] ?? '') && !list.gone[id]?.trim()).sort();
 }
 
-/** The ids of today, and the lines of the published version that hold an id that is lost. Null: the version is not in this clone. */
+/** The ids of today with the names of the classes, and the lines of the published version that hold an id that is lost. Null: the version is not in this clone. */
 export function compare(base = BASE): { today: Set<string>; lost: { file: string; id: string; line: string }[] } | null {
   try { git('rev-parse', '--verify', '--quiet', `${base}^{commit}`); } catch { return null; }
   const classes = schema('classes').classes as Record<string, { page?: boolean }>;
   const list = loadFormer();
-  const today = new Set<string>();
+  // The list of a class is an address too: a withdrawn record without a place and a holder leads there (tools/ingest/lib/ledger.ts).
+  const today = new Set<string>(Object.keys(classes).filter((c) => classes[c]!.page !== false));
   for (const cls of readdirSync(join(ROOT, 'data'))) {
     for (const f of readdirSync(join(ROOT, 'data', cls))) {
       if (!f.endsWith('.jsonl')) continue;

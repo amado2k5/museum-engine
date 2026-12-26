@@ -14,13 +14,13 @@ export type Problem = { file: string; line?: number; message: string };
 /** `note` is what a run found out that a reader of the result needs ("compared with commit 1234567"). */
 export type Check = { name: string; about: string; note?: string; run: () => Problem[] | Promise<Problem[]> };
 
-/** Every file that git tracks or would track (not ignored), relative to the repository root. */
+/** Every file that git tracks or would track (not ignored) and that is there, relative to the repository root. An import can take away the last record of a shard: git names the file until the change is committed. */
 export function trackedFiles(): string[] {
   const out = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
     cwd: ROOT,
     maxBuffer: 1 << 28,
   });
-  return out.toString('utf8').split('\0').filter(Boolean).sort();
+  return out.toString('utf8').split('\0').filter((f) => f && existsSync(join(ROOT, f))).sort();
 }
 
 export function read(file: string): Buffer {

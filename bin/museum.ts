@@ -15,6 +15,10 @@ const HELP = `museum <command>
   check:built      checks the built site in dist/ (--dist <folder> for another)
   check:browser    opens one page of every family in a browser (needs a build)
   check:launch     checks that the museum is full enough to open (--list: prints the open points and never fails)
+  ingest [step …]  runs the steps of ingest/order.json that have something new, and ends with "check"
+      --on <day>              the day that the ledger and the reports name (2026-12-27); an import needs it
+      --plan                  says what would be imported, changed and removed, and writes nothing
+      --blocked-report <file> a file outside every repository for the count of what the content-safety rule held back
   addresses:lock   writes site/addresses.lock from the build: the addresses of all pages that are not of a record
   serve            shows the built site on this machine (--port, --media, --tiles; see tools/dev/serve.mjs)
 
@@ -76,6 +80,12 @@ try {
     case 'check:browser': {
       const { runBrowser } = await import('../tools/check/browser.ts');
       process.exitCode = await runBrowser(rest);
+      break;
+    }
+    case 'ingest': {
+      const { values, on, words } = flags(rest, ['on', 'blocked-report'], ['plan']);
+      const { ingest } = await import('../tools/ingest/run.ts');
+      process.exitCode = await ingest({ plan: on.has('plan'), only: words, ...(values.on ? { on: values.on } : {}), ...(values['blocked-report'] ? { blockedReport: values['blocked-report'] } : {}) });
       break;
     }
     case 'addresses:lock': {

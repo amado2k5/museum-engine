@@ -157,6 +157,9 @@ export function readManifest(raw: string = RAW, { files = manifestFiles(raw), di
   return { lines, withdrawn, waiting, counts };
 }
 
+/** Whether the file of a line is there with the size that the line gives. */
+export const isFinished = (line: ManifestLine, raw: string): boolean => sizeOf(join(raw, line.local_path)) === line.file_size_bytes;
+
 function sizeOf(file: string): number | undefined {
   try { const s = statSync(file); return s.isFile() ? s.size : undefined; } catch { return undefined; }
 }

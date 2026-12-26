@@ -33,6 +33,10 @@ export type Environment = {
   worker: string;
   graphWorker: string;
   robots: 'allow' | 'noindex';
+  /** The namespace of the graph Worker's rate limit: a number of the Cloudflare account, one per museum and environment. */
+  rateLimitNamespace: string;
+  /** The daily trigger of the graph Worker's heartbeat. */
+  heartbeatCron: string;
 };
 
 export type Hosting = {
@@ -57,4 +61,5 @@ export function config(): MuseumConfig;
 export function country(): Country;
 export function hosting(slug?: string): Hosting;
 export function environment(name: string, slug?: string): Environment;
+export function ownsKey(key: unknown, slug?: string): boolean;
 export function family(slug?: string): { parent: { name: string; url: string }; sisters: { slug: string; name: string; url: string; order: number }[] };

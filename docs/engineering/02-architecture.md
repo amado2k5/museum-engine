@@ -16,9 +16,10 @@ Nothing a visitor does runs a model or per-visitor code.
 There are **nine repositories**. `amado2k5/museum-engine` (this one) holds everything that is the same for every
 museum. Each `amado2k5/<country>-museum` holds what is its own: its records, its prose, its schema lists, its
 design (templates, styles, scripts, typefaces, strings) and its engineering notes. **The engine starts from
-Morocco's engine at `f00275f`** (itself Egypt's engine, proved in production on 25 December 2026, with the country
-made a parameter), and brings back from Egypt's repository at `a412775` the modules that Morocco set aside (the
-atlas, the map tools).
+Morocco's engine at `f00275f`**, which is Egypt's engine at `a4127757` (pull request 42, "fix-edge-copy": the
+site Worker writes the time into each edge copy and judges its age itself) with the country made a parameter. It
+brings back from Egypt's repository at the same commit the modules that Morocco set aside (the atlas, the map
+tools). Section 15 lists what a copied engine carries without the old country's name, and where each now lives.
 
 ## 2. What lives where
 
@@ -86,9 +87,16 @@ The one file that names the museum. `tools/lib/config.mjs` is the only reader; i
 **Everything about hosting is computed from the slug** by `hosting(slug)`: the hosts `<slug>.islam.museum` and
 `uat-<slug>.islam.museum`, the folder `<slug>/` in the buckets `islam-museum-search` and `islam-museum-uat`, the
 Worker names `<slug>-museum`, `<slug>-museum-uat`, `<slug>-museum-graph`, `<slug>-museum-graph-uat`, the repository
-`amado2k5/<slug>-museum`, and the secret name `<SLUG>_INDEXNOW_KEY`. The slug must be in
-`registry/countries.json`, with the same Wikidata id and ISO code. `egypt/` and `morocco/` are closed: a tool that
-is asked for them stops (decision E4).
+`amado2k5/<slug>-museum`, the secret name `<SLUG>_INDEXNOW_KEY`, the rate-limit namespace of the graph Worker
+(7300 + 10 × the museum's order in the family + 1 for production or 2 for UAT; Egypt and Morocco hold 7311, 7312,
+7321 and 7322) and the minute of its daily heartbeat. The slug must be in `registry/countries.json`, with the same
+Wikidata id and ISO code. `egypt/` and `morocco/` are closed: a tool that is asked for them stops (decision E4).
+`ownsKey(key, slug)` is the one guard that every writing tool asks; `tests/config.test.js` compares all of these
+values for the eight museums and against the two sisters.
+
+The id of the graph database (`graph.instance`, the first part of the host name of the Aura instance) is the one
+hosting value that cannot be computed. The museum writes it in `museum.json`; the tools and the graph Worker refuse
+a connection whose address does not begin with it.
 
 A museum may keep keys of its own in `museum.json` for its templates (its name in its scripts, the names of its
 navigation). The engine reads only the keys of `MuseumConfig`.
@@ -244,8 +252,19 @@ every museum, because a check or the Worker needs them: a page at `/` and a file
   depiction has no image; human remains stand behind a notice and a blurred preview that the visitor opens),
   `name()` (a string in another script inside `<bdi lang dir>`, with its parentheses isolated), `cites()` (the
   numbered notes of a text, each with the link to the scanned page), `credit()`, `sourceLine()`, `honorific()`,
-  `hijri()`, `head()` (title, description, canonical address, JSON-LD, preloads). Their markup carries class
-  names that begin with `m-`; each museum styles them in its own way.
+  `hijri()`, `head()`. Their markup carries class names that begin with `m-`; each museum styles them in its own
+  way.
+
+**The page head is final before a museum's first deploy** (Egypt's handover, mistake 8: a change of the head
+rewrites every page; one such deploy wrote 146,803 files). `head()` writes, in a fixed order: the character set
+and the viewport; the title and the description; the canonical address; the preview card (`og:image` and
+`twitter:image`: a JPEG of 1200 × 630, never AVIF, at `/media/cards/<class>/<slug>.jpg` for a record that has one
+and the museum's own `/share.jpg` for every other page), with its width, height and alt text; the JSON-LD of the
+page; the preloads of the museum's first typefaces (`crossorigin`); the one stylesheet; the theme colour for each
+theme; the icons. It writes no version, date, commit or count. The zone adds one script tag
+(`/.webmcp/bridge.js`) to every HTML page at the edge and removes its ETag: the smoke test removes exactly that tag
+before it compares, and every museum's privacy page names the script. A museum settles its typefaces, its share
+picture and the look of its preview cards in its thin slice, not after launch.
 
 ### 7c. The reference theme and the test museum
 
@@ -302,9 +321,16 @@ Records and sources: `hygiene`, `encoding`, `engine-pin`, `own-design`, `safety`
 
 Built site: `html`, `links`, `empty`, `images`, `weight`, `shell`, `sitemaps`, `manifest`, `search`, `texts`.
 
-Browser: axe on one page of every family in both themes; 14 sizes from 320 × 568 to 3840 × 2160, low wide phones
-included; scripts on and off; layout shift on a slow network. A museum lists its page families and one address of
-each in `site/check-pages.json`; the check fails if a family that the build made is missing from the list.
+Browser: axe on one page of every family in both themes; 14 sizes or more from 320 × 568 to 3840 × 2160, with the
+low wide phones 740 × 360 and 844 × 390 among them; scripts on and off; layout shift on a slow network with late
+pictures (150 ms a request, pictures half a second late), failing above 0.1. A museum lists its page families and
+one address of each in `site/check-pages.json`; the check fails if a family that the build made is missing from
+the list. **Every page that a script fills is tested in three states**: an answer, an empty answer, and the
+service away (the search with a result, with none, and with its index unreachable; the graph explorer with a
+neighbourhood, with none, and with the service down). The museum names these pages and their service under
+`scripted` in the same file; in each state the page must stay readable and must not move.
+`PLAYWRIGHT_SKIP_BROWSER_GC=1` is set wherever a browser is installed: the installer otherwise removes the browsers
+of other projects on the Mac.
 
 Launch: fullness (`coverage`, `places-complete`, no `verify-at-launch` note left). The production deploy runs it.
 
@@ -330,8 +356,25 @@ that make a subject `no-depiction`, and the marks that make a picture `prophet-d
 - **The publisher** (`tools/deploy/publish.mjs`): reads the live manifest, compares, prints the plan, stops on a
   guard (`max_writes`, `min_pages`, the 2% delete limit) or in plan-only mode, uploads assets → data → pages,
   saves progress, writes the manifest last. `tools/deploy/lib/guard.mjs` refuses every key outside `<slug>/`.
+- **The smoke test** (`tools/deploy/smoke.mjs`) lists everything the site promises a visitor and tests each item
+  with the request a browser makes: **every** stylesheet and script against the build (not one of them), the home
+  page, one page of each family, the 404 page, the search index, the text index, a picture, the land under the
+  atlas, the graph service, `robots.txt`, the sitemap, `llms.txt` and the `X-Robots-Tag`. A museum names its
+  promises in `site/promises.json` (which parts it has and the address of each); a part that is named and does not
+  answer makes the run red, with no "if it exists" around it. `HEAD` beside `GET` tells an old bucket from an old
+  edge copy.
+- **A first deploy proves nothing about "after a deploy".** Every museum gets a small second deploy before its
+  deploy path counts as proved (`docs/runbook.md`). The order of a first launch is media, then the graph sync, then
+  the site. If a deploy fails at the smoke test, its pages are live and IndexNow was not told: the next deploy is
+  started with `announce_all`.
 - **Media** travel as packs attached to a GitHub release of the museum's repository; the `media` workflow
-  uploads them.
+  uploads them. The publisher never deletes media: a picture hidden after its upload must be removed by hand and
+  purged, so every picture of people, of human remains and of holy figures is reviewed before the first upload and
+  before the preview cards are made.
+- **R2 writes are shared.** Every museum of the family writes to one account with one allowance of about one
+  million free Class A operations a month; one full rewrite of a museum of Egypt's size costs about 147,000. The
+  publisher prints the number before it uploads; the runbook gives the cost of each deploy and the order and
+  spacing of the eight first deploys.
 - **The graph**: one AuraDB Free instance per museum (200,000 nodes, 400,000 relationships). The projection
   (`tools/graph/project.ts`) loads in ranked tiers, counts relationships first, stops at 85% of each limit, and
   prints what it left out (`docs/engineering/05-graph.md`). Every page is complete without the service.
@@ -373,3 +416,24 @@ the Ugarit texts for Syria) live in that museum.
 
 The order of the first run decides who gets the plain slug: base lists → places → islam.museum's records →
 Wikidata → objects → Commons → routes → library.
+
+## 15. What a copied engine carries without the old country's name
+
+A search for "Egypt" or "Morocco" does not find these. Each kind was looked for by name when the engine was
+ported; the port reports (`docs/engineering/notes/`) list every instance.
+
+| Kind | Where it was | Where it lives now |
+|---|---|---|
+| Workflow timers | the cron lines of the graph Workers (`23 4 * * *`, `53 4 * * *`) | computed by `hosting(slug)`, a different minute for each museum |
+| Rate-limit namespaces | `namespace_id` in the Wrangler files (7311 to 7322) | computed by `hosting(slug)` |
+| Minimum counts | `MIN_NODES` of the graph sync (15,000), `min_pages` and `max_writes` of the publisher | no default in the engine: a museum states its numbers in `museum.json` (`floors`), measured from its own build; a tool without the number stops |
+| Start lists and example queries | the start records of the explorer, the search guides, the "surprise" list | the museum's `schema/search-guides.json`; an empty list is said on the page in a sentence |
+| Search rules tuned for another romanisation | `skeleton()` in `site/scripts/search-keys.js` | a list of folds; a museum selects its own in `schema/search-folds.json`, each with a test of a real pair of names |
+| Decision numbers in comments (Egypt's `D…`, `H…`) | throughout the code | kept where they name the origin of a rule, with the museum named ("Egypt D358"); the engine's own decisions are `E…` in `docs/decisions.md` |
+| The administrative ranks of one country | a constant in the store | the museum's `schema/admin.json` |
+| The frame of the maps, the two known pairs of places | constants and tests | `museum.json` (`map.frame`, `map.known`) |
+| The first typefaces and the order of the style files | constants in `site/lib/assets.ts` | the museum's `site/museum.ts` |
+
+Before a choice of the engine is reversed, the document that gives its reason is read first (Morocco's lesson
+`read-the-reason-before-you-reverse-a-proved-choice`). Example: file names carry no fingerprint, because a changed
+name rewrites every page that names it.

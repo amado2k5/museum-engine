@@ -94,12 +94,23 @@ export function country() {
 /**
  * Everything about the hosting of a museum, from its slug. The two environments have the same shape:
  * production is the public host, UAT is never indexed and never announced.
+ *
+ * These values change together and are never written a second time anywhere (Egypt's handover, section 2): the
+ * bucket folder, the Worker names, the host, the name of the IndexNow secret, the rate-limit namespace of the graph
+ * Worker and the minute of its daily heartbeat. tests/config.test.js compares them for every museum. The id of the
+ * graph database is the one value that cannot be computed: the museum writes it in museum.json (`graph.instance`).
+ *
+ * The rate-limit namespace is a number of the Cloudflare account, shared by all museums. Egypt has 7311 and 7312,
+ * Morocco 7321 and 7322; a museum of this engine has 7300 + 10 × its order in the family + 1 (production) or 2 (UAT).
+ * The heartbeat runs once a day at 04:mm UTC; the minute moves with the order, so ten museums do not ask at once.
  */
 export function hosting(slug = country().slug) {
-  if (!MUSEUMS[slug]) throw new Error(`The engine serves no museum with the slug "${slug}"`);
+  const museum = MUSEUMS[slug];
+  if (!museum) throw new Error(`The engine serves no museum with the slug "${slug}"`);
   const prefix = `${slug}/`;
   if (CLOSED_PREFIXES.includes(prefix)) throw new Error(`The folder ${prefix} belongs to a sister museum with an engine of its own`);
-  const env = (name, host, suffix, robots) => Object.freeze({
+  const order = museum.order ?? 0;
+  const env = (name, host, suffix, robots, n) => Object.freeze({
     name,
     bucket: BUCKETS[name],
     prefix,
@@ -108,6 +119,8 @@ export function hosting(slug = country().slug) {
     worker: `${slug}-museum${suffix}`,
     graphWorker: `${slug}-museum-graph${suffix}`,
     robots,
+    rateLimitNamespace: String(7300 + order * 10 + n),
+    heartbeatCron: `${(n === 1 ? 23 : 53) + order} 4 * * *`.replace(/^(\d+)/, (m) => String(Number(m) % 60)),
   });
   return Object.freeze({
     slug,
@@ -116,10 +129,19 @@ export function hosting(slug = country().slug) {
     mediaRelease: 'media-packs',
     indexnowSecret: `${slug.toUpperCase()}_INDEXNOW_KEY`,
     environments: Object.freeze({
-      production: env('production', `${slug}.${ZONE}`, '', 'allow'),
-      uat: env('uat', `uat-${slug}.${ZONE}`, '-uat', 'noindex'),
+      production: env('production', `${slug}.${ZONE}`, '', 'allow', 1),
+      uat: env('uat', `uat-${slug}.${ZONE}`, '-uat', 'noindex', 2),
     }),
   });
+}
+
+/**
+ * Whether a bucket key belongs to the museum: it lies inside the museum's own folder and nowhere else. Every tool
+ * that writes or deletes asks here first, so a wrong folder can never overwrite another museum.
+ */
+export function ownsKey(key, slug = country().slug) {
+  const { prefix } = hosting(slug);
+  return typeof key === 'string' && key.startsWith(prefix) && key.length > prefix.length && !key.includes('..') && !key.startsWith('/');
 }
 
 /** One environment of the museum, or an error that says which names exist. */

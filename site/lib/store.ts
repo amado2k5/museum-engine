@@ -7,7 +7,7 @@ import { CHAPTERS, chapterForYear, type Chapter } from '../../tools/ingest/lib/c
 import { ROOT } from '../../tools/lib/paths.ts';
 import { museumSchema, schema } from '../../tools/lib/schema.ts';
 import { neutral } from '../scripts/search-keys.js';
-import { addressOf } from './address.ts';
+import { classAddress, placeOwn } from './address.ts';
 import { applyFloor } from './floor.ts';
 import { LINK_CLASSES, readLinks, type Link } from '../../tools/ingest/lib/pictures.ts';
 import type { Rec } from '../../tools/ingest/lib/types.ts';
@@ -201,7 +201,7 @@ export function load(): Store {
             const r = JSON.parse(text.slice(start, end)) as R;
             r.cls = cls;
             r.slug = r.id.slice(cls.length + 1);
-            r.url = addressOf(r.id);
+            r.url = classAddress(r.id);
             if (cls === 'media') { const c = cleanPicture(r.label, r.desc); r.label = c.label; r.desc = c.desc; if (c.unnamed) unnamed.add(r.id); }
             r.sort = sortKey(r.label);
             r.inb = [];
@@ -225,7 +225,7 @@ export function load(): Store {
     const r = storyRecord(s, (id) => byId.has(id) || slugs.has(id)) as R;
     r.cls = 'story';
     r.slug = s.slug;
-    r.url = addressOf(r.id);
+    r.url = classAddress(r.id);
     r.sort = sortKey(r.label);
     r.inb = [];
     if (byId.has(r.id)) throw new Error(`${s.file}: a record ${r.id} exists already`);
@@ -254,6 +254,7 @@ export function load(): Store {
   };
   derive(store);
   applyFloor(store);
+  placeOwn(byId.values());
   return store;
 }
 

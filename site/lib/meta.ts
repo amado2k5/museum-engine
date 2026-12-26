@@ -6,7 +6,7 @@ import { gzipSync } from 'node:zlib';
 import { config, family, hosting } from '../../tools/lib/config.mjs';
 import { ROOT } from '../../tools/lib/paths.ts';
 import { museumSchema } from '../../tools/lib/schema.ts';
-import { addressOf, pathOf } from './address.ts';
+import { classAddress, pathOf } from './address.ts';
 import { num } from './html.ts';
 import type { Out } from './out.ts';
 import { capital } from './labels.ts';
@@ -44,6 +44,9 @@ export function emitMeta(store: Store, out: Out, info: MetaInfo): void {
   const { title, tagline } = config();
   const kin = family();
   const classes = Object.entries(store.schema.classes).filter(([cls, c]) => c.page && n(cls));
+  // The classes with addresses of their own (`standsFor` of the museum), each with its first record.
+  const moved = [...store.byId.values()].filter((r) => !r.low && r.url !== classAddress(r.id));
+  const placed = new Map(moved.toReversed().map((r) => [r.cls, r]));
   // A page is named only where the build made it: a museum decides which pages it has.
   const has = (url: string) => out.has(`${url.slice(1)}index.html`);
   const about = ([['/about/data/', 'Download the records'], ['/about/cite/', 'How to cite'], ['/about/sources/', 'Sources'], ['/about/licences/', 'Licences and credits'],
@@ -57,8 +60,8 @@ export function emitMeta(store: Store, out: Out, info: MetaInfo): void {
 ${info.llms ? `${info.llms.trim()}\n` : classes.map(([cls, c]) => `- ${index[cls] ? `[${capital(c.plural)}](${at}${index[cls]})` : capital(c.plural)}: ${num(n(cls))}`).join('\n') + '\n'}
 ## Addresses
 
-- A record is at \`${at}/<class>/<slug>/\`. Classes: ${classes.map(([cls]) => pathOf(cls)).join(', ')}.
-
+- A record is at \`${at}/<class>/<slug>/\`. Classes: ${classes.filter(([cls]) => !placed.has(cls)).map(([cls]) => pathOf(cls)).join(', ')}.
+${[...placed].map(([cls, r]) => `- The class ${pathOf(cls)} has addresses of its own, such as ${at}${r.url}; \`${at}/${pathOf(cls)}/<slug>/\` leads there.\n`).join('')}
 ## Open data
 
 - The records are JSON Lines, one file for each class; the terms of each file are in ${at}/data/index.json.
@@ -69,7 +72,14 @@ ${about.length ? about.join('\n') + '\n' : ''}- Source code and data: https://gi
   const redirects: Record<string, string> = {};
   for (const [cls, base] of Object.entries(index)) for (const first of new Set([cls, pathOf(cls)])) if (!out.has(`${first}/index.html`)) redirects[`/${first}/`] = base;
   const heir = new Map<string, string>();
-  for (const r of store.byId.values()) for (const a of r.aliases ?? []) { redirects[addressOf(a)] = r.url; heir.set(a, r.url); }
+  for (const r of store.byId.values()) for (const a of r.aliases ?? []) { redirects[classAddress(a)] = r.url; heir.set(a, r.url); }
+  // A record with an own address has one page. The address under its class leads there for good.
+  for (const r of moved) {
+    const from = classAddress(r.id);
+    if (has(from)) throw new Error(`the museum wrote a page at ${from}, and ${r.id} has its page at ${r.url} (standsFor in site/museum.ts): a record has one page`);
+    if (!has(r.url) && !info.partial) throw new Error(`the museum wrote no page at ${r.url}, the address that standsFor gives to ${r.id}`);
+    redirects[from] = r.url;
+  }
   // A record below the floor has no page. Its address, which the search names, leads to its row in the list of its class.
   for (const r of store.byId.values()) {
     if (!r.low) continue;
@@ -82,7 +92,7 @@ ${about.length ? about.join('\n') + '\n' : ''}- Source code and data: https://gi
   const { former } = museumSchema<{ former: Record<string, string> }>('former', { former: {} });
   for (const [from, to] of Object.entries(former)) {
     const url = store.byId.get(to)?.url ?? heir.get(to);
-    if (url) redirects[addressOf(from)] = url;
+    if (url) redirects[classAddress(from)] = url;
   }
   out.write('_meta/redirects.json', JSON.stringify({ v: 1, map: Object.fromEntries(Object.entries(redirects).sort()) }));
 

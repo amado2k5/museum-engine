@@ -5,7 +5,7 @@
   "record": "/place/test-town-alpha/",
   "axis": "/chapters/",
   "chapter": "/period/test-chapter-one/",
-  "area": "/area/test-north/",
+  "area": "/shire/test-north/",
   "crossing": "/at/test-north/test-chapter-two/",
   "timeline": "/time/",
   "index": "/all/place/",

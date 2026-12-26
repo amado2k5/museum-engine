@@ -10,6 +10,7 @@ import type { Ctx, Museum } from './kit/museum.ts';
 import { buildAssets } from './lib/assets.ts';
 import { hasPage } from './lib/floor.ts';
 import { firstNames, guideFile, guides } from './lib/guides.ts';
+import { useStandsFor } from './lib/address.ts';
 import { setHonPages } from './lib/honorific.ts';
 import { emitMeta } from './lib/meta.ts';
 import { Out } from './lib/out.ts';
@@ -38,6 +39,7 @@ export async function loadMuseum(root: string = ROOT): Promise<Museum> {
   const museum = (await import(pathToFileURL(file).href) as { default?: Museum }).default;
   if (!museum) throw new Error(`${file} has no default export`);
   for (const key of ['styles', 'firstFonts', 'engineScripts', 'themeColour', 'pages'] as const) if (museum[key] === undefined) throw new Error(`${file}: the museum does not say "${key}" (site/kit/museum.ts)`);
+  useStandsFor(museum.standsFor);
   return museum;
 }
 

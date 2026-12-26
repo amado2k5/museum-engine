@@ -7,7 +7,7 @@ import { config } from '../../tools/lib/config.mjs';
 import { ROOT } from '../../tools/lib/paths.ts';
 import { museumSchema, schema } from '../../tools/lib/schema.ts';
 import { useRules, type Rules, type WordLists } from '../scripts/search-keys.js';
-import { pathOf } from './address.ts';
+import { ownPages, pathOf } from './address.ts';
 import { classOfScript, scriptById } from './scripts.ts';
 
 /** schema/search.json. A museum without the file has the folds that are neutral for every language and the English words, and no similar spellings. */
@@ -26,9 +26,10 @@ export function searchRules(file: SearchFile = searchFile(), levels: UnitLevel[]
   const paths = Object.fromEntries(Object.keys(schema('classes').classes).filter((c) => pathOf(c) !== c).map((c) => [pathOf(c), c]));
   // "Test Province" and "in Test Province": the word of the unit stands between two names. Arabic joins "in" to it.
   const around = levels.flatMap((l) => l.words ?? []).flatMap((w) => (/[\u0600-\u06ff]/.test(w) ? [w, `ب${w}`] : [w]));
+  const pages = { ...file.pages, ...ownPages() };
   const own: WordLists = { ...file.own, around: [file.own?.around ?? [], around].flat().join(' ') };
   const scripts = config().scripts.flatMap((s) => { const row = scriptById(s.id); return row ? [[classOfScript(row), s.lang, row.dir] as [string, string, 'rtl' | 'ltr']] : []; });
-  return { folds: file.folds ?? [], ...(file.article ? { article: file.article } : {}), words: file.words ?? [], own, ...(Object.keys(paths).length ? { paths } : {}), ...(file.pages ? { pages: file.pages } : {}), scripts };
+  return { folds: file.folds ?? [], ...(file.article ? { article: file.article } : {}), words: file.words ?? [], own, ...(Object.keys(paths).length ? { paths } : {}), ...(Object.keys(pages).length ? { pages } : {}), scripts };
 }
 
 let set = false;

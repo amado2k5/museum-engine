@@ -29,18 +29,72 @@ function tables(): void {
 /** The first part of the addresses of a class: "place", or the `path` of a class that has one. */
 export function pathOf(cls: string): string { tables(); return paths!.get(cls) ?? cls; }
 
-/** `area/java` → `/area/java/`. */
-export function addressOf(id: string): string {
+/** The address of a record under the word of its class, the same in every museum: `area/java` → `/area/java/`. */
+export function classAddress(id: string): string {
   const cut = id.indexOf('/');
   return `/${pathOf(id.slice(0, cut))}/${id.slice(cut + 1)}/`;
+}
+
+// A museum can show a class through a structure of its own (decision E16): its areas as islands at `/island/java/`. The
+// record then has its one page there, and the address under the class leads to it (`standsFor` in site/kit/museum.ts).
+type Placed = { id: string; cls: string; low?: boolean; flags?: string[]; url: string };
+type StandsFor = Readonly<Record<string, (r: never) => string>>;
+let standsFor: StandsFor = {};
+let own = new Map<string, string>();
+let owner = new Map<string, string>();
+
+/** Takes `standsFor` of the museum. loadMuseum() calls it, and each load() of the records after that uses it. */
+export function useStandsFor(rules: StandsFor = {}): void {
+  const { classes: all } = schema('classes') as { classes: Classes };
+  for (const cls of Object.keys(rules)) if (!all[cls]?.page) throw new Error(`site/museum.ts: standsFor names the class "${cls}", which has no pages`);
+  standsFor = rules;
+}
+
+/** Gives the records of the classes in `standsFor` their own address. A record below the floor has no page and keeps the address of its class, which leads to its row. */
+export function placeOwn(recs: Iterable<Placed>): void {
+  own = new Map(); owner = new Map();
+  for (const r of recs) {
+    const at = Object.hasOwn(standsFor, r.cls) ? standsFor[r.cls] : undefined;
+    if (!at || r.low) continue;
+    const url = at(r as never);
+    const stop = (why: string): never => { throw new Error(`site/museum.ts: standsFor gives ${r.id} the address "${url}", ${why}`); };
+    if (typeof url !== 'string' || !/^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*\/)+$/.test(url)) stop('which is not lower-case words with hyphens between slashes');
+    if (owner.has(url)) stop(`which is already the address of ${owner.get(url)}`);
+    if (url !== classAddress(r.id) && classOfPath(url.split('/')[1]!)) stop('which begins with the word of a class: such an address belongs to a record of that class');
+    // The check of the built pages knows the page of a person who is never shown by the address of the class.
+    if (r.flags?.some((f) => f === 'no-depiction' || f === 'image-withheld')) stop('and the record is never shown in a picture: the check that proves it reads the address of the class');
+    if (url === classAddress(r.id)) continue;
+    own.set(r.id, url); owner.set(url, r.id);
+    r.url = url;
+  }
+}
+
+/** Where the page of a record stands: the museum's own address, or the address under its class. */
+export const addressOf = (id: string): string => own.get(id) ?? classAddress(id);
+
+/** The first parts of the own addresses with their class, for the search: "/island/" → "area". An address that shares its first part with another class, or has none, stands whole. */
+export function ownPages(): Record<string, string> {
+  const classOf = (id: string) => id.slice(0, id.indexOf('/'));
+  const start = (url: string) => url.replace(/[^/]+\/$/, '');
+  const held = new Map<string, Set<string>>();
+  for (const [id, url] of own) held.set(start(url), (held.get(start(url)) ?? new Set()).add(classOf(id)));
+  return Object.fromEntries([...own].map(([id, url]) => [start(url) !== '/' && held.get(start(url))!.size === 1 ? start(url) : url, classOf(id)]));
 }
 
 /** The class whose pages stand under this first part of an address; undefined for a page that is no record. */
 export function classOfPath(path: string): string | undefined { tables(); return classes!.get(path); }
 
-/** `/area/java/` → `area/java`; undefined for an address that is not the page of a record. A query or an anchor is left out. */
+/** `/area/java/` → `area/java`, and the same for the museum's own address of the record; undefined for an address that is not the page of a record. A query or an anchor is left out. */
 export function idOfAddress(url: string): string | undefined {
+  const path = url.replace(/[?#].*$/, '').replace(/\/?$/, '/');
+  if (owner.has(path)) return owner.get(path);
   const m = /^\/([a-z0-9-]+)\/([^/?#]+)\/?(?:[?#].*)?$/.exec(url);
   const cls = m && classOfPath(m[1]!);
   return cls ? `${cls}/${m![2]}` : undefined;
+}
+
+/** A link of a text to the page of a record, by the address where the page stands. Any other address comes back as it is. */
+export function directLink(href: string): string {
+  const id = own.size ? idOfAddress(href) : undefined;
+  return id && own.has(id) ? own.get(id)! + (/[?#].*$/.exec(href)?.[0] ?? '') : href;
 }

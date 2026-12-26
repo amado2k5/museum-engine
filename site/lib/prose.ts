@@ -1,6 +1,7 @@
 // Prose: Markdown with citation markers. A marker `{cite:<source-slug> <locator>}` becomes a numbered note that
 // points to the list of sources at the end of the page.
 import MarkdownIt from 'markdown-it';
+import { directLink } from './address.ts';
 import { date } from './dates.ts';
 import { FORMULA, honorify, newHonState, SIGN } from './honorific.ts';
 import { esc, raw, type Raw, markScripts } from './html.ts';
@@ -14,6 +15,12 @@ const md = new MarkdownIt({ html: false, linkify: false, typographer: false });
 md.renderer.rules.table_open = () => '<div class="m-table"><table>\n';
 // Words in other scripts inside prose get their language, as everywhere else (site/lib/html.ts).
 md.renderer.rules.text = (tokens, idx) => markText(md.utils.escapeHtml(tokens[idx].content));
+// A text names a record by the address of its class. The link leads straight to the page, also where the museum gives the record an address of its own.
+md.renderer.rules.link_open = (tokens, idx, options, _env, self) => {
+  const href = tokens[idx]!.attrGet('href');
+  if (href) tokens[idx]!.attrSet('href', directLink(String(href)));
+  return self.renderToken(tokens, idx, options);
+};
 md.renderer.rules.table_close = () => '</table></div>\n';
 
 const CITE = /\s*\{cite:([a-z0-9-]+)(?:\s+([^}]*))?\}/g;

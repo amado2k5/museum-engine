@@ -23,6 +23,13 @@ export type Museum = {
   site?: string;
   /** The address of the A–Z list of each class. The redirects, the way on from a record and llms.txt use it. */
   classIndex?: Readonly<Record<string, string>>;
+  /**
+   * The classes that the museum shows through a structure of its own: the id of the class, and a function that gives the
+   * own address of a record ("/island/java/"). The record has its one page there, every link leads there, and
+   * the address under the class (`/area/java/`) answers with a permanent redirect. The museum writes the page at
+   * `r.url`. The function reads only what the record itself holds, because an address must not change.
+   */
+  standsFor?: Readonly<Record<string, (r: R) => string>>;
   /** The address below which the museum writes one list for each name that very many objects share ("/objects/named/"). Without it no such list exists. */
   sharedNames?: string;
   /** The rule of the stories that follow one subject through all ages. Without it a story of that kind stops the build. */

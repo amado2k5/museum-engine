@@ -1,0 +1,439 @@
+# 02 · Architecture of the shared engine
+
+Written 26 December 2026, before the code. It follows `01-pitfalls.md` (what went wrong before). The short form of
+every decision, with its reasons and how to reverse it, is in `docs/decisions.md` (E1, E2, …).
+
+## 1. The shape in one paragraph
+
+A museum is a **graph of records kept in git** and a **site built from it ahead of time**. Ingest tools on the Mac
+read a country's harvested material on the LaCie and write records into the museum's `data/` as JSON Lines. The
+generator turns the records and the prose of `content/` into static pages, **through the museum's own templates**.
+A deploy workflow, started by the founder, uploads only the files that changed to the museum's folder in
+islam.museum's R2 bucket. One Worker answers `<country>.islam.museum` by reading that folder. A second Worker
+answers fixed graph questions from the museum's own Neo4j AuraDB instance, which a sync tool fills from git.
+Nothing a visitor does runs a model or per-visitor code.
+
+There are **nine repositories**. `amado2k5/museum-engine` (this one) holds everything that is the same for every
+museum. Each `amado2k5/<country>-museum` holds what is its own: its records, its prose, its schema lists, its
+design (templates, styles, scripts, typefaces, strings) and its engineering notes. **The engine starts from
+Morocco's engine at `f00275f`**, which is Egypt's engine at `a4127757` (pull request 42, "fix-edge-copy": the
+site Worker writes the time into each edge copy and judges its age itself) with the country made a parameter. It
+brings back from Egypt's repository at the same commit the modules that Morocco set aside (the atlas, the map
+tools). Section 15 lists what a copied engine carries without the old country's name, and where each now lives.
+
+## 2. What lives where
+
+| Thing | Engine | Museum |
+|---|---|---|
+| Record model, base classes, predicates, flags, licence classes, value lists | `schema/` | may add to them in its own `schema/` (section 6) |
+| Chapters of time, areas of the land, sources, holders, rulers, gaps, guides | | `schema/periods.json`, `schema/areas.json`, … |
+| Records, prose, derived data | | `data/`, `content/en/`, `derived/` |
+| Generator core, kit, client scripts for search and theme | `site/lib/`, `site/kit/`, `site/scripts/` | |
+| Every page a visitor sees: templates, styles, scripts, typefaces, strings | a plain reference theme for the test museum only (`site/reference/`) | `site/museum.ts`, `site/templates/`, `site/styles/`, `site/scripts/`, `site/fonts/`, `site/strings/en.json` |
+| Checks | `tools/check/` | may add checks of its own in `tools/check/` |
+| Ingest library and the ingesters of shared source families | `tools/ingest/` | `ingest/*.json` (settings) and `tools/ingest/` (ingesters of sources that only it has) |
+| Publisher, smoke test, IndexNow, Workers, graph projection and sync, media, maps, fonts, citation tools | `tools/`, `workers/` | |
+| Workflows | reusable, in `.github/workflows/` | thin callers with `secrets: inherit` |
+| Ingest contracts, cross-country registry, runbook, hand-off | `contracts/`, `registry/`, `docs/` | |
+| Concept, design system, editorial frames, decisions, work orders | | `docs/engineering/`, `docs/work-orders/` |
+
+The ground-work paths of a museum repository (`scripts/`, `sources-raw/`, `catalogue/`, `manifests/`, `logs/`,
+`docs/kickoff/`, `existing-museum/`, `START-HERE.md`, `GROUNDWORK.md`, `groundwork-summary.json`,
+`docs/groundwork-log.md`) belong to the ground-work session. No engine tool writes there.
+
+## 3. How a museum gets the engine
+
+**The engine is a checkout beside the museum's files, in the folder `.engine/`. It is not an npm dependency.**
+Node runs TypeScript directly by stripping the types, and it refuses to do so for a file under `node_modules`
+(decision E1). So:
+
+- `museum.json` names the version: `"engine": { "ref": "v0.1.0", "sha": "<commit>" }`. A version is a git tag of
+  this repository; a tag is never moved.
+- `tools/engine.mjs` of the museum (40 lines, the same file in every museum) fetches that tag into `.engine/`,
+  compares the commit with `sha`, and runs `npm ci` there. `.engine/` is in the museum's `.gitignore`.
+- In the build image, `.engine` may be a symbolic link to the working clone of the engine
+  (`ln -s ../museum-engine .engine`), for work on both at once. `MUSEUM_ENGINE_DEV=1` tells the pin check that
+  this is intended.
+- In CI, the reusable workflows check the museum out, read the pin from `museum.json`, and check the engine out
+  into `.engine/` at that commit.
+- A museum's `package.json` has no dependency. It maps `#engine/*` to `./.engine/*`, so a template writes
+  `import { h } from '#engine/site/lib/html.ts'`. Its scripts are one line each:
+  `"build": "node .engine/bin/museum.ts build"`.
+- `tools/roll/roll.mjs` of the engine moves the pin of every museum in one run: one branch and one pull request
+  per museum, with the pin, the `uses:` lines of the caller workflows and the changelog entry. A fix lands once.
+
+The check `engine-pin` (in `museum check`) fails when the pin and the `uses: …@<ref>` lines of the museum's
+workflows differ, or when `.engine/` is not at the pinned commit.
+
+## 4. `museum.json`
+
+The one file that names the museum. `tools/lib/config.mjs` is the only reader; its types are in
+`tools/lib/config.d.mts`.
+
+```json
+{
+  "country": { "slug": "turkey", "name": "Turkey", "wikidata": "Q43", "iso": "TR" },
+  "engine": { "ref": "v0.1.0", "sha": "…" },
+  "lang": "en",
+  "title": "…", "short_title": "…", "tagline": "…",
+  "themes": { "dark": "…", "light": "…" },
+  "scripts": [ { "id": "arab", "lang": "ar" }, { "id": "grek", "lang": "grc" } ],
+  "map": { "frame": [25.0, 35.5, 45.0, 42.5],
+           "known": { "north_of": ["place/sinop", "place/antakya"], "east_of": ["place/van", "place/izmir"] } },
+  "graph": { "instance": "…" }
+}
+```
+
+**Everything about hosting is computed from the slug** by `hosting(slug)`: the hosts `<slug>.islam.museum` and
+`uat-<slug>.islam.museum`, the folder `<slug>/` in the buckets `islam-museum-search` and `islam-museum-uat`, the
+Worker names `<slug>-museum`, `<slug>-museum-uat`, `<slug>-museum-graph`, `<slug>-museum-graph-uat`, the repository
+`amado2k5/<slug>-museum`, the secret name `<SLUG>_INDEXNOW_KEY`, the rate-limit namespace of the graph Worker
+(7300 + 10 × the museum's order in the family + 1 for production or 2 for UAT; Egypt and Morocco hold 7311, 7312,
+7321 and 7322) and the minute of its daily heartbeat. The slug must be in `registry/countries.json`, with the same
+Wikidata id and ISO code. `egypt/` and `morocco/` are closed: a tool that is asked for them stops (decision E4).
+`ownsKey(key, slug)` is the one guard that every writing tool asks; `tests/config.test.js` compares all of these
+values for the eight museums and against the two sisters.
+
+The id of the graph database (`graph.instance`, the first part of the host name of the Aura instance) is the one
+hosting value that cannot be computed. The museum writes it in `museum.json`; the tools and the graph Worker refuse
+a connection whose address does not begin with it.
+
+A museum may keep keys of its own in `museum.json` for its templates (its name in its scripts, the names of its
+navigation). The engine reads only the keys of `MuseumConfig`.
+
+## 5. The data model
+
+The record is Egypt's and Morocco's, unchanged, so their ingest library reads and writes it.
+
+```json
+{"id":"place/…","kind":"ancient-city","label":"…",
+ "names":[{"t":"…","lang":"ar","s":0},{"t":"…","lang":"grc","type":"ancient","tr":"…","s":1}],
+ "desc":"One plain sentence written by the museum.",
+ "start":{"y":-1650,"p":"circa"},"geo":[40.02,34.62],"geop":"exact",
+ "rel":[["located_in","place/…",{"s":0}]],
+ "facts":[{"k":"area","v":"…","u":"ha","s":1}],
+ "ext":{"wikidata":"Q…","pleiades":"…"},"img":["media/…"],
+ "src":[{"id":"source/wikidata","loc":"Q…","at":"2026-12-26"},{"id":"source/…","loc":"p. …"}],
+ "prov":{"by":"ingest/places","v":1},"imp":1}
+```
+
+| Key | Meaning |
+|---|---|
+| `id` | `<class>/<slug>`, permanent. `aliases` lists former ids |
+| `kind` | A kind of the class, from `schema/kinds.json` |
+| `label` | The English name shown as the title |
+| `names[]` | Other forms: `t` text; `lang` a BCP 47 tag; `type` (official, ancient, old, variant, romanised, throne, kunya, nisba, regnal); `tr` the Latin form where a source gives one; `by` who used it; `s` source index |
+| `desc` | One plain sentence written or edited by the museum. Never a raw Wikidata description |
+| `tie` | For a person or thing from elsewhere: the line that says what ties it to the country |
+| `start`, `end` | Dates: `y` (negative is BCE, no year 0), optional `m`, `d`; `p` precision (`day`, `month`, `year`, `circa`, `decade`, `century`, `millennium`, `ka`); `cal` (`julian`, `gregorian`, `hijri`, `regnal`); `note`. Stored as the source gives them; conversions are computed and labelled |
+| `geo`, `geop` | `[latitude, longitude]`, and `exact`, `approx` or `centroid` |
+| `rel[]` | Edges `[predicate, target id, qualifiers]`, written once; inverses are computed at build |
+| `facts[]` | Literal facts that are not edges: key, value, unit, date, source index |
+| `stops[]` | For a route: ordered stops, each a record id or a named point, with its source |
+| `ext` | Identifiers in other systems (`wikidata`, `pleiades`, `geonames`, `viaf`, `im` for islam.museum, …) |
+| `img[]` | Media record ids; the first is the lead picture |
+| `src[]` | The sources of the record. Every fact, name and edge points to one by index. At least one is required |
+| `prov` | Which tool or model wrote the record, and its version |
+| `own` | `"im"` when islam.museum owns the record; `"<slug>"` when a sister museum is its home (section 5d). Such a record is never edited here |
+| `imp` | Importance: 1 cornerstone, 2 major, 3 the rest |
+| `flags[]` | Handling flags from `schema/flags.json` |
+| `x` | Values of the ingest that only tools read (the administrative unit key of a place, for example) |
+
+**JSON Lines in shards**: `data/<class>/<source>-<nn>.jsonl`, about 8 MB at most, sorted by id; a record's shard
+is fixed by a hash of its id.
+
+### 5a. Classes
+
+Base classes, the same in every museum, so that a record means the same thing in each and in the cross-country
+registry: `period`, `state`, `event`, `area`, `place`, `route`, `monument`, `person`, `group`, `object`, `holder`,
+`media` (no page of its own), `work`, `source`, `topic`, `story`. They keep the meaning of islam.museum's classes
+(`monument` is its `building`, `state` its `polity`, `topic` its `concept`, `story` its `exhibit`).
+
+`area` is one part of the country in the museum's own division of the land (Morocco's `land`): a river reach, an
+island group, a historical region. Each museum names its areas in `schema/areas.json` and gives the class the
+word it wants.
+
+**A class has an id and a path.** The id is in every record id and is the same in every museum. The path is the
+first part of the page address and is the museum's own word: `"area": { "path": "island", "label": "island
+group" }` gives `area/java` the address `/island/java/`. Without a path the address uses the id.
+
+### 5b. Predicates
+
+`schema/predicates.json` keeps islam.museum's, Egypt's and Morocco's names where the meaning is the same
+(`located_in`, `part_of`, `ruler_of`, `held_office`, `successor_of`, `capital_of`, `built`, `commissioned`,
+`held_by`, `made_in`, `found_at`, `depicts`, `occurred_at`, `author_of`, `member_of`, `parent_of`, `spouse_of`,
+`teacher_of`, `born_in`, `died_in`, `buried_in`, `in_period`, `under_state`, `about`, `same_as`, `example_of`,
+`made_of`, `in_area` (Morocco's `in_land`), `on_route`, `minted_at`, `of_people`, `of_order`, `signed_at`,
+`party_to`, `rose_in`, `seat_at`, `reached`). A museum adds a predicate only through a decision (hand-off
+question: "a new class of record").
+
+### 5c. Time and place
+
+- **Chapters**: `schema/periods.json` of the museum; each a `period` record. A record's chapter is the one it
+  names (`in_period`), else the one of its dates, else the one of its kin (the state of a ruler, the findspot of
+  an object).
+- **Deep time** is stored in thousands of years ago (`p: "ka"`), not on one line with the centuries.
+- **Calendars**: a date keeps the calendar of its source. A Hijri year is shown beside every date from 622 CE on,
+  by the tabular Islamic calendar, labelled as computed. Regnal years, eponym years and Seleucid years are kept
+  as the source gives them in `note`, with the computed year beside (`site/lib/calendar.ts`).
+- **Areas**: `schema/areas.json` lists the areas and, for each, the administrative units it holds. A place's
+  area is the one it names (`in_area`), else the one of its unit, else the one of the place that holds it.
+- **The administrative tree** of a country is data: `schema/admin.json` names the levels and their rank. The
+  unit that a source states comes before point-in-polygon.
+- **Positions**: `geo` is `[latitude, longitude]`; GeoJSON is longitude, latitude. `map.known` in `museum.json`
+  names two pairs of places; a test asks them in each direction.
+
+### 5d. Records that another museum owns
+
+- **islam.museum's records** are copied read-only at a recorded commit, keep their ids, carry `own: "im"` and
+  link back. They are never forked.
+- **A shared subject has one home museum** (`registry/subjects.json`). The home museum writes the record and its
+  account. Every other museum keeps a short record of the same id with `own: "<home slug>"`: the label, the
+  dates, one sentence, and its own edges to its own places, people and objects. Its page says what the subject did
+  in this country and leads to the home museum for the whole account.
+
+## 6. The base schema, and how a museum adds to it
+
+`schema/*.json` of the engine: `classes`, `kinds`, `predicates`, `flags`, `licences`, `values`, `wikidata-types`,
+`no-depiction`, `quran-suras`. A museum's file of the same name adds keys; it cannot change the meaning of a base
+key (the check `schema` compares). The loader (`tools/lib/schema.ts`) merges the two, one level deep.
+
+Files that only a museum has: `periods.json`, `areas.json`, `admin.json`, `sources.json`, `holders.json`,
+`rulers.json`, `gaps.json`, `search-guides.json`, `closed-sites.json`, `living.json`, and any list its own
+templates read.
+
+## 7. The generator
+
+`museum build` runs in stages, each timed in the build report:
+
+1. **Load** every shard into maps (by id, class, kind, external id) and compute the inverse edges.
+2. **Derive** what every museum needs: the year that orders a record in time, its chapter, its area, the chain
+   of places that hold it, its neighbours in time, the floor. Then the museum's own `derive(store)`.
+3. **Assets**: the museum's styles, scripts, typefaces and static files, with stable names.
+4. **Pages**: the museum's `pages(ctx)` writes every page.
+5. **Emit**, the same for every museum: the search indexes, the text index, the redirect table of former ids,
+   the sitemaps, `robots.txt`, `llms.txt`, the bulk downloads of the open data, `_meta/build.json`.
+6. **Manifest**: the SHA-256 and the size of every file.
+
+A build is a function of the commit: no clock, no random number, sorted output. Nothing that changes often stands
+inside a page: styles and scripts are separate files with stable names, and the shared parts of a page carry no
+version, date, commit or count.
+
+### 7a. The museum module
+
+`site/museum.ts` of a museum is the whole surface between the engine and a design:
+
+```ts
+import type { Museum } from '#engine/site/kit/museum.ts';
+
+export default {
+  styles: { sheet: ['tokens.css', 'base.css', '…'], own: ['atlas.css'] },   // joined into /assets/site.css; served alone
+  firstFonts: ['…', '…'],             // families of site/fonts/fonts.json that every page asks for in its head
+  engineScripts: ['search-keys.js', 'search-text.js', 'theme.js'],          // engine client scripts the museum serves
+  derive(store) { … },                // optional: values the museum adds to its records
+  pages(ctx) { … },                   // every page: ctx.page('/…/', html, { text })
+} satisfies Museum;
+```
+
+`ctx` gives the store, the output, the strings, the schema and the counters. The engine decides nothing about
+which pages exist, what they are called, how they are ordered or what they look like. Two things are asked of
+every museum, because a check or the Worker needs them: a page at `/` and a file `404.html`.
+
+### 7b. The kit
+
+`site/kit/` holds what a template needs and should not write twice. It has two kinds of function.
+
+- **View models** return plain data and no markup: `recordView(store, r)` (title, names by script, opening line,
+  dates with their calendars, facts, the groups of connections, pictures, sources, notes, chapter, area, the
+  places that hold it, neighbours in time, what is near, the books that name it), `listView`, `azView`,
+  `timelineView`, `areaView`, `chapterView`. A museum's template turns them into its own markup.
+- **Rule-bound parts** return markup, because a rule of the museum family lives in them and must not be
+  rewritten eight times: `figure()` (room kept for the picture, alt text, credit and licence; a withheld
+  depiction has no image; human remains stand behind a notice and a blurred preview that the visitor opens),
+  `name()` (a string in another script inside `<bdi lang dir>`, with its parentheses isolated), `cites()` (the
+  numbered notes of a text, each with the link to the scanned page), `credit()`, `sourceLine()`, `honorific()`,
+  `hijri()`, `head()`. Their markup carries class names that begin with `m-`; each museum styles them in its own
+  way.
+
+**The page head is final before a museum's first deploy** (Egypt's handover, mistake 8: a change of the head
+rewrites every page; one such deploy wrote 146,803 files). `head()` writes, in a fixed order: the character set
+and the viewport; the title and the description; the canonical address; the preview card (`og:image` and
+`twitter:image`: a JPEG of 1200 × 630, never AVIF, at `/media/cards/<class>/<slug>.jpg` for a record that has one
+and the museum's own `/share.jpg` for every other page), with its width, height and alt text; the JSON-LD of the
+page; the preloads of the museum's first typefaces (`crossorigin`); the one stylesheet; the theme colour for each
+theme; the icons. It writes no version, date, commit or count. The zone adds one script tag
+(`/.webmcp/bridge.js`) to every HTML page at the edge and removes its ETag: the smoke test removes exactly that tag
+before it compares, and every museum's privacy page names the script. A museum settles its typefaces, its share
+picture and the look of its preview cards in its thin slice, not after launch.
+
+### 7c. The reference theme and the test museum
+
+`site/reference/` is a plain theme with a template for every page type of the kit. `fixture/` is a test museum
+of an invented country that uses it; the engine's own CI builds it and runs every check on it. **No museum
+imports from `site/reference/` and no museum ships a file of it**: the check `own-design` fails if it does. The
+reference theme shows how the kit is used; it is not a starting look.
+
+## 8. Scripts and text
+
+`site/lib/scripts.ts` holds one table of scripts: the ISO 15924 code, the Unicode ranges, the direction, and the
+default language tag. `museum.json` lists the scripts a museum shows and the language that an unlabelled run of
+each script is given (`und-Arab` when the museum does not say). From the table:
+
+- `h` (the HTML builder) puts every run of another script into `<bdi lang dir="rtl">` or `<span lang>`; a
+  parenthesis that touches a right-to-left run is isolated with U+2066 and U+2069.
+- `tools/fonts/` lists every character that the records and the prose use, per script, and subsets the museum's
+  typeface for that script. The check `scripts` fails if a character has no typeface, or a string has no `lang`.
+- The search folds each script to its plain form (section 9).
+
+Every script is text, never a picture of text. A script that Unicode does not encode (the Indus signs) is shown
+as a described figure with its source, never as invented characters.
+
+## 9. Search
+
+1. **Names index** of every record: small JSON shards keyed by the first letters of each normalised name.
+   Normalisation is a list of folds; the engine holds the folds of each script and romanisation habit
+   (`site/scripts/search-keys.js`), and a museum names the ones it needs in `schema/search-folds.json` (Arabic
+   without diacritics and with unified alef, ya and ta marbuta; Turkish dotted and dotless i; `ou`/`u`/`w`;
+   `dj`/`j`; `oe`/`u` of older Indonesian spelling; and so on). Every fold has a test with a real pair of names.
+2. **Texts**: an index of the passages of every page with prose.
+3. **Without scripts**: A to Z lists for every class, and the tree of places.
+
+## 10. Maps
+
+- **Locator** on every record with a position: an inline SVG drawn once per museum in the frame of `museum.json`,
+  with one point. No script, no political line.
+- **The atlas**: Leaflet over a raster basemap drawn for the museum in both themes and stored as PMTiles
+  (Copernicus 30 m relief, ESA WorldCover, rivers and coast from Natural Earth and OpenStreetMap). Points load by
+  area. Boundaries are overlays, off by default, each with its source and date.
+- Without scripts the atlas page is the list of areas with their static maps.
+
+A museum decides what its maps look like and where they stand; the tile tools and the reader are the engine's.
+
+## 11. Checks
+
+All run by `museum check` (records and sources), `museum check:built` (the built site), `museum check:browser`
+and `museum check:launch`. None is ever weakened to pass.
+
+Records and sources: `hygiene`, `encoding`, `engine-pin`, `own-design`, `safety`, `honorifics`, `quran`, `ids`,
+`addresses`, `gaps`, `closed`, `schema`, `sources`, `values`, `rawtext`, `lives`, `licences`, `depiction`,
+`reviewed`, `cites`, `accounts`, `textlinks`, `doclinks`, `contrast`, `scripts`, `positions`, `floor`, `ledes`,
+`claims`, `registry` (a shared subject is written only by its home museum).
+
+Built site: `html`, `links`, `empty`, `images`, `weight`, `shell`, `sitemaps`, `manifest`, `search`, `texts`.
+
+Browser: axe on one page of every family in both themes; 14 sizes or more from 320 × 568 to 3840 × 2160, with the
+low wide phones 740 × 360 and 844 × 390 among them; scripts on and off; layout shift on a slow network with late
+pictures (150 ms a request, pictures half a second late), failing above 0.1. A museum lists its page families and
+one address of each in `site/check-pages.json`; the check fails if a family that the build made is missing from
+the list. **Every page that a script fills is tested in three states**: an answer, an empty answer, and the
+service away (the search with a result, with none, and with its index unreachable; the graph explorer with a
+neighbourhood, with none, and with the service down). The museum names these pages and their service under
+`scripted` in the same file; in each state the page must stay readable and must not move.
+`PLAYWRIGHT_SKIP_BROWSER_GC=1` is set wherever a browser is installed: the installer otherwise removes the browsers
+of other projects on the Mac.
+
+Launch: fullness (`coverage`, `places-complete`, no `verify-at-launch` note left). The production deploy runs it.
+
+`safety` is the hard block of islam.museum (`tools/safety/blocked.ts`), with the names and acronyms of the listed
+groups in Arabic, Urdu, Persian, Turkish, Indonesian and French. `depiction` works from both sides: the marks
+that make a subject `no-depiction`, and the marks that make a picture `prophet-depiction`.
+
+## 12. Hosting
+
+```
+<slug>/site/…                      the built pages, styles, scripts, typefaces and data (keys mirror dist/)
+<slug>/media/…                     image derivatives, preview cards, sound (immutable names)
+<slug>/tiles/…                     map tile archives (PMTiles)
+<slug>/_meta/manifest.json         what is live: key → SHA-256 (written last in a deploy)
+<slug>/_meta/media-manifest.json   the same for media
+<slug>/_meta/deploys/<id>.json     the record of each deploy
+```
+
+- **The site Worker** (`workers/site/`): one code base. `tools/deploy/wrangler-config.mjs` writes the Wrangler
+  file of a museum and an environment from `hosting(slug)`: the name, the Custom Domain, the bucket, and the
+  variables `PREFIX`, `HOST` and `ROBOTS`. `workers_dev = false`, `preview_urls = false`, no logs, no cookies. The
+  Worker stamps each edge copy with the time it was made and judges its age itself.
+- **The publisher** (`tools/deploy/publish.mjs`): reads the live manifest, compares, prints the plan, stops on a
+  guard (`max_writes`, `min_pages`, the 2% delete limit) or in plan-only mode, uploads assets → data → pages,
+  saves progress, writes the manifest last. `tools/deploy/lib/guard.mjs` refuses every key outside `<slug>/`.
+- **The smoke test** (`tools/deploy/smoke.mjs`) lists everything the site promises a visitor and tests each item
+  with the request a browser makes: **every** stylesheet and script against the build (not one of them), the home
+  page, one page of each family, the 404 page, the search index, the text index, a picture, the land under the
+  atlas, the graph service, `robots.txt`, the sitemap, `llms.txt` and the `X-Robots-Tag`. A museum names its
+  promises in `site/promises.json` (which parts it has and the address of each); a part that is named and does not
+  answer makes the run red, with no "if it exists" around it. `HEAD` beside `GET` tells an old bucket from an old
+  edge copy.
+- **A first deploy proves nothing about "after a deploy".** Every museum gets a small second deploy before its
+  deploy path counts as proved (`docs/runbook.md`). The order of a first launch is media, then the graph sync, then
+  the site. If a deploy fails at the smoke test, its pages are live and IndexNow was not told: the next deploy is
+  started with `announce_all`.
+- **Media** travel as packs attached to a GitHub release of the museum's repository; the `media` workflow
+  uploads them. The publisher never deletes media: a picture hidden after its upload must be removed by hand and
+  purged, so every picture of people, of human remains and of holy figures is reviewed before the first upload and
+  before the preview cards are made.
+- **R2 writes are shared.** Every museum of the family writes to one account with one allowance of about one
+  million free Class A operations a month; one full rewrite of a museum of Egypt's size costs about 147,000. The
+  publisher prints the number before it uploads; the runbook gives the cost of each deploy and the order and
+  spacing of the eight first deploys.
+- **The graph**: one AuraDB Free instance per museum (200,000 nodes, 400,000 relationships). The projection
+  (`tools/graph/project.ts`) loads in ranked tiers, counts relationships first, stops at 85% of each limit, and
+  prints what it left out (`docs/engineering/05-graph.md`). Every page is complete without the service.
+
+## 13. Workflows
+
+Reusable workflows (`on: workflow_call`) in this repository; a museum's workflow of the same name is a caller of
+about fifteen lines with `secrets: inherit`.
+
+| Workflow | Started | Does |
+|---|---|---|
+| `validate.yml` | every pull request and push to main of a museum | type check, checks of the records, tests of the museum, the full build, checks of the built site, two builds compared; a second job runs the browser check |
+| `deploy.yml` | by hand, owner or admin, from main | build, publish the difference (plan-only mode, write budget), deploy the graph Worker then the site Worker, smoke test, deploy record, IndexNow |
+| `deploy-uat.yml` | by hand, owner or admin | the same against the UAT bucket and host; never indexed, never announced |
+| `media.yml` | by hand, owner or admin | upload missing media packs and tile archives |
+| `neo4j-sync.yml` | by hand, owner or admin | load the graph from git into AuraDB |
+| `neo4j-awake.yml` | by hand, owner or admin | write the heartbeat |
+| `neo4j-check.yml`, `cloudflare-check.yml` | by hand | the two read-only checks of the secrets |
+| `deploy-countries.yml` (engine only) | by hand, owner or admin | one run for a chosen list of museums: a matrix that calls `deploy.yml` or `deploy-uat.yml` once per country |
+| `engine-ci.yml` (engine only) | every pull request and push to main of the engine | type check, the engine's tests, the checks and the build of the test museum |
+
+Every reusable workflow takes `country` (default: read from the caller's `museum.json`) and `repository` (default:
+the caller). Actions are pinned to full commit hashes, each workflow asks only for the permissions it uses, and no
+step prints a secret. Production does not depend on UAT. Only the founder starts a deploy, a media upload or a
+graph sync, plan-only runs included.
+
+## 14. Ingest
+
+`tools/ingest/lib/` is the library every ingester uses: the id registry (a re-run never changes a slug), the
+shard writer, the name guard, the tie rule, the licence gate, the date readers, the depiction marks, the picture
+checks. An ingester is deterministic and names itself in `prov`.
+
+**Ingest contracts** (`contracts/`): for each family of source, one file that gives the exact input paths, the
+exact shape of the records it becomes, the rules, and a worked example from a thin slice. Phase B writes each
+ingester from its contract without a decision of its own. Ingesters of families that several museums share
+(Wikidata, the gazetteer, islam.museum's records, the Met, Cleveland, Commons, the library) live in the engine and
+read their settings from the museum's `ingest/*.json`. Ingesters of sources that one museum has (Oracc for Iraq,
+the Ugarit texts for Syria) live in that museum.
+
+The order of the first run decides who gets the plain slug: base lists → places → islam.museum's records →
+Wikidata → objects → Commons → routes → library.
+
+## 15. What a copied engine carries without the old country's name
+
+A search for "Egypt" or "Morocco" does not find these. Each kind was looked for by name when the engine was
+ported; the port reports (`docs/engineering/notes/`) list every instance.
+
+| Kind | Where it was | Where it lives now |
+|---|---|---|
+| Workflow timers | the cron lines of the graph Workers (`23 4 * * *`, `53 4 * * *`) | computed by `hosting(slug)`, a different minute for each museum |
+| Rate-limit namespaces | `namespace_id` in the Wrangler files (7311 to 7322) | computed by `hosting(slug)` |
+| Minimum counts | `MIN_NODES` of the graph sync (15,000), `min_pages` and `max_writes` of the publisher | no default in the engine: a museum states its numbers in `museum.json` (`floors`), measured from its own build; a tool without the number stops |
+| Start lists and example queries | the start records of the explorer, the search guides, the "surprise" list | the museum's `schema/search-guides.json`; an empty list is said on the page in a sentence |
+| Search rules tuned for another romanisation | `skeleton()` in `site/scripts/search-keys.js` | a list of folds; a museum selects its own in `schema/search-folds.json`, each with a test of a real pair of names |
+| Decision numbers in comments (Egypt's `D…`, `H…`) | throughout the code | kept where they name the origin of a rule, with the museum named ("Egypt D358"); the engine's own decisions are `E…` in `docs/decisions.md` |
+| The administrative ranks of one country | a constant in the store | the museum's `schema/admin.json` |
+| The frame of the maps, the two known pairs of places | constants and tests | `museum.json` (`map.frame`, `map.known`) |
+| The first typefaces and the order of the style files | constants in `site/lib/assets.ts` | the museum's `site/museum.ts` |
+
+Before a choice of the engine is reversed, the document that gives its reason is read first (Morocco's lesson
+`read-the-reason-before-you-reverse-a-proved-choice`). Example: file names carry no fingerprint, because a changed
+name rewrites every page that names it.

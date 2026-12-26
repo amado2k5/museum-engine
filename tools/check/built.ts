@@ -17,10 +17,12 @@ import { CHECK_PAGES, fillsFaults, fillsOf, pathOfUrl, readCheckPages, saysWhoBu
 import { builtStore, CLAIMS_CHECK } from './claims.ts';
 import { fontWeight } from './fonts.ts';
 import { cardFault, cardsOf, headProblems, kitOrder } from './head.ts';
-import { baseOf, underCaution, waitsForReview } from '../media/lib/published.ts';
+import { baseOf, underCaution } from '../media/lib/published.ts';
+import { museumRule } from '../safety/pictures/read.ts';
+import type { One, PictureRule } from '../safety/pictures/rule.ts';
+import { ruleOf } from '../../site/lib/rule.ts';
 import { namer, withheldOf } from '../media/lib/withheld.ts';
 import { leaksIn } from './depiction-built.ts';
-import { readReviews } from './depiction.ts';
 import { DIST, records, ROOT, type Check, type Problem } from './lib.ts';
 import { classAddressFaults } from './museum.ts';
 import { neverShownOf, neverShownProblems } from './never-shown.ts';
@@ -153,35 +155,24 @@ export function pageProblems(file: string, html: string, origin: string): string
 }
 
 /**
- * What the records say about a picture that is not shown like the others, by the base of its files. A record that never
- * has a preview card stands here by the address of the card (`card:person/<slug>`). The pages of the persons who are never shown
- * are in never-shown.ts.
+ * What the rule of the pictures says about a picture that is not shown like the others, by the base of its files: `hidden` (a flag hides it for good),
+ * `person` (the rule holds it back without a flag of its own: a record that is never shown, a net, a word of the modern dead, a refusal), `waits` (for
+ * a look or a review mark, or the museum shows no human remains) and `veiled`. A record that never has a preview card stands here by the address of
+ * the card (`card:person/<slug>`). The pages of the records that are never shown are in never-shown.ts.
  */
 export type PictureRules = Map<string, 'hidden' | 'veiled' | 'waits' | 'person'>;
 
-export function pictureRules(root = ROOT): PictureRules {
+export function pictureRules(by: { rule: Pick<PictureRule, 'of' | 'shut'>; recs: Iterable<One> } = museumRule()): PictureRules {
   const rules: PictureRules = new Map();
-  const data = join(root, 'data');
-  if (!existsSync(data)) return rules;
-  for (const cls of readdirSync(data).filter((x) => x !== 'media' && !x.startsWith('.'))) for (const f of readdirSync(join(data, cls)).filter((x) => x.endsWith('.jsonl'))) {
-    for (const line of readFileSync(join(data, cls, f), 'utf8').split('\n')) {
-      if (!line.includes('"flags":[') && !line.includes('"frame"')) continue;
-      const r = JSON.parse(line) as { id: string; flags?: string[]; x?: Record<string, unknown> };
-      if (underCaution(r)) rules.set(`card:${r.id}`, 'hidden');
-    }
-  }
-  const dir = join(data, 'media');
-  if (!existsSync(dir)) return rules;
-  for (const f of readdirSync(dir).filter((x) => x.endsWith('.jsonl'))) {
-    for (const line of readFileSync(join(dir, f), 'utf8').split('\n')) {
-      if (!line.includes('"flags":[')) continue;
-      const m = JSON.parse(line) as { flags?: string[]; file?: { base?: string }; x?: { base?: string; reviewed?: unknown } };
-      const base = m.file?.base ?? m.x?.base;
-      if (!base) continue;
-      if (m.flags?.includes('prophet-depiction')) rules.set(base, 'hidden');
-      else if (waitsForReview(m)) rules.set(base, 'waits');
-      else if (m.flags?.includes('human-remains')) rules.set(base, 'veiled');
-    }
+  for (const r of by.recs) {
+    if (!r.id.startsWith('media/')) { if (underCaution(r) || by.rule.shut(r.id)) rules.set(`card:${r.id}`, 'hidden'); continue; }
+    const base = baseOf(r);
+    if (!base) continue;
+    // The rule of the pictures says how each one stands (tools/safety/pictures/rule.ts): the flag of the picture is one reason among several.
+    const v = by.rule.of(r.id);
+    if (v.state === 'never') rules.set(base, v.why === 'flag' ? 'hidden' : 'person');
+    else if (v.state === 'waiting' || v.state === 'none') rules.set(base, 'waits');
+    else if (v.state === 'veiled') rules.set(base, 'veiled');
   }
   return rules;
 }
@@ -270,9 +261,9 @@ export function pictureProblems(html: string, rules: PictureRules): string[] {
   for (const [text, inNotice] of [[html, true], [open, false]] as const) {
     for (const m of text.matchAll(/\/media\/([\w./-]+?)-(\d+|veil)\.[a-z0-9]+/g)) {
       const rule = rules.get(m[1]);
-      if (rule === 'waits') p.add(`the picture ${m[1]} stands on the page, and its flag asks for a review mark that it does not have (who looked, and when)`);
-      if (rule === 'person') p.add(`the picture ${m[1]} is a picture of a person who is never shown, and stands on the page without its flag and without a line in content/reviews/media.json`);
-      if (rule === 'hidden') p.add(`the picture ${m[1]} is flagged prophet-depiction and stands on the page`);
+      if (rule === 'waits') p.add(`the picture ${m[1]} stands on the page, and it waits for a look or for a review mark that it does not have (who looked, and when)`);
+      if (rule === 'person') p.add(`the picture ${m[1]} is never shown by the rule of the pictures (a record that is never shown, a net, a word of the modern dead), and stands on the page without its flag and without a line in content/reviews/media.json`);
+      if (rule === 'hidden') p.add(`the picture ${m[1]} is flagged prophet-depiction or modern-dead and stands on the page`);
       else if (rule === 'veiled' && !inNotice && m[2] !== 'veil') p.add(`the picture ${m[1]} shows human remains and stands outside its notice`);
     }
   }
@@ -335,9 +326,7 @@ async function readBuild(): Promise<Found> {
   const store = await builtStore();
   const neverShown = neverShownOf(store);
   // A picture of a person who is never shown stands on no page, whether or not the picture carries a flag of its own.
-  const withheld = withheldOf(store.byId.values());
-  const looked = new Set(readReviews().entries.map((e) => e.id));
-  for (const [id, { why, rec }] of withheld) { const base = baseOf(rec); if (why === 'person' && base && !looked.has(id)) rules.set(base, 'person'); }
+  const withheld = withheldOf(store.byId.values(), ruleOf(store));
   const named = namer(withheld, store.byId.values());
   // Each preview card is read once, and a fault of it is reported with the first page that names it. The cards of the records are in the bucket: the media index names them, and their bytes are read where the machine has them.
   const cards = new Set<string>();

@@ -51,7 +51,7 @@ for (const rec of store.byId.values()) {
   if (!url) continue;
   const to = join(WORK, url.slice(1));
   if (existsSync(to) && statSync(to).size > 0) { there++; continue; }
-  const file = store.byId.get(picturesOf(rec)[0]!)!.file!;
+  const file = store.byId.get(picturesOf(store, rec)[0]!)!.file!;
   const from = fileKey(file.base, file.w.filter((x) => x <= WIDEST).at(-1) ?? file.w[0]!, file.fmt);
   wanted.set(from, [...(wanted.get(from) ?? []), to]);
 }

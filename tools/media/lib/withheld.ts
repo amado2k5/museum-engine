@@ -1,32 +1,26 @@
 // The pictures of which nothing leaves the museum: no file goes to the bucket, and the open data, the search, the sitemap and llms.txt name neither the
-// record of the picture nor the base or the address of its files. Pure functions: the caller reads the files.
+// record of the picture nor the base or the address of its files. Which pictures these are is the question of the rule of the pictures
+// (tools/safety/pictures/rule.ts): every picture whose state is `never`, `waiting` or `none`, with or without a flag. Pure functions: the caller reads the files.
 //
-//   flag     the picture is hidden, or its flag waits for a review mark (published.ts)
-//   person   it is a picture of a person who is never shown: it depicts one, or such a record names it. The flag of the picture may be missing.
-//
-// The record of the person keeps its text everywhere.
-import type { Rec } from '../../ingest/lib/types.ts';
-import { baseOf, baseOfKey, cardKey, isHidden, publishedKeys, waitsForReview } from './published.ts';
+// The record of what the picture shows keeps its text everywhere.
+import { pictureRule, type Context, type One as Ruled, type PictureRule, type Verdict } from '../../safety/pictures/rule.ts';
+import { baseOf, baseOfKey, keysOfRecord } from './published.ts';
 
-type One = Pick<Rec, 'id' | 'flags'> & Partial<Pick<Rec, 'kind' | 'img' | 'rel' | 'file' | 'play' | 'x' | 'src' | 'page' | 'lic'>>;
-export type Withheld = Map<string, { why: 'flag' | 'person'; says: string; rec: One }>;
+type One = Ruled;
+export type Withheld = Map<string, { why: NonNullable<Verdict['why']>; says: string; rec: One }> & { rule?: PictureRule };
 
-/** True for a person of whom no picture is shown today. */
-const closed = (r: One) => r.id.startsWith('person/') && Boolean(r.flags?.includes('no-depiction') || (r.flags?.includes('image-withheld') && waitsForReview(r)));
+/** A rule that is given, or the rule over these records with what the caller knows of the lines of the readers. */
+const ruleOf = (all: One[], by: PictureRule | Context): PictureRule => ('of' in by && typeof by.of === 'function' ? (by as PictureRule) : pictureRule(all, by as Context));
 
 /** The withheld media records by their id, each with the reason. `img` of a record holds the picture links too, where the caller has added them. */
-export function withheldOf(records: Iterable<One>): Withheld {
+export function withheldOf(records: Iterable<One>, by: PictureRule | Context = {}): Withheld {
   const all = [...records];
-  const people = new Set(all.filter(closed).map((r) => r.id));
-  const owner = new Map<string, string>();
-  for (const r of all) if (people.has(r.id)) for (const m of r.img ?? []) owner.set(m, r.id);
+  const rule = ruleOf(all, by);
   const out: Withheld = new Map();
+  out.rule = rule;
   for (const m of all) {
-    if (!m.id.startsWith('media/')) continue;
-    const of = owner.get(m.id) ?? m.rel?.find((e) => e[0] === 'depicts' && people.has(e[1]))?.[1];
-    if (isHidden(m)) out.set(m.id, { why: 'flag', says: 'the picture carries the flag prophet-depiction', rec: m });
-    else if (waitsForReview(m)) out.set(m.id, { why: 'flag', says: `the picture carries the flag ${m.flags!.includes('image-withheld') ? 'image-withheld' : 'human-remains'} and no review mark`, rec: m });
-    else if (of) out.set(m.id, { why: 'person', says: `it is a picture of ${of}, who is never shown`, rec: m });
+    const v = m.id.startsWith('media/') ? rule.held.get(m.id) : undefined;
+    if (v && v.state !== 'veiled') out.set(m.id, { why: v.why ?? 'flag', says: v.says, rec: m });
   }
   return out;
 }
@@ -53,7 +47,8 @@ export function namer(withheld: Withheld, records: Iterable<One> = []): (text: s
     if (rec.play) names.add(rec.play.key);
     for (const f of fileNames(rec)) files.add(fileKey(f));
   }
-  for (const r of records) if (closed(r)) names.add(`cards/${r.id}`);
+  // The card of a record that is never shown in a picture: a person, an object, an event or a topic.
+  for (const r of records) if (!r.id.startsWith('media/') && withheld.rule?.shut(r.id)) names.add(`cards/${r.id}`);
   const isOne = (path: string) => {
     for (let p = path; ;) {
       if (names.has(p) || names.has(baseOfKey(p)) || names.has(p.replace(/\.jpg$/, ''))) return true;
@@ -89,17 +84,18 @@ export function openRecord<T extends { id: string }>(rec: T, withheld: Withheld,
 
 /**
  * Which files of the museum may be uploaded. Returns the reason why a key of the index may not, or nothing: a file goes to the bucket only when a
- * media record names it, the licence class of that record may be copied and the picture is not withheld; a preview card only when its record has one.
- * `reviewed` holds the pictures that content/reviews/media.json lets through (calligraphy with the name of such a person), `unread` what waits for its second reader (unread.ts). Pure.
+ * media record names it, the licence class of that record may be copied and the rule of the pictures shows the picture (`shown`, or `veiled` for human
+ * remains behind their notice); a preview card only when its record has one. `by` is the rule, or what the caller knows of the lines of the readers;
+ * `unread` what waits for its second reader (unread.ts). Pure.
  */
-export function uploadRule(records: Iterable<One>, licences: Record<string, { copy?: boolean }>, reviewed: ReadonlySet<string> = new Set(), unread: Pick<ReadonlySet<string>, 'has'> = new Set()): (key: string) => string | undefined {
+export function uploadRule(records: Iterable<One>, licences: Record<string, { copy?: boolean }>, by: PictureRule | Context = {}, unread: Pick<ReadonlySet<string>, 'has'> = new Set()): (key: string) => string | undefined {
   const all = [...records];
   const byId = new Map(all.map((r) => [r.id, r]));
-  const withheld = withheldOf(all);
+  const rule = ruleOf(all, by);
   const no = (m: One): string | undefined => {
     if (unread.has(m.id)) return `${m.id}: only a page that waits for its second reader uses it`;
-    const w = withheld.get(m.id);
-    if (w && !(w.why === 'person' && reviewed.has(m.id))) return `${m.id}: ${w.says}`;
+    const v = rule.of(m.id);
+    if (v.state !== 'shown' && v.state !== 'veiled') return `${m.id}: ${v.says}`;
     return licences[m.lic ?? '']?.copy ? undefined : `${m.id}: the licence class "${m.lic ?? ''}" does not allow copying`;
   };
   const why = new Map<string, string | undefined>();
@@ -109,12 +105,11 @@ export function uploadRule(records: Iterable<One>, licences: Record<string, { co
     const base = baseOf(m);
     if (base) bases.set(base, m);
     if (m.play) bases.set(m.play.key, m);
-    for (const k of publishedKeys(m as Rec)) why.set(k, no(m));
+    for (const k of keysOfRecord(m)) why.set(k, no(m));
   }
   for (const r of all) {
-    const lead = r.id.startsWith('media/') || !r.img?.length ? undefined : byId.get(r.img[0]!);
-    const key = lead && cardKey(r, lead);
-    if (key) { const n = no(lead); why.set(key, n && `the card of ${r.id} shows ${n}`); }
+    const key = r.id.startsWith('media/') ? undefined : rule.card(r);
+    if (key) { const n = no(byId.get(r.img![0]!)!); why.set(key, n && `the card of ${r.id} shows ${n}`); }
   }
   return (key) => {
     if (why.has(key)) return why.get(key);

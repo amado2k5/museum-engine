@@ -2,15 +2,17 @@
 import type { Rec } from '../../ingest/lib/types.ts';
 import { keysOf } from './widths.ts';
 
-/** True for a picture that must never be made, packed or shown. */
+/**
+ * True for a picture that carries a flag which hides it for good (`prophet-depiction`, `modern-dead`): it has no file. This reads the flag alone; whether
+ * a picture is shown is the question of the rule (tools/safety/pictures/rule.ts), which also holds back what carries no flag.
+ */
 export function isHidden(rec: Pick<Rec, 'flags'>): boolean {
-  return Boolean(rec.flags?.includes('prophet-depiction'));
+  return Boolean(rec.flags?.some((f) => f === 'prophet-depiction' || f === 'modern-dead'));
 }
 
 /**
- * True for a record whose pictures wait for a review: it shows or is human remains, or islam.museum withholds its pictures,
- * and nobody has looked yet (`x.reviewed`, written from the list `seen` of schema/media-review/). Until then no file of the
- * picture is made, packed, uploaded or shown.
+ * True for a record whose flag asks for a review mark that is not there: it shows or is human remains, or islam.museum withholds its pictures
+ * (`x.reviewed`, written from the list `seen` of schema/media-review/). This reads the flag and the mark alone; the rule asks more.
  */
 export function waitsForReview(rec: Pick<Rec, 'flags' | 'x'>): boolean {
   const mark = (rec.x as { reviewed?: { by?: string; at?: string } } | undefined)?.reviewed;
@@ -35,35 +37,21 @@ export function originalOf(rec: Pick<Rec, 'file' | 'x'>): string | undefined {
   return typeof x === 'string' ? x : rec.file?.base;
 }
 
-/**
- * The key of the preview card of a record (`cards/person/<slug>.jpg`, tools/media/share.ts), or nothing. `lead` is the
- * media record of its first picture. A record under a caution has none (`underCaution`): its page takes the card of the museum.
- */
-export function cardKey(rec: Pick<Rec, 'id' | 'flags' | 'x'>, lead: Pick<Rec, 'file' | 'flags' | 'x'> | undefined): string | undefined {
-  return lead?.file?.base && !underCaution(rec) && !underCaution(lead) ? `cards/${rec.id}.jpg` : undefined;
-}
-/** The flags of a record or a picture that no card shows. */
-const CLOSED: readonly string[] = ['prophet-depiction', 'no-depiction', 'human-remains', 'image-withheld', 'contested'];
-/**
- * True for a record or a picture that no preview card shows, because nobody chose to see it in a chat: a person who is never
- * shown, human remains, a picture behind a notice, a contested subject, and every record under an editorial frame (`x.frame`,
- * the slug of the frame; docs/engineering/08-editorial-method.md, section 7).
- */
-export function underCaution(rec: Pick<Rec, 'flags' | 'x'>): boolean {
-  return Boolean((rec.x as { frame?: unknown } | undefined)?.frame) || Boolean(rec.flags?.some((f) => CLOSED.includes(f)));
+export { underCaution } from '../../safety/pictures/rule.ts';
+
+/** Every file that a media record names: one for each width of its picture, the veil for human remains, and the model, film or sound itself. */
+export function keysOfRecord(rec: Pick<Rec, 'file' | 'play' | 'flags'>): string[] {
+  const keys = rec.file ? keysOf({ base: rec.file.base, w: rec.file.w ?? [], fmt: rec.file.fmt }, Boolean(rec.flags?.includes('human-remains'))) : [];
+  if (rec.play) keys.push(rec.play.key);
+  return keys;
 }
 
 /**
- * The keys of the files that a media record publishes: one for each width of its picture, the veil for human
- * remains, and the model, film or sound itself. A hidden picture publishes nothing.
+ * The keys of the files that a media record publishes: all of its files where the rule of the pictures lets them be made (`make` of its verdict,
+ * tools/safety/pictures/rule.ts), and none where it does not. A picture that is never shown, or that waits, publishes nothing.
  */
-export function publishedKeys(rec: Pick<Rec, 'file' | 'play' | 'flags' | 'x'>): string[] {
-  if (isHidden(rec) || waitsForReview(rec)) return [];
-  const keys = rec.file
-    ? keysOf({ base: rec.file.base, w: rec.file.w ?? [], fmt: rec.file.fmt }, Boolean(rec.flags?.includes('human-remains')))
-    : [];
-  if (rec.play) keys.push(rec.play.key);
-  return keys;
+export function publishedKeys(rec: Pick<Rec, 'file' | 'play' | 'flags'>, verdict: { make: boolean }): string[] {
+  return verdict.make ? keysOfRecord(rec) : [];
 }
 
 /** True when a key of the index belongs to the picture with this base: `met/5-960.avif` belongs to `met/5`. */

@@ -12,7 +12,9 @@ import { familyOfKey, familyOfPack, type Family } from '../media/lib/pack-family
 import { unreadRecords } from '../media/lib/unread.ts';
 import { readIndex } from '../media/lib/pack-index.ts';
 import { PACK_LIMIT } from '../media/lib/pack-plan.ts';
-import { baseOf, baseOfKey, cardKey, isHidden, PLAY_TYPES, publishedKeys } from '../media/lib/published.ts';
+import { baseOf, baseOfKey, isHidden, PLAY_TYPES, publishedKeys } from '../media/lib/published.ts';
+import { museumRule } from '../safety/pictures/read.ts';
+import { pictureRule, type PictureRule } from '../safety/pictures/rule.ts';
 import { loadStories, storyRecord } from '../../site/lib/story.ts';
 import { ROOT, type Check, type Problem } from './lib.ts';
 import { schema } from '../lib/schema.ts';
@@ -61,7 +63,14 @@ export function licenceProblems(
   media: Media[], pictures: Pictured[],
   index: ReturnType<typeof readIndex>, licences: Record<string, { copy?: boolean }>, indexFile = 'derived/media/packs.json',
   unread: Pick<ReadonlySet<string>, 'has'> = new Set(),
+  /** The rule of the pictures over the museum. Where the caller gives none, it is the rule over these records alone, without a line of a reader. */
+  rule?: Pick<PictureRule, 'of' | 'closed' | 'card'>,
 ): Problem[] {
+  if (!rule) {
+    const img = new Map<string, Pictured>();
+    for (const p of pictures) { const was = img.get(p.id); img.set(p.id, was ? { ...was, img: [...was.img, ...p.img] } : p); }
+    rule = pictureRule([...media.map((m) => m.rec), ...[...img.values()].map((p) => ({ id: p.id, img: p.img, flags: p.flags, x: p.x }))]);
+  }
   const problems: Problem[] = [];
   const counts = new Map<string, number>();
   const add = (sort: string, p: Problem) => {
@@ -90,28 +99,35 @@ export function licenceProblems(
     // A prophet, a Companion or a figure of the stories of the prophets is never shown (schema/no-depiction.json).
     if (p.flags.includes('no-depiction') && p.img.length) {
       add('never-shown', { file: p.file, line: p.line, message: `${p.id}: is flagged no-depiction (a person who is never shown) and has a picture in img` });
+    } else if (p.img.length && rule.closed(p.id) && !p.flags.includes('prophet-depiction')) {
+      // Never shown by a flag of any class, by a list of the engine or by the group of the Companions, with or without the flag.
+      add('never-shown', { file: p.file, line: p.line, message: `${p.id}: is never shown (${rule.closed(p.id)!.owes ?? rule.closed(p.id)!.says}) and has a picture in img` });
     }
     for (const id of p.img) {
       const m = byId.get(id);
       if (!m) add('img', { file: p.file, line: p.line, message: `${p.id}: img points to ${id}, which is not a media record` });
-      else if (isHidden(m.rec)) add('shown', { file: p.file, line: p.line, message: `${p.id}: img points to ${id}, which is flagged prophet-depiction` });
+      else if (isHidden(m.rec)) add('shown', { file: p.file, line: p.line, message: `${p.id}: img points to ${id}, which is flagged ${m.rec.flags!.includes('prophet-depiction') ? 'prophet-depiction' : 'modern-dead'}` });
     }
   }
 
   // 3. A hidden picture has no file in a pack; every other picture has all its files there.
   const wanted = new Set<string>();
   const hiddenBases = new Set<string>();
+  const heldBases = new Map<string, string>();
   // The files of the pictures that only a page waiting for its second reader uses.
   const early = new Set<string>();
   for (const { file, line, rec } of media) {
     if (isHidden(rec)) {
       const base = baseOf(rec);
       if (base) hiddenBases.add(base);
-      if (rec.file || rec.play) add('hidden-file', { file, line, message: `${rec.id}: is flagged prophet-depiction and still has a file` });
+      if (rec.file || rec.play) add('hidden-file', { file, line, message: `${rec.id}: is flagged ${rec.flags!.includes('prophet-depiction') ? 'prophet-depiction' : 'modern-dead'} and still has a file` });
       continue;
     }
-    if (unread.has(rec.id)) { for (const k of publishedKeys(rec)) early.add(k); continue; }
-    for (const k of publishedKeys(rec)) {
+    // What the rule holds back has no file in a pack: a picture that is never shown, and a picture that waits for its look.
+    const verdict = rule.of(rec.id);
+    if (!verdict.make) { const base = baseOf(rec); if (base) heldBases.set(base, `${rec.id}: ${verdict.says}`); if (rec.play) heldBases.set(rec.play.key, `${rec.id}: ${verdict.says}`); continue; }
+    if (unread.has(rec.id)) { for (const k of publishedKeys(rec, verdict)) early.add(k); continue; }
+    for (const k of publishedKeys(rec, verdict)) {
       wanted.add(k);
       if (!inIndex.has(k)) add('missing', { file, line, message: `${rec.id}: the file ${k} is not in the pack index` });
       else if (k === rec.play?.key && inIndex.get(k) !== rec.play.n) add('play-size', { file, line, message: `${rec.id}: the record says ${rec.play.n} bytes for ${k}, the pack index ${inIndex.get(k)}` });
@@ -123,7 +139,7 @@ export function licenceProblems(
   const lead = new Map<string, Pictured>();
   for (const p of pictures) if (p.img.length && !lead.has(p.id)) lead.set(p.id, p);
   for (const p of lead.values()) {
-    const key = cardKey(p, byId.get(p.img[0]!)?.rec);
+    const key = rule.card(p);
     if (!key) continue;
     wanted.add(key);
     if (!inIndex.has(key)) add('card', { file: p.file, line: p.line, message: `${p.id}: the preview card ${key} is not in the pack index (tools/media/share.ts)` });
@@ -147,6 +163,7 @@ export function licenceProblems(
     if (familyOfPack(l.p) !== family) add('family', { file: indexFile, message: `${l.k} is of the family "${family.name}" and is in ${l.p}` });
     perPack.set(l.p, (perPack.get(l.p) ?? 0) + 1);
     if (hiddenBases.has(baseOfKey(l.k))) add('hidden-packed', { file: indexFile, message: `${l.k} is a file of a picture flagged prophet-depiction; it must not be in a pack` });
+    else if (heldBases.has(baseOfKey(l.k)) || heldBases.has(l.k)) add('held-packed', { file: indexFile, message: `${l.k} is a file of a picture that the rule of the pictures holds back (${heldBases.get(baseOfKey(l.k)) ?? heldBases.get(l.k)}); it must not be in a pack: run tools/media/pack.ts` });
     else if (early.has(l.k)) add('early', { file: indexFile, message: `${l.k} is a file of a picture that only a page waiting for its second reader uses; run tools/media/pack.ts, which leaves it out until the page is read` });
     else if (!wanted.has(l.k)) add('extra', { file: indexFile, message: l.k.startsWith('cards/') ? `${l.k} is a preview card of a record that has none (no such record, no picture, or a record that is never shown)` : `${l.k} is in the pack index and no media record publishes it` });
     if (!packNames.has(l.p)) add('pack', { file: indexFile, message: `${l.k} is in ${l.p}, which packs.json does not list` });
@@ -223,7 +240,7 @@ export const licences: Check = {
     // A story is a file of content/ and shows the card of its first picture, as a record does.
     for (const s of loadStories()) { const r = storyRecord(s, () => true) as unknown as Rec; if (r.img?.length) pictures.push({ file: s.file, line: 1, id: r.id, img: r.img, flags: [], x: r.x }); }
     const classes = schema('licences').classes as Record<string, { copy?: boolean }>;
-    return [...ofLinks, ...licenceProblems(media, pictures, readIndex(join(ROOT, 'derived', 'media')), classes, undefined, unreadRecords())];
+    return [...ofLinks, ...licenceProblems(media, pictures, readIndex(join(ROOT, 'derived', 'media')), classes, undefined, unreadRecords(), museumRule().rule)];
   },
 };
 

@@ -376,3 +376,23 @@ environment as its owner.
 
 **To reverse.** Remove the input and the job, and delete the secret and the token. Without the secret nothing in
 the engine can start a workflow of a museum.
+
+## E27 · Lists of people who are left out stay private, and no code of them enters a repository (26 December 2026)
+
+**Decided.** The gate refuses a record whose Wikidata number stands in one of three private lists on the drive
+(`docs/engineering/03-data-and-ingest.md`, section 6a). An import without the lists stops. A repository holds only a
+mark that the check ran. The earlier design of `contracts/im.md`, a list of salted hashes in `schema/`, was never
+built and is withdrawn.
+
+**Why.** The ground work found that the reader of words lets a person through who is tied to a listed organisation
+only by a link. And a hash does not hide a Wikidata number: there are about 130 million numbers, a computer tries
+them all in minutes, and a salt in the same repository is known to whoever reads it. A public list of such people,
+some of them living, would do the harm that the rule is there to prevent.
+
+**Set aside.** A keyed hash with the key as a secret of the repository. It would let CI ask the list itself. But every
+workflow of a repository can read its secrets, and nine repositories would hold the key.
+
+**To reverse.** Nothing is lost by going back to an open list; what was public once cannot be made private again.
+
+This decision was made by Claude Opus 5.6, after the session's model had changed. It is one of the points that the
+founder's report lists for a look by the stronger model.

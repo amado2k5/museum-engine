@@ -93,7 +93,9 @@ museum does not show met a pattern of the list.
 Measured: Iraq 42 items caught by a name in any language, 33 in the kept languages; of the 33, 1 ended before 1900. Syria 45, 31
 and 1. So with this contract about 32 and 30 records stay out, and 9 and 14 are no longer looked at for a language nobody sees.
 
-An item that has a statement about a member of the list (`SENSITIVE_PROPS` in `lib/leftout.ts`) is left out as well: `verdict` does this.
+An item that has a statement about a member of the list (`SENSITIVE_PROPS` in `lib/leftout.ts`) is left out as well: `verdict` does this. E-03 adds two properties to it: P945 (allegiance) and P1416 (affiliation).
+
+**A tie that no name shows.** A person can be tied to a listed organisation although no label and no description says so. The ground work reads the links, the descriptions and the openings of the Wikipedia articles, and keeps the numbers of such items in a private list. The gate refuses them (`docs/engineering/03-data-and-ingest.md`, section 6a). The list finds only what its sources state, so a second reader still reads every modern person, group and event before it is published.
 
 | Source | Row in `names[]` |
 |---|---|
@@ -242,7 +244,7 @@ compact file keeps all, with their ranks:
 5. A person who may be living is kept only when a must-not-miss list names them, or their importance is 1 or 2 (section 5).
 6. An office needs a holder (section 3.6).
 7. An item that a record of `im` has already (same Wikidata number) gives no record, and nothing is added to the copied record. Relations of others lead to it. What Wikidata has more goes into a report (section 9).
-8. An item on the list of removed biographies gives no record (section 6).
+8. An item on one of the private lists gives no record, and no relation leads to it (`docs/engineering/03-data-and-ingest.md`, section 6a). The gate asks them; the importer adds nothing. An item on `office-only-ids.json` may still be a holder of an office in a list of rulers: the row then gives the office and the dates, and no name, no number and no link.
 9. An item with a type of `hold_types` in `ingest/places.json` gives no record. For Syria that is Q582706: such items come in only with Syria's frame page on that land (its work order of kind B), in the words of that frame.
 
 Records that rules 1 to 4 give, with the engine's table alone (rule 5 is not in these numbers; section 5 says what it takes away):
@@ -344,7 +346,7 @@ An article or an office alone is not enough. Measured with `born_from` 1916, amo
 
 ## 6. What is left out, and why
 
-- **Biographies that islam.museum removed.** They must never come back through another door. The hard-block reader does not catch them: it knows organisations. On 26 December one of them **is** in Syria's harvest, as a living person with two offices, and rules 1 to 5 would make a record. So the importer reads `schema/im-removed.json` (`contracts/im.md`, section 6) and holds such an item. Order E-02 makes that file. Without it the importer stops.
+- **Persons on the private lists** (`docs/engineering/03-data-and-ingest.md`, section 6a): people tied to a listed organisation by a link that no name shows, and biographies that islam.museum removed. The gate refuses them. Without the lists the import stops.
 - Items that the hard block catches (section 3.1), and items tied to an entry of the list.
 - Persons whose words match `schema/caution.json` of the museum, unless it keeps them by name.
 - Lines of the class `withdrawn`: the gate gives none. What rested on them alone is taken back.
@@ -457,6 +459,6 @@ Outside every repository, in the file of `--blocked-report`: the cases of sectio
 
 Everything else was decided by the lead on 26 December 2026 and stands in the sections above.
 
-1. **Waits for the founder: a removed biography is in Syria's harvest**, as a living person who holds office. The hard-block reader does not catch it. The hashed list holds it back (section 6). The founder decides whether a country's museum may ever name that person, for example in a list of heads of state.
+1. **Waits for the founder: removed biographies.** The private list holds them back (`contracts/im.md`, section 6). The founder decides whether a country's museum may ever name such a person.
 2. **Waits for the ground work: labels.** Asked for as `wikidata/labels/`, in Egypt's shape, for every item that a kept statement names. Of 58,271 statements of occupation in Turkey, 4,002 have a label in the harvest; Indonesia 3,212 of 20,270. Until then most people have no occupation, and the living have no line under their name.
 3. **Waits for the ground work: lines for `index/`.** Asked on 26 December 2026. Until they are there the importer stops (section 1).

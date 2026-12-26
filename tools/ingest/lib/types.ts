@@ -1,4 +1,4 @@
-// The shape of a record. See docs/engineering/04-architecture.md, section 4a.
+// The shape of a record. See docs/engineering/02-architecture.md, section 5.
 
 /** `ka` is a date of deep time, known in thousands of years before today: the year stands for it, the page prints "about 300,000 years ago". */
 export type Precision = 'day' | 'month' | 'year' | 'circa' | 'decade' | 'century' | 'millennium' | 'ka';

@@ -18,14 +18,20 @@ import { museumSchema } from '../../lib/schema.ts';
 type Fact = { k: string; v: unknown };
 type Person = { id: string; desc?: string; start?: { y?: number }; end?: unknown; facts?: Fact[]; rel?: [string, string, ...unknown[]][]; prov?: { by?: string } };
 /** The table of schema/living.json. */
-export type Living = { born_from: number; words: string[]; occupations: string[]; genres: string[]; movements: string[]; movement_names: string[]; lines: Record<string, string> };
+export type Living = { born_from: number; words: string[]; occupations: string[]; genres: string[]; movements: string[]; movement_names: string[]; lines: Record<string, string>;
+  /** Words of an office or a dynasty that no living person has ("satrap", "Ptolem*"). Without them more people count as living, which is the safe side. */
+  long_ago?: string[] };
 /** The table in the form that the guard reads. */
-export type Guard = { born_from: number; words: Set<string>; occupations: Set<string>; genres: Set<string>; movements: Set<string>; movement_names: Set<string>; lines: Record<string, string> };
+export type Guard = { born_from: number; words: Set<string>; occupations: Set<string>; genres: Set<string>; movements: Set<string>; movement_names: Set<string>; lines: Record<string, string>; long_ago: RegExp };
 
+/** Words that speak of a time long ago in any country. The offices and dynasties of a region stand in `long_ago` of schema/living.json. */
+const LONG_AGO = ['ancient', 'dynast*', 'century', 'BCE', 'CE', 'mythology'];
+/** One pattern for a list of words; "*" at the end of a word stands for any ending. */
+export const longAgo = (own: readonly string[]): RegExp => new RegExp(`(?<![\\p{L}\\d])(?:AD ?\\d+|${[...LONG_AGO, ...own].map((w) => w.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*$/, '\\p{L}*')).join('|')})(?![\\p{L}\\d])`, 'iu');
 /** Prepares a table for the guard. */
 export const guardOf = (t: Living): Guard => ({
   born_from: t.born_from, words: new Set(t.words), occupations: new Set(t.occupations), genres: new Set(t.genres),
-  movements: new Set(t.movements), movement_names: new Set(t.movement_names), lines: t.lines,
+  movements: new Set(t.movements), movement_names: new Set(t.movement_names), lines: t.lines, long_ago: longAgo(t.long_ago ?? []),
 });
 /** The table of the museum. */
 export const livingFile = (): Living => museumSchema('living') as Living;
@@ -34,8 +40,6 @@ const { chapters } = museumSchema('periods') as { chapters: { id: string; end?: 
 /** The chapters that were over before anybody who lives now was born. */
 const OVER = new Set(chapters.filter((c) => typeof c.end === 'number' && c.end < 1900).map((c) => c.id));
 
-/** Words that speak of a time long ago, in a record without a year of birth. */
-const LONG_AGO = /(?<![\p{L}\d])(?:ancient|(?:pre|proto)-?dynastic|dynast\p{L}*|viziers?|w[aā]li|prophet|messiah-like|saint|martyr|anchorite|century|BCE|CE|AD ?\d+|Ottoman|Mamluk|Fatimid|Abbasid|Umayyad|Ayyubid|Alid|Timurid|Ptolem\p{L}*|Seleucid|Achaemenid|Macedon\p{L}*|Neoplatonist|mythology|Muhammad|satrap|kings?|consort|High Priest|Sultan)(?![\p{L}\d])/iu;
 const OLD_YEAR = /\b(?:1[0-8]\d\d|[1-9]\d\d)\b/;
 const wordsOf = (s: string): string[] => s.toLowerCase().match(/[\p{L}][\p{L}\p{N}_'’-]*/gu) ?? [];
 
@@ -47,7 +51,7 @@ export function mayBeLiving(r: Person, t: Guard = REAL): boolean {
   const chapters = (r.rel ?? []).filter((x) => x[0] === 'in_period').map((x) => x[1]);
   if (chapters.length && chapters.every((c) => OVER.has(c))) return false;
   const said = [r.desc ?? '', ...(r.facts ?? []).filter((f) => ['occupation', 'title', 'office'].includes(f.k)).map((f) => String(f.v))].join(' ');
-  return !LONG_AGO.test(said) && !OLD_YEAR.test(r.desc ?? '');
+  return !t.long_ago.test(said) && !OLD_YEAR.test(r.desc ?? '');
 }
 
 /** True when a reader has read every word of the line and found it plain. */

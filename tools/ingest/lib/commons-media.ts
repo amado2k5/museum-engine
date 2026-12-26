@@ -4,6 +4,7 @@
 import { isHumanRemains, isHumanRemainsCaption, prophetWords, prophetWordsInHeading } from './flags.ts';
 import { tidy } from './jsonl.ts';
 import { country } from '../../lib/config.mjs';
+import { museumSchema } from '../../lib/schema.ts';
 import { normaliseLicence } from './licence.ts';
 import type { Fact, Rec } from './types.ts';
 
@@ -144,8 +145,22 @@ export type CommonsLicence = { cls: string; copy: boolean; name: string; why?: s
  * file that Commons holds by the law of one country is copied.
  */
 /** A ground of the public domain that is the law of one country other than the United States. */
-// The list names every country whose law alone is no ground for a copy. No country may be taken out of it.
-const LOCAL_PD = /^PD[- ](?:Egypt|France|Israel|Syria|Lebanon|Palestine|Jordan|Iraq|Saudi Arabia|Tunisia|Algeria|Morocco|Iran|Turkey|Ottoman|Sudan|Libya|China|India|Japan|Russia|Italy|Germany|Sweden|New Zealand|Australia|Canada|Indonesia|Pakistan|Yemen)\b/i;
+// Every country and territory of the world counts, by the table of regions of the platform, so no museum has to name one. The
+// law of the United States is the one that the museum asks for, there and in its territories.
+const US = new Set(['US', 'AS', 'GU', 'MP', 'PR', 'UM', 'VI']);
+/** Names that Commons writes in another way than the table of regions, and states that are no more. A museum adds its own in schema/commons-grounds.json (`local`: "Dutch East Indies"). */
+const ALSO = ['Turkey', 'Palestine', 'Ottoman', 'Syria', 'Czech Republic', 'Czechoslovakia', 'Yugoslavia', 'Soviet', 'USSR', 'UK', 'Burma', 'Hong Kong', 'Macau', 'Ivory Coast', 'Congo', 'Korea', 'Swaziland', 'Macedonia'];
+function regions(): string[] {
+  const names = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
+  const az = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+  return az.flatMap((a) => az.map((b) => a + b)).filter((c) => !US.has(c) && c !== 'ZZ').map((c) => names.of(c)).filter((n) => n !== undefined);
+}
+/** The pattern of a category that names the law of one country: "PD Egypt", "PD-Syria". */
+export function localLaw(own: readonly string[]): RegExp {
+  const all = [...new Set([...regions(), ...ALSO, ...own])].map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  return new RegExp(`^PD[- ](?:${all.join('|')})(?![\\p{L}\\d])`, 'iu');
+}
+const LOCAL_PD = localLaw(museumSchema<{ local?: string[] }>('commons-grounds', {}).local ?? []);
 /** The ground of the law of the museum's own country: the reason names it, because a reader of the list looks for it. */
 const HOME = country().name;
 const HOME_PD = new RegExp(`^PD[- ]${HOME.replace(/[^\p{L}\d ]/gu, '\\$&')}(?![\\p{L}])`, 'iu');

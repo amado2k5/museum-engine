@@ -1,7 +1,7 @@
 // The house style of labels and descriptions (tools/ingest/lib/house-style.ts).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { capital, eras, opening, houseStyle, linkWords, onePoint, ordinals, plainFact, properNames, rawMarks, saidValue } from '../tools/ingest/lib/house-style.ts';
+import { capital, eras, opening, houseStyle, linkWords, onePoint, ordinals, plainFact, properNames, properWith, rawMarks, saidValue } from '../tools/ingest/lib/house-style.ts';
 
 test('the eras are BCE and CE, after the year', () => {
   for (const [from, to] of [
@@ -107,6 +107,11 @@ test('the names of peoples, lands and faiths have a capital', () => {
     ['an arabic inscription and an arab coin', 'an Arabic inscription and an Arab coin'],
     ['an arabesque, the romance of a berberist, www.arab.org/x', 'an arabesque, the romance of a berberist, www.arab.org/x'],
   ]) assert.equal(properNames(from), to);
+});
+
+test('the peoples of a country are data of its museum', () => {
+  assert.equal(properWith([])('a berber coin of roman date'), 'a berber coin of Roman date');
+  assert.equal(properWith(['javanese'])('javanese gold, islamic'), 'Javanese gold, Islamic');
 });
 
 test('empty fields of a catalogue leave no row of commas', () => {

@@ -85,7 +85,7 @@ export function leavesOf(stored: string | null): Leaves {
 
 /**
  * A locator in words. The page of a book marker is the page of the scan, counted from 1, and not the printed
- * number (lesson index-page-is-the-scan-leaf), so the words say so: "v.2 p.64" gives "volume 2, page 64 of the
+ * number, so the words say so: "v.2 p.64" gives "volume 2, page 64 of the
  * scan". Any other locator (an object number, a Wikidata id) is shown as it is.
  */
 export function locWords(loc: string): string {

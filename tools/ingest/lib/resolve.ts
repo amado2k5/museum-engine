@@ -9,31 +9,38 @@
 // This file holds no table of a museum and no table of a country. A tool that reads a source brings the spellings
 // of that source with it (see `Spellings`). The reading of a findspot (country, region, site, part of a site) is
 // written with the set that brings the objects: it needs the places of the country and the words of its sources.
+import { museumSchema } from '../../lib/schema.ts';
+import { neutral } from '../../../site/scripts/search-keys.js';
 import { ruleFile } from './rule.ts';
 import type { Rec } from './types.ts';
 
 /**
- * A name in the form that is compared: no marks, no quotes, lower case, hyphens as spaces, no Arabic article
- * ("el-", "al-" and the forms it takes before sun letters), and one spelling for common words of place names
- * that the sources write in several ways ("Djebel", "Jbel" and "Jabal"; "Oued" and "Wadi"; "Ksar" and "Qsar").
+ * How the sources of a museum write the names of its country (schema/name-spellings.json). `particles`: words that say nothing
+ * in a name, such as the article ("al", "el"). `same`: words that are one ("jebel", "djebel", "jabal"), as groups. A museum
+ * without the file compares the names as they are written.
  */
-export function normName(s: string): string {
-  return s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[ʿʾʻʼ'’‘`´"“”]/g, '')
-    .replace(/[-–—_/.,;:()[\]?]/g, ' ')
-    .replace(/\b(?:el|al|il|the|ed|er|es|esh|ash|ad|ar|az|en|et|ez)\b/g, ' ')
-    .replace(/\b(?:jabal|jbel|djebel|gebel)\b/g, 'jebel').replace(/\b(?:wadi|wady|wad)\b/g, 'oued')
-    .replace(/\b(?:qsar|kasr|qasr)\b/g, 'ksar').replace(/\b(?:shaykh|sheik|shaikh|cheikh)\b/g, 'sheikh')
-    .replace(/\b(?:mulay|mawlay)\b/g, 'moulay').replace(/\babou\b/g, 'abu').replace(/\b(?:tall|tel)\b/g, 'tell')
-    .replace(/\bsaint\b/g, 'st')
-    .replace(/\s+/g, ' ').trim();
+export type NameSpellings = { particles?: string[]; same?: string[][] };
+export type NameForm = (name: string) => string;
+const letters = (s: string): string => neutral(s.replace(/[´"“”]/g, ''));
+
+/** The function that gives a name the form that is compared: no accents, no quotes, lower case, hyphens as spaces, no English article, "St" for "Saint", and the spellings of the museum. */
+export function nameForm(own: NameSpellings): NameForm {
+  const drop = new Set(['the', ...(own.particles ?? []).map(letters)]);
+  const one = new Map([['saint', 'st']]);
+  for (const g of own.same ?? []) for (const w of g) {
+    if ((one.get(letters(w)) ?? letters(g[0]!)) !== letters(g[0]!)) throw new Error(`schema/name-spellings.json: "${w}" stands in two groups of "same"`);
+    one.set(letters(w), letters(g[0]!));
+  }
+  return (name) => letters(name).split(' ').filter((w) => !drop.has(w)).map((w) => one.get(w) ?? w).join(' ').trim();
 }
+let form: NameForm | undefined;
+/** The form of a name by the spellings of the museum. */
+export const normName: NameForm = (name) => (form ??= nameForm(museumSchema<NameSpellings>('name-spellings', {})))(name);
 
 /**
  * What the index knows of a record. `tier` says how well the record is known as a site: 0 for a monument and for
  * a place that the Pleiades gazetteer of the ancient world or its own kind marks as ancient, 1 for a place with
- * an article in the English Wikipedia or of a kind that is not a small settlement, 2 for a village, a douar, a
+ * an article in the English Wikipedia or of a kind that is not a small settlement, 2 for a village, a
  * hamlet or a quarter that only the administrative list, GeoNames or a bare Wikidata entry knows.
  */
 export type Hit = { id: string; cls: string; kind: string; imp: number; ruler: boolean; tier: 0 | 1 | 2; geo?: [number, number] };
@@ -99,7 +106,7 @@ export class NameIndex {
       if (wiki && cls !== 'person') { names.add(wiki); labels.add(wiki); labels.add(wiki.replace(/\s*\([^)]*\)\s*/g, ' ').trim()); }
       ix.kinds.set(r.id, r.kind);
       for (const n of [...names]) {
-        // "Chellah (Sala Colonia)": the name without the part in brackets is a name too.
+        // "New Town (Old Town)": the name without the part in brackets is a name too.
         const bare = n.replace(/\s*\([^)]*\)\s*/g, ' ').trim();
         if (bare && bare !== n) names.add(bare);
         // "Name/Other name": a gazetteer writes two names of one place with a stroke between them.

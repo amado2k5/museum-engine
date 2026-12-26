@@ -10,5 +10,6 @@
  "genres": [],
  "movements": [],
  "movement_names": [],
- "lines": {}
+ "lines": {},
+ "long_ago": ["pre-dynastic", "predynastic", "proto-dynastic", "protodynastic", "vizier*", "wali", "wāli", "prophet", "messiah-like", "saint", "martyr", "anchorite", "Ottoman", "Mamluk", "Fatimid", "Abbasid", "Umayyad", "Ayyubid", "Alid", "Timurid", "Ptolem*", "Seleucid", "Achaemenid", "Macedon*", "Neoplatonist", "Muhammad", "satrap", "king", "kings", "consort", "High Priest", "Sultan"]
 }

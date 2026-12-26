@@ -1,6 +1,7 @@
 // The house style of labels, descriptions and facts that come from a source: a first capital, one way to write the eras, no marks of
 // a wiki, and no word that stands for "nothing". The names of a record (`names`) keep the text as the source wrote it, and so do the
 // title of a printed book and the credit of a picture.
+import { museumSchema } from '../../lib/schema.ts';
 
 const ERA_BEFORE = String.raw`(?:\d|\b[Cc]entury|\b[Cc]enturies|\bmillennium|\bmillennia|\bcent\.)`;
 
@@ -59,8 +60,15 @@ export const onePoint = (text: string): string => text.replace(/(?<!\.)\.\.(?=\s
 export const ordinals = (text: string): string => text.replace(/(?<!\d)(\d*)([123])th\b/g, (all: string, before: string, last: string) =>
   before.endsWith('1') ? all : `${before}${last}${{ 1: 'st', 2: 'nd', 3: 'rd' }[last]}`);
 
-/** "berber, 19th century", "roman period (arab)": the names of peoples, lands and faiths have a capital in English. Not in an address of a page. */
-export const properNames = (text: string): string => text.replace(/(?<![\p{L}\d./@_-])(?:berber|amazigh|andalusian|arabic|arab|roman|punic|phoenician|byzantine|islamic|christian|jewish)(?![\p{L}\d./@_](?!\s|$))/gu, (w) => w.charAt(0).toUpperCase() + w.slice(1));
+/** Names that every museum of the family meets. The peoples of a country stand in schema/house-style.json of its museum (`proper`: "berber"). */
+const PROPER = ['arabic', 'arab', 'roman', 'byzantine', 'islamic', 'christian', 'jewish'];
+/** A function that gives the names of peoples, lands and faiths the capital that they have in English: "roman period (arab)". Not in an address of a page. */
+export function properWith(own: readonly string[]): (text: string) => string {
+  const list = [...new Set([...PROPER, ...own.map((w) => w.toLowerCase())])].sort((a, b) => b.length - a.length).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const re = new RegExp(`(?<![\\p{L}\\d./@_-])(?:${list.join('|')})(?![\\p{L}\\d./@_](?!\\s|$))`, 'gu');
+  return (text) => text.replace(re, (w) => w.charAt(0).toUpperCase() + w.slice(1));
+}
+export const properNames = properWith(museumSchema<{ proper?: string[] }>('house-style', {}).proper ?? []);
 
 /** The words with which a catalogue or a program says that it has nothing to say. */
 const NO_VALUE = /^(?:nan|n\/?a|null|none|undefined|unknown|unidentified|not (?:known|given|recorded)|to be (?:done|identified|confirmed|determined|added)|tb[acd]|\?+|[-–—]+)$/i;

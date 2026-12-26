@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CHAPTERS } from '../tools/ingest/lib/chronology.ts';
 import { allRecords, recordLine } from '../tools/ingest/lib/jsonl.ts';
-import { forbiddenTies, guardLiving, guardOf, lineOfWork, livingFile, mayBeLiving, plainLine } from '../tools/ingest/lib/living.ts';
+import { longAgo, forbiddenTies, guardLiving, guardOf, lineOfWork, livingFile, mayBeLiving, plainLine } from '../tools/ingest/lib/living.ts';
 
 const wd = { prov: { by: 'ingest/wikidata' } };
 // The movements of these tests are made up. The table of the museum names its own, and no test repeats them.
@@ -33,6 +33,15 @@ test('who may be living: no death, and born in the first year of the table or la
   assert.equal(mayBeLiving({ id: 'person/a', desc: 'poet', rel: [['in_period', today.id, { s: 0 }]], ...wd }), true);
   assert.equal(mayBeLiving({ id: 'person/a', desc: 'poet', rel: [['in_period', over.id, { s: 0 }], ['in_period', today.id, { s: 0 }]], ...wd }), true);
   assert.equal(mayBeLiving({ id: 'person/a', start: { y: 1984 }, prov: { by: 'ingest/islam-museum' } }), false);
+});
+
+test('the offices and dynasties of a region are data; without them more people count as living', () => {
+  const person = { id: 'person/a', desc: 'Ptolemaic satrap', ...wd };
+  assert.equal(mayBeLiving(person, guardOf({ ...livingFile(), long_ago: [] })), true);
+  assert.equal(mayBeLiving(person, guardOf({ ...livingFile(), long_ago: ['Ptolem*'] })), false);
+  assert.equal(longAgo(['susuhunan']).test('Susuhunan of the court'), true);
+  assert.equal(longAgo(['wali']).test('Waliullah'), false);
+  assert.equal(longAgo([]).test('of the 12th century'), true);
 });
 
 test('a line with a word that nobody has read is not printed; the work of the person takes its place', () => {

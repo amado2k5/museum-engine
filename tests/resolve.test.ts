@@ -2,7 +2,7 @@
 // The records of these tests are made up: their names, kinds and points stand for no real place and no real person.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { NameIndex, normName, reignNames, resolveRuler, rulerNames, type Spellings } from '../tools/ingest/lib/resolve.ts';
+import { nameForm, NameIndex, normName, reignNames, resolveRuler, rulerNames, type Spellings } from '../tools/ingest/lib/resolve.ts';
 import type { Rec } from '../tools/ingest/lib/types.ts';
 
 const rec = (id: string, kind: string, label: string, more: Partial<Rec> = {}): Rec =>
@@ -51,6 +51,18 @@ test('normName makes the spellings of one name equal', () => {
   assert.equal(normName('The Ford'), normName('Ford'));
   assert.notEqual(normName('Tamesna'), normName('Tamuda'));
   assert.equal(normName(' - '), '');
+});
+
+test('the spellings are data: a museum without them compares the names as they are written', () => {
+  const bare = nameForm({});
+  assert.notEqual(bare('Djebel Toubkal'), bare('Jebel Toubkal'));
+  assert.equal(bare('El Salvador'), 'el salvador');
+  assert.equal(bare('The Ford of Saint John'), 'ford of st john');
+  const turkish = nameForm({ same: [['dagi', 'dağ', 'dağı']] });
+  assert.equal(turkish('Ağrı Dağı'), turkish('Agri Dag'));
+  assert.equal(bare('Diyarbakır'), 'diyarbakir');
+  assert.notEqual(bare('ꦱꦶꦠꦶ'), bare('ꦱꦸꦠꦸ'));
+  assert.throws(() => nameForm({ same: [['a', 'b'], ['c', 'b']] }), /"b" stands in two groups/);
 });
 
 test('one name finds one record: the label, the name without its brackets, each of two names, the title of the article', () => {

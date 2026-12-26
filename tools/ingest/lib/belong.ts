@@ -1,9 +1,9 @@
-// Why a record is in this museum. The museum is about one country: site/config/site.json names it. The harvest of
+// Why a record is in this museum. The museum is about one country: museum.json names it. The harvest of
 // Wikidata is wide: it holds every entity that names the country in any statement, and many of them only pass by.
 // An event, a person or a subject has a record only when one line can say what it has to do with the country: a
 // word of its name or its description, a statement that names a place, a state or an office of the country, or a
 // close link to a record that has such a line. The words and the properties are in schema/belong.json, with the
-// entities that a person looked at and kept, or left out, against the rule. docs/engineering/04-architecture.md, section 5b.
+// entities that a person looked at and kept, or left out, against the rule. docs/engineering/02-architecture.md, section 5.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { dateFromWikidata } from './chronology.ts';
@@ -24,7 +24,7 @@ export type BelongFile = {
   names: string[];
   /** Labels of places and states that are wider than the country: a statement that names one says nothing. */
   wide: string[];
-  /** Wikidata id and label: the country of site/config/site.json first, then what the harvest calls the country in other times. */
+  /** Wikidata id and label: the country of museum.json first, then what the harvest calls the country in other times. */
   country: string[][];
   /** The properties whose values count, by class. */
   statements: Record<string, string[]>;
@@ -58,14 +58,14 @@ export type BelongFile = {
 };
 
 let file: BelongFile | undefined;
-/** The rule as schema/belong.json holds it. The first row of `country` must be the country of site/config/site.json. */
+/** The rule as schema/belong.json holds it. The first row of `country` must be the country of museum.json. */
 export function belongFile(): BelongFile {
   if (file) return file;
   const f = museumSchema('belong') as BelongFile;
   const home = country();
   const row = f.country[0];
   if (!row || row[0] !== home.wikidata || row[1] !== home.name) {
-    throw new Error(`schema/belong.json (country) must begin with ${home.wikidata} "${home.name}", the country of site/config/site.json; it begins with ${row ? `${row[0]} "${row[1]}"` : 'nothing'}`);
+    throw new Error(`schema/belong.json (country) must begin with ${home.wikidata} "${home.name}", the country of museum.json; it begins with ${row ? `${row[0]} "${row[1]}"` : 'nothing'}`);
   }
   return (file = f);
 }

@@ -14,7 +14,7 @@ import { ROOT } from '../lib/paths.ts';
 
 const IM = process.env.IM_REPO;
 if (!IM) throw new Error('Set IM_REPO to the clone of islam.museum');
-const REF = 'origin/main'; // the local checkout is stale (lesson islam-museum-read-origin-main)
+const REF = 'origin/main'; // the local checkout is stale
 const git = (...args: string[]) => execFileSync('git', ['-C', IM, ...args], { encoding: 'utf8', maxBuffer: 1 << 28 });
 
 /** A YAML scalar as islam.museum's records write one: in double quotes, in single quotes, or plain. */

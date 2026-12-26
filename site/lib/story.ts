@@ -1,6 +1,6 @@
 // Stories: feature exhibits, long views, tours and walks. A story is one Markdown file of content/en/story/. Its front part
 // names the title, the kind and one line; the text before the first heading is the opening; each second-level
-// heading starts one part, which is one slide of the show. Design: docs/engineering/15-stories.md.
+// heading starts one part, which is one slide of the show.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from '../../tools/lib/paths.ts';
@@ -142,7 +142,7 @@ export function parseStory(text: string, file: string, slug: string): Story {
 
 /** The kind of a story that follows one subject through all ages. The Stories hall opens with these stories. */
 export const LONG_VIEW = 'long-view';
-/** The rule of the long views (site/config/site.json, `long_view`). */
+/** The rule of the long views (`longView` of site/museum.ts). */
 export type LongViewRule = { max_share: number; min_chapters: number };
 
 /**

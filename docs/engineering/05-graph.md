@@ -144,8 +144,24 @@ Built on 26 December 2026 (`tools/graph/`). Only what differs from the sections 
 - **The lower limits** of a museum are `graph.budget.nodes` and `graph.budget.relationships` in `museum.json`.
 - **`tools/graph/plan.ts` makes the plan**; `project.ts` started as a program calls it, and so does `museum graph:plan`.
 - **A plan asks no database.** So a dry run cannot say how many rows of the database would go. A run that writes says it
-  before the first row, and stops when it would remove more than 2% of the stored nodes, or more than 500, unless
-  `allow_large_delete` is on.
+  before the first row, and stops when it would remove more than 2% of the stored nodes or of the stored relationships, or
+  more than 500 nodes, or more than 1,000 relationships, unless `allow_large_delete` is on. A relationship whose
+  qualifier changed counts as removed, because its old row goes.
+- **A dry run holds no secret.** The workflow makes the plan in a step without one. The four secrets are given only in a run
+  that writes, on `main`, to the step that asks whether they are set and to the step that writes.
+- **The records are checked before the write**, in a step without a secret: `museum check:records`. It is the part of `museum
+  check` that reads the records and needs no package (the hard block, ids, schema, sources, depiction and others), because
+  nothing is installed in the job of the sync. The checks of the texts and the pages stay with `museum check` and the deploy.
+- **A load marks the stamp.** Before the first row changes, `loading` on the stamp gets the new revision; the full stamp at
+  the end takes it away. While it is there the graph Worker answers 503 and stores nothing, its health answer too. The Worker
+  reads the stamp before and after each question that is not in its cache, so no answer mixes two revisions. For at most a
+  minute it may still give a stored answer of the old revision, which was right for that revision. A run that breaks off
+  leaves the mark, and the graph rests until the next run ends the load, or goes back to the older records.
+- **Every removal names the stamp and the mark of its own load**, so in any other database it finds nothing.
+- **What no sync writes counts too.** The sync counts all nodes and all relationships of the database. It stops before the
+  first row when they would pass a limit together with the projection; it does not remove them.
+- **Of a relationship that is there more than once, one copy stays.**
+- **The provenance has a limit**: 50 links of a record, and 200 steps upward for each.
 - **An empty database is claimed first**: the stamp goes in alone, without a revision, before the first row, and in full at
   the end. A first run that breaks off can then be finished by the next. A database that has records and no stamp is refused.
 - **Removals come last, but first where old and new together would pass the limit of the database.**
@@ -158,6 +174,10 @@ Built on 26 December 2026 (`tools/graph/`). Only what differs from the sections 
 
 ## 10. What is not verified
 
-No sync has run. No statement of the sync has met a real Neo4j database: the tests use a stand-in, which does not read
-Cypher. The numbers of each museum's projection do not exist before its first import. The limits of the
+No sync has run. **No statement of the sync and no question of the Worker, as they stand here, has met a real Neo4j
+database.** The tests use a stand-in, which knows a statement by its text and does not read Cypher. `tests/graph/statements.json`
+holds the exact text of each one, so none changes unseen, but that does not prove that Neo4j reads it as we do. So **the
+first real sync of each museum is a dry run, followed by a write into an empty database** (`docs/runbook.md`, step 6): a
+statement that is wrong can then destroy nothing. After it, the counts in the summary are compared with the plan.
+ The numbers of each museum's projection do not exist before its first import. The limits of the
 free tier are the founder's and the pricing page's statements; `neo4j-check` reads only the counts.

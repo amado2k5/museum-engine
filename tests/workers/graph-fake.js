@@ -45,6 +45,8 @@ export class FakeNeo4j {
   rels = [];
   /** Nodes with a label that the sync does not write, as another museum's database has. */
   foreign = 0;
+  /** Relationships between such nodes. */
+  foreignRels = 0;
   calls = [];
   /**
    * Prepared failures. The next request consumes one instead of running its statement: { kind: 'network', code } or
@@ -127,6 +129,7 @@ export class FakeNeo4j {
       if (reads.has(text) !== (mode === 'read')) throw Object.assign(new Error('fake: a write in a reading transaction, or the other way round'), { code: 'Neo.ClientError.Statement.AccessMode' });
       if (mode === 'write') this.writes++;
       const m = this.meta.get('sync');
+      const ownLoad = () => m && m.stamp === params.stamp && m.loading === params.rev;
       const after = () => [...this.nodes.keys()].filter((id) => id > params.after).sort(byText).slice(0, params.limit);
       if (label.has(text)) {
         for (const row of params.rows) this.nodes.set(row.id, { labels: new Set(['Record', label.get(text)]), props: row });
@@ -144,8 +147,12 @@ export class FakeNeo4j {
       if (Q.CONSTRAINTS.includes(text)) { this.schema.add(text); return []; }
       switch (text) {
         case Q.READ_STAMP: return [{ found: Boolean(m), stamp: m?.stamp ?? null, commit: m?.commit ?? null, rev: m?.rev ?? null }];
-        case Q.READ_STATE: return [{ ...Object.fromEntries(['engine', 'commit', 'rev', 'nodes', 'rels'].map((k) => [k, m?.[k] ?? null])), others: this.nodes.size + this.foreign }];
+        case Q.READ_STATE: return [{ ...Object.fromEntries(['engine', 'commit', 'rev', 'nodes', 'rels'].map((k) => [k, m?.[k] ?? null])), loading: m?.loading ?? null, others: this.nodes.size + this.foreign, all_nodes: this.nodes.size + this.foreign + this.meta.size, all_rels: this.rels.length + this.foreignRels }];
         case Q.CLAIM: if (!m) this.meta.set('sync', { id: 'sync', stamp: params.stamp }); return [{ stamp: this.meta.get('sync').stamp }];
+        case Q.MARK_LOADING:
+          if (m?.stamp !== params.stamp) return [];
+          this.meta.set('sync', { ...m, loading: params.rev });
+          return [{ loading: params.rev }];
         case Q.WRITE_STAMP: this.meta.set('sync', params.meta); return [{ rev: params.meta.rev }];
         case Q.READ_NODES: return after().map((id) => ({ id, h: this.nodes.get(id).props.h ?? null }));
         case Q.READ_RELS: {
@@ -154,11 +161,24 @@ export class FakeNeo4j {
         }
         case Q.COUNT_ROWS: return [{ nodes: this.nodes.size, rels: this.rels.length }];
         case Q.REMOVE_RELS: {
+          if (!ownLoad()) return [];
           const gone = new Set(params.rows.map((r) => `${r.a} ${r.type} ${r.b} ${r.h}`));
           this.rels = this.rels.filter((r) => !gone.has(`${r.a} ${r.type} ${r.b} ${r.props.h ?? ''}`));
           return [];
         }
+        case Q.REMOVE_COPIES: {
+          if (!ownLoad()) return [];
+          const asked = new Set(params.rows.map((r) => `${r.a} ${r.type} ${r.b} ${r.h}`));
+          const kept = new Set();
+          this.rels = this.rels.filter((r) => {
+            const key = `${r.a} ${r.type} ${r.b} ${r.props.h ?? ''}`;
+            if (!asked.has(key)) return true;
+            return !kept.has(key) && Boolean(kept.add(key));
+          });
+          return [];
+        }
         case Q.REMOVE_NODES: {
+          if (!ownLoad()) return [];
           const gone = new Set(params.ids);
           for (const id of gone) this.nodes.delete(id);
           this.rels = this.rels.filter((r) => !gone.has(r.a) && !gone.has(r.b));
@@ -215,13 +235,13 @@ export class FakeNeo4j {
     switch (name) {
       case 'REVISION': {
         const m = this.meta.get('sync');
-        return [{ found: Boolean(m), stamp: m?.stamp ?? null, rev: m?.rev ?? null, commit: m?.commit ?? null, at: m?.at ?? null }];
+        return [{ found: Boolean(m), stamp: m?.stamp ?? null, rev: m?.rev ?? null, commit: m?.commit ?? null, at: m?.at ?? null, loading: m?.loading ?? null }];
       }
       case 'HEALTH': {
         const m = this.meta.get('sync');
         return [{
-          nodes: this.nodes.size + this.meta.size + this.foreign, rels: this.rels.length, found: Boolean(m), stamp: m?.stamp ?? null, commit: m?.commit ?? null, rev: m?.rev ?? null,
-          synced: m?.at ?? null, records: m?.nodes ?? null, edges: m?.rels ?? null, heartbeat: this.meta.get('heartbeat')?.at ?? null,
+          nodes: this.nodes.size + this.meta.size + this.foreign, rels: this.rels.length + this.foreignRels, found: Boolean(m), stamp: m?.stamp ?? null, commit: m?.commit ?? null, rev: m?.rev ?? null,
+          synced: m?.at ?? null, records: m?.nodes ?? null, edges: m?.rels ?? null, loading: m?.loading ?? null, heartbeat: this.meta.get('heartbeat')?.at ?? null,
         }];
       }
       case 'STAMP': {
@@ -307,13 +327,13 @@ export class FakeNeo4j {
         if (!this.nodes.has(p.id)) return [];
         const up = (id) => this.#touching(id).filter((t) => t.dir === 'out' && lists.UPWARD_TYPES.includes(t.rel.type)).map((t) => t.other);
         const links = this.#touching(p.id).filter((t) => t.dir === 'out' && lists.PROVENANCE_TYPES.includes(t.rel.type))
-          .sort((x, y) => order([x.rel.type, y.rel.type], [x.other, y.other], [x.rel.props.h, y.rel.props.h]))
+          .sort((x, y) => order([x.rel.type, y.rel.type], [x.other, y.other], [x.rel.props.h, y.rel.props.h])).slice(0, p.limit)
           .map((t) => ({
             type: t.rel.type, from: t.rel.props.from ?? null, to: t.rel.props.to ?? null, role: t.rel.props.role ?? null, target: this.#card(t.other),
             chain: [...this.#depths(t.other, 8, up)].map(([id, depth]) => {
               const { cls, kind, label, imp, lat, lon } = this.#card(id);
               return { id, cls, kind, label, imp, lat, lon, depth };
-            }),
+            }).slice(0, p.chain),
           }));
         return [{ record: this.#card(p.id), links }];
       }

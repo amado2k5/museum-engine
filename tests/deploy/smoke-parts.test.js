@@ -195,6 +195,13 @@ test('an empty or a resting database is a warning; a graph Worker with no connec
     assert.equal(run.warnings.length, 1, run.text);
     assert.match(run.warnings[0], /THE GRAPH DATABASE IS RESTING \("The graph database [^"]+"\).*press the resume button/);
   }
+  // A sync is at work, or one broke off.
+  const loading = await graphService(t);
+  await loading.load();
+  loading.fake.meta.set('sync', { ...loading.fake.meta.get('sync'), loading: 'f'.repeat(16) });
+  const during = await (await museum(t, { graph: loading.origin })).run();
+  assert.equal(during.code, 0, during.text);
+  assert.match(during.warnings.join(), /THE GRAPH DATABASE IS BEING LOADED.*start it again on main/);
   // The graph Worker did not get its secrets.
   const bare = await graphService(t, { secrets: false });
   const unset = await (await museum(t, { graph: bare.origin })).run();

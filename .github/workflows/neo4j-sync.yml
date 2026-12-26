@@ -14,7 +14,10 @@ name: Neo4j sync
 # It has no timer. A timer is a decision of the owner, and it needs a change of this file and of its tests
 # (tests/deploy/workflows.test.js).
 #
-# The four secrets are read from the environment of one step and are never printed, and no part of one is in museum.json.
+# The four secrets are given to two steps, the one that asks whether they are set and the one that writes, and only in a
+# run that writes, on main. A dry run may start on any branch, whose museum.json names the commit of the engine that then
+# runs: so a dry run holds no secret at all. No value is ever printed, and no part of one is in museum.json.
+# The records pass their checks, the hard block among them, before the step that writes.
 # The sync refuses a database that carries the stamp of another museum.
 
 on:
@@ -37,7 +40,7 @@ on:
         type: boolean
         default: true
       allow_large_delete:
-        description: "Allow a run that removes more than 2% of the stored nodes, or more than 500"
+        description: "Allow a run that removes more than 2% of the stored nodes or relationships, or more than 500 nodes, or more than 1,000 relationships"
         type: boolean
         default: false
       min_nodes:
@@ -101,6 +104,7 @@ jobs:
 
       # A missing secret stops the run here, by its name. No value is ever printed.
       - name: Check that the secrets are set
+        if: ${{ github.event_name == 'workflow_dispatch' && !inputs.dry_run && github.ref == 'refs/heads/main' && (inputs.ref == '' || inputs.ref == 'main') && (inputs.repository == '' || inputs.repository == github.repository) }}
         env:
           GH_REPO: ${{ github.repository }}
           NEO4J_URI: ${{ secrets.NEO4J_URI }}
@@ -114,6 +118,22 @@ jobs:
             if [ -z "${!name}" ]; then echo "::error::$GH_REPO: the secret $name is not set"; missing=1; fi
           done
           exit "$missing"
+
+      # A run that writes and is not one of main stops here, before anything is fetched and without a secret.
+      - name: Refuse a run that writes and is not on main
+        env:
+          EVENT: ${{ github.event_name }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          HERE: ${{ github.repository }}
+          MUSEUM_REPOSITORY: ${{ inputs.repository || github.repository }}
+          MUSEUM_REF: ${{ inputs.ref || 'main' }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != "workflow_dispatch" ] || [ "$DRY_RUN" != "false" ]; then echo "This run is a dry run: it holds no secret."; exit 0; fi
+          if [ "$GITHUB_REF" != "refs/heads/main" ] || [ "$MUSEUM_REF" != "main" ] || [ "$MUSEUM_REPOSITORY" != "$HERE" ]; then
+            echo "::error::A sync that writes runs on main of the museum's own repository only. Start it there, or keep the dry run box set."
+            exit 1
+          fi
 
       # The projection and the sync use Node's own modules only, so nothing is installed: no package of another
       # author runs in the job that holds the database secrets.
@@ -161,7 +181,27 @@ jobs:
           if [ -n "$COUNTRY" ]; then args+=(--country "$COUNTRY"); fi
           node .engine/tools/deploy/facts.mjs "${args[@]}"
 
+      # The plan: counts only, no network, and no secret in its environment.
+      - name: Print the plan
+        env:
+          MIN_NODES: ${{ inputs.min_nodes }}
+        run: |
+          set -euo pipefail
+          if [ -z "$MIN_NODES" ]; then MIN_NODES=$(jq -r '.floors.min_nodes // empty' museum.json); fi
+          if ! printf '%s' "$MIN_NODES" | grep -qE '^[1-9][0-9]*$'; then
+            echo "::error::The number min_nodes is not known: give the input min_nodes, or write \"floors\": { \"min_nodes\": … } in museum.json."
+            exit 1
+          fi
+          node .engine/tools/graph/sync.ts --plan-only --min-nodes "$MIN_NODES" --summary "$GITHUB_STEP_SUMMARY"
+
+      # The checks of `museum check` that read the records and need no package: the hard block, the schema, the sources, who is
+      # never shown, and the others of tools/check/records-only.ts. A failure stops the run before the step that writes.
+      - name: Run the checks of the records
+        run: node .engine/bin/museum.ts check:records
+
+      # The one step that holds the connection beside a tool. It is skipped in a dry run, and its script asks the same again.
       - name: Sync
+        if: ${{ github.event_name == 'workflow_dispatch' && !inputs.dry_run && github.ref == 'refs/heads/main' && (inputs.ref == '' || inputs.ref == 'main') && (inputs.repository == '' || inputs.repository == github.repository) }}
         env:
           NEO4J_URI: ${{ secrets.NEO4J_URI }}
           NEO4J_USERNAME: ${{ secrets.NEO4J_USERNAME }}

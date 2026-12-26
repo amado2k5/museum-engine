@@ -334,7 +334,8 @@ A museum decides what its maps look like and where they stand; the tile tools an
 ## 11. Checks
 
 All run by `museum check` (records and sources), `museum check:built` (the built site), `museum check:browser`
-and `museum check:launch`. None is ever weakened to pass.
+and `museum check:launch`. None is ever weakened to pass. `museum check:records` runs the checks of `museum check` that
+read the records and need no package: the workflow `neo4j-sync` waits for it before it writes.
 
 Records and sources: `hygiene`, `encoding`, `engine-pin`, `own-design`, `safety`, `honorifics`, `quran`, `ids`,
 `addresses`, `gaps`, `closed`, `schema`, `sources`, `values`, `rawtext`, `lives`, `licences`, `depiction`,

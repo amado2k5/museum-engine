@@ -9,7 +9,9 @@
 // secrets from its environment, and prints none of them and no part of one (E14).
 //
 // The records in git are the truth and the database is a copy. The sync reads the hashes that the database holds and writes
-// only what is new, changed or gone. A run that breaks off is finished by the next one. The time comes from the workflow.
+// only what is new, changed or gone. Before the first row changes it marks the stamp as loading, and the graph Worker rests
+// until the stamp is renewed. A run that breaks off leaves the mark, and the next one finishes it. The time comes from the
+// workflow.
 import { appendFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isMain, parseArgs, wholeNumber } from '../deploy/lib/args.mjs';
@@ -26,8 +28,8 @@ const USAGE = `usage: node tools/graph/sync.ts [--plan-only] --min-nodes <n> [--
 
 /** The words that say whose the database is: the same as those of the deploy (tools/deploy/graph-stamp.mjs). */
 export const BELONGS = 'the graph belongs to this museum:';
-/** A run that takes away more than this of the stored nodes needs a person's word: it looks like records that got lost. */
-export const LARGE_DELETE = Object.freeze({ nodes: 500, share: 0.02 });
+/** A run that takes away more than this share, or more than this number, of the stored nodes or of the stored relationships needs a person's word: it looks like records that got lost. */
+export const LARGE_DELETE = Object.freeze({ nodes: 500, relationships: 1000, share: 0.02 });
 
 /** A reason to stop that is ours, and safe to print. */
 export class Refused extends Error {}
@@ -44,7 +46,9 @@ export type SyncOptions = {
   page?: number;
   log?: (line: string) => void;
 };
-export type Difference = { nodes: NodeRow[]; rels: RelRow[]; goneNodes: string[]; goneRels: { a: string; type: string; b: string; h: string }[]; stored: { nodes: number; rels: number } };
+type StoredRel = { a: string; type: string; b: string; h: string };
+/** `copies` names each relationship that the projection wants and the database holds more than once; `extra` counts the copies that are too many. */
+export type Difference = { nodes: NodeRow[]; rels: RelRow[]; goneNodes: string[]; goneRels: StoredRel[]; copies: StoredRel[]; extra: number; stored: { nodes: number; rels: number } };
 export type SyncResult = { written: { nodes: number; rels: number }; removed: { nodes: number; rels: number }; stamped: boolean };
 
 const parts = <T>(list: readonly T[], size: number): T[][] => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
@@ -62,7 +66,8 @@ export async function difference(db: GraphClient, want: Pick<Projection, 'nodes'
   };
   const nodes = new Map(want.nodes.map((n) => [n.id, n]));
   const rels = new Map(want.rels.map((r) => [relKey(r.a, r.type, r.b, String(r.props.h)), r]));
-  const out: Difference = { nodes: [], rels: [], goneNodes: [], goneRels: [], stored: { nodes: 0, rels: 0 } };
+  const out: Difference = { nodes: [], rels: [], goneNodes: [], goneRels: [], copies: [], extra: 0, stored: { nodes: 0, rels: 0 } };
+  const found = new Map<string, number>();
   await pages(Q.READ_NODES, ({ id, h }) => {
     out.stored.nodes++;
     const n = nodes.get(id);
@@ -71,8 +76,11 @@ export async function difference(db: GraphClient, want: Pick<Projection, 'nodes'
   await pages(Q.READ_RELS, ({ id, rels: held }) => {
     for (const r of held) {
       out.stored.rels++;
-      // A second copy of a relationship that is already found finds nothing here, and goes.
-      if (!rels.delete(relKey(id, r.type, r.b, r.h ?? ''))) out.goneRels.push({ a: id, type: r.type, b: r.b, h: r.h ?? '' });
+      const row = { a: id, type: r.type, b: r.b, h: r.h ?? '' };
+      const key = relKey(row.a, row.type, row.b, row.h);
+      const before = found.get(key) ?? 0;
+      if (before) { out.extra++; if (before === 1) out.copies.push(row); } else if (!rels.delete(key)) { out.goneRels.push(row); continue; }
+      found.set(key, before + 1);
     }
   });
   out.nodes = [...nodes.values()];
@@ -97,17 +105,34 @@ export async function sync(db: GraphClient, want: Projection, s: GraphSchema, o:
   log(`${BELONGS} yes`);
 
   const d = await difference(db, want, page);
-  log(`The database holds ${d.stored.nodes} nodes and ${d.stored.rels} relationships. To write: ${d.nodes.length} nodes, ${d.rels.length} relationships. To remove: ${d.goneNodes.length} nodes, ${d.goneRels.length} relationships.`);
-  if (!o.allowLargeDelete && (d.goneNodes.length > LARGE_DELETE.nodes || d.goneNodes.length > d.stored.nodes * LARGE_DELETE.share)) {
-    throw new Refused(`the run would remove ${d.goneNodes.length} of ${d.stored.nodes} stored nodes, which is more than 2% or more than ${LARGE_DELETE.nodes}. If that is meant, start it again with allow_large_delete. No record was written or removed`);
+  // Nodes and relationships that no sync writes fill the database too. The two nodes of the stamp and of the heartbeat count, also before they are there.
+  const [others, allNodes, allRels] = [state?.others, state?.all_nodes, state?.all_rels].map((x) => Number(x ?? 0)) as [number, number, number];
+  const full = { nodes: Math.max(allNodes, others + 2), rels: allRels };
+  const foreign = { nodes: Math.max(0, others - d.stored.nodes), rels: Math.max(0, allRels - d.stored.rels) };
+  log(`The database holds ${d.stored.nodes} nodes and ${d.stored.rels} relationships. To write: ${d.nodes.length} nodes, ${d.rels.length} relationships. To remove: ${d.goneNodes.length} nodes, ${d.goneRels.length} relationships${d.extra ? `, and ${d.extra} second copies` : ''}.`);
+  if (foreign.nodes || foreign.rels) log(`It also holds ${foreign.nodes} nodes and ${foreign.rels} relationships that no sync writes. They stay, and they count against its limits.`);
+  const after = { nodes: want.nodes.length + full.nodes - d.stored.nodes, rels: want.rels.length + foreign.rels };
+  if (after.nodes > s.limits.nodes || after.rels > s.limits.relationships) {
+    throw new Refused(`the database would hold ${after.nodes} nodes and ${after.rels} relationships with what no sync writes, and its limits are ${s.limits.nodes} and ${s.limits.relationships}. No record was written or removed`);
   }
-  const result: SyncResult = { written: { nodes: d.nodes.length, rels: d.rels.length }, removed: { nodes: d.goneNodes.length, rels: d.goneRels.length }, stamped: false };
-  const same = !d.nodes.length && !d.rels.length && !d.goneNodes.length && !d.goneRels.length;
-  if (same && state?.rev === want.rev && state.commit === o.commit && state.engine === o.engine && Number(state.nodes) === want.nodes.length && Number(state.rels) === want.rels.length) {
+  // A relationship that changed counts as removed: its old row goes. A second copy does not: nothing is lost with it.
+  for (const [what, gone, stored, most] of [['nodes', d.goneNodes.length, d.stored.nodes, LARGE_DELETE.nodes], ['relationships', d.goneRels.length, d.stored.rels, LARGE_DELETE.relationships]] as const) {
+    if (!o.allowLargeDelete && (gone > most || gone > stored * LARGE_DELETE.share)) {
+      throw new Refused(`the run would remove ${gone} of ${stored} stored ${what}, which is more than 2% or more than ${most}. If that is meant, start it again with allow_large_delete. No record was written or removed`);
+    }
+  }
+  const result: SyncResult = { written: { nodes: d.nodes.length, rels: d.rels.length }, removed: { nodes: d.goneNodes.length, rels: d.goneRels.length + d.extra }, stamped: false };
+  const same = !d.nodes.length && !d.rels.length && !d.goneNodes.length && !d.goneRels.length && !d.extra;
+  if (same && !state?.loading && state?.rev === want.rev && state.commit === o.commit && state.engine === o.engine && Number(state.nodes) === want.nodes.length && Number(state.rels) === want.rels.length) {
     log('Nothing has changed since the last sync. Nothing was written.');
     return result;
   }
 
+  const load = { stamp: o.stamp, rev: want.rev };
+  if (!same) {
+    const [marked] = await db.write(Q.MARK_LOADING, load);
+    if (marked?.loading !== want.rev) throw new Refused('the stamp of this museum is gone from the database. No record was written or removed');
+  }
   for (const text of Q.CONSTRAINTS) await db.write(text);
   const texts = Q.writeStatements(s);
   const add = async (): Promise<void> => {
@@ -117,20 +142,20 @@ export async function sync(db: GraphClient, want: Projection, s: GraphSchema, o:
     for (const [type, rows] of rels) for (const part of parts(rows, batch)) await db.write(texts.rels[type]!, { rows: part });
   };
   const remove = async (): Promise<void> => {
-    for (const rows of parts(d.goneRels, batch)) await db.write(Q.REMOVE_RELS, { rows });
-    for (const ids of parts(d.goneNodes, batch)) await db.write(Q.REMOVE_NODES, { ids });
+    for (const rows of parts(d.goneRels, batch)) await db.write(Q.REMOVE_RELS, { ...load, rows });
+    for (const rows of parts(d.copies, batch)) await db.write(Q.REMOVE_COPIES, { ...load, rows });
+    for (const ids of parts(d.goneNodes, batch)) await db.write(Q.REMOVE_NODES, { ...load, ids });
   };
-  // The removals come last, so that a reader misses nothing for a moment. Where old and new together would not fit into the
-  // database, they come first. The two nodes of the stamp and of the heartbeat count too.
-  const fits = d.stored.nodes + d.nodes.length + 2 <= s.limits.nodes && d.stored.rels + d.rels.length <= s.limits.relationships;
+  // The removals come last. Where old and new together would not fit into the database, they come first.
+  const fits = full.nodes + d.nodes.length <= s.limits.nodes && full.rels + d.rels.length <= s.limits.relationships;
   for (const work of fits ? [add, remove] : [remove, add]) await work();
 
   const [count] = await db.read(Q.COUNT_ROWS);
   if (Number(count?.nodes) !== want.nodes.length || Number(count?.rels) !== want.rels.length) {
-    throw new Refused(`after the run the database holds ${Number(count?.nodes)} nodes and ${Number(count?.rels)} relationships, and the projection has ${want.nodes.length} and ${want.rels.length}. The stamp was not renewed: start the run again`);
+    throw new Refused(`after the run the database holds ${Number(count?.nodes)} nodes and ${Number(count?.rels)} relationships, and the projection has ${want.nodes.length} and ${want.rels.length}. The stamp was not renewed, and the graph service rests until a run ends well: start the run again`);
   }
   await db.write(Q.WRITE_STAMP, { meta: { id: 'sync', stamp: o.stamp, engine: o.engine, commit: o.commit, rev: want.rev, at: o.at, nodes: want.nodes.length, rels: want.rels.length } });
-  log(`Written: ${d.nodes.length} nodes and ${d.rels.length} relationships. Removed: ${d.goneNodes.length} nodes and ${d.goneRels.length} relationships. The stamp is renewed.`);
+  log(`Written: ${d.nodes.length} nodes and ${d.rels.length} relationships. Removed: ${result.removed.nodes} nodes and ${result.removed.rels} relationships. The stamp is renewed.`);
   return { ...result, stamped: true };
 }
 

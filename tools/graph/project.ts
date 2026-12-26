@@ -125,7 +125,7 @@ export type Projection = {
     /** Relationships whose other end is not in the graph. */
     relationships: number;
   };
-  /** Edges that became a property, by predicate. */
+  /** Edges that became a property of a record that is loaded, by predicate. */
   properties: Record<string, number>;
 };
 
@@ -168,15 +168,15 @@ export function project(records: readonly Placed[], s: GraphSchema, budget: Size
   // Every relationship among the chosen records, and how many each record brings: those to itself and to the records before it.
   const all: RelRow[] = [];
   const brings = new Array<number>(chosen.length).fill(0);
-  const properties: Record<string, number> = {};
   let toNothing = 0;
   const lists = chosen.map(({ r }, i) => {
     const own: Record<string, string[]> = {};
+    const edges: string[] = [];
     const mine = new Map<string, RelRow>();
     for (const [predicate, b, q] of r.rel ?? []) {
       const as = s.properties[predicate];
       if (as) {
-        properties[predicate] = (properties[predicate] ?? 0) + 1;
+        edges.push(predicate);
         if (!(own[as.name] ??= []).includes(b)) own[as.name]!.push(b);
         continue;
       }
@@ -193,7 +193,7 @@ export function project(records: readonly Placed[], s: GraphSchema, budget: Size
       brings[Math.max(i, other)]!++;
       all.push(rel);
     }
-    return own;
+    return { own, edges };
   });
 
   // Rule 3: whole nodes, from the end of the order. The walk stops at the first record that does not fit.
@@ -212,7 +212,7 @@ export function project(records: readonly Placed[], s: GraphSchema, budget: Size
     const value: Record<string, Value | undefined> = {
       id: r.id, cls, kind: r.kind, label: r.label, key: foldLabel(r.label), imp: r.imp ?? 3, start: r.start?.y, end: r.end?.y, lat: r.geo?.[0], lon: r.geo?.[1], own: r.own,
     };
-    for (const { name, list } of Object.values(s.properties)) { const v = lists[i]![name]; if (v) value[name] = list ? [...v].sort(byText) : v[0]!; }
+    for (const { name, list } of Object.values(s.properties)) { const v = lists[i]!.own[name]; if (v) value[name] = list ? [...v].sort(byText) : v[0]!; }
     // The chapter and the area of the page: an edge says them, or the build finds them. A chapter does not name itself.
     if (r.chapter) value.period = r.chapter;
     if (r.area) value.area = r.area;
@@ -220,6 +220,9 @@ export function project(records: readonly Placed[], s: GraphSchema, budget: Size
     const props = Object.fromEntries(s.node.filter((k) => value[k] !== undefined).map((k) => [k, value[k]!]));
     return { id: r.id, cls, props: { ...props, h: hash(props) } };
   });
+  // Counted after the cut, as everything that the plan says is loaded.
+  const properties: Record<string, number> = {};
+  for (const { edges } of lists.slice(0, count)) for (const p of edges) properties[p] = (properties[p] ?? 0) + 1;
   for (const x of steps) x.left_out = x.records - x.loaded;
   const kept = all.filter((r) => at.get(r.a)! < count && at.get(r.b)! < count);
   return {

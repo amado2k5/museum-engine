@@ -687,5 +687,6 @@ number in `tools/safety/blocked.ts`.
 - **`tools/dev/graph-local.mjs`** runs the Worker in workerd and no longer in Node, asks each question once, and stops there with `--once`.
 - **The options of the sync** are `--plan-only` (the default) and `--write`; the older `--dry-run`, which read the database, is gone.
 - `site/lib/place-in-time.ts` was a part of `site/lib/store.ts`. The graph needs it without `markdown-it`: the job of the sync installs nothing.
+- **`museum check:records`** (`tools/check/records-only.ts`) is new: the checks of the records that need no package, for the job of the sync.
 - **Two redactors.** The names of the hard block leave every line through `tools/safety/guard.ts`, and the summaries through `redact`. The guard prints
   the text of an error that nothing caught; the sync takes that listener away (`staySilent` in `sync.ts`), because such a text can name the host (E14).

@@ -12,6 +12,7 @@ const HELP = `museum <command>
       --with <id>[,…]         records that a sample makes in any case
       --assets                only the styles, scripts and static files, on top of the last build
   check [name …]   checks the records, the sources and the texts (all, or the named checks)
+  check:records    the checks of the records that need no package: what a load of the graph waits for
   check:built      checks the built site in dist/ (--dist <folder> for another)
   check:browser    opens one page of every family in a browser (needs a build)
   check:launch     checks that the museum is full enough to open (--list: prints the open points and never fails)
@@ -73,6 +74,12 @@ try {
         break;
       }
       process.exitCode = await runChecks(command === 'check' ? 'sources' : command === 'check:built' ? 'built' : 'launch', words);
+      break;
+    }
+    case 'check:records': {
+      if (rest.length) fail(`"check:records" takes no word and no option: ${rest.join(' ')}`);
+      const { runRecordChecks } = await import('../tools/check/records-only.ts');
+      process.exitCode = await runRecordChecks();
       break;
     }
     case 'check:browser': {

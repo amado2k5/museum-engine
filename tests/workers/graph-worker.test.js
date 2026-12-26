@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { ENDPOINTS, FREE_TIER, NEIGHBOURS_DEFAULT, NEIGHBOURS_MAX, PATH_FETCH, PATH_LIMIT, SEARCH_LIMIT } from '../../workers/graph/src/handlers.js';
+import { PROVENANCE_LINKS, ENDPOINTS, FREE_TIER, NEIGHBOURS_DEFAULT, NEIGHBOURS_MAX, PATH_FETCH, PATH_LIMIT, SEARCH_LIMIT } from '../../workers/graph/src/handlers.js';
 import worker from '../../workers/graph/src/index.js';
 import { GraphUnavailable, SAYS, connect, queryUrl } from '../../workers/graph/src/neo4j.js';
 import { BadRequest, ID, clamp, oneOf, recordId, searchText } from '../../workers/graph/src/params.js';
@@ -69,7 +69,7 @@ test('every statement is a constant text: no function makes Cypher, and a value 
     'LINEAGE_FORWARD', 'LINEAGE_EDGES', 'PROVENANCE', 'STAMP', 'HEARTBEAT']);
   const parameters = {
     REVISION: [], HEALTH: [], SEARCH: ['limit', 'q', 'word'], RECORDS: ['ids'], NEIGHBOURS: ['id', 'limit'], PATH_DIRECT: ['from', 'limit', 'to'], PATH_HOLDER: ['from', 'limit', 'to'],
-    PATH_ANY: ['from', 'limit', 'to'], LINEAGE_BACK: ['id', 'limit'], LINEAGE_FORWARD: ['id', 'limit'], LINEAGE_EDGES: ['ids'], PROVENANCE: ['id'], STAMP: [], HEARTBEAT: ['at'],
+    PATH_ANY: ['from', 'limit', 'to'], LINEAGE_BACK: ['id', 'limit'], LINEAGE_FORWARD: ['id', 'limit'], LINEAGE_EDGES: ['ids'], PROVENANCE: ['chain', 'id', 'limit'], STAMP: [], HEARTBEAT: ['at'],
   };
   for (const [name, text] of Object.entries(S.STATEMENTS)) {
     assert.equal(typeof text, 'string', name);
@@ -421,6 +421,12 @@ test('provenance gives the findspot, the place of making and the holder, each wi
   assert.deepEqual((await w.body('/provenance?id=holder/reed-museum')).links.map((l) => [l.predicate, l.target.id]), [['located_in', 'place/reedtown']]);
   assert.deepEqual((await w.body('/provenance?id=person/meret')).links, []);
   assert.equal((await w.get('/provenance?id=object/nothing')).status, 404);
+  // An object with more links than the limit: the database is told where to stop.
+  const many = await world();
+  await load(many.fake, [...fixture(), { id: 'object/many', kind: 'bead', label: 'Many', src: [], prov: { by: 't', v: 1 }, rel: Array.from({ length: 80 }, (_, i) => ['found_at', 'place/reedtown', { role: `trench ${i}` }]) }]);
+  const all = await many.body('/provenance?id=object/many');
+  assert.deepEqual([all.links.length, all.truncated, a.truncated], [PROVENANCE_LINKS, true, false]);
+  assert.match(S.PROVENANCE, /LIMIT \$limit[\s\S]*\[\.\.\$chain\]/);
 });
 
 test('health reports the counts against the Free limits, the last sync and the last heartbeat', async () => {
@@ -452,7 +458,7 @@ test('an answer is stored under its revision and served again without a database
   assert.equal(first.headers.get('x-graph-cache'), 'miss');
   assert.equal(first.headers.get('cache-control'), 'public, max-age=300');
   const text = await first.text();
-  assert.deepEqual(w.sent().map((c) => c.statement), [squeeze(S.REVISION), squeeze(S.NEIGHBOURS)]);
+  assert.deepEqual(w.sent().map((c) => c.statement), [squeeze(S.REVISION), squeeze(S.NEIGHBOURS), squeeze(S.REVISION)], 'the stamp is read before the question and after it');
   // The key holds the museum, the environment, the revision, the endpoint and the question in its fixed form.
   assert.deepEqual([...w.cache.store.keys()], [`https://graph-cache.invalid/testland-museum/uat/${w.want.rev}/neighbours?id=person%2Fsened&limit=25`]);
   const mark = w.mark();
@@ -467,6 +473,33 @@ test('an answer is stored under its revision and served again without a database
   assert.equal(stored.headers.get('access-control-allow-origin'), null);
   assert.equal(stored.headers.get('vary'), null);
   assert.equal(EDGE_SECONDS, 86_400);
+});
+
+test('while a sync changes the rows every question is a 503 that nobody stores, also for a Worker that holds the old revision in memory', async () => {
+  const w = await world();
+  assert.equal((await w.get('/search?q=sened')).status, 200);
+  const stamp = w.fake.meta.get('sync');
+  w.fake.meta.set('sync', { ...stamp, loading: 'f'.repeat(16) });
+  // Inside the minute of the memory: a question that is not in the cache, and a record that is not there.
+  for (const path of ['/search?q=meret', '/neighbours?id=object/nothing', '/health', '/search?q=sened']) {
+    const res = await w.get(path);
+    assert.deepEqual([res.status, res.headers.get('cache-control'), res.headers.get('retry-after')], [503, 'no-store', '120'], path);
+    assert.match((await res.json()).error.message, /is being loaded/, path);
+  }
+  assert.equal(w.cache.store.size, 1, 'nothing new was stored');
+  // The heartbeat goes on, and with the new stamp so do the answers.
+  assert.equal((await heartbeat(w.env, w.deps)).ok, true);
+  w.fake.meta.set('sync', stamp);
+  assert.equal((await w.get('/search?q=meret')).status, 200);
+});
+
+test('a sync that starts and ends while a question is asked: the answer is asked again on the new revision', async () => {
+  const w = await world();
+  await w.get('/search?q=sened');
+  const next = await load(w.fake, fixture().map((r) => (r.id === 'person/meret' ? { ...r, label: 'Meret the Younger' } : r)));
+  const body = await w.body('/search?q=meret');
+  assert.deepEqual([body.graph.rev, body.results.map((r) => r.label)], [next.rev, ['Meret the Younger']]);
+  assert.ok([...w.cache.store.keys()].filter((k) => k.includes('meret')).every((k) => k.includes(next.rev)), 'nothing new is stored under the old revision');
 });
 
 test('questions that mean the same share one stored answer', async () => {

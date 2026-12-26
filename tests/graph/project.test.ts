@@ -149,3 +149,9 @@ test('the plan in git is the plan of the records in git', () => {
   assert.ok(existsSync(join(ROOT, PLAN_FILE)));
   assert.deepEqual(JSON.parse(readFileSync(join(ROOT, PLAN_FILE), 'utf8')), JSON.parse(JSON.stringify(planData().plan)));
 });
+
+test('the edges that became a property are counted after the cut, like everything that is loaded', () => {
+  const beads: Placed[] = ['a', 'b', 'c'].map((n) => ({ id: `object/bead-${n}`, kind: 'bead', label: n, src: [], prov: { by: 't', v: 1 }, rel: [['made_of', 'material/clay'], ['made_of', 'material/glass']] }));
+  assert.deepEqual(project(beads, ALL, { nodes: 9, relationships: 9 }).properties, { made_of: 6 });
+  assert.deepEqual(project(beads, ALL, { nodes: 1, relationships: 9 }).properties, { made_of: 2 });
+});

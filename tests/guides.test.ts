@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { FOLDS } from './lib/folds.ts';
 import { firstNames, guideFile, guides, peopleToStartWith, wordFaults, type FirstSource, type GuideSource } from '../site/lib/guides.ts';
 import { loadStories } from '../site/lib/story.ts';
 import type { Store } from '../site/lib/store.ts';
@@ -11,7 +12,7 @@ import { museumSchema } from '../tools/lib/schema.ts';
 import { ROOT } from '../tools/lib/paths.ts';
 
 // The rules of a museum of Testland that has names in Arabic: the words of both languages, and its own name as a word that says nothing.
-useRules({ folds: ['latin', 'signs', 'arabic'], words: ['en', 'ar'], own: { filler: 'testland testlandish تستلاند' } });
+useRules({ ...FOLDS, words: ['en', 'ar'], own: { filler: 'testland testlandish تستلاند' } });
 const file = museumSchema('search-guides') as { guides: GuideSource[]; first: FirstSource[]; start: { people: Record<string, number> } };
 
 test('the words that do not name a subject are left out of a query', () => {

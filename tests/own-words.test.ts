@@ -9,6 +9,7 @@ import { after, test } from 'node:test';
 
 const ENGINE = join(import.meta.dirname, '..');
 const read = (file: string) => JSON.parse(readFileSync(join(ENGINE, file), 'utf8'));
+const COUNTRY = read('fixture/museum.json').country.name as string;
 const root = mkdtempSync(join(tmpdir(), 'own-words-'));
 after(() => rmSync(root, { recursive: true, force: true }));
 mkdirSync(join(root, 'site', 'strings'), { recursive: true });
@@ -46,8 +47,8 @@ function said(html: string): string {
   const spoken = [...html.matchAll(/\s(?:aria-label|alt|title|data-alt)="([^"]*)"/g)].map((m) => m[1]);
   return [html.replace(/<[^>]*>/g, ' '), ...spoken].join(' ').replace(/&(?:#\w+|\w+);/g, ' ');
 }
-/** The Latin words that no string of the museum gave. A web address of a source is data. */
-const left = (text: string): string[] => said(text).replace(/https?:\/\/\S+/g, ' ').replace(/§c{0,2}\d+§/g, ' ').match(/[A-Za-z]+/g) ?? [];
+/** The Latin words that no string of the museum gave. The web address of a source and the name of the country (museum.json) are data. */
+const left = (text: string): string[] => said(text).replace(/https?:\/\/\S+/g, ' ').replace(/§c{0,2}\d+§/g, ' ').replaceAll(COUNTRY, ' ').match(/[A-Za-z]+/g) ?? [];
 
 const RECS: Partial<R>[] = [
   { id: 'source/one', kind: 'dataset', label: 'Источник', lic: 'cc-by' },
@@ -100,7 +101,7 @@ test('the page of a record holds no word of the engine', () => {
   assert.equal(pages.length, RECS.length - 3);
   for (const html of pages) assert.deepEqual(left(/<main[\s\S]*<\/main>/.exec(html)![0]), []);
   // The record of the person used what this test is about.
-  const person = pages.find((p) => p.includes('<h1>Человек'))!;
+  const person = pages.find((p) => /<h1>(<span[^>]*>)?Человек/.test(p))!;
   for (const key of ['rec.website', 'src.number', 'src.see', 'veil.summary', 'notHere.prophet', 'rec.fact.occupation', 'date.month.3', 'date.calendar.julian', 'relation.born_in']) assert.ok(person.includes(mark.get(key)!.split(' ')[0]!), key);
 });
 

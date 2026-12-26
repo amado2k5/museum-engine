@@ -1,13 +1,15 @@
 // Types of search-keys.js for the build and the tests. The browser does not load this file.
 export const MIN: number;
-/** One fold: `letters` for the plain form, `loose` for the skeleton. */
-export type Fold = { letters?: Record<string, string>; loose?: [RegExp, string][]; article?: boolean };
-export const FOLDS: Record<string, Fold>;
+/** Spellings that are one: ["ş", "sh"]. "" says that the others can be left out; "^" and "$" hold one to the start and the end of a word. */
+export type Fold = string[];
 export type WordLists = Partial<Record<'stop' | 'titles' | 'kinds' | 'around' | 'small' | 'filler', string | string[]>>;
 export const WORDS: Record<string, WordLists>;
-/** What a museum selects (schema/search-folds.json) and what the build adds: the paths of the classes and the letters of its scripts. */
+/** What a museum states (schema/search.json) and what the build adds: the paths of the classes and the letters of its scripts. */
 export type Rules = {
-  folds?: string[]; words?: string[]; own?: WordLists;
+  folds?: Fold[];
+  /** The article that is joined to a word ("ال"), and the particles of one letter that can stand before it ("وبك"). */
+  article?: { word: string; after?: string };
+  words?: string[]; own?: WordLists;
   /** The first part of an address that is not the id of its class, and the class. */
   paths?: Record<string, string>;
   /** The beginning of the address of a page that is no record, and the kind under which it stands in the results. */
@@ -19,6 +21,8 @@ export function isStop(word: string): boolean;
 export function bare(word: string): string;
 export function bareInText(word: string): string;
 export type Cut = { kept: string[]; sq: string; k: string; /** A number without the letters before it; empty for other texts. */ tail: string; /** A number without the letters of its parts. */ stems: string[] };
+/** The form of a text that is neutral for every language, without the folds of the museum. */
+export function neutral(text: string): string;
 export function norm(text: string): string;
 export function cut(text: string): Cut;
 export function keysOf(name: string): string[];

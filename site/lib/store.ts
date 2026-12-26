@@ -6,6 +6,7 @@ import { cleanPicture } from './pictext.ts';
 import { CHAPTERS, chapterForYear, type Chapter } from '../../tools/ingest/lib/chronology.ts';
 import { ROOT } from '../../tools/lib/paths.ts';
 import { museumSchema, schema } from '../../tools/lib/schema.ts';
+import { neutral } from '../scripts/search-keys.js';
 import { addressOf } from './address.ts';
 import { applyFloor } from './floor.ts';
 import { LINK_CLASSES, readLinks, type Link } from '../../tools/ingest/lib/pictures.ts';
@@ -96,7 +97,8 @@ export function schemaWords(): Store['schema'] {
 }
 
 export function sortKey(label: string): string {
-  return label.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  // "Iğdır" stands under I and "Øresund" under O: Unicode does not take these letters apart.
+  return neutral(label.replace(/['’‘`]/g, ' '))
     .replace(/^(the|al-|el-|a|an) /, '').replace(/[^a-z0-9]+/g, ' ').trim();
 }
 

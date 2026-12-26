@@ -1,41 +1,75 @@
 // The keys of the names index. The build and the search page both use this file, so a name is cut into keys in
-// one way only. The engine holds the rules; a museum selects the ones that its names need in schema/search-folds.json.
-// The selection travels with the index (`rules` of /search/index.json), so the page always reads a query in the way in
-// which the index was written.
+// one way only. The engine folds only what is neutral for every language; the spellings that the names of one country
+// share are the museum's (schema/search.json). They travel with the index (`rules` of /search/index.json), so the page
+// always reads a query in the way in which the index was written.
 
 /** A query or a key shorter than this finds nothing. */
 export const MIN = 2;
 
-/**
- * The folds: what two ways of writing one name have in common. `letters` works on the plain form of every name and
- * query: one letter for letters that writers exchange. `loose` works on the skeleton only, which is asked when few
- * names answer a query as it was typed: `[pattern, form]`. They apply in the order of this table. Each fold
- * has a test with a real pair of names (tests/search-folds.test.ts).
- */
-export const FOLDS = {
-  // Letters of Latin alphabets that Unicode does not take apart.
-  latin: { letters: { 'ı': 'i', 'ø': 'o', 'ł': 'l', 'đ': 'd', 'ð': 'd', 'þ': 'th', 'ß': 'ss', 'æ': 'ae', 'œ': 'oe', 'ħ': 'h' } },
-  // Signs for ayn and hamza in Latin letters, and apostrophes: no gap in the word.
-  signs: { letters: { 'ʿ': '', 'ʾ': '', 'ʻ': '', 'ʼ': '', '\u2018': '', '\u2019': '', "'": '', '`': '', 'ˁ': '', 'ˀ': '' } },
-  // Arabic letters that writers exchange, the letters of Persian and Urdu beside those of Arabic, and the article.
-  arabic: { article: true, letters: { 'ة': 'ه', 'ى': 'ي', 'ٱ': 'ا', 'ک': 'ك', 'ی': 'ي', 'ە': 'ه', 'ہ': 'ه', 'ھ': 'ه', 'ء': '', 'ـ': '' } },
-  // The final forms of Hebrew letters.
-  hebrew: { letters: { 'ך': 'כ', 'ם': 'מ', 'ן': 'נ', 'ף': 'פ', 'ץ': 'צ' } },
-  // The signs of Egyptology.
-  egyptological: { letters: { 'ꜥ': 'a', 'ꜣ': 'a', 'ꞽ': 'i' } },
-  // The spelling of Indonesian before 1972 and of Dutch maps: "Soerabaja" and "Surabaya", "Djakarta" and "Jakarta", "Tjirebon" and "Cirebon".
-  'indonesian-old': { loose: [[/oe/g, 'u'], [/dj/g, 'j'], [/tj/g, 'c'], [/j/g, 'y']] },
-  // French spellings of Arabic names: "Djelfa" and "Jelfa", "Tchad" and "Chad".
-  'french-dj': { loose: [[/dj/g, 'j'], [/tch/g, 'ch']] },
-  // Two letters for one sound in the romanisations of Arabic: "Khan" with "Xan", "Dhamar" with "Damar".
-  digraphs: { loose: [[/kh/g, 'x'], [/sh|ch/g, 'c'], [/gh/g, 'G'], [/dh/g, 'd'], [/th/g, 't'], [/ph/g, 'f']] },
-  // One letter for jim, qaf and the hard g: "Qasr" and "Gasr", "Sohag" and "Suhaj".
-  'jim-qaf': { loose: [[/[gjq]/g, 'k']] },
-  'z-s': { loose: [[/z/g, 's']] },
-  'v-f': { loose: [[/v/g, 'f']] },
-  // The vowels, with w and y, are the letters on which romanisations differ most: "ou", "u" and "w". One at the start stays as "a"; an h at the end goes.
-  vowels: { loose: [[/^[aeiouyw]/, 'A'], [/[aeiouyw]/g, ''], [/(?<=.)h$/, ''], [/A/g, 'a']] },
+// What is one letter in every language. Letters of Latin alphabets that Unicode does not take apart; the signs for ayn
+// and hamza in Latin letters and the apostrophes, which are no gap in a word; the forms of alef, yeh and teh marbuta, and
+// the tatweel, which only makes a word longer.
+const NEUTRAL = {
+  'ı': 'i', 'ø': 'o', 'ł': 'l', 'đ': 'd', 'ð': 'd', 'þ': 'th', 'ß': 'ss', 'æ': 'ae', 'œ': 'oe', 'ħ': 'h',
+  'ʿ': '', 'ʾ': '', 'ʻ': '', 'ʼ': '', '\u2018': '', '\u2019': '', "'": '', '`': '', 'ˁ': '', 'ˀ': '',
+  'ٱ': 'ا', 'ى': 'ي', 'ی': 'ي', 'ة': 'ه', 'ـ': '',
 };
+// A mark on a letter of these alphabets is an accent, and people leave it out. In Javanese, Balinese, Devanagari and
+// their kin a mark is a vowel or closes a syllable: without it another name stands there.
+const ACCENTED = /[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}]/u;
+/** The vowel marks of Arabic, the hamza and the madda above and below a letter, and the signs of the Qur'an. */
+const ARABIC_MARK = /[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06dc\u06df-\u06e4\u06e7\u06e8\u06ea-\u06ed\u08d3-\u08e1\u08e3-\u08ff]/;
+
+/** The form of a text that is neutral for every language: lower case, no accents, no Arabic vowel marks, one space between words. */
+export function neutral(text) {
+  let out = '';
+  let base = '';
+  for (const ch of String(text).normalize('NFKD').toLowerCase()) {
+    if (/\p{M}/u.test(ch)) {
+      const accent = ACCENTED.test(base) || ARABIC_MARK.test(ch) || (!base && /[\u0300-\u036f]/.test(ch));
+      if (!accent) out += ch;
+      continue;
+    }
+    base = ch;
+    const f = NEUTRAL[ch];
+    if (f !== undefined) out += f;
+    else if (/[\p{L}\p{N}]/u.test(ch)) out += ch;
+    else { out += ' '; base = ''; }
+  }
+  return out.replace(/\s+/g, ' ').trim();
+}
+
+const literal = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * One function for a list of groups: it writes every member of a group in one way. Groups that share a member are one
+ * group, so their order says nothing. The longest member is taken first, in one pass from left to right. `^` before a member
+ * and `$` after it hold it to the start and to the end of a word. In a group with "" the members are left out; with
+ * `keepFirst`, one at the start of a word stays, as the first member of its group.
+ */
+function folder(groups, keepFirst) {
+  const classes = [];
+  for (const g of groups) {
+    const all = new Set(g);
+    for (let i = classes.length - 1; i >= 0; i--) if (g.some((m) => m && classes[i].has(m))) for (const m of classes.splice(i, 1)[0]) all.add(m);
+    classes.push(all);
+  }
+  const to = new Map();
+  for (const c of classes) {
+    // Plain Latin letters stand for a group before the letters of another script, then the shortest member.
+    const plain = [...c].filter(Boolean).map((m) => ({ m, word: m.replace(/^\^|\$$/g, '') }))
+      .sort((a, b) => Number(!/^[a-z]+$/.test(a.word)) - Number(!/^[a-z]+$/.test(b.word)) || a.word.length - b.word.length || (a.word < b.word ? -1 : 1));
+    for (const { m, word } of plain) to.set(m, { word, form: plain[0].word, drop: c.has('') });
+  }
+  if (!to.size) return (s) => s;
+  const rows = [...to].sort(([a, x], [b, y]) => y.word.length - x.word.length || b.length - a.length || (a < b ? -1 : 1));
+  const re = new RegExp(rows.map(([m, x]) => `(${m.startsWith('^') ? '(?<!\\S)' : ''}${literal(x.word)}${m.endsWith('$') ? '(?!\\S)' : ''})`).join('|'), 'gu');
+  return (s) => s.replace(re, (...found) => {
+    const x = rows[found.slice(1, rows.length + 1).findIndex((g) => g !== undefined)][1];
+    const at = found[rows.length + 1];
+    return x.drop && !(keepFirst && (at === 0 || s[at - 1] === ' ')) ? '' : x.form;
+  });
+}
 
 /** The words that a language puts around a name. `stop`: no key of the index. `titles` and `kinds`: they stand before a name and are often no part of it. `around`: between a name and the unit that holds it. `small` and `filler`: they do not name the subject of a query. */
 export const WORDS = {
@@ -62,9 +96,9 @@ const LISTS = ['stop', 'titles', 'kinds', 'around', 'small', 'filler'];
 
 const cuts = new Map();
 // The rules in use. `useRules` sets them once for a build and once for a page.
-let letters = {};
-let steps = [];
-let article = false;
+let letters = (s) => s;
+let sounds = null;
+let article = null;
 let lists = Object.fromEntries(LISTS.map((k) => [k, new Set()]));
 let paths = {};
 let pages = [];
@@ -72,25 +106,32 @@ let marks = [];
 let inUse = null;
 
 /**
- * Takes the rules of a museum: `folds`, the names of rows of FOLDS; `words`, the names of rows of WORDS; `own`, more words
- * for the lists ("title words of this country"); `paths`, the classes whose addresses do not begin with their id; `pages`,
- * the addresses of other pages that stand in the results as a kind of their own; `scripts`, the letters, the language and the direction of each script. An unknown name stops the build.
+ * Takes the rules of a museum. `folds`: the spellings that its names share, as pairs or groups (["ş", "sh"], ["oe", "u"]).
+ * A group in plain Latin letters joins similar spellings, which are asked when few names answer a query as it was typed;
+ * an accent does not count in it, so ["ş", "sh"] is "s" with "sh". A group with a letter of another kind (["ک", "ك"]) makes
+ * these letters one in every name and query. `article`: the article that is joined to a word, and the particles that can stand
+ * before it. `words`: the names of rows of WORDS; `own`, more words for the lists ("title words of this country");
+ * `paths`, the classes whose addresses do not begin with their id; `pages`, the beginnings of other addresses and the
+ * kind under which they stand in the results; `scripts`, the letters, the language and the direction of each script. A rule
+ * that is not in this form stops the build.
  */
 export function useRules(rules) {
   if (!rules || rules === inUse) return;
-  letters = {}; steps = []; article = false;
-  for (const id of rules.folds ?? []) if (!Object.hasOwn(FOLDS, id)) throw new Error(`schema/search-folds.json names the fold "${id}"; the engine has: ${Object.keys(FOLDS).join(', ')}`);
-  for (const [id, f] of Object.entries(FOLDS)) {
-    if (!rules.folds?.includes(id)) continue;
-    Object.assign(letters, f.letters);
-    steps.push(...(f.loose ?? []));
-    article ||= Boolean(f.article);
+  const joined = { letters: [], sounds: [] };
+  for (const g of rules.folds ?? []) {
+    if (!Array.isArray(g) || !g.length || g.some((m) => typeof m !== 'string')) throw new Error(`schema/search.json: a fold is a list of spellings that are one, such as ["ş", "sh"], and not ${JSON.stringify(g)}`);
+    const own = g.map((m) => m && (m.startsWith('^') ? '^' : '') + neutral(m) + (m.endsWith('$') ? '$' : ''));
+    if (own.some((m, i) => g[i] && (!m.replace(/^\^|\$$/g, '') || m.includes(' ')))) throw new Error(`schema/search.json: the fold ${JSON.stringify(g)} has a spelling that is no letter of a word`);
+    (own.every((m) => /^\^?[a-z]*\$?$/.test(m)) ? joined.sounds : joined.letters).push(own);
   }
+  letters = folder(joined.letters, false);
+  sounds = joined.sounds.length ? folder(joined.sounds, true) : null;
+  article = rules.article ? { alone: new RegExp(`^${literal(norm(rules.article.word))}(?=..)`, 'u'), after: new RegExp(`^[${literal(norm(rules.article.after ?? ''))}]?${literal(norm(rules.article.word))}(?=..)`, 'u') } : null;
   lists = Object.fromEntries(LISTS.map((k) => [k, new Set()]));
-  for (const id of rules.words ?? []) if (!Object.hasOwn(WORDS, id)) throw new Error(`schema/search-folds.json names the words "${id}"; the engine has: ${Object.keys(WORDS).join(', ')}`);
+  for (const id of rules.words ?? []) if (!Object.hasOwn(WORDS, id)) throw new Error(`schema/search.json names the words "${id}"; the engine has: ${Object.keys(WORDS).join(', ')}`);
   for (const from of [...(rules.words ?? []).map((id) => WORDS[id]), rules.own ?? {}]) {
     for (const k of Object.keys(from)) {
-      if (!LISTS.includes(k)) throw new Error(`schema/search-folds.json has a list "${k}"; the lists are: ${LISTS.join(', ')}`);
+      if (!LISTS.includes(k)) throw new Error(`schema/search.json has a list "${k}"; the lists are: ${LISTS.join(', ')}`);
       const text = Array.isArray(from[k]) ? from[k].join(' ') : from[k];
       for (const w of norm(text).split(' ')) if (w) lists[k].add(w);
     }
@@ -104,31 +145,19 @@ export function useRules(rules) {
 
 /** True for a word that is no key: a visitor does not look for a place by "the" or by an article. */
 export const isStop = (word) => lists.stop.has(word);
-/** A word without the Arabic article, where the museum has Arabic names. */
-export const bare = (word) => (article ? word.replace(AR_ARTICLE, '') : word);
+/** A word without the article that is joined to it, where the museum states one. */
+export const bare = (word) => (article ? word.replace(article.alone, '') : word);
 /** The same for a word of a text, which can have a particle before the article ("and the", "in the"). */
-export const bareInText = (word) => (article ? word.replace(/^[وبك]?ال(?=..)/u, '') : word);
+export const bareInText = (word) => (article ? word.replace(article.after, '') : word);
 
 /**
- * The plain form of a name or of a query: lower case, no accents, no vowel marks, the letters of the folds in
- * use, and one space between words. "Ḥamāh" gives "hamah"; with the fold `arabic`, "أَبُو كَمَال" gives "ابو كمال".
+ * The plain form of a name or of a query: the neutral form, with the letters that the museum holds for one written as
+ * one. "Ḥamāh" gives "hamah" and "أَبُو كَمَال" gives "ابو كمال".
  */
-export function norm(text) {
-  let out = '';
-  for (const ch of String(text).normalize('NFKD').toLowerCase()) {
-    if (/\p{M}/u.test(ch)) continue;
-    const f = letters[ch];
-    if (f !== undefined) out += f;
-    else if (/[\p{L}\p{N}]/u.test(ch)) out += ch;
-    else out += ' ';
-  }
-  return out.replace(/\s+/g, ' ').trim();
-}
-
-const AR_ARTICLE = /^ال(?=..)/u;
+export const norm = (text) => letters(neutral(text));
 
 // Where letters meet digits a word is cut: "E6043" is "e" and "6043", "7a" is "7" and "a". An ordinal stays whole.
-const BORDER = /(?<=\p{L})(?=[0-9])|(?<=[0-9])(?=\p{L})/u;
+const BORDER = /(?<=[\p{L}\p{M}])(?=[0-9])|(?<=[0-9])(?=\p{L})/u;
 const ORDINAL = /^[0-9]+(?:st|nd|rd|th)$/;
 
 /**
@@ -187,15 +216,13 @@ export function keysOf(name) {
 const LATIN = /^[a-z0-9]+$/;
 
 /**
- * The skeleton of a word in Latin letters: what stays the same across the ways of writing one name, by the loose folds
- * that the museum selected. A museum that selected none has no skeletons. A word in another script has none, and
+ * The skeleton of a word in Latin letters: what stays the same across the ways of writing one name, by the folds of the
+ * museum. A museum without folds of Latin letters has no skeletons. A word in another script has none, and
  * neither has a number: "1224" is not another way to write "124".
  */
 export function skeleton(word) {
-  if (!steps.length || !LATIN.test(word) || !/[a-z]/.test(word)) return '';
-  let s = word;
-  for (const [re, to] of steps) s = s.replace(re, to);
-  return s.toLowerCase().replace(/(.)\1+/g, '$1');
+  if (!sounds || !LATIN.test(word) || !/[a-z]/.test(word)) return '';
+  return sounds(word).replace(/(.)\1+/g, '$1');
 }
 
 /** The skeletons of a cut name that are long enough to look up. A name of short words only ("Mit Abu El Kom") has one: that of its words as one. */

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { FOLDS } from './lib/folds.ts';
 import { readySearch } from '../site/lib/search-rules.ts';
 import { ENGINE } from '../tools/lib/paths.ts';
 import { indexName, nameGroups, namesOf, unitsOf, shards, COMMON_ABOVE, GROUP_ABOVE, NAME_MAX, SPLIT_ABOVE } from '../site/lib/search.ts';
@@ -16,7 +17,7 @@ const LEVELS = [{ kind: 'province', rank: 4, words: ['Province', 'إقليم'] }
 // The rules of the test museum come first, once: what is set here then stays for the file.
 readySearch();
 useRules({
-  folds: ['latin', 'signs', 'arabic', 'hebrew', 'french-dj', 'digraphs', 'jim-qaf', 'z-s', 'v-f', 'vowels'], words: ['en', 'ar'],
+  ...FOLDS, words: ['en', 'ar'],
   own: { titles: 'السيد الرئيس', kinds: 'دوار', around: 'province prefecture إقليم عمالة' },
   pages: { '/collection/pictures/': 'pictures' },
   scripts: [['\\u0600-\\u06ff', 'ar', 'rtl'], ['\\u0590-\\u05ff', 'he', 'rtl'], ['\\u2d30-\\u2d7f', 'zgh', 'ltr'], ['\\u0370-\\u03ff', 'el', 'ltr']],

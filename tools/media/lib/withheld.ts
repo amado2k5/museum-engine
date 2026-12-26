@@ -47,8 +47,8 @@ export function namer(withheld: Withheld, records: Iterable<One> = []): (text: s
     if (rec.play) names.add(rec.play.key);
     for (const f of fileNames(rec)) files.add(fileKey(f));
   }
-  // The card of a record that is never shown in a picture: a person, an object, an event or a topic.
-  for (const r of records) if (!r.id.startsWith('media/') && withheld.rule?.shut(r.id)) names.add(`cards/${r.id}`);
+  // The card of a record that is never shown in a picture, or that shows such a record: a person, an object, an event or a topic.
+  for (const r of records) if (!r.id.startsWith('media/') && withheld.rule?.noCard(r.id)) names.add(`cards/${r.id}`);
   const isOne = (path: string) => {
     for (let p = path; ;) {
       if (names.has(p) || names.has(baseOfKey(p)) || names.has(p.replace(/\.jpg$/, ''))) return true;
@@ -64,7 +64,31 @@ export function namer(withheld: Withheld, records: Iterable<One> = []): (text: s
   };
 }
 
-/** A record for the open data: every value that names a withheld picture is taken out, and all the other words stay. Undefined for the record of such a picture. Pure. */
+/** What the open data says of a picture of human remains that stands behind its notice, in the field `notice` of its line. */
+export const VEILED_NOTICE = 'This picture shows human remains. The museum shows it only behind a notice, so this line gives no address of its files.';
+/** An address of a file itself. The page of a file at Wikimedia Commons ("File:….jpg") is a page. */
+const FILE_ADDRESS = /^(?!.*\/(?:wiki\/)?File:)https?:\/\/\S+\.(?:jpe?g|png|tiff?|gif|webp|avif|jp2|svg|pdf|mp4|webm|m4a|mp3|glb)(?:[?#]\S*)?$/i;
+/**
+ * The line of a veiled picture for the open data: the words, the sources and the page at the holder stay, as inside the notice on the page of the
+ * museum; `file`, `play`, the base, the name of the original and every address of a file go; and `notice` says why. Pure.
+ */
+function veiledRecord<T extends { id: string }>(rec: T): T {
+  const m = rec as T & One & { file?: unknown; play?: unknown };
+  const base = baseOf(m);
+  const names = (v: string) => FILE_ADDRESS.test(v) || Boolean(base && v.replaceAll('\\/', '/').includes(base)) || Boolean(m.play && v.includes(m.play.key));
+  const clean = (v: unknown): unknown => {
+    if (typeof v === 'string') return names(v) ? undefined : v;
+    if (Array.isArray(v)) return v.map((x) => clean(x) ?? null);
+    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clean(x)]).filter(([, x]) => x !== undefined));
+    return v;
+  };
+  const { file: _file, play: _play, ...rest } = m;
+  const { base: _base, original: _original, ...x } = (rest.x ?? {}) as Record<string, unknown>;
+  const facts = m.facts?.filter((f) => !names(String(f.v ?? '')));
+  return { ...(clean({ ...rest, ...(rest.x ? { x } : {}), ...(facts ? { facts } : {}) }) as object), notice: VEILED_NOTICE } as unknown as T;
+}
+
+/** A record for the open data: every value that names a withheld picture is taken out, and all the other words stay. Undefined for the record of such a picture. The line of a veiled picture loses the addresses of its files (`veiledRecord`). Pure. */
 export function openRecord<T extends { id: string }>(rec: T, withheld: Withheld, named: (text: string) => string | undefined): T | undefined {
   if (withheld.has(rec.id)) return undefined;
   const clean = (v: unknown, key = ''): unknown => {
@@ -79,8 +103,11 @@ export function openRecord<T extends { id: string }>(rec: T, withheld: Withheld,
     if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'id' || k === 'label' ? x : clean(x, k)]).filter(([, x]) => x !== undefined));
     return v;
   };
-  return clean(rec) as T;
+  const open = clean(rec) as T;
+  return isVeiled(rec.id, withheld) ? veiledRecord(open) : open;
 }
+/** True for a picture of human remains that stands behind its notice: its line in the open data is never the line of data/. */
+export const isVeiled = (id: string, withheld: Withheld): boolean => id.startsWith('media/') && withheld.rule?.of(id).state === 'veiled';
 
 /**
  * Which files of the museum may be uploaded. Returns the reason why a key of the index may not, or nothing: a file goes to the bucket only when a

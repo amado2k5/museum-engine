@@ -1,6 +1,6 @@
 // What the build writes beside the pages: robots.txt, the sitemaps, llms.txt, the redirect table, the open data,
 // and the build report. The manifest is made after this, by tools/deploy/manifest.mjs.
-import { namer, openRecord, withheldOf } from '../../tools/media/lib/withheld.ts';
+import { isVeiled, namer, openRecord, withheldOf } from '../../tools/media/lib/withheld.ts';
 import { ruleOf } from './rule.ts';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -116,13 +116,13 @@ ${about.length ? about.join('\n') + '\n' : ''}- Source code and data: https://gi
   }
   const withheld = withheldOf(store.byId.values(), ruleOf(store));
   const named = namer(withheld, store.byId.values());
-  /** A line of data/ as it is, or without the values that name a picture which is withheld. */
-  const openLine = (line: string) => {
+  /** A line of data/ as it is, or without the values that name a picture which is withheld; the line of a veiled picture without the addresses of its files. */
+  const openLine = (line: string, id: string) => {
     const read = [...store.unread.keys()].some((id) => line.includes(`"${id}"`)) ? JSON.stringify(withoutUnread(JSON.parse(line) as Rec, store.unread)) : line;
-    return named(read) ? JSON.stringify(openRecord(JSON.parse(read) as { id: string }, withheld, named)) : read;
+    return named(read) || isVeiled(id, withheld) ? JSON.stringify(openRecord(JSON.parse(read) as { id: string }, withheld, named)) : read;
   };
   const data = files.map((f) => {
-    const text = [...f.ids].sort().map((id) => openLine(lineOf.get(id)!) + '\n').join('');
+    const text = [...f.ids].sort().map((id) => openLine(lineOf.get(id)!, id) + '\n').join('');
     const gz = gzipSync(Buffer.from(text, 'utf8'), { level: 9 });
     out.write(`data/${f.name}`, gz);
     return {

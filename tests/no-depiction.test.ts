@@ -201,8 +201,11 @@ test('a person whom somebody cleared by name, with a reason, does not get the fl
   const rec = (): Record<string, unknown> => ({ id: 'person/a', label: 'A', desc: 'Companion of the Prophet' });
   const flagged = rec(); flagBeforeRules(flagged, MARKS);
   assert.deepEqual(flagged.flags, ['no-depiction']);
-  const cleared = rec(); flagBeforeRules(cleared, { ...MARKS, cleared: [{ id: 'person/a', why: 'the title of a modern order' }] });
+  const cleared = rec(); flagBeforeRules(cleared, { ...MARKS, cleared: [{ id: 'person/a', reader: 'A reviewer', date: '2026-12-26', reason: 'He holds the title of a modern order of knighthood.', second: { reader: 'Another reader', date: '2026-12-26' } }] });
   assert.equal(cleared.flags, undefined);
+  // A line that is not whole clears nothing.
+  const x = rec(); flagBeforeRules(x, { ...MARKS, cleared: [{ id: 'person/a', reader: 'x', date: '2026-12-26', reason: 'x' }] });
+  assert.deepEqual(x.flags, ['no-depiction']);
 });
 
 test('what an entity said before a statement was left out is kept with it', () => {

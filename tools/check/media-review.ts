@@ -14,6 +14,8 @@
 //   5. A published picture whose title or file name has a word of human remains ("Mummy of Katebet, British
 //      Museum.jpg") or names a prophet in a scene ("Yaqub embraces Yusuf square.jpg") carries the flag of that
 //      word, or a decision stands beside it: an entry under `clear` for the picture or for its object.
+//   6. Every entry that lets a picture through (`clear`, `seen`) names two readers, a reason and the hash of the file that was
+//      looked at (tools/safety/never-shown/review-line.ts), and the hash is the one of a file of that picture today.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { MediaReview, REVIEW_DIR, setOfMedia } from '../ingest/lib/media-review.ts';
@@ -21,8 +23,8 @@ import type { Rec } from '../ingest/lib/types.ts';
 import { isHumanRemains, isHumanRemainsCaption, prophetWords, prophetWordsInHeading } from '../ingest/lib/flags.ts';
 import { readIndex } from '../media/lib/pack-index.ts';
 import { baseOf, baseOfKey, isHidden, waitsForReview } from '../media/lib/published.ts';
-import { readReviews } from './depiction.ts';
-import { ROOT, type Check, type Problem } from './lib.ts';
+import { clearLines, readReviews, soundLines } from './depiction.ts';
+import { records, ROOT, type Check, type Problem } from './lib.ts';
 
 const DATA = join(ROOT, 'data');
 const LIST = 'schema/media-review';
@@ -156,7 +158,7 @@ export const reviewed: Check = {
     try { review = MediaReview.load(REVIEW_DIR); } catch (e) {
       return (e as Error).message.split('\n').slice(1).map((m) => ({ file: LIST, message: m.trim() }));
     }
-    const wanted = new Set(review.entries.filter((e) => e.id.startsWith('object/')).map((e) => e.id));
+    const wanted = new Set([...review.entries, ...review.seen.values()].filter((e) => !e.id.startsWith('media/')).map((e) => e.id));
     const media: Media[] = [];
     const objects = new Map<string, Obj>();
     for (const cls of ['media', 'object']) {
@@ -177,11 +179,16 @@ export const reviewed: Check = {
         });
       }
     }
+    // The other records that the list names: their pictures are what the reader looked at.
+    const others: Rec[] = [];
+    for (const { rec } of records()) if (!rec.id.startsWith('media/') && wanted.has(rec.id)) others.push(rec);
     const waiting = media.filter((m) => m.rec.file && waitsForReview(m.rec)).length;
     reviewed.note = waiting ? `${waiting} flagged pictures wait for a review mark and stay out of the build` : undefined;
     const index = readIndex(join(ROOT, 'derived', 'media'));
     const work = process.env.MUSEUM_WORK ? workFilesOf(join(process.env.MUSEUM_WORK, 'media')) : undefined;
-    return reviewProblems(review, media, objects, index.lines.map((l) => l.k), work, new Set(readReviews().entries.map((e) => e.id)));
+    const pictures = [...media.map((m) => m.rec), ...others];
+    const lines = clearLines(review, pictures, index).faults.map((f) => ({ file: `${LIST}/${f.file}`, message: `${f.id}: ${f.message}` }));
+    return [...lines, ...reviewProblems(review, media, objects, index.lines.map((l) => l.k), work, soundLines(readReviews().entries, pictures, index).sound)];
   },
 };
 

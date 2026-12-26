@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { holyWords, PROPHETS } from '../tools/check/depiction-words.ts';
-import { parseReviews, unreviewed } from '../tools/check/depiction.ts';
+import { clearLines, parseReviews, soundLines, unreviewed } from '../tools/check/depiction.ts';
 import { reviewProblems } from '../tools/check/media-review.ts';
 import { MediaReview } from '../tools/ingest/lib/media-review.ts';
 import type { Rec } from '../tools/ingest/lib/types.ts';
@@ -69,18 +69,60 @@ test('a picture with such words fails unless it is withheld or in the review lis
   assert.match(unreviewed([media({ label: 'Joseph enthroned with angels' })])[0]!.message, /"joseph" stands in its name\. Withhold it .* content\/reviews\/media\.json/);
 });
 
-test('the review list: who looked, the day and the reason; an entry with a mistake clears nothing', () => {
-  const good = { id: 'media/test-1', reviewer: 'A reviewer', date: '2026-12-26', reason: 'a photograph of the mosque, not a depiction' };
+const SHA = 'a'.repeat(64);
+const LINE = { id: 'media/test-1', reader: 'A reviewer', date: '2026-12-26', reason: 'A photograph of the door of a mosque; no person is in it.', saw: SHA, second: { reader: 'Another reader', date: '2026-12-26' } };
+
+test('the review list: who looked, the day, the file, the reason and a second reader; an entry with a mistake clears nothing', () => {
   const read = (value: unknown) => parseReviews(JSON.stringify(value));
-  assert.deepEqual(read({ v: 1, reviewed: [good] }), { entries: [good], problems: [] });
+  assert.deepEqual(read({ v: 1, reviewed: [LINE] }), { entries: [LINE], problems: [] });
   assert.deepEqual(parseReviews(undefined), { entries: [], problems: [] });
-  for (const [change, says] of [[{ id: 'person/a' }, /id of a media record/], [{ reviewer: ' ' }, /who looked/], [{ date: 'last week' }, /must be a day/], [{ date: '2026-02-31' }, /must be a day/], [{ reason: '' }, /what the picture shows/], [{ reason: undefined }, /what the picture shows/]] as const) {
-    const r = read({ v: 1, reviewed: [{ ...good, ...change }] });
-    assert.equal(r.entries.length, 0);
-    assert.match(r.problems.join(), says);
+  const cases: [object, RegExp][] = [
+    [{ id: 'person/a' }, /id of a media record/],
+    [{ reader: ' ' }, /who looked/], [{ reader: 'x' }, /who looked/], [{ reader: 'xxxx' }, /who looked/], [{ reader: 'Xx' }, /who looked/], [{ reader: undefined }, /who looked/],
+    [{ date: 'last week' }, /must be a day/], [{ date: '2026-02-31' }, /must be a day/], [{ date: undefined }, /must be a day/],
+    [{ reason: '' }, /what the picture shows/], [{ reason: undefined }, /what the picture shows/], [{ reason: 'x' }, /what the picture shows/], [{ reason: 'no depiction' }, /30 characters/],
+    [{ reason: 'incomprehensibilities notwithstanding' }, /five words/], [{ reason: 'fine fine fine fine fine fine fine fine' }, /what the picture shows/],
+    [{ saw: undefined }, /SHA-256/], [{ saw: 'x' }, /SHA-256/], [{ saw: [] }, /SHA-256/], [{ saw: [SHA, 3] }, /SHA-256/],
+    [{ second: undefined }, /a second reader/], [{ second: 'Another reader' }, /a second reader/], [{ second: { reader: 'x', date: '2026-12-26' } }, /a second reader/], [{ second: { reader: 'Another reader' } }, /a second reader/],
+    [{ second: { reader: 'a  Reviewer', date: '2026-12-26' } }, /another reader than the first/], [{ second: { reader: 'Another reader', date: '2026-12-25' } }, /before the first/],
+  ];
+  for (const [change, says] of cases) {
+    const r = read({ v: 1, reviewed: [{ ...LINE, ...change }] });
+    assert.equal(r.entries.length, 0, JSON.stringify(change));
+    assert.match(r.problems.join(), says, JSON.stringify(change));
   }
-  assert.match(read({ v: 1, reviewed: [good, good] }).problems.join(), /twice/);
+  assert.match(read({ v: 1, reviewed: [LINE, LINE] }).problems.join(), /twice/);
+  // The two lines that the second review wrote: "x" for the name and for the reason.
+  assert.equal(read({ v: 1, reviewed: [{ id: 'media/test-1', reviewer: 'x', date: '2026-12-26', reason: 'x' }] }).entries.length, 0);
   for (const text of ['{', 'null', '[]', '{"v":2,"reviewed":[]}', '{"v":1}']) assert.equal(parseReviews(text).problems.length, 1, text);
+});
+
+test('a line holds for the file that the reader saw, and one reason for one building', () => {
+  const file = (n: string) => ({ base: `test/${n}`, w: [400], fmt: 'avif' });
+  const pic = (n: string, of: string, more: Partial<Rec> = {}) => media({ id: `media/test-${n}`, file: file(n), rel: [['depicts', of]], ...more });
+  const recs = [pic('1', 'monument/a'), pic('2', 'monument/a'), pic('3', 'monument/b'), person({ img: ['media/test-3'] })];
+  const h = (c: string) => c.repeat(64);
+  const index = { lines: [{ k: 'test/1-400.avif', h: SHA, n: 1, p: 'p' }, { k: 'test/1-veil.avif', h: h('e'), n: 1, p: 'p' }, { k: 'test/2-400.avif', h: h('b'), n: 1, p: 'p' }, { k: 'test/3-400.avif', h: h('c'), n: 1, p: 'p' }] };
+  const two = { ...LINE, id: 'media/test-2', saw: h('b') };
+  const three = { ...LINE, id: 'media/test-3', saw: h('c') };
+  assert.deepEqual([...soundLines([LINE, two], recs, index).sound], ['media/test-1', 'media/test-2'], 'two pictures of one building');
+  assert.match(soundLines([LINE, three], recs, index).faults.map((f) => f.message).join(), /same text as the one of media\/test-1/);
+  for (const saw of [h('d'), h('e')]) assert.match(soundLines([{ ...LINE, saw }], recs, index).faults[0]!.message, /has changed since the look/);
+  assert.match(soundLines([LINE], recs, { lines: [] }).faults[0]!.message, /no file in derived\/media/);
+  // A person: every picture must have been seen, and a line without "saw" stands only where there is no picture.
+  const p = { ...LINE, id: 'person/zorbal' };
+  assert.equal(soundLines([p], recs, index, true).sound.size, 0);
+  assert.equal(soundLines([{ ...p, saw: h('c') }], recs, index, true).sound.size, 1);
+  assert.equal(soundLines([{ ...p, saw: undefined }], recs, index, true).sound.size, 0);
+  assert.equal(soundLines([{ ...p, saw: undefined }], [person({ img: [] })], index, true).sound.size, 1);
+  assert.equal(soundLines([{ id: 'person/zorbal', why: 'x' } as unknown as { id: string }], recs, index, true).sound.size, 0);
+  // The same for "clear" and "seen" of schema/media-review/.
+  const list = (more: object) => new MediaReview({ 'test.json': { about: 'A test.', looked: [], flag: [], clear: [], drop: [], ...more } });
+  const { id, reader, date, reason, saw, second } = LINE;
+  assert.deepEqual([...clearLines(list({ clear: [{ id, flag: 'prophet-depiction', why: reason, reader, date, saw, second }] }), recs, index).sound], ['media/test-1 prophet-depiction']);
+  assert.equal(clearLines(list({ clear: [{ id, flag: 'prophet-depiction', why: 'x' }] }), recs, index).sound.size, 0);
+  assert.deepEqual(clearLines(list({ seen: [{ id, by: reader, at: date, says: reason, saw, second }] }), recs, index).faults, []);
+  assert.ok(clearLines(list({ seen: [{ id, by: 'x', at: date, says: 'x' }] }), recs, index).faults.every((f) => f.file === 'test.json'));
 });
 
 test('one look is written down once: the check `reviewed` takes the same list', () => {
@@ -109,4 +151,76 @@ test('the three readings of a text', () => {
   assert.equal(holyWords('Yusuf Karim', 'text'), undefined);
   assert.equal(holyWords('Yusuf Karim', 'picture'), 'yusuf');
   assert.equal(holyWords('Muhammad Karim', 'picture'), undefined);
+});
+
+/** The persons of the second review, with a picture. Nothing in the record says that they are never shown but the name or one word. */
+test('second review: who the person is, by the frozen list and by the words, against the years', () => {
+  for (const label of ['Ali ibn Abi Talib', 'Abu Bakr', 'Abu Bakr al-Siddiq', 'Umar ibn al-Khattab', 'Uthman bin Affan', 'Khadija bint Khuwaylid', 'Khadija', 'Aisha', 'Husayn', 'al-Husayn ibn Ali', 'Bilal', 'Bilal ibn Rabah', 'Maryam', 'Hz. Ali', 'Hz. Ömer', 'علي بن أبي طالب', 'عُثْمَان بن عَفَّان', 'السيدة مريم'])
+    for (const years of [{}, { start: { y: 600 }, end: { y: 661 } }]) assert.ok(caught(person({ label, ...years })), label);
+  assert.ok(caught(person({ label: 'Somebody', ext: { wikidata: 'Q39619' } })), 'by the Wikidata id');
+  assert.ok(caught(person({ label: 'Somebody', ext: { wikidata: 'Q39619' }, start: { y: 1500 } })), 'an id is not ruled out by a year');
+  assert.ok(caught(person({ label: 'Somebody', ext: { im: 'person/ali-ibn-abi-talib' } })), 'by the id at islam.museum');
+  assert.ok(caught(person({ names: [{ t: 'علي بن أبي طالب', lang: 'ar', s: 0 }] })), 'by another name');
+  // Another person of the same name: born after 800, or a longer name.
+  for (const more of [{ label: 'Umar ibn al-Khattab', start: { y: 1910 } }, { label: 'Khadija', start: { y: 1950 } }, { label: 'Ali ibn Abi Talib al-Zorbali' }, { label: 'Husayn Zorbal' }, { label: 'Abu Bakr ibn Zorbal' }]) assert.ok(!caught(person(more)), more.label);
+  for (const desc of ['Fourth caliph', 'One of the ten promised paradise, scribe of the revelation', 'Ansari', 'Muhajir', 'of the Ahl al-Suffa', 'apostle', 'évangéliste', 'patriarch', 'rasul', 'ashab', 'paighambar', 'Rashidun caliph', 'زوجة الرسول', 'زوج النبي',
+    'dördüncü halife', 'vahiy kâtibi', 'khalifah keempat', 'quatrième calife', 'رابع الخلفاء الراشدين', 'کاتبِ وحی', 'چوتھے خلیفہ', 'خلیفه چهارم', 'poet of the Prophet', 'student of the Prophet', 'author of letters, companion of the Prophet', 'historian and Companion of the Prophet']) assert.ok(caught(person({ desc })), desc);
+});
+
+test('second review: who only bears the word is free', () => {
+  const ruler = { start: { y: 1494 }, end: { y: 1566 } };
+  for (const more of [
+    { label: 'Suleiman', desc: 'Ottoman sultan', ...ruler }, { label: 'Suleiman, Ottoman sultan', ...ruler }, { label: 'Ibrahim Pasha', ...ruler }, { label: 'Yusuf I', desc: 'Sultan of Aldham', ...ruler }, { label: 'Yusuf', facts: [{ k: 'office', v: 'minister', s: 0 }], start: { y: 1930 } },
+    { desc: "a tabi'i of Aldham" }, { desc: 'author of a life of the Prophet' }, { desc: "commentator on the Prophet's sayings" }, { desc: 'historian of the Companions' }, { desc: 'named after the Prophet' }, { desc: "imam of the Prophet's Mosque" }, { desc: "auteur d'une vie du Prophète" },
+    { desc: 'Coptic patriarch' }, { desc: 'Patriarch of Alexandria' }, { desc: 'fourth caliph of the Abbasid dynasty' }, { desc: 'Ansari poet', start: { y: 1890 } },
+  ] as Partial<Rec>[]) assert.ok(!caught(person(more)), JSON.stringify(more));
+  // The name of a prophet is his own name without the years, or without an office.
+  assert.ok(caught(person({ label: 'Suleiman', desc: 'Ottoman sultan' })));
+  assert.ok(caught(person({ label: 'Suleiman', ...ruler })));
+});
+
+test('second review: a picture by its title, by its type and by its kind', () => {
+  for (const label of ['Deesis, mosaic', 'Anastasis fresco', "Vierge à l'Enfant", 'Hazreti Meryem', 'Wayang wahyu Yesus', 'Wayang figure of Amir Hamzah', 'Siyer-i Nebi, folio', 'Miniature of Ali', 'Icon of Jesus enthroned', 'Christ Pantocrator', 'Nativity', 'The Annunciation', 'Crucifixion',
+    'Transfiguration', 'The Last Supper', 'Madonna', 'Meryem Ana', 'Theotokos', 'The binding of Isaac', "Daniel in the lions' den", "Noah's ark", "The Mi'raj", 'Buraq', 'Qisas al-Anbiya', 'Hamzanama', 'Falnama', 'Wayang menak', 'Ali ibn Abi Talib in battle', 'علي بن أبي طالب', 'صورة السيدة العذراء'])
+    assert.ok(caught(media({ label })), label);
+  // Fail closed: the kind asks, whatever the title says.
+  for (const more of [{ kind: 'icon' }, { kind: 'miniature' }, { kind: 'fresco' }, { kind: 'mosaic' }, { label: 'A miniature from Aldham' }, { facts: [{ k: 'category', v: 'Wall paintings of Aldham', s: 0 }] }, { desc: 'Gölge oyunu, wayang' }] as Partial<Rec>[]) assert.ok(caught(media(more)), JSON.stringify(more));
+  assert.match(unreviewed([media({ kind: 'icon', label: 'A saint' })])[0]!.message, /figurative kind/);
+  assert.ok(!caught(media({ kind: 'icon' }), [], ['media/test-1']), 'a review line lets it through');
+  // A withheld record that a mark has opened is not withheld.
+  const open = media({ label: 'Icon of Jesus', flags: ['image-withheld'], x: { reviewed: { by: 'A reviewer', at: '2026-12-26' } } });
+  assert.ok(caught(open));
+});
+
+test('second review: the names of what a picture illustrates; a building may bear a holy name', () => {
+  const of = (id: string, label: string, more: Partial<Rec> = {}, pic: Partial<Rec> = {}) => unreviewed([{ ...person({}), id, kind: 'thing', label, img: [], ...more }, media({ rel: [['depicts', id]], ...pic })]).filter((p) => p.id.startsWith('media/')).length;
+  for (const [id, label] of [['object/a', 'Nebi Yunus'], ['work/a', 'Life of the Prophet Muhammad'], ['event/a', 'The Annunciation'], ['object/a', 'Page of the Siyer-i Nebi'], ['work/a', 'Amir Hamzah']] as const) assert.equal(of(id, label), 1, label);
+  assert.equal(of('object/a', 'A vessel', { kind: 'icon' }), 1, 'the kind of the object is the kind of its picture');
+  // A picture that a record names in `img` illustrates it too.
+  assert.equal(unreviewed([{ ...person({}), id: 'object/a', label: 'Nebi Yunus', img: ['media/test-1'] }, media({})]).length, 1);
+  for (const [id, label] of [['monument/a', 'Mosque of Ali'], ['place/a', 'Nebi Yunus'], ['monument/a', 'Shrine of Husayn']] as const) {
+    assert.equal(of(id, label), 0, label);
+    assert.equal(of(id, label, {}, { label: `${label === 'Nebi Yunus' ? 'The hill' : label}, seen from the south` }), 0, `a photograph of ${label}`);
+    assert.equal(of(id, label, {}, { kind: 'miniature' }), 1, `a miniature of ${label}`);
+  }
+  for (const label of ['Mosque of Ali', 'Nabi Yunus Mosque', 'Church of the Nativity', 'Tomb of Abraham', 'مسجد النبي يونس']) assert.ok(!caught(media({ label })), label);
+  assert.ok(caught(media({ label: 'Mosque of Ali, icon of Jesus' })));
+});
+
+test('second review: no photograph of the dead, the wounded or the detained of the modern period', () => {
+  for (const label of ['Wounded child in a hospital', 'Detainees in a prison yard', 'Massacre victims', 'Bodies in a street', 'Mass grave', 'ضحايا المجزرة', 'جرحى في المستشفى', 'أسرى', 'Prisonniers de guerre', 'Yaralı askerler', 'Korban pembantaian', 'زخمی بچہ']) {
+    assert.ok(caught(media({ label })), label);
+    assert.ok(caught(media({ label, start: { y: 1948 } })), label);
+    assert.ok(!caught(media({ label, start: { y: 1650 } })), `${label}, of 1650`);
+    assert.ok(!caught(media({ label, flags: ['image-withheld'] })), 'withheld');
+  }
+  // A memorial passes through a review, and not before.
+  const memorial = media({ label: 'Memorial to the victims of the massacre of Aldham' });
+  assert.ok(caught(memorial));
+  assert.ok(!caught(memorial, [], ['media/test-1']));
+  for (const label of ['The Dead Sea from the west', 'A hanging lamp', 'Book of the Dead']) assert.ok(!caught(media({ label })), label);
+  // Ancient remains keep their own flag and their notice; the flag alone hides no modern dead.
+  const mummy = (y: number) => unreviewed([{ ...person({}), id: 'object/a', label: 'A mummy', img: [], end: { y } }, media({ label: 'The wrapped body', flags: ['human-remains'], rel: [['depicts', 'object/a']] })]).length;
+  assert.equal(mummy(-600), 0);
+  assert.equal(mummy(1990), 1);
 });

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Museum | engine |
-| Needs | E-01 (the compact file, `lib/names-in.ts`), E-02 (`schema/im-removed.json` and its rule in the gate); manifest lines for `index/` (`manifests/harvest_manifest-index.jsonl`; the ground work wrote them for Turkey, Iraq, Syria and Indonesia on 26 December 2026) |
+| Needs | E-01 (the compact file, `lib/names-in.ts`), E-02 (`removed-biographies.json` in the private folder, and its rule in the gate); manifest lines for `index/` (`manifests/harvest_manifest-index.jsonl`; the ground work wrote them for Turkey, Iraq, Syria and Indonesia on 26 December 2026) |
 | May run beside | any order that does not touch `tools/ingest/run.ts`, `lib/leftout.ts`, `lib/picture-targets.ts`, `schema/predicates.json`, `schema/kinds.json` |
 | Model | Opus |
 | Size | 1 importer, 1 new predicate, 1 new kind, about 42 tests. Records by the engine's own rules on 26 December 2026: Turkey 56,437, Iraq 12,054, Syria 10,348, Indonesia 41,835. The rule for the living takes away 8,783, 2,323, 1,859 and 4,013 of these |
@@ -64,7 +64,7 @@
    node bin/museum.ts ingest --plan --plan-out /Volumes/country-build/work/e-03/out --blocked-report /Volumes/country-build/work/e-03/blocked.json
    ```
 10. Look up Al-Mutawakkil (Q220789): the record of section 7.1. His mother, his father and the group stand only if they have records: say which do.
-11. Run the plan for Syria too, in a trial folder of its own. The report must say that **one** removed biography was held back in the step `wikidata`. If it says 0, stop: the guard does not work.
+11. Run the plan for Syria too, in a trial folder of its own. The private lists must hold back more than 0 records in the step `wikidata`. If the report says 0, stop: the guard does not work. Write the number only into the report outside the repository.
 12. Second reader. Then copy `contracts/wikidata.md` into the repository, with what the build taught.
 
 ## Rules of this order
@@ -83,7 +83,7 @@
 | `npm run ci` | passes |
 | `MUSEUM_ROOT=fixture node --test tests/ingest-wikidata.test.ts` | at least 42 tests, all pass |
 | the plan for Iraq | 8,300 to 11,200 records of this step, with the counts by class beside those of the contract. A class that differs by more than 15 percent is explained |
-| the plan for Syria | ends; one removed biography is held back |
+| the plan for Syria | ends; the private lists hold back more than 0 records |
 | the test of must-not-miss in the report `wikidata.md` of `--plan-out` | names every row without a record, with a reason; no row has the reason "unknown" |
 | `node -e` over the planned records of Iraq that may be living | 0 with `child_of`, `spouse_of`, `sibling_of`, `relative_of`, `lived_in`, `born_in`; 0 with a day or month of birth; each stands on a list or has `imp` 1 or 2 |
 | `x.p18` and `x.commonscat` in the planned records of Iraq | the counts beside 3,548 and 2,543 of the contract, less the persons that the rule for the living takes away; no file was downloaded; no record has a new `img` |

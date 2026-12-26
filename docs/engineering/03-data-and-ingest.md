@@ -144,6 +144,33 @@ museum, and `museum ingest` runs it. A step runs only when the steps before it h
 10. The odd-facts pass (section 7) and the report of what is missing.
 11. `museum check`. An import is not finished until it passes.
 
+## 6a. The private lists: who is left out without being named
+
+The hard-block reader reads words. It cannot see a person who is tied to a listed organisation by a link only, nor
+a person whose biography the founder removed. Three lists hold them. They stay on the drive, in the folder of the
+environment variable `MUSEUM_PRIVATE` (without it: `/Volumes/LaCie/country-museums/private`).
+
+| File | Who writes it | What the gate does |
+|---|---|---|
+| `hard-block-ids.json`, a plain list of Wikidata numbers | the ground work, and it says when it ran again | refuses the record, of every class |
+| `office-only-ids.json` | the ground work | refuses the record; a list of rulers may give the office and the dates, with no name, number or link |
+| `removed-biographies.json` | order E-02 | refuses the person by the number; by a name alone it holds the record for a person |
+
+- **Nothing made from a list enters a repository:** no number, no name, no part of a list, no hash of a single entry,
+  with a salt or without. A Wikidata number is short: every number can be hashed and compared.
+- The gate asks the lists for every record of every step, in `gate.add`. A relation to a refused record is dropped,
+  as for every record that is not there.
+- **It fails closed.** When a file is not there, or is no list, the import stops before it writes anything. The test
+  museum and the tests set `MUSEUM_PRIVATE` to a folder of made-up numbers.
+- The report in the repository gives one number for all lists and all steps together. The report outside gives the
+  step and the number of the item.
+- **The mark.** CI has no private list. So `museum private:check` runs on the machine that has them, before every pull
+  request that changes `data/`. It reads every Wikidata number in `data/`, `content/`, `schema/`, `ingest/` and `site/`,
+  prints only how many stand in a list, and stops when that is not 0. When it is 0, it writes
+  `ingest/reports/private-lists.json`: the day, one hash over the three lists joined together, and one hash over the
+  files that it read. The check `private-lists` in CI fails when the mark is missing or when the files have changed since.
+- When the ground work says that a list has changed, `museum private:check` runs again in every museum.
+
 ## 7. Rules that every importer keeps
 
 Each rule names the engine module that holds it. An importer that does not call the module does not pass review.

@@ -181,23 +181,21 @@ works and public offices. It loses the day and month of birth, kin, `lived_in`, 
 
 ## 6. A biography that islam.museum removed is never brought back
 
-The founder removed some biographies from islam.museum for good, with the records of their sources. The rule and the names stand in `docs/agents/content-safety.md` there, section 4. **Never write such a name anywhere in this repository.**
+The founder removed some biographies from islam.museum for good. **Never write in this repository who they are, how many museums they concern, or anything that tells a reader who is meant.**
 
-Copying is safe by itself: what is not in the commit is not copied. The danger is the other door. The same person can come from Wikidata, from a museum's object, or from a book.
-The hard-block reader does not stop them, because it knows organisations and not these persons: tested, it catches none of the two biographies. One of them is in Syria's harvest of Wikidata, with two offices, and would become a record.
+Copying is safe by itself: what is not in the commit is not copied. The danger is the other door. The same person can come from Wikidata, from a museum's object, or from a book. The hard-block reader does not stop them, because it knows organisations and not persons.
 
-So the engine gets a list without names, `schema/im-removed.json`:
+So the gate reads a private list (`docs/engineering/03-data-and-ingest.md`, section 6a; decision E27): `removed-biographies.json` in the folder of `MUSEUM_PRIVATE`.
 
 ```json
-{ "v": 1, "about": "…", "from": { "repository": "https://github.com/amado2k5/islam-museum", "commit": "dd36d89…" },
-  "salt": "<random, made once>", "wikidata": ["<hash>", …], "names": ["<hash>", …] }
+{ "v": 1, "commit": "dd36d89…", "wikidata": ["Q…"], "names": ["<nameKey>"] }
 ```
 
-- `tools/safety/im-removed/build.ts` makes it from a full clone. It lists every file `data/person/*.yaml` that was ever deleted (`git log --diff-filter=D --name-only`), and reads each as it was before that commit (`git show <commit>^:<path>`).
+- `tools/safety/private/removed.ts` makes it from a full clone, and writes it **only** into that folder. It refuses a target inside a git repository. It lists every file `data/person/*.yaml` that was ever deleted (`git log --diff-filter=D --name-only`), and reads each as it was before that commit (`git show <commit>^:<path>`).
 - It passes over a record that only moved: its Wikidata number, or its old id in `aliases`, stands on a record of today.
-- For the rest it writes the hash of the Wikidata number and of `nameKey` of each name, with the salt. The hash is `sha256(salt + ":" + value)`, the first 16 letters, as in `lib/names-guard.ts`.
+- For the rest it writes the Wikidata number and `nameKey` of each name, as they are. **No hash of them goes into a repository, with a salt or without:** a Wikidata number is short, so every number can be tried, and the names of removed pages can be guessed.
 - The gate asks the list for **every** record of the class person, of every importer: `ext.wikidata`, or a name together with no contradiction in the years. By the number: the record is held back. By the name alone: it is held and listed for a person, because a name is not a person.
-- The report outside the repository says "a removed biography", the step and the Q number. The report inside says only how many.
+- The report outside the repository says "a removed biography", the step and the Q number. The report inside gives one number for all the private lists together, never one for this list alone.
 - The tool prints counts, never a name.
 - If a record comes back at islam.museum by the founder's decision, the list is made again and forgets it.
 
@@ -268,7 +266,7 @@ The other countries: Samarra, Palmyra and Aceh have no published record at islam
 ## 9. Its report
 
 `ingest/reports/im.md`: the commit and its day; records by class and by the relation that brought them in; records left out, by reason (draft, no English label, kind, joined to a place of
-the museum); relations dropped, by predicate and by reason; dates that could not be read, with the text; flags given; persons who may be living; removed biographies held back (a number only).
+the museum); relations dropped, by predicate and by reason; dates that could not be read, with the text; flags given; persons who may be living; records held back by the private lists (one number for all lists together).
 Outside every repository: hard-block cases by entry number and id.
 
 `ingest/reports/im-suggestions.md`: what we would tell islam.museum. **A copied record is never corrected here.** A mistake that somebody finds, for example a record with the years of another person, goes into this file: the record, what is wrong, and the
@@ -290,6 +288,6 @@ Each importer writes a part with its own heading. The founder can pass the file 
 
 Everything else was decided by the lead on 26 December 2026 and stands in the sections above.
 
-1. **Waits for the founder: removed biographies.** The hashed list holds them back (section 6), and the list must exist before `wikidata` runs for Syria. Only the founder can say whether a removed person may be named at all in a country's museum.
+1. **Waits for the founder: removed biographies.** The private list holds them back (section 6), and it must exist before `wikidata` runs for any museum. Only the founder can say whether a removed person may be named at all in a country's museum.
 2. **Waits for the founder: one record with another person's years.** The engine's port note names it. It is on the founder's list. If the record belongs to a country, it is copied as it is until islam.museum corrects it, and the find stands in `im-suggestions.md`.
 3. **Waits for the ground work: the manifest line of Turkey's shapes**, from which E-09 makes the outline. Without it the step `im` cannot run for Turkey (section 1).

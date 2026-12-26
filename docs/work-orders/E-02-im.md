@@ -32,14 +32,14 @@
 
 1. Branch `wo/E-02-im` from `main`.
 2. Add the row `dd36d8908e1: '2026-12-26'` to `IM_VERSIONS`. Then correct the engine where it names the key `image_withheld` as the source of pictures that are never shown. The source is the frozen list `schema/never-shown-names.json`. The places: `docs/engineering/03-data-and-ingest.md` (section 6, point 3), `docs/engineering/notes/port.md` (points 16 and the note on it), the flag `image-withheld` in `schema/flags.json` (its `about`), and the comment on `imFlags` in `lib/no-depiction.ts`. Change words only. No flag and no guard is taken away: if `imFlags` sees the key one day, it still gives the flag.
-3. Write `tools/safety/im-removed/build.ts` as section 6 of the contract says. It prints: files ever deleted, moved or joined, removed, hashes written. It prints no name, no slug and no path. Write `schema/im-removed.json` with it.
-4. Check it without a name: `docs/agents/content-safety.md`, section 4, says how many biographies were removed by the founder's decision (two). A test tool in your scratch folder reads the two names from that file, hashes them, and prints only "found" or "not found" for each. Both must be found. Do not commit this tool.
-5. In `lib/gate.ts`, ask the list for every record of the class person, in every step. By the Wikidata number: held back, counted, a case in the blocked report. By a name alone: held, and listed there for a person. If `schema/im-removed.json` is missing, the gate stops. Raise `GATE_V`.
+3. Write `tools/safety/private/removed.ts` as section 6 of the contract says. It prints: files ever deleted, moved or joined, removed, rows written. It prints no name, no slug and no path. Write `removed-biographies.json` with it into the folder of `MUSEUM_PRIVATE`, and nowhere else. That folder belongs to the ground work: tell its session by the founder before the first run that this one file is added there.
+4. Check it without a name: `docs/agents/content-safety.md`, section 4, says which biographies were removed by the founder's decision. A test tool in your scratch folder reads the names from that file, and prints only "found" or "not found" for each. All must be found. Do not commit this tool.
+5. The gate asks the private lists already (`tools/safety/private/lists.ts`, decision E27). Add this file to what it reads: by the Wikidata number: held back, counted, a case in the blocked report; by a name alone: held, and listed there for a person. If the file is missing, the import stops, as for the other two. Raise `GATE_V`.
 6. Write `tools/ingest/im.ts` in this order, with a commit after each part: a. read the commit and the YAML; b. the places of the country; c. what hangs on them; d. what may be copied; e. names, dates, first sentence; f. relations (a target of a later step waits: the engine resolves relations after all steps of a run); g. sources; h. flags and the living; i. the report, and this importer's part of `ingest/reports/im-suggestions.md`.
    It exports `importer: { v: 1, inputs, run }`, the step is `whole: true`, `prov.by` is `ingest/im`, `own` is `im`. It hands the YAML record to `gate.add` as `im`. The YAML reader is the one that the engine uses already for this work (Python with PyYAML, as in `never-shown/build.ts`); add no new package.
 7. When a place joins one of the museum's own places, the place gets `ext.im`. A record belongs to the step that made it, so `im` cannot write it. Give the numbers to `places` instead: `places` reads the same commit when `ingest/im.json` is there, and adds `ext.im` for a **published** record with the same Wikidata number.
 8. Register `im: 'im.ts'` in `ENGINE_IMPORTERS`.
-9. Tests in `tests/ingest-im.test.ts` and `tests/im-removed.test.ts`, on a small made-up repository that the test makes in a temporary folder with `git init`. Cover at least:
+9. Tests in `tests/ingest-im.test.ts` and `tests/private-removed.test.ts`, on a small made-up repository that the test makes in a temporary folder with `git init`. Cover at least:
    - each way to belong (number, point, `located_in`; each class of step 2) and `traveled_to`, which is not enough;
    - a draft (neither copied nor linked); a record without an English label; a fatwa; a region by its point alone;
    - each form of `edtf` in section 2, a year before the common era (`-0384` gives -384), `hijri` alone;
@@ -75,12 +75,12 @@
 | Command | Result |
 |---|---|
 | `npm run ci` | passes |
-| `MUSEUM_ROOT=fixture node --test tests/ingest-im.test.ts tests/im-removed.test.ts` | at least 25 tests, all pass |
+| `MUSEUM_ROOT=fixture node --test tests/ingest-im.test.ts tests/private-removed.test.ts` | at least 25 tests, all pass |
 | the check of step 4 | "found" twice |
 | the plan for Iraq | 920 to 1,250 records of islam.museum, before places that join are taken out |
 | the plan for Turkey | 400 to 545 records; Rumi as in the contract |
 | `git -C "$IM_REPO" status --short` and `git -C "$IM_REPO" log origin/main..HEAD --oneline` | both empty |
-| the report `im.md` in the folder of `--plan-out` | says how many removed biographies were held back, as a number |
+| the report `im.md` in the folder of `--plan-out` | says how many records the private lists held back, as one number for all lists together |
 | `grep -rn image_withheld docs schema` in the engine | no line that calls the key the source |
 
 ## Hand back

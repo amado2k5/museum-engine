@@ -1,5 +1,4 @@
-// Prints what the page /time/rulers/ shows, read from the records with the functions of the page itself.
-// The numbers of docs/engineering/14-calendar.md come from this tool.
+// Prints the rulers of the country, chapter by chapter, from the records and schema/rulers.json, in the order of a page of the rulers.
 //
 //   node tools/dev/rulers.ts                 the table by chapter: rows with years, rows with no years, gaps
 //   node tools/dev/rulers.ts --rows          every row, chapter by chapter (tab-separated)
@@ -7,7 +6,7 @@
 //   node tools/dev/rulers.ts --doubt         rows of a person whose own description has a word of doubt
 import { reignWords, ruleYears, yearsWords, type Reign } from '../../site/lib/calendar.ts';
 import { load } from '../../site/lib/store.ts';
-import { rulersOf } from '../../site/templates/calendar.ts';
+import { rulersOf } from '../../site/lib/rulers.ts';
 
 const args = process.argv.slice(2);
 const store = load();

@@ -1,5 +1,5 @@
 // Source records for documents that are not scanned books: government reports, diplomatic papers, resolutions,
-// laws, treaties and debates on the modern country. tools/library/modern-documents.json lists them. The export of
+// laws, treaties and debates on the modern country. schema/modern-documents.json of the museum lists them. The export of
 // the library joins that list with the harvest manifest (public address, licence) and with the index (pages).
 // Pure functions, so that the ingest tool and its tests share one definition.
 import { normaliseLicence } from './licence.ts';

@@ -16,7 +16,7 @@ const MAX_BYTES = 9 * 1024 * 1024;
 // above 100 MB, so a manifest must be split before it reaches 90 MB.
 const SIZE_EXEMPT: Record<string, number> = {
   'manifests/harvest_manifest.jsonl': 90 * 1024 * 1024,
-  // The same manifest with the licence class of each file, as the groundwork froze it.
+  // The same manifest with the licence class of each file, as the harvest wrote it.
   'manifests/harvest_manifest.classified.jsonl': 90 * 1024 * 1024,
 };
 // Names that Windows reserves, with or without an extension.

@@ -22,7 +22,7 @@ HARD = importlib.import_module('hard-facts')
 FETCH = importlib.import_module('fetch-cited')
 
 VECTORS = json.loads((ROOT / 'tests' / 'cite' / 'vectors.json').read_text(encoding='utf-8'))
-# The forms of the names of the made-up pages below. The list of the museum is tools/cite/variants.json.
+# The forms of the names of the made-up pages below. The list of the museum is schema/name-variants.json.
 FORMS = ROOT / 'tests' / 'cite' / 'variants-fixture.json'
 
 

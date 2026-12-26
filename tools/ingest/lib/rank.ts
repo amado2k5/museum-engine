@@ -1,10 +1,8 @@
 // The first rank among people, events and monuments is given by hand: schema/first-rank.json. A count of languages on Wikipedia puts a French
 // pop singer before the president of the republic, so for these three classes the count gives the second rank at most.
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { ROOT } from '../../lib/paths.ts';
+import { museumSchema } from '../../lib/schema.ts';
 
-const table = JSON.parse(readFileSync(join(ROOT, 'schema', 'first-rank.json'), 'utf8')) as Record<string, string[] | string>;
+const table = museumSchema<Record<string, string[] | string>>('first-rank', {});
 export const FIRST = new Map<string, Set<string>>(['person', 'event', 'monument'].map((c) => [c, new Set((table[c] as string[]).map((slug) => `${c}/${slug}`))]));
 
 /** Sets the rank of a record of the three classes, in place. */

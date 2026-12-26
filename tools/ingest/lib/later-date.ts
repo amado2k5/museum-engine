@@ -1,7 +1,7 @@
 // The dates of objects from late Roman times to the 20th century.
 //
 // `object-date.ts` reads the words of the oldest objects ("ca. 1479–1425 BCE"). The museums date an
-// Almohad capital, a Marinid lamp and a photograph in other words: "first half 14th century", "late 700s", "1860s–70s",
+// capital, a lamp and a photograph in other words: "first half 14th century", "late 700s", "1860s–70s",
 // "dated 1214 AH/1799 CE", "December 1849–January 1850, printed 1852". This file reads those and hands the rest on.
 //
 // A part of a century ("early", "second quarter") is taken from the years that the museum itself gives beside the

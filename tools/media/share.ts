@@ -1,32 +1,34 @@
 // Makes the preview cards: the picture that a chat, a feed or a search result shows when somebody sends a link to a
-// page of the museum. LinkedIn, Slack, iMessage, Mastodon, X and others did not show AVIF, so a card is a JPEG (decision D36).
+// page of the museum. LinkedIn, Slack, iMessage, Mastodon, X and others did not show AVIF, so a card is a JPEG (Morocco D36).
 //
 // A card is 1200 × 630 pixels, the shape that these places ask for. The whole picture stands in it, never cut and
-// never enlarged, on the night ground of the museum. It is made from the largest derivative up to 1,000 pixels wide.
-// A picture of human remains or of a prophet gets no card (`shareKey` in lib/published.ts).
+// never enlarged, on the ground of the dark theme of the museum. It is made from the largest derivative up to 1,000 pixels wide.
+// A picture of human remains or of a prophet gets no card (`cardKey` in lib/published.ts), and no more does a record that is never shown.
 //
 //   node tools/media/share.ts <folder of packs> [<folder of packs> …]
 //
-// It reads the derivatives from the packs (13-media.md, section 9) and not from their folder: on a slow disk a pack is
-// one long read, and 31,000 small files are not. A folder may hold old packs: only a pack of `packs.json` with the
+// It reads the derivatives from the packs and not from their folder: on a slow disk a pack is
+// one long read, and thousands of small files are not. A folder may hold old packs: only a pack of `packs.json` with the
 // same size is read.
 //
-// Output: `$MUSEUM_WORK/media/share/<base>.jpg` (never in git). A file that exists is not made again, so the run can be
-// stopped and started. Then: node tools/media/pack.ts --family share
+// Output: `$MUSEUM_WORK/media/cards/<class>/<slug>.jpg` (never in git). A file that exists is not made again, so the run can be
+// stopped and started. Then: node tools/media/pack.ts --family cards
 import { existsSync, mkdirSync, openSync, readSync, renameSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import sharp from 'sharp';
-import { allRecords } from '../ingest/lib/jsonl.ts';
+import { loadMuseum } from '../../site/build.ts';
+import { cardOf } from '../../site/lib/cards.ts';
+import { picturesOf } from '../../site/lib/labels.ts';
+import { load } from '../../site/lib/store.ts';
 import { WORK } from '../lib/paths.ts';
 // @ts-expect-error The tools of the deploy are plain JavaScript and have no types.
 import { readTarIndex } from '../deploy/lib/tar.mjs';
 import { readIndex } from './lib/pack-index.ts';
-import { shareKey } from './lib/published.ts';
 import { fileKey } from './lib/widths.ts';
 
 const CARD = { width: 1200, height: 630 } as const;
-/** `--bg` of the dark theme (site/styles/tokens.css). */
-const NIGHT = '#0c0a07';
+/** The ground of a card: the colour that the museum names for its dark theme (site/museum.ts). */
+const NIGHT = (await loadMuseum()).themeColour.dark;
 const JPEG = { quality: 80, mozjpeg: true } as const;
 const WIDEST = 1000;
 /** Pictures in work at a time. Never above 4: other jobs run on this Mac. */
@@ -40,16 +42,18 @@ if (!folders.length || folders.some((f) => f.startsWith('-') || !existsSync(f)))
 sharp.concurrency(1);
 sharp.cache(false);
 
-/** The derivative that each card is made from → the file of the card. */
-const wanted = new Map<string, string>();
+/** The derivative that a card is made from → the files of the cards: one picture can lead two records. */
+const wanted = new Map<string, string[]>();
 let there = 0;
-for (const rec of allRecords(['media'])) {
-  const key = shareKey(rec);
-  if (!key) continue;
-  const to = join(WORK, 'media', key);
+const store = load();
+for (const rec of store.byId.values()) {
+  const url = cardOf(store, rec);
+  if (!url) continue;
+  const to = join(WORK, url.slice(1));
   if (existsSync(to) && statSync(to).size > 0) { there++; continue; }
-  const widths = rec.file!.w;
-  wanted.set(fileKey(rec.file!.base, widths.filter((x) => x <= WIDEST).at(-1) ?? widths[0]!, rec.file!.fmt), to);
+  const file = store.byId.get(picturesOf(rec)[0]!)!.file!;
+  const from = fileKey(file.base, file.w.filter((x) => x <= WIDEST).at(-1) ?? file.w[0]!, file.fmt);
+  wanted.set(from, [...(wanted.get(from) ?? []), to]);
 }
 type Job = { fd: number; offset: number; size: number; to: string };
 const jobs: Job[] = [];
@@ -58,8 +62,8 @@ for (const pack of readIndex().packs) {
   if (!file) continue;
   const fd = openSync(file, 'r');
   for (const [name, m] of (await readTarIndex(file)) as Map<string, { offset: number; size: number }>) {
-    const to = wanted.get(name);
-    if (to) { jobs.push({ fd, ...m, to }); wanted.delete(name); }
+    for (const to of wanted.get(name) ?? []) jobs.push({ fd, ...m, to });
+    wanted.delete(name);
   }
 }
 console.log(`cards to make ${jobs.length}, there already ${there}, in no pack ${wanted.size}`);

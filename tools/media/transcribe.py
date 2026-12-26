@@ -15,9 +15,8 @@ without speech means nothing (docs/engineering/lessons/).
 """
 import difflib, json, os, re, subprocess, sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-RAW = os.environ.get("MUSEUM_RAW", "/Volumes/LaCie/morocco-museum-raw")
-WORK = os.environ.get("MUSEUM_WORK", "/Volumes/morocco-build/work")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
+from museum import RAW, ROOT, WORK  # noqa: E402
 OUT = os.path.join(WORK, "media-work", "captions")
 LINE, LONG = 42, 6.5
 

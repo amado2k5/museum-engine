@@ -2,7 +2,7 @@
 //
 // A tool gives 1 to a highlight of the source museum, 2 to an object with a picture and a place, and 3 to the rest.
 // That rule was made for the finds of a dig. It sees no difference between a potsherd from a ruin and an
-// ewer of rock crystal whose findspot nobody knows. So the pieces that a hall and a chapter should show
+// ewer of rock crystal whose findspot nobody knows. So the pieces that a list and a chapter should show
 // first are named here, each with one line of reason. The list wins over the rule.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

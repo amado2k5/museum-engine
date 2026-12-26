@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { test } from 'node:test';
 import { normaliseLicence } from '../tools/ingest/lib/licence.ts';
-import { ROOT } from '../tools/lib/paths.ts';
+import { schema } from '../tools/lib/schema.ts';
 
-const classes = JSON.parse(readFileSync(join(ROOT, 'schema', 'licences.json'), 'utf8')).classes as Record<string, { copy: boolean }>;
+const classes = schema('licences').classes as Record<string, { copy: boolean }>;
 
 const cases: [string, string, boolean][] = [
   ['CC0 1.0 (The Met Open Access, isPublicDomain=true)', 'cc0', true],

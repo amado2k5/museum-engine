@@ -12,7 +12,8 @@ import { join } from 'node:path';
 import { findBlocked } from '../safety/blocked.ts';
 import { ROOT } from '../lib/paths.ts';
 
-const IM = process.env.IM_REPO ?? '/Users/ahmedabdelaal/islam-museum';
+const IM = process.env.IM_REPO;
+if (!IM) throw new Error('Set IM_REPO to the clone of islam.museum');
 const REF = 'origin/main'; // the local checkout is stale (lesson islam-museum-read-origin-main)
 const git = (...args: string[]) => execFileSync('git', ['-C', IM, ...args], { encoding: 'utf8', maxBuffer: 1 << 28 });
 

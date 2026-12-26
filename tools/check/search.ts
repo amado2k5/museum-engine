@@ -11,6 +11,7 @@ import { loadStories, storyRecord } from '../../site/lib/story.ts';
 import { answer, cut, ID_LISTS, idUrl, lookup, MIN, norm, type GuideFile, type Index, type IndexFile } from '../../site/scripts/search-keys.js';
 import { passageUrl, textLookup, wordsOf, type Passage, type PassageFile, type TextIndex, type WordFile } from '../../site/scripts/search-text.js';
 import { ROOT, type Check, type Problem } from './lib.ts';
+import { museumSchema, schema } from '../lib/schema.ts';
 
 const DIST = join(ROOT, 'dist');
 /** A record must be among this many first results for its own name. */
@@ -86,7 +87,7 @@ export function typedForms(number: string): string[] {
  * What visitors type, and the page that must come first (schema/search-guides.json, `typed`). Such a query once found
  * nothing, or a namesake: an Arabic title before a name, and a famous name that a village or another person has too.
  */
-const TYPED = (JSON.parse(readFileSync(join(ROOT, 'schema', 'search-guides.json'), 'utf8')) as { typed?: [query: string, first: string][] }).typed ?? [];
+const TYPED = (museumSchema('search-guides') as { typed?: [query: string, first: string][] }).typed ?? [];
 
 export async function searchProblems(): Promise<Problem[]> {
   const indexFile = join(DIST, 'search', 'index.json');
@@ -100,7 +101,7 @@ export async function searchProblems(): Promise<Problem[]> {
     }
     return files.get(url)!;
   };
-  const classes = JSON.parse(readFileSync(join(ROOT, 'schema', 'classes.json'), 'utf8')).classes as Record<string, { page: boolean }>;
+  const classes = schema('classes').classes as Record<string, { page: boolean }>;
   const problems: Problem[] = [];
   let records = 0;
   let names = 0;

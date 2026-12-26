@@ -137,7 +137,7 @@ export type CommonsLicence = { cls: string; copy: boolean; name: string; why?: s
  *   its own text, and the museum must name the one that holds.
  * - "No restrictions" is a statement of the holding institution, not the public domain: it has a class of its own.
  * - A file that Commons holds as public domain on the ground of the law of the museum's own country alone
- *   ("PD Morocco") is public domain there; its status elsewhere is not checked. That is the class `morocco-pd`,
+ *   is public domain there; its status elsewhere is not checked. That is the class `read-only`,
  *   which the museum does not copy. The same holds for the law of any one country other than the United States
  *   ("PD Israel", "PD-Syria", "PD France" alone): the museum is read everywhere, so such a file is not copied either.
  * `elsewhere` is what a person found on the status in the United States (`schema/commons-us-grounds.json`): with it a
@@ -145,8 +145,8 @@ export type CommonsLicence = { cls: string; copy: boolean; name: string; why?: s
  */
 /** A ground of the public domain that is the law of one country other than the United States. */
 // The list names every country whose law alone is no ground for a copy. No country may be taken out of it.
-const LOCAL_PD = /^PD[- ](?:Egypt|France|Israel|Syria|Lebanon|Palestine|Jordan|Iraq|Saudi Arabia|Tunisia|Algeria|Morocco|Iran|Turkey|Ottoman|Sudan|Libya|China|India|Japan|Russia|Italy|Germany|Sweden|New Zealand|Australia|Canada)\b/i; // residue-ok: see the line above; the name is a ground of Commons
-/** The ground of the law of the museum's own country. Its class is `morocco-pd` in schema/licences.json. */
+const LOCAL_PD = /^PD[- ](?:Egypt|France|Israel|Syria|Lebanon|Palestine|Jordan|Iraq|Saudi Arabia|Tunisia|Algeria|Morocco|Iran|Turkey|Ottoman|Sudan|Libya|China|India|Japan|Russia|Italy|Germany|Sweden|New Zealand|Australia|Canada)\b/i;
+/** The ground of the law of the museum's own country: the reason names it, because a reader of the list looks for it. */
 const HOME = country().name;
 const HOME_PD = new RegExp(`^PD[- ]${HOME}`, 'i');
 /** A ground that holds nearly everywhere: the author died seventy years ago or more. */
@@ -165,7 +165,7 @@ export function commonsLicence(s: Sidecar, elsewhere?: string): CommonsLicence {
     const grounds = cats.filter((c) => /^PD(?:[- ]|$)/i.test(c) && !/missing SDC/i.test(c));
     if (grounds.length && grounds.every((c) => LOCAL_PD.test(c)) && !cats.some((c) => LONG_DEAD.test(c))) {
       if (grounds.every((c) => HOME_PD.test(c))) {
-        return { cls: 'morocco-pd', copy: false, name, why: `public domain in ${HOME} only (the one ground on Commons is "PD ${HOME}")` };
+        return { cls: 'read-only', copy: false, name, why: `public domain in ${HOME} only (the one ground on Commons is "PD ${HOME}")` };
       }
       return { cls: 'read-only', copy: false, name, why: 'public domain by the law of one country only (Commons names no other ground); the status elsewhere is not checked' };
     }

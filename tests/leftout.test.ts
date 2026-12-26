@@ -1,11 +1,9 @@
 // Tests of the rules that keep a stored Wikidata entity or leave it out (tools/ingest/lib/leftout.ts).
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { test } from 'node:test';
 import { reasonOut, substance, typesFile, verdict, type KeepRules } from '../tools/ingest/lib/leftout.ts';
-import { ROOT } from '../tools/lib/paths.ts';
 import { classify, wdLabels, type WdEntity } from '../tools/ingest/lib/wd.ts';
+import { schema } from '../tools/lib/schema.ts';
 
 // The ids of these tests are invented: they have the shape of an id and name nothing.
 const TYPES: Record<string, { cls: string; kind: string } | 'skip'> = {
@@ -94,7 +92,7 @@ test('schema/wikidata-types.json: one row for a type, known classes and kinds, a
     assert.ok(!seen.has(row[0]!), `${row[0]} stands twice in the table`);
     seen.add(row[0]!);
   }
-  const kinds = JSON.parse(readFileSync(join(ROOT, 'schema', 'kinds.json'), 'utf8')).kinds as Record<string, Record<string, unknown>>;
+  const kinds = schema('kinds').kinds as Record<string, Record<string, unknown>>;
   for (const row of file.map) assert.ok(kinds[row[2]!]?.[row[3]!], `${row[0]} "${row[1]}": schema/kinds.json has no kind ${row[2]}/${row[3]}`);
   for (const row of file.named ?? []) assert.ok(kinds[row[2]!]?.[row[3]!], `${row[0]} "${row[1]}": schema/kinds.json has no kind ${row[2]}/${row[3]}`);
   const named = new Set<string>();

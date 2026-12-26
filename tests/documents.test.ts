@@ -6,10 +6,11 @@ import { documentLicence, documentRecord, documentSlugs, isDocScan, LOCATOR, typ
 import { recordLine } from '../tools/ingest/lib/jsonl.ts';
 import { isSlug } from '../tools/ingest/lib/slug.ts';
 import { findBlocked } from '../tools/safety/blocked.ts';
+import { museumSchema, schema } from '../tools/lib/schema.ts';
 
 const root = resolve(import.meta.dirname, '..');
-const classes = JSON.parse(readFileSync(resolve(root, 'schema', 'licences.json'), 'utf8')).classes as Record<string, { copy: boolean }>;
-const kinds = JSON.parse(readFileSync(resolve(root, 'schema', 'kinds.json'), 'utf8')).kinds as Record<string, Record<string, unknown>>;
+const classes = schema('licences').classes as Record<string, { copy: boolean }>;
+const kinds = schema('kinds').kinds as Record<string, Record<string, unknown>>;
 
 const report: DocScan = {
   doc: 'report-r0001-2011-01-28', cat: 'modern', label: 'A country: background and relations (report R0001, 28 January 2011)',
@@ -103,7 +104,7 @@ test('the slugs to try: the one of the list, then the label, then the key', () =
 });
 
 test('the list: a document has a label, a slug and a description, or a reason why it has no record', () => {
-  const list = JSON.parse(readFileSync(resolve(root, 'tools', 'library', 'modern-documents.json'), 'utf8')) as { about: string; documents: Record<string, unknown>[] };
+  const list = museumSchema('modern-documents') as { about: string; documents: Record<string, unknown>[] };
   assert.ok(list.about.length > 40, 'the list says what it holds');
   assert.ok(Array.isArray(list.documents));
   const docs = list.documents;

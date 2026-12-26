@@ -4,12 +4,13 @@ import { join } from 'node:path';
 import { isArabicText, leftOutReader, SAYS_ONLY_A_CONTINENT } from './fixes.ts';
 import { readJsonl } from './jsonl.ts';
 import { RAW, ROOT, WORK } from '../../lib/paths.ts';
+import { museumSchema, schema } from '../../lib/schema.ts';
 
 export type WdTime = { t: string; p: number; j?: number };
 export type WdEntity = {
   q: string; en?: string; ar?: string; den?: string; dar?: string; aen?: string[]; aar?: string[];
-  /** The titles of the articles in English, in Arabic and in Moroccan Arabic (ary), and the category of Commons. */
-  sl: { en?: string; ar?: string; ary?: string; commons?: string }; nsl: number;
+  /** The titles of the articles in English and in Arabic (and in other languages that a museum asks for), and the category of Commons. */
+  sl: { en?: string; ar?: string; commons?: string }; nsl: number;
   c: Record<string, unknown[]>;
 };
 type Words = Record<string, { value: string } | undefined>;
@@ -46,7 +47,7 @@ export function* wdEntities(): Generator<WdEntity> {
 }
 
 /** The entities that are fetched from Wikidata because the harvest does not hold them: the id, the label, the reason. */
-export const moreEntities = (): string[][] => (JSON.parse(readFileSync(join(ROOT, 'schema', 'wikidata-more.json'), 'utf8')) as { entities: string[][] }).entities;
+export const moreEntities = (): string[][] => (museumSchema<{ entities: string[][] }>('wikidata-more', { entities: [] })).entities;
 
 /** The month of the harvest, for the field `at` of a source. */
 export const HARVESTED = '2026-12';
@@ -125,19 +126,19 @@ export function first<T = unknown>(e: WdEntity, p: string): T | undefined {
 }
 
 // The table of schema/wikidata-types.json: which Wikidata type becomes which class and kind.
-const TYPES = JSON.parse(readFileSync(join(ROOT, 'schema', 'wikidata-types.json'), 'utf8'));
+const TYPES = schema('wikidata-types');
 const TYPE_MAP = new Map<string, [string, string]>(TYPES.map.map((r: string[]) => [r[0], [r[2], r[3]]]));
 const TYPE_ORDER: string[] = TYPES.map.map((r: string[]) => r[0]);
 const SKIP = new Set<string>(TYPES.skip.map((r: string[]) => r[0]));
 // Single entities with a class and a kind of their own: an entity with no type, or with a type that cannot be
 // mapped as a whole (`named` in the same file).
 // So does an entity that schema/label-records.json lists by hand, once it is fetched in full (schema/wikidata-more.json).
-const LISTED = JSON.parse(readFileSync(join(ROOT, 'schema', 'label-records.json'), 'utf8')).records as string[][];
+const LISTED = museumSchema<{ records: string[][] }>('label-records', { records: [] }).records;
 const NAMED = new Map<string, { cls: string; kind: string }>([...LISTED, ...(TYPES.named ?? []) as string[][]].map((r) => [r[0]!, { cls: r[2]!, kind: r[3]! }]));
 
 /** Settlement kinds: the places that people live in, from the region down to the douar. */
 export const SETTLEMENT_KINDS = new Set(['region', 'province', 'prefecture', 'cercle', 'caidat', 'commune', 'arrondissement',
-  'city', 'town', 'village', 'douar', 'quarter', 'hamlet', 'settlement']);
+  'city', 'town', 'village', 'quarter', 'hamlet', 'settlement']);
 
 // "Archaeological site" says that people study the place, and not what stands there. A tomb, a temple or a
 // necropolis that people dig has that type and one that says more: the second one gives the kind.

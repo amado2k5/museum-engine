@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, type Check, type Problem } from './lib.ts';
+import { schema } from '../lib/schema.ts';
 
 /** The published version: the main branch as GitHub has it. A workflow names another commit here. */
 const BASE = process.env.MUSEUM_BASE_REF || 'origin/main';
@@ -41,7 +42,7 @@ export function lostIds(before: Iterable<string>, today: Set<string>, list: Form
 /** The ids of today, and the lines of the published version that hold an id that is lost. Null: the version is not in this clone. */
 export function compare(base = BASE): { today: Set<string>; lost: { file: string; id: string; line: string }[] } | null {
   try { git('rev-parse', '--verify', '--quiet', `${base}^{commit}`); } catch { return null; }
-  const classes = JSON.parse(readFileSync(join(ROOT, 'schema', 'classes.json'), 'utf8')).classes as Record<string, { page?: boolean }>;
+  const classes = schema('classes').classes as Record<string, { page?: boolean }>;
   const list = loadFormer();
   const today = new Set<string>();
   for (const cls of readdirSync(join(ROOT, 'data'))) {

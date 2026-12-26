@@ -260,7 +260,7 @@ export function chaptersOfSpan(start: DateV | undefined, end: DateV | undefined)
  * year; the tool that asks leaves the date out.
  */
 export const signIsMissing = (desc: string | undefined, start: DateV | undefined, end: DateV | undefined): boolean =>
-  /^ancient (?:roman|greek|carthaginian|punic|phoenician|numidian|mauretanian|berber|libyan)\b/i.test(desc ?? '') && ((end ?? start)?.y ?? 0) >= 700;
+  /^[Aa]ncient \p{Lu}\p{L}+/u.test(desc ?? '') && ((end ?? start)?.y ?? 0) >= 700;
 
 /**
  * The years in which a person was active, as one text: "1978/2008". A date that the source gives to the century

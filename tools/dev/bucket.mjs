@@ -54,10 +54,10 @@ export function memoryBucket(initial = {}) {
 
 /**
  * A bucket that is folders on disk, laid out as the deploy lays out the real one:
- *   morocco/site/<path>            <dist>/<path>          (never <dist>/_meta/)
- *   morocco/_meta/redirects.json   <dist>/_meta/redirects.json
- *   morocco/media/<path>           <media>/<path>         (when a media folder is given)
- *   morocco/tiles/<path>           <tiles>/<path>         (when a tiles folder is given)
+ *   <slug>/site/<path>            <dist>/<path>          (never <dist>/_meta/)
+ *   <slug>/_meta/redirects.json   <dist>/_meta/redirects.json
+ *   <slug>/media/<path>           <media>/<path>         (when a media folder is given)
+ *   <slug>/tiles/<path>           <tiles>/<path>         (when a tiles folder is given)
  * A file is read from disk on every call, so a new build is seen at once.
  */
 export function folderBucket({ dist, media = null, tiles = null }) {

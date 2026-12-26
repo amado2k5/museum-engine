@@ -23,6 +23,7 @@ import { familyNamed, familyOfKey, type Family } from './lib/pack-family.ts';
 import { FAILED_FILE, loadProbe, MEDIA_WORK, usablePictures } from './lib/probe.ts';
 import { isHidden, originalOf } from './lib/published.ts';
 import { fileKey, VEIL_WIDTH, widthsFor } from './lib/widths.ts';
+import { schema } from '../lib/schema.ts';
 
 /** Pictures in work at a time. Never above 4: other jobs run on this Mac. */
 function workerCount(argv: string[]): number {
@@ -71,7 +72,7 @@ function jobs(): Job[] {
     return out;
   }
   const probe = loadProbe();
-  const licences = JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', 'schema', 'licences.json'), 'utf8')).classes;
+  const licences = schema('licences').classes;
   for (const rec of allRecords(['media'])) {
     // A picture flagged `prophet-depiction` has no file and is never made.
     if (!rec.file || rec.file.fmt !== FORMAT || isHidden(rec)) continue;

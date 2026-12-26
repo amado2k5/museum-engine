@@ -2,9 +2,8 @@
 // "position held: onychomycosis" (a nail disease) on a king, "occupation: holocaust denier" on a politician. So the museum
 // prints only a value that a reader has read and found to be an occupation, an office or a title. A value that no list holds stops
 // the ingest: it is read first, and then it is added to `known`, `out` or `as`.
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ROOT } from '../../lib/paths.ts';
+import { schema } from '../../lib/schema.ts';
 
 export type ValueKind = 'occupation' | 'office' | 'title';
 type Lists = { known: string[]; out: Record<string, string>; as: Record<string, string> };
@@ -19,7 +18,7 @@ export const isValueKind = (k: string): k is ValueKind => (VALUE_KINDS as string
 export const isNoGenre = (value: string): boolean => /^(?:LGBTQ?|gay|lesbian|transgender|erotic)\b|\bpornograph/i.test(value);
 
 export function valuesFile(): Values {
-  return JSON.parse(readFileSync(join(ROOT, 'schema', 'values.json'), 'utf8')) as Values;
+  return schema('values') as Values;
 }
 
 export function valueReader(values: Values) {

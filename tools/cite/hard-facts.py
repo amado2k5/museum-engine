@@ -29,7 +29,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import citelib  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = citelib.ROOT
 CLASSES = ['event', 'group', 'monument', 'period', 'person', 'place', 'state', 'story', 'topic', 'work']
 
 # For each kind: what the page says, and what the text would say if it told of it.

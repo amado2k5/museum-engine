@@ -1,12 +1,10 @@
 // The states of /time/states/ and the list of the neighbours (schema/state-neighbours.json).
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { test } from 'node:test';
 import { load } from '../site/lib/store.ts';
-import { ROOT } from '../tools/lib/paths.ts';
+import { museumSchema } from '../tools/lib/schema.ts';
 
-const rows = (JSON.parse(readFileSync(join(ROOT, 'schema', 'state-neighbours.json'), 'utf8')) as { neighbours: [string, string][] }).neighbours;
+const rows = (museumSchema('state-neighbours') as { neighbours: [string, string][] }).neighbours;
 
 test('every neighbour is a record of a state, with the label of the record', () => {
   const store = load();

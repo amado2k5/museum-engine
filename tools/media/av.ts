@@ -18,6 +18,7 @@ import sharp from 'sharp';
 import { RAW, ROOT, WORK } from '../lib/paths.ts';
 import { ENCODE, FORMAT } from './lib/format.ts';
 import { fileKey, widthsFor } from './lib/widths.ts';
+import { museumSchema } from '../lib/schema.ts';
 
 const OUT = join(WORK, 'media');
 const NOTES = join(WORK, 'media-work');
@@ -101,7 +102,7 @@ async function main(): Promise<void> {
     }
     console.log(`stills of 3D scans: ${n} made`);
   }
-  const pieces = (JSON.parse(readFileSync(join(ROOT, 'schema', 'film-sound-shapes.json'), 'utf8')) as { pieces: Piece[] }).pieces;
+  const pieces = (museumSchema('film-sound-shapes') as { pieces: Piece[] }).pieces;
   const slugs = asked.filter((a) => a !== 'stills');
   const unknown = slugs.filter((s) => !pieces.some((p) => p.slug === s));
   if (unknown.length) throw new Error(`no such piece: ${unknown.join(', ')}`);

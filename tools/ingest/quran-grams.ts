@@ -1,19 +1,21 @@
 // Makes schema/quran-grams.json: the filter of word groups of the Qur'an for the check `quran`
-// (tools/ingest/lib/grams.ts says why a filter). The source is islam.museum's frozen verse records
+// (tools/ingest/lib/grams.ts says why a filter). The source is islam.museum's verse records
 // (data/passage/quran-<sura>-<verse>.yaml on its main branch): the Tanzil text without vowel marks
 // (`text_search`) and the English translation that each record holds (Pickthall, public domain).
 // The text itself is not written anywhere in this repository.
 //
 //   IM_REPO=/path/to/islam-museum node tools/ingest/quran-grams.ts
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Filter, GROUP, arabicWords, englishWords, groups } from './lib/grams.ts';
-import { ROOT } from '../lib/paths.ts';
+import { ENGINE } from '../lib/paths.ts';
+import { schema } from '../lib/schema.ts';
 
-const IM = process.env.IM_REPO ?? '/Users/ahmedabdelaal/islam-museum';
+const IM = process.env.IM_REPO;
+if (!IM) throw new Error('Set IM_REPO to the clone of islam.museum');
 const REF = 'origin/main';
-const suras = (JSON.parse(readFileSync(join(ROOT, 'schema', 'quran-suras.json'), 'utf8')) as { suras: { n: number; verses: number }[] }).suras;
+const suras = (schema('quran-suras') as { suras: { n: number; verses: number }[] }).suras;
 const names: string[] = [];
 for (const s of suras) for (let v = 1; v <= s.verses; v++) names.push(`${REF}:data/passage/quran-${s.n}-${v}.yaml`);
 const blobs = execFileSync('git', ['-C', IM, 'cat-file', '--batch'], { input: names.join('\n') + '\n', maxBuffer: 1 << 30 });
@@ -50,5 +52,5 @@ const out = {
   ar: make(ar, GROUP.ar),
   en: make(en, GROUP.en),
 };
-writeFileSync(join(ROOT, 'schema', 'quran-grams.json'), JSON.stringify(out) + '\n');
+writeFileSync(join(ENGINE, 'schema', 'quran-grams.json'), JSON.stringify(out) + '\n');
 console.log(`${names.length} verses; Arabic: ${ar.reduce((a, w) => a + w.length, 0)} words, ${out.ar.items} groups of ${GROUP.ar}; English: ${en.reduce((a, w) => a + w.length, 0)} words, ${out.en.items} groups of ${GROUP.en}`);

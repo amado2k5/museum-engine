@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // Checks the links of prose files against the records, without a build.
-// Use: node tools/dev/prose-links.mjs content/en/period/fatimid.md [more files]
-// A link `/person/saladin/` is good when `data/` holds the record `person/saladin`. The check `links` on a full
+// Use: node tools/dev/prose-links.mjs content/en/period/<slug>.md [more files]
+// A link `/person/<slug>/` is good when `data/` holds the record `person/<slug>`. The check `links` on a full
 // build says the same and more; this tool is for a writer who must not wait for a full build.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { ROOT } from '../lib/paths.ts';
+import { idOfAddress } from '../../site/lib/address.ts';
 
-const ROOT = join(import.meta.dirname, '..', '..');
 const files = process.argv.slice(2);
 if (!files.length) { console.error('Give one or more prose files.'); process.exit(2); }
 
@@ -17,8 +18,7 @@ function linksOf(text) {
 
 const wanted = new Map();
 for (const file of files) for (const l of linksOf(readFileSync(file, 'utf8'))) {
-  const m = /^\/([a-z]+)\/([a-z0-9-]+)\/$/.exec(l.href);
-  wanted.set(`${file}\t${l.href}`, { file, ...l, id: m ? `${m[1]}/${m[2]}` : null });
+  wanted.set(`${file}\t${l.href}`, { file, ...l, id: idOfAddress(l.href) ?? null });
 }
 
 const ids = new Map();

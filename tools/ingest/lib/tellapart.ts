@@ -8,7 +8,7 @@
 //
 // People keep their labels: the lists of the museum show their years. So do objects, whose museum gives the title.
 // Of the places, hundreds of hamlets share a name, and their pages say the district: only a place whose article has a
-// word more in its title takes that word ("Heliopolis, Cairo").
+// word more in its title takes that word ("Alpha, Beta").
 import { country } from '../../lib/config.mjs';
 import type { Rec } from './types.ts';
 
@@ -40,9 +40,9 @@ const workYear = (r: Rec): string | undefined => (r.start ? years({ ...r, end: u
 
 /** The name of the museum's country. A description that names only the country names no place. */
 const HOME = country().name;
-const NO_PLACE = new RegExp(`^(?:${HOME}|the |North|Northeast|Northwest|Africa)`);
+const NO_PLACE = new RegExp(`^(?:${HOME}|the |North|South|East|West|Central|Africa|Asia|Europe)`);
 
-/** The place in a description: "Mosque in Meknes, Morocco", "Kasbah of Tangier, Morocco", "Ruins … west of Meknes, Morocco". */
+/** The place in a description: "Mosque in Alpha", "Fortress of Alpha", "Ruins … west of Alpha", each with the name of the country after a comma. */
 export function placeInDescription(desc: string | undefined): string | undefined {
   const m = /\b((?:north|south|east|west) of|near|in|of) ((?:(?:el|al|ad|ed)-)?\p{Lu}[^,;()]*?)(?:, \p{Lu}[^,;()]*)?$/u.exec(desc ?? '');
   if (!m || NO_PLACE.test(m[2]!)) return undefined;
@@ -50,7 +50,7 @@ export function placeInDescription(desc: string | undefined): string | undefined
   return /of$|near/.test(m[1]!) && m[1] !== 'of' ? `${m[1]} ${where}` : where;
 }
 
-/** The words in brackets, or after a comma, of the title of the English Wikipedia: "Grand Mosque (Tangier)" gives "Tangier". */
+/** The words in brackets, or after a comma, of the title of the English Wikipedia: "Grand Mosque (Alpha)" gives "Alpha". */
 export function wordOfTitle(label: string, title: string | undefined): string | undefined {
   const t = title?.replace(/_/g, ' ') ?? '';
   if (!t.toLowerCase().startsWith(label.toLowerCase())) return undefined;

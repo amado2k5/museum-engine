@@ -1,12 +1,11 @@
 // Which stored Wikidata entity becomes a record of the Wikidata tool, and why another does not. The tool and the
 // report of what is left out (tools/dev/left-out.ts) ask the same function, so the report cannot say another
 // reason than the one the tool acted on.
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { findBlocked } from '../../safety/blocked.ts';
 import { country } from '../../lib/config.mjs';
-import { ROOT } from '../../lib/paths.ts';
 import { classify, ids, isSite, moreEntities, type WdEntity, type WdLabel } from './wd.ts';
+import { museumSchema, schema } from '../../lib/schema.ts';
 
 /** The reasons, in the words of the brief of the report. */
 export type Why = 'type not in the table' | 'type left out on purpose' | 'the content-safety block' | 'no English label' | 'another reason';
@@ -66,7 +65,7 @@ export function verdict(e: WdEntity, r: KeepRules): Verdict {
   // An entity that schema/wikidata-more.json asks for has a record already, or a page that needs one.
   if (r.thin.has(kind) && !r.asked.has(e.q) && !substance(e) && !(cls === 'monument' && isSite(e))) return out('another reason', `skip: thin ${kind}`);
   if (cls === 'person') {
-    if (!(e.sl.en || e.sl.ar || e.sl.ary || e.c.P39 || e.c.P97 || r.asked.has(e.q))) return out('another reason', 'skip: person with no article and no office');
+    if (!(e.sl.en || e.sl.ar || e.c.P39 || e.c.P97 || r.asked.has(e.q))) return out('another reason', 'skip: person with no article and no office');
     const occ = ids(e, 'P106').map((q) => r.labelOf(q) ?? '').join(' | ');
     if (!r.keep.has(e.q) && (r.personOccupation.test(occ) || r.personDesc.test(e.den ?? ''))) return out('another reason', 'skip: caution (the description of a person)');
   }
@@ -85,11 +84,11 @@ export type TypesFile = {
   /** Entities that are the same thing as a record of another source: the Wikidata id, the label, the id of the record, the reason. */
   same?: string[][];
 };
-export const typesFile = (): TypesFile => JSON.parse(readFileSync(join(ROOT, 'schema', 'wikidata-types.json'), 'utf8'));
+export const typesFile = (): TypesFile => schema('wikidata-types');
 
 /** The rules as the Wikidata tool applies them: the tables of `schema/` and the labels of the harvest. */
 export function keepRules(labels: Map<string, WdLabel>): KeepRules {
-  const caution = JSON.parse(readFileSync(join(ROOT, 'schema', 'caution.json'), 'utf8'));
+  const caution = museumSchema<{ keep: { wikidata: string }[]; person_desc: string; person_occupation: string; event_desc: string }>('caution');
   // Referenced entities whose label names a listed organisation. An entity that points to one is left out.
   const blockedRefs = new Set<string>();
   for (const [q, l] of labels) {

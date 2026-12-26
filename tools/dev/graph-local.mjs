@@ -14,7 +14,8 @@ import { join } from 'node:path';
 import { Neo4jClient, splitStatements } from '../graph/neo4j.ts';
 import { projectData } from '../graph/project.ts';
 import { sync } from '../graph/sync.ts';
-import { ROOT } from '../lib/paths.ts';
+import { country } from '../lib/config.mjs';
+import { ENGINE } from '../lib/paths.ts';
 import { handleRequest } from '../../workers/graph/src/service.js';
 import * as S from '../../workers/graph/src/statements.js';
 import { FakeCache, FakeNeo4j } from '../../tests/graph-fake.ts';
@@ -23,7 +24,7 @@ import { FakeCache, FakeNeo4j } from '../../tests/graph-fake.ts';
 // an address that does not begin with its GRAPH_INSTANCE.
 const INSTANCE = 'local';
 /** The name of the museum in the Worker, and the stamp that the sync below writes: the two are the same name. */
-const MUSEUM = 'morocco-museum';
+const MUSEUM = `${country().slug}-museum`;
 const HOST = `${INSTANCE}.graph.test`;
 
 function portOf(argv) {
@@ -45,7 +46,7 @@ const fake = new FakeNeo4j({ statements: S.STATEMENTS, lists: S });
 const client = new Neo4jClient({ uri: `neo4j+s://${HOST}`, username: fake.username, password: fake.password, database: fake.database },
   { fetch: fake.fetch, sleep: async () => {} });
 const want = projectData({ maxNodes: nodesOf(process.argv.slice(2)) });
-const schema = splitStatements(readFileSync(join(ROOT, 'tools', 'graph', 'schema.cypher'), 'utf8'));
+const schema = splitStatements(readFileSync(join(ENGINE, 'tools', 'graph', 'schema.cypher'), 'utf8'));
 const began = Date.now();
 await sync(client, want, {
   dryRun: false, allowLargeDelete: true, minNodes: 1, batch: 2000, page: 5000, commit: '0'.repeat(40), at: () => new Date().toISOString(),

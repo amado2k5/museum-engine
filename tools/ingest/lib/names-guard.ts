@@ -1,4 +1,4 @@
-// The guard of names. Anyone can write an "also known as" on Wikidata, and some write insults there: on 24 December 2026 the museum's own records
+// The guard of names. Anyone can write an "also known as" on Wikidata, and some write insults there: in the first museums the records
 // carried obscene words, an accusation of murder and a cause of death as names of living people. A name goes into the search and on the page,
 // so every record passes this guard when it is written (recordLine in jsonl.ts).
 //
@@ -8,13 +8,13 @@
 // 3. A few single names that a reader found wrong stand under `wrong`.
 // 4. A note in brackets at the end ("(footballer, born 1990)") is not a part of a name of Wikidata.
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { ROOT } from '../../lib/paths.ts';
+import { museumSchema } from '../../lib/schema.ts';
 
 type Name = { t: string; lang?: string; type?: string };
-export type Guard = { insults: string[]; slurs: string[]; reviewed: Record<string, string[]>; wrong: Record<string, string[]> };
-const guard = JSON.parse(readFileSync(join(ROOT, 'schema', 'names-guard.json'), 'utf8')) as Guard;
+/** `salt` stands before each word when its hash is made; the file states it, because the hashes are worth nothing without it. */
+export type Guard = { salt: string; insults: string[]; slurs: string[]; reviewed: Record<string, string[]>; wrong: Record<string, string[]> };
+const guard = museumSchema<Guard>('names-guard');
+if (!guard.salt) throw new Error('schema/names-guard.json must state "salt", the text that stands before each word when its hash is made');
 const INSULTS = new Set(guard.insults);
 const SLURS = new Set(guard.slurs);
 
@@ -23,9 +23,7 @@ const ARABIC = /[\u0600-\u06ff]/;
 export const plain = (s: string): string => s.replace(/[\u064b-\u065f\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').toLowerCase();
 const words = (s: string): string[] => (plain(s).match(/[\u0621-\u064a\u067e\u0686\u06a4\u06a9\u06af]+|[a-z]+/g) ?? []).filter((w) => w.length > 1);
 const bare = (w: string): string => w.replace(/^ال/, '');
-// residue-ok: the salt of the hashes that schema/names-guard.json stores; another salt needs every word again, and no file holds the words
-export const wordHash = (w: string): string => createHash('sha256').update(`egypt-names:${plain(w)}`).digest('hex').slice(0, 16); // residue-ok: the salt of the stored hashes, see the line above
-
+export const wordHash = (w: string): string => createHash('sha256').update(`${guard.salt}:${plain(w)}`).digest('hex').slice(0, 16);
 /** True when a word of the name, or two words that stand side by side, is an insult; for a person of modern times also a milder word ("thief"), which can be the title of a film. */
 export function holdsInsult(name: string, modern = false): boolean {
   const w = words(name);

@@ -1,9 +1,7 @@
 // The states of the museum are a list made by hand: schema/states.json. Wikidata types a time of the world, the past of a
 // war and a family of chieftains as a state, a dynasty or an era too, so a type alone makes no record here.
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { ROOT } from '../../lib/paths.ts';
 import type { WdEntity } from './wd.ts';
+import { museumSchema } from '../../lib/schema.ts';
 
 export type StateFile = {
   about: string;
@@ -18,7 +16,7 @@ export type StateFile = {
 };
 
 let file: StateFile | undefined;
-export const stateFile = (): StateFile => (file ??= JSON.parse(readFileSync(join(ROOT, 'schema', 'states.json'), 'utf8')) as StateFile);
+export const stateFile = (): StateFile => (file ??= museumSchema<StateFile>('states', { about: '', line: [], dynasties: [], eras: [], others: [], out: [] }));
 
 /** Reads the list. `joined` are the entities that another table joins to a record. */
 export function stateReader(f: StateFile, joined: Set<string>): { has(e: WdEntity): boolean; unknown(): string[] } {

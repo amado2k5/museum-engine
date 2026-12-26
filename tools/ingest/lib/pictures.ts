@@ -257,7 +257,7 @@ export function commonsName(text: string): string {
 /** A Commons category that says a file shows the back of a card or of a print: text, not a picture of the thing. */
 const BACK = /^(?:reverses|versos?|backs? of [^,]+|reverses? of [^,]+)$/i;
 /**
- * A Commons category that names a class of things in a country or a town ("Mosques in Morocco"), not one thing.
+ * A Commons category that names a class of things in a country or a town ("Mosques in" and the name of a country), not one thing.
  * Wikidata gives such a category to some single mosques; it links any mosque to the record.
  */
 const WIDE = /^[A-Z][a-z]+s in [A-Z]/;
@@ -423,7 +423,7 @@ function oneLeadEach(all: Found[], bump: (k: string) => void, left: { id: string
  * the picture is the record's Commons category. A person gets a picture only by the first rule: the Commons
  * category of a person holds what the person made, owned or built as often as it holds a portrait.
  *
- * A category that names a class of things ("Mosques in Morocco") links nothing.
+ * A category that names a class of things ("Mosques in" and the name of a country) links nothing.
  *
  * The third rule, `plate`: a record that the two rules leave without a picture, and that has none of its own, gets
  * one plate of an old illustrated book as its lead picture: a plate that says it depicts the record, else a plate in the

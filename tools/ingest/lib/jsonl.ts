@@ -123,7 +123,7 @@ function clean(value: unknown): unknown {
 /**
  * True for a description that the museum does not show: one that is only a year or a number (the page prints the dates of the
  * record), one that is written in Arabic letters (the museum is in English, and nobody checks these lines at
- * the source: one of them insulted a whole quarter of Greater Cairo), and one that calls the home of people a slum.
+ * the source: one of them insulted a whole quarter of a city), and one that calls the home of people a slum.
  */
 export function unfitDescription(id: string, desc: string): boolean {
   if (/^(?:media|source)\//.test(id)) return false;

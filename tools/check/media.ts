@@ -11,8 +11,9 @@ import type { Rec } from '../ingest/lib/types.ts';
 import { familyOfKey, familyOfPack, type Family } from '../media/lib/pack-family.ts';
 import { readIndex } from '../media/lib/pack-index.ts';
 import { PACK_LIMIT } from '../media/lib/pack-plan.ts';
-import { baseOf, baseOfKey, isHidden, PLAY_TYPES, publishedKeys } from '../media/lib/published.ts';
+import { baseOf, baseOfKey, cardKey, isHidden, PLAY_TYPES, publishedKeys } from '../media/lib/published.ts';
 import { ROOT, type Check, type Problem } from './lib.ts';
+import { schema } from '../lib/schema.ts';
 
 const DATA = join(ROOT, 'data');
 
@@ -108,6 +109,17 @@ export function licenceProblems(
     }
   }
 
+  // The preview cards: one for each record whose first picture may stand in a chat, and none for any other. A record
+  // stands here once for its own pictures and once for each picture link: the first picture of the first row leads.
+  const lead = new Map<string, { file: string; line: number; id: string; img: string[]; flags: string[] }>();
+  for (const p of pictures) if (p.img.length && !lead.has(p.id)) lead.set(p.id, p);
+  for (const p of lead.values()) {
+    const key = cardKey(p, byId.get(p.img[0]!)?.rec);
+    if (!key) continue;
+    wanted.add(key);
+    if (!inIndex.has(key)) add('card', { file: p.file, line: p.line, message: `${p.id}: the preview card ${key} is not in the pack index (tools/media/share.ts)` });
+  }
+
   // 4. The index itself.
   let prev = '';
   let family: Family | undefined;
@@ -126,7 +138,7 @@ export function licenceProblems(
     if (familyOfPack(l.p) !== family) add('family', { file: indexFile, message: `${l.k} is of the family "${family.name}" and is in ${l.p}` });
     perPack.set(l.p, (perPack.get(l.p) ?? 0) + 1);
     if (hiddenBases.has(baseOfKey(l.k))) add('hidden-packed', { file: indexFile, message: `${l.k} is a file of a picture flagged prophet-depiction; it must not be in a pack` });
-    else if (!wanted.has(l.k)) add('extra', { file: indexFile, message: `${l.k} is in the pack index and no media record publishes it` });
+    else if (!wanted.has(l.k)) add('extra', { file: indexFile, message: l.k.startsWith('cards/') ? `${l.k} is a preview card of a record that has none (no such record, no picture, or a record that is never shown)` : `${l.k} is in the pack index and no media record publishes it` });
     if (!packNames.has(l.p)) add('pack', { file: indexFile, message: `${l.k} is in ${l.p}, which packs.json does not list` });
     if (!/^[0-9a-f]{64}$/.test(l.h) || !Number.isInteger(l.n) || l.n <= 0) add('line', { file: indexFile, message: `${l.k}: the hash or the size is not valid` });
   }
@@ -194,7 +206,7 @@ export const licences: Check = {
     } catch (e) { ofRefused.push({ file: REFUSED_FILE, message: (e as Error).message }); }
     const ofLinks: Problem[] = [...ofRefused, ...linkProblems(links, (id) => linkable.get(id), (id) => flagsOfMedia.get(id), refused, added)];
     for (const l of links) pictures.push({ file: l.file, line: l.line, id: l.id, img: l.img, flags: linkable.get(l.id) ?? [] });
-    const classes = JSON.parse(readFileSync(join(ROOT, 'schema', 'licences.json'), 'utf8')).classes as Record<string, { copy?: boolean }>;
+    const classes = schema('licences').classes as Record<string, { copy?: boolean }>;
     return [...ofLinks, ...licenceProblems(media, pictures, readIndex(join(ROOT, 'derived', 'media')), classes)];
   },
 };

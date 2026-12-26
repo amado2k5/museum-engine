@@ -11,14 +11,16 @@ import json
 import os
 import re
 import sqlite3
+import sys
 import unicodedata
 from pathlib import Path
 from urllib.parse import quote
 
-ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
+from museum import COUNTRY, ROOT, RAW, WORK, schema_file  # noqa: E402
+
 DATA = ROOT / 'data'
 CONTENT = ROOT / 'content'
-RAW = Path(os.environ.get('MUSEUM_RAW', '/Volumes/LaCie/morocco-museum-raw'))
 
 
 def index_path() -> Path:
@@ -212,7 +214,7 @@ one two three four five six seven eight nine ten eleven twelve hundred thousand
 i ii iii iv v vi vii viii ix x xi xii xiii xiv xv xvi xvii xviii xix xx
 january february march april may june july august september october november december
 bc bce ad ce ah century centuries year years reign reigned dynasty dynasties kingdom period
-morocco moroccan moroccans maroc ancient old middle new upper lower great king kings queen sultan sultans god gods
+ancient old middle new upper lower great king kings queen sultan sultans god gods
 goddess temple tomb pyramid north south east west northern southern eastern western
 eighteenth nineteenth twentieth thirteenth fourteenth fifteenth sixteenth seventeenth eleventh twelfth
 ibn bin abu abi umm bint al el ad ar as at az ed en er es et de du des la le les von van der den
@@ -221,10 +223,12 @@ despite like unlike following based built made found known called named located 
 building work works construction excavation excavations scholars archaeologists visitors nothing little what how
 why where our we you if so no its them him
 '''.split())
+# The name of the country stands on almost every page of its books, so it says nothing about one page.
+STOP |= set(COUNTRY['name'].lower().split()) | set((ROOT / 'schema' / 'cite-stop.txt').read_text(encoding='utf-8').split() if (ROOT / 'schema' / 'cite-stop.txt').is_file() else [])
 
-# Forms that books use for one name. An aid to matching only: each line is one name. Every form was found in
-# the index of the library on the day the list was made (see the engineering document).
-VARIANTS_FILE = Path(__file__).with_name('variants.json')
+# Forms that books use for one name. An aid to matching only: each line is one name. A form
+# goes in when it is on five pages or more of the index of the museum's own library, so the list is the museum's.
+VARIANTS_FILE = ROOT / 'schema' / 'name-variants.json'
 
 _ARABIC_FOLD = str.maketrans({
     'أ': 'ا', 'إ': 'ا', 'آ': 'ا', 'ٱ': 'ا', 'ى': 'ي', 'ئ': 'ي', 'ؤ': 'و', 'ة': 'ه', 'ک': 'ك', 'ی': 'ي',
@@ -375,7 +379,7 @@ def load_variants(path: Path = VARIANTS_FILE) -> dict[str, list[str]]:
 
 def quran_ref(loc: str) -> dict:
     """A citation of the Qur'an, `12:21` or `12:21-29`, tested against the table of the suras (schema/quran-suras.json)."""
-    table = json.loads((ROOT / 'schema' / 'quran-suras.json').read_text(encoding='utf-8'))
+    table = json.loads(schema_file('quran-suras').read_text(encoding='utf-8'))
     m = re.match(r'^(\d{1,3}):(\d{1,3})(?:-(\d{1,3}))?$', loc.strip())
     if not m:
         return {'error': f'a citation of the Qur\'an is "quran <sura>:<verse>" or "quran <sura>:<verse>-<verse>", not "{loc}"'}
@@ -463,7 +467,7 @@ def volume_spans(db: sqlite3.Connection, vol_ids: list[int], index: Path | None 
     """
     index = Path(index or index_path())
     name = 'index-spans-' + hashlib.sha256(str(index.resolve()).encode('utf-8')).hexdigest()[:8] + '.json'
-    work = Path(os.environ.get('MUSEUM_WORK', '/Volumes/morocco-build/work')) / 'library' / name
+    work = WORK / 'library' / name
     stat = index.stat()
     stamp = f'{index}:{stat.st_size}:{int(stat.st_mtime)}'
     known: dict[str, list[int]] = {}

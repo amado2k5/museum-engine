@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { test } from 'node:test';
 import { aiMade, authorOf, authorUnknown, captionOf, categoriesOf, commonsFlags, commonsLicence, commonsMediaRecord, creditLine, creditOf, fileTitle, localPd, lookedProblems, originOf, plain, usGroundProblems } from '../tools/ingest/lib/commons-media.ts';
-import { ROOT } from '../tools/lib/paths.ts';
+import { museumSchema } from '../tools/lib/schema.ts';
 
 const picture = { base: 'commons/123', w: [400, 960], ow: 1500, oh: 1000, fmt: 'avif' };
 const side = {
@@ -301,7 +299,7 @@ test('a word on the United States lets in a file that is public domain by the la
 });
 
 test('each ground for the United States names one file and gives a reason that can be read', () => {
-  assert.deepEqual(usGroundProblems(JSON.parse(readFileSync(join(ROOT, 'schema', 'commons-us-grounds.json'), 'utf8'))), []);
+  assert.deepEqual(usGroundProblems(museumSchema('commons-us-grounds')), []);
   const why = 'Printed in Morocco in 1955; free there before 1 January 1996.';
   assert.equal(usGroundProblems({ grounds: [{ id: 'media/commons-1', why }, { id: 'media/commons-1', why }, { id: 'met-1', why }, { id: 'media/commons-2', why: 'old' }] }).length, 3);
   assert.equal(usGroundProblems({}).length, 1);

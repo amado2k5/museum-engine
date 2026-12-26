@@ -1,10 +1,10 @@
 // Word groups of the Qur'an as a filter, for the check `quran`. The museum shows no text of the Qur'an: not in
 // Arabic and not in translation. To test that, the check must know the text, and the museum must not hold it.
-// So the repository holds a Bloom filter: for each group of words of the frozen text, a few bits. The filter
+// So the repository holds a Bloom filter: for each group of words of the text, a few bits. The filter
 // answers "these words stand in this order in the Qur'an" with a small rate of false answers, and no text can
 // be read out of it. tools/ingest/quran-grams.ts makes the file; tools/check/quran.ts reads it.
 
-/** How many words make a group: three in Arabic, six in the English translation of the frozen records. */
+/** How many words make a group: three in Arabic, six in the English translation of the verse records of islam.museum. */
 export const GROUP = { ar: 3, en: 6 } as const;
 /**
  * A report needs this many groups in a row. In prose, which the museum writes: two, so four Arabic words or

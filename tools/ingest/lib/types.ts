@@ -7,9 +7,9 @@ export type Precision = 'day' | 'month' | 'year' | 'circa' | 'decade' | 'century
 export type DateV = { y: number; m?: number; d?: number; p?: Precision; cal?: string; note?: string; s?: number };
 
 /**
- * One form of a name. `lang` is a BCP 47 tag (ar, ary, zgh, shi, tzm, rif, ber-Latn, he, fr, es, pt, la, grc, xpu);
+ * One form of a name. `lang` is a BCP 47 tag (ar, he, syc, fr, la, grc, akk);
  * `s` is an index into the record's `src`. `tr` is the form in Latin letters where a source gives one, and `by` says
- * who used the name ("French maps of the protectorate"). An older name of a place (`type: "old"`) names the older
+ * who used the name ("the maps of a survey"). An older name of a place (`type: "old"`) names the older
  * books that have it (`w`); `inf` marks one that the author of the source inferred.
  */
 export type Name = { t: string; lang: string; type?: string; tr?: string; by?: string; w?: string[]; inf?: boolean; s?: number };
@@ -39,7 +39,7 @@ export type Rec = {
   label: string;
   names?: Name[];
   desc?: string;
-  /** For a person or a thing from elsewhere: the one line that says what ties it to Morocco. */
+  /** For a person or a thing from elsewhere: the one line that says what ties it to the country. */
   tie?: string;
   start?: DateV;
   end?: DateV;
@@ -70,7 +70,7 @@ export type Rec = {
 };
 
 export const CLASSES = [
-  'period', 'state', 'event', 'land', 'place', 'route', 'door', 'monument', 'person', 'group', 'object', 'holder',
+  'period', 'state', 'event', 'area', 'place', 'route', 'monument', 'person', 'group', 'object', 'holder',
   'media', 'work', 'source', 'topic', 'story',
 ] as const;
 export type ClassName = (typeof CLASSES)[number];

@@ -57,7 +57,7 @@ function isRuler(r: Rec, offices: { has(id: string): boolean }): boolean {
 }
 export const INDEXED = ['place', 'monument', 'person', 'state'];
 // Kinds of place that are small settlements of today. One of them is a known site only on other evidence.
-const SMALL_PLACE = new Set(['village', 'douar', 'hamlet', 'settlement', 'quarter']);
+const SMALL_PLACE = new Set(['village', 'hamlet', 'settlement', 'quarter']);
 
 function tierOf(cls: string, r: Rec): 0 | 1 | 2 {
   if (cls !== 'place') return 0;

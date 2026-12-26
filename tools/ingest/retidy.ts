@@ -5,9 +5,8 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { recordLine } from './lib/jsonl.ts';
+import { DATA } from '../lib/paths.ts';
 
-const ROOT = join(import.meta.dirname, '..', '..');
-const DATA = join(ROOT, 'data');
 const dry = process.argv.includes('--dry-run');
 let changed = 0, files = 0;
 for (const cls of readdirSync(DATA).sort()) {

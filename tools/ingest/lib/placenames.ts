@@ -260,7 +260,7 @@ function consonantsOf(name: string, keepY: boolean): string {
   }).join('');
 }
 
-/** The name in the title of an article, without the words that tell two articles apart: "Azrou, Morocco", "Azrou (village)". */
+/** The name in the title of an article, without the words that tell two articles apart: a name, a comma and the country; a name and "(village)". */
 export function titleName(title: string): string {
   return title.replace(/\s*\([^)]*\)\s*$/, '').replace(/\s*,.*$/, '').replace(/_/g, ' ').trim();
 }
@@ -621,7 +621,7 @@ export function countriesNote(source: string, labels: string[], withTerritory: b
   return `${source} names these ${withTerritory ? 'countries and territories' : 'countries'} for this place: ${listAnd(labels)}.`;
 }
 
-/** True for a description that says only that the place is in one country: "Mountain in Morocco", "village in Spain". */
+/** True for a description that says only that the place is in one country: "Village in Spain". */
 export function saysOneCountryOnly(desc: string, countries: string[]): boolean {
   const d = desc.trim().replace(/\.$/, '').toLowerCase();
   return countries.some((c) => d.endsWith(` in ${c.toLowerCase()}`) || d.endsWith(` of ${c.toLowerCase()}`));

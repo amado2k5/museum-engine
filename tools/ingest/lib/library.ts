@@ -240,7 +240,7 @@ export function langCodes(raw: string | undefined): string[] {
 }
 
 // Licence classes from the most open to the least. A book takes the least open class of its volumes.
-const RANK = ['pd', 'cc0', 'official', 'cc-by', 'cc-by-sa', 'ogl', 'odbl', 'open-attribution', 'morocco-pd', 'read-only', 'nc',
+const RANK = ['pd', 'cc0', 'official', 'cc-by', 'cc-by-sa', 'ogl', 'odbl', 'open-attribution', 'read-only', 'nc',
   'link-only', 'unknown'];
 const rank = (cls: string): number => { const i = RANK.indexOf(cls); return i === -1 ? RANK.length : i; };
 
@@ -275,8 +275,7 @@ export function licenceOf(scan: Scan, classes: Record<string, unknown>): { cls: 
     basis = `harvest list ${scan.list.list}: ${scan.list.lic}`;
   } else if (scan.manifest?.license.length) {
     for (const [i, l] of scan.manifest.license.entries()) {
-      // The manifest's sentence for this class ends with "read and cite", which must not hide the class.
-      const c = /^public domain in morocco\b/i.test(l) ? 'morocco-pd' : normaliseLicence(l).cls;
+      const c = normaliseLicence(l).cls;
       cls = i === 0 ? c : stricter(cls, c);
     }
     basis = `harvest manifest: ${scan.manifest.license.join(' | ')}`;

@@ -2,12 +2,11 @@
 // with their Wikidata ids; this module reads what one statement of an office says: the years, whether the source marks
 // them as approximate, the jurisdiction, and who came before and after. The Wikidata tool and the islam.museum
 // tool read statements through this module, so that a statement is carried over in one way.
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chapterForYear, dateFromWikidata, shortDate } from './chronology.ts';
-import { ROOT } from '../../lib/paths.ts';
 import type { DateV, Rel, Src } from './types.ts';
 import { best, quals, val, type WdEntity, type WdTime } from './wd.ts';
+import { museumSchema } from '../../lib/schema.ts';
 
 export type RuleOffice = { id: string; wikidata: string; label: string; of?: string[]; within?: string; years?: [number, number] };
 /**
@@ -29,7 +28,7 @@ export type RuleFile = {
 };
 
 export function ruleFile(): RuleFile {
-  return JSON.parse(readFileSync(join(ROOT, 'schema', 'rulers.json'), 'utf8')) as RuleFile;
+  return museumSchema<RuleFile>('rulers', { offices: [], jurisdictions: [], about_dates: { qualifier: '', values: [] } });
 }
 
 /** The qualifiers of a `held_office` relation that come from the dates of a statement. */
@@ -218,7 +217,7 @@ const OTHER_ROLE = /\b(?:queen consort|architect|treasurer|vizier|eunuch|prince(
 const HUSBAND = /\b(?:wife|consort)\b\)?,? of\b.*|\b(?:son|daughter|mother|father-in-law) of\b.*/i;
 const RULED = /\b(?:king|ruler|ruled|regnant|sovereign|monarch|sultan|emir|caliph)\b/i;
 /**
- * True when the source describes a person as somebody else than a ruler: "architect", "Queen consort of Morocco",
+ * True when the source describes a person as somebody else than a ruler: "architect", "Queen consort",
  * "wife of the sultan", "prince and vizier". The source gives some of these people an office of rule, with no year.
  * The office is then left out: a year would be evidence, and the bare word is none. The words after "wife of" and
  * "son of" name another person, so a ruler who is named there does not count.

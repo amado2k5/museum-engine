@@ -8,8 +8,8 @@ import { ENGINE, ROOT } from '../../tools/lib/paths.ts';
 import { esc } from './html.ts';
 import type { Out } from './out.ts';
 
-/** One file of a typeface: a row of site/fonts/fonts.json. `file` is its place below site/fonts/. */
-export type FontFile = { family: string; weight: string; style: string; subset: string; file: string; script?: string };
+/** One file of a typeface: a row of site/fonts/fonts.json (tools/fonts/subset-text.py). `file` is its place below site/fonts/, `range` the code points that it holds. */
+export type FontFile = { family: string; weight: string; style: string; subset: string; file: string; script?: string; range?: string };
 
 /** The typeface files of the museum; none when it uses the typefaces of the device. */
 export function fontFiles(root: string = ROOT): FontFile[] {

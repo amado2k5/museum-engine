@@ -50,8 +50,7 @@ export function plainCaption(title: string, desc?: string, max = 90): string {
     for (const e of ENDS) t = t.replace(e, '').trim();
   }
   t = t.replace(STUCK, '').replace(/\bWHS#\d+\b/g, '')
-    .replace(/\s+from Histoire de l'art égyptien \(1878\) by\s?Émile Prisse.*$/, ", a plate of Prisse d'Avennes, 1878")
-    .replace(/^(?:CAIRO|CAIRE|Cairo)\s*\.?\s*--?\s*(?=\S)/, 'Cairo: ').replace(/\s*--\s*/g, ' - ').replace(/^-(.+)-$/, '$1').replace(/^"(.+)"$/, '$1')
+    .replace(/\s*--\s*/g, ' - ').replace(/^-(.+)-$/, '$1').replace(/^"(.+)"$/, '$1')
     .replace(/\s{2,}/g, ' ').replace(/[\s.,;:–-]+$/, '').trim();
   const said = firstSentence(desc, max);
   if (said && (EMPTY.test(t) || CAMERA.test(title))) return said;

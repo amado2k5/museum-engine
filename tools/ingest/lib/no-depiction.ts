@@ -6,10 +6,8 @@
 // islam.museum's own records, statements of Wikidata, and two short lists named by hand: records of this
 // museum by their id, and entities of Wikidata by their id.
 // The functions here are pure; `loadMarks` reads the schema file.
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { fixesFile } from './fixes.ts';
-import { ROOT } from '../../lib/paths.ts';
+import { schema } from '../../lib/schema.ts';
 
 export const NO_DEPICTION = 'no-depiction';
 
@@ -26,7 +24,7 @@ export type Marks = {
 };
 
 export function loadMarks(): Marks {
-  return JSON.parse(readFileSync(join(ROOT, 'schema', 'no-depiction.json'), 'utf8')) as Marks;
+  return schema('no-depiction') as Marks;
 }
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);

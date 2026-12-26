@@ -4,9 +4,7 @@ import { test } from 'node:test';
 import { entityProblems, imMarks, labelProblems, listedMark, loadMarks, neverShown, wdMarks, type Marks } from '../tools/ingest/lib/no-depiction.ts';
 import { entityProblems as recordsOfEntities, flagProblems, listedProblems, unflaggedProphet } from '../tools/check/records.ts';
 import { licenceProblems } from '../tools/check/media.ts';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { ROOT } from '../tools/lib/paths.ts';
+import { schema } from '../tools/lib/schema.ts';
 
 const MARKS = loadMarks();
 
@@ -117,7 +115,7 @@ test('the schema file: every hand entry names a person or a subject, a label and
     ['P106 Q42857', 'P106 Q168827', 'P106 Q188711', 'P361 Q188711', 'P31 Q20643955', 'P31 Q12405827']);
   for (const s of MARKS.wikidata) { assert.match(s.p, /^P\d+$/); assert.match(s.v, /^Q\d+$/); assert.ok(s.label.trim()); }
   // The flag is in the list of flags, for persons, and for the subjects, the events and the objects whose pictures show one.
-  const flags = JSON.parse(readFileSync(join(ROOT, 'schema', 'flags.json'), 'utf8')).flags as Record<string, { classes: string[] }>;
+  const flags = schema('flags').flags as Record<string, { classes: string[] }>;
   assert.deepEqual(flags['no-depiction'].classes, ['person', 'topic', 'event', 'object']);
 });
 

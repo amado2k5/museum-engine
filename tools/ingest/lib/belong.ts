@@ -11,6 +11,7 @@ import { country } from '../../lib/config.mjs';
 import { DATA, ROOT } from '../../lib/paths.ts';
 import { officeStatements } from './rule.ts';
 import { first, ids, type WdEntity, type WdTime } from './wd.ts';
+import { museumSchema } from '../../lib/schema.ts';
 
 export type BelongFile = {
   about: string;
@@ -60,7 +61,7 @@ let file: BelongFile | undefined;
 /** The rule as schema/belong.json holds it. The first row of `country` must be the country of site/config/site.json. */
 export function belongFile(): BelongFile {
   if (file) return file;
-  const f = JSON.parse(readFileSync(join(ROOT, 'schema', 'belong.json'), 'utf8')) as BelongFile;
+  const f = museumSchema('belong') as BelongFile;
   const home = country();
   const row = f.country[0];
   if (!row || row[0] !== home.wikidata || row[1] !== home.name) {

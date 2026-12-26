@@ -4,11 +4,10 @@
 // a weapon that every book shows, or a figure that every child knows. Two things stop that. The ingest stops when the stored
 // copy holds a subject of the country that many languages write about, with no class and no reason. The check `gaps`
 // (tools/check/gaps.ts) fails when a subject of the list has lost its record.
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { belongFile } from './belong.ts';
-import { ROOT } from '../../lib/paths.ts';
 import { ids, type WdEntity } from './wd.ts';
+import { museumSchema } from '../../lib/schema.ts';
 
 export type Gaps = {
   about: string;
@@ -17,7 +16,7 @@ export type Gaps = {
   /** The Wikidata id, the name, and the reason why the museum has no record of it. */
   left: string[][];
 };
-export const gapsFile = (): Gaps => JSON.parse(readFileSync(join(ROOT, 'schema', 'gaps.json'), 'utf8'));
+export const gapsFile = (): Gaps => museumSchema<Gaps>('gaps');
 
 /** Articles in this many languages, or more: many people know the subject. */
 export const WELL_KNOWN = 20;

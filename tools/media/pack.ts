@@ -27,6 +27,7 @@ import { packNumber, planPacks, type FileEntry, type IndexLine } from './lib/pac
 import { FORMAT } from './lib/format.ts';
 import { baseOfKey, publishedKeys } from './lib/published.ts';
 import { TAR_END, tarHeader, tarPadding } from './lib/tar-write.ts';
+import { schema } from '../lib/schema.ts';
 
 const MEDIA_OUT = join(WORK, 'media');
 const PACKS = join(WORK, 'media-packs');
@@ -65,7 +66,7 @@ function onDisk(): string[] {
 }
 
 function expected(): Set<string> {
-  const licences = JSON.parse(readFileSync(join(ROOT, 'schema', 'licences.json'), 'utf8')).classes as Record<string, { copy?: boolean }>;
+  const licences = schema('licences').classes as Record<string, { copy?: boolean }>;
   const keys = new Set<string>();
   for (const rec of allRecords(['media'])) {
     if (!rec.lic || !licences[rec.lic]?.copy) continue;

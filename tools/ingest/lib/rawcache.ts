@@ -1,8 +1,9 @@
 // Reads a harvested folder of JSON files (one object in each file) through a work file.
 // The LaCie is exFAT and slow with many small files: 13,817 Met records took 186 seconds to read on
 // 23 December 2026. So each file is read once, reduced to the fields that the ingest uses, and kept in
-// `$MUSEUM_WORK/objects/raw/<name>.jsonl`. A later run reads only the files that are new. Harvested files are
-// written once and never changed; set MUSEUM_FRESH=1 to read everything again.
+// `$MUSEUM_WORK/objects/raw/<name>.jsonl`. A later run reads only the files that are new. The work file
+// goes by the name of a file: where the harvest has changed a file under the same name, set MUSEUM_FRESH=1 to read
+// everything again.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readJsonl } from './jsonl.ts';
@@ -13,11 +14,12 @@ export type Loaded<T> = { items: { file: string; data: T }[]; read: number; cach
 /**
  * Every JSON file of `dir`, reduced by `slim`. `name` names the work file. Files that macOS adds (`._*`), files
  * that a harvester is still writing (`*.part`) and files that do not parse are left out; the last are reported.
+ * `finished` says whether the harvest has finished a file (its manifest has a line for it).
  */
-export function loadJsonFolder<T>(name: string, dir: string, slim: (raw: any) => T, version = 1): Loaded<T> {
+export function loadJsonFolder<T>(name: string, dir: string, slim: (raw: any) => T, version = 1, finished: (file: string) => boolean = () => true): Loaded<T> {
   const cacheDir = join(WORK, 'objects', 'raw');
   const cacheFile = join(cacheDir, `${name}.v${version}.jsonl`);
-  const files = readdirSync(dir).filter((f) => f.endsWith('.json') && !f.startsWith('._')).sort();
+  const files = readdirSync(dir).filter((f) => f.endsWith('.json') && !f.startsWith('._') && finished(f)).sort();
   const cache = new Map<string, T>();
   if (existsSync(cacheFile) && !process.env.MUSEUM_FRESH) {
     for (const row of readJsonl<{ f: string; d: T }>(cacheFile)) cache.set(row.f, row.d);

@@ -59,8 +59,8 @@ export const onePoint = (text: string): string => text.replace(/(?<!\.)\.\.(?=\s
 export const ordinals = (text: string): string => text.replace(/(?<!\d)(\d*)([123])th\b/g, (all: string, before: string, last: string) =>
   before.endsWith('1') ? all : `${before}${last}${{ 1: 'st', 2: 'nd', 3: 'rd' }[last]}`);
 
-/** "berber, 19th century", "roman period (moroccan)": the names of peoples, lands and faiths have a capital in English. Not in an address of a page. */
-export const properNames = (text: string): string => text.replace(/(?<![\p{L}\d./@_-])(?:moroccan|morocco|berber|amazigh|andalusian|arabic|arab|roman|punic|phoenician|byzantine|islamic|christian|jewish)(?![\p{L}\d./@_](?!\s|$))/gu, (w) => w.charAt(0).toUpperCase() + w.slice(1));
+/** "berber, 19th century", "roman period (arab)": the names of peoples, lands and faiths have a capital in English. Not in an address of a page. */
+export const properNames = (text: string): string => text.replace(/(?<![\p{L}\d./@_-])(?:berber|amazigh|andalusian|arabic|arab|roman|punic|phoenician|byzantine|islamic|christian|jewish)(?![\p{L}\d./@_](?!\s|$))/gu, (w) => w.charAt(0).toUpperCase() + w.slice(1));
 
 /** The words with which a catalogue or a program says that it has nothing to say. */
 const NO_VALUE = /^(?:nan|n\/?a|null|none|undefined|unknown|unidentified|not (?:known|given|recorded)|to be (?:done|identified|confirmed|determined|added)|tb[acd]|\?+|[-–—]+)$/i;

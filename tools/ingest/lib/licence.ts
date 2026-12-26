@@ -14,8 +14,8 @@ export function normaliseLicence(raw: string | undefined | null): Licence {
   if (/\bnot in copyright\b/.test(l)) return done('pd');
   // Restrictions come first: they win over any open words in the same string.
   if (/\bnc\b|non-?commercial|\bnd\b|no ?deriv/.test(l)) return done('nc');
-  // A work that is free in the country of the museum, and whose status elsewhere nobody has checked: read and cite.
-  if (/public domain in morocco/.test(l)) return done('morocco-pd');
+  // A work that is free in one country, and whose status elsewhere nobody has checked: read and cite. The museum is read everywhere.
+  if (/public domain in (?!the (?:united states|usa?\b|public domain)|its|their|most|many|all|every)[a-z]/.test(l)) return done('read-only');
   // "Terms not checked", "site terms not stated": the text may be free, and the file that holds it is not known to be.
   if (/may be in copyright|read and cite|never republish|in copyright|all rights reserved|terms not (?:checked|stated)/.test(l)) return done('read-only');
   if (/link[- ]only/.test(l)) return done('link-only');
@@ -25,7 +25,7 @@ export function normaliseLicence(raw: string | undefined | null): Licence {
   if (/cc[- ]by|creative commons attribution|attribution \d/.test(l)) return done('cc-by', ver);
   if (/odbl|open database licen[cs]e/.test(l)) return done('odbl', '1.0');
   if (/\bogl\b|open government licen[cs]e|open parliament licen[cs]e|open-government/.test(l)) return done('ogl', ver);
-  if (/official document|excluded (?:from protection )?by moroccan law|treaty text/.test(l)) return done('official');
+  if (/official document|excluded (?:from protection )?by (?:the )?[a-z ]{0,30}law|treaty text/.test(l)) return done('official');
   if (/copernicus/.test(l)) return done('open-attribution');
   if (/public domain|^pd\b|pdm|no restrictions|no known copyright|copyright expired|gov-work|government work|pd-/.test(l)) return done('pd');
   return done('unknown');

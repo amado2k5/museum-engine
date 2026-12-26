@@ -1,19 +1,18 @@
 // check:quran. The museum shows no text of the Qur'an, not in Arabic and not in translation: a verse is cited by
-// its numbers (`{cite:quran 12:21}`) and read at islam.museum, which shows it from a frozen source. This check
+// its numbers (`{cite:quran 12:21}`) and read at islam.museum, which shows it from one source. This check
 // looks for the text in this museum's own records and in the prose files: Arabic words in a row that stand so in
 // the Qur'an (four in prose, six in a record), seven English words in a row that stand so in the translation of
 // the frozen records, and the signs that frame a verse. It reads a filter of word groups (schema/quran-grams.json), not the text.
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { Filter, GROUP, IN_A_ROW, arabicWords, englishWords, runsIn } from '../ingest/lib/grams.ts';
 import { texts } from './honorifics.ts';
 import { ROOT, read, trackedFiles, type Check, type Problem } from './lib.ts';
+import { schema } from '../lib/schema.ts';
 
 type Grams = { ar: { n: number; items: number; data: string }; en: { n: number; items: number; data: string } };
 let filters: { ar: Filter; en: Filter } | undefined;
 function load(): { ar: Filter; en: Filter } {
   if (filters) return filters;
-  const g = JSON.parse(readFileSync(join(ROOT, 'schema', 'quran-grams.json'), 'utf8')) as Grams;
+  const g = schema('quran-grams') as Grams;
   if (g.ar.n !== GROUP.ar || g.en.n !== GROUP.en) throw new Error('schema/quran-grams.json was made with other group sizes; run tools/ingest/quran-grams.ts');
   filters = { ar: new Filter(g.ar.items, new Uint8Array(Buffer.from(g.ar.data, 'base64'))), en: new Filter(g.en.items, new Uint8Array(Buffer.from(g.en.data, 'base64'))) };
   return filters;
@@ -61,7 +60,7 @@ export function quranProblems(file: string, text: string): Problem[] {
 
 export const quranCheck: Check = {
   name: 'quran',
-  about: "no record and no prose file holds text of the Qur'an, in Arabic or in the translation of the frozen records",
+  about: "no record and no prose file holds text of the Qur'an, in Arabic or in the translation of the verse records of islam.museum",
   run() {
     const problems: Problem[] = [];
     for (const file of trackedFiles()) {

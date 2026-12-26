@@ -26,35 +26,36 @@ export function originalOf(rec: Pick<Rec, 'file' | 'x'>): string | undefined {
 }
 
 /**
- * The key of the preview card of a picture (`share/met/546454.jpg`, tools/media/share.ts), or nothing: a hidden
- * picture has none, and human remains are never sent into a chat where nobody chose to see them.
+ * The key of the preview card of a record (`cards/person/<slug>.jpg`, tools/media/share.ts), or nothing. `lead` is the
+ * media record of its first picture. A record that is never shown, human remains and a picture behind a notice have no
+ * card: nobody chose to see it in a chat (docs/engineering/02-architecture.md, section 12).
  */
-export function shareKey(rec: Pick<Rec, 'file' | 'flags'>): string | undefined {
-  return rec.file?.base && !isHidden(rec) && !rec.flags?.includes('human-remains') ? `share/${rec.file.base}.jpg` : undefined;
+export function cardKey(rec: Pick<Rec, 'id' | 'flags'>, lead: Pick<Rec, 'file' | 'flags'> | undefined): string | undefined {
+  const closed = (x: Pick<Rec, 'flags'>) => (x.flags ?? []).some((f) => CLOSED.includes(f));
+  return lead?.file?.base && !closed(rec) && !closed(lead) ? `cards/${rec.id}.jpg` : undefined;
 }
+/** The flags of a record or a picture that no card shows. */
+const CLOSED: readonly string[] = ['prophet-depiction', 'no-depiction', 'human-remains'];
 
 /**
  * The keys of the files that a media record publishes: one for each width of its picture, the veil for human
- * remains, the preview card, and the model, film or sound itself. A hidden picture publishes nothing.
+ * remains, and the model, film or sound itself. A hidden picture publishes nothing.
  */
 export function publishedKeys(rec: Pick<Rec, 'file' | 'play' | 'flags'>): string[] {
   if (isHidden(rec)) return [];
   const keys = rec.file
     ? keysOf({ base: rec.file.base, w: rec.file.w ?? [], fmt: rec.file.fmt }, Boolean(rec.flags?.includes('human-remains')))
     : [];
-  const card = shareKey(rec);
-  if (card) keys.push(card);
   if (rec.play) keys.push(rec.play.key);
   return keys;
 }
 
 /** True when a key of the index belongs to the picture with this base: `met/5-960.avif` belongs to `met/5`. */
 export function keyOfBase(key: string, base: string): boolean {
-  return key === `share/${base}.jpg` || key.startsWith(base + '-') && /^(?:\d+|veil)\.[a-z0-9]+$/.test(key.slice(base.length + 1));
+  return key.startsWith(base + '-') && /^(?:\d+|veil)\.[a-z0-9]+$/.test(key.slice(base.length + 1));
 }
 
-/** The base of a key: `met/546454-960.avif` and `share/met/546454.jpg` give `met/546454`. */
+/** The base of a key: `met/546454-960.avif` gives `met/546454`. The key of a card has no base: it belongs to a record. */
 export function baseOfKey(key: string): string {
-  if (key.startsWith('share/')) return key.slice('share/'.length).replace(/\.jpg$/, '');
   return key.replace(/-(?:\d+|veil)\.[a-z0-9]+$/, '');
 }

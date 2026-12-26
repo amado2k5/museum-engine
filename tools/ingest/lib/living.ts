@@ -12,9 +12,8 @@
 //
 // A person may be living when the record gives no death, and gives a birth in the year `born_from` or later or no birth at all,
 // with nothing that speaks of an older time. The records of islam.museum are not touched: that museum writes its lines itself.
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ROOT } from '../../lib/paths.ts';
+import { museumSchema } from '../../lib/schema.ts';
 
 type Fact = { k: string; v: unknown };
 type Person = { id: string; desc?: string; start?: { y?: number }; end?: unknown; facts?: Fact[]; rel?: [string, string, ...unknown[]][]; prov?: { by?: string } };
@@ -29,9 +28,9 @@ export const guardOf = (t: Living): Guard => ({
   movements: new Set(t.movements), movement_names: new Set(t.movement_names), lines: t.lines,
 });
 /** The table of the museum. */
-export const livingFile = (): Living => JSON.parse(readFileSync(join(ROOT, 'schema', 'living.json'), 'utf8')) as Living;
+export const livingFile = (): Living => museumSchema('living') as Living;
 const REAL = guardOf(livingFile());
-const { chapters } = JSON.parse(readFileSync(join(ROOT, 'schema', 'periods.json'), 'utf8')) as { chapters: { id: string; end?: number | null }[] };
+const { chapters } = museumSchema('periods') as { chapters: { id: string; end?: number | null }[] };
 /** The chapters that were over before anybody who lives now was born. */
 const OVER = new Set(chapters.filter((c) => typeof c.end === 'number' && c.end < 1900).map((c) => c.id));
 

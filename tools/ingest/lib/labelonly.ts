@@ -4,12 +4,11 @@
 // names, the harvest kept the label, the Arabic label, the description and the types. A subject that the story of
 // the country needs and that is known only so is a record with these words, and with the relations that the stored
 // entities state. It has no date and no point: the harvest has none, and nothing is read out of a description.
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { findBlocked } from '../../safety/blocked.ts';
 import type { KeepRules } from './leftout.ts';
-import { ROOT } from '../../lib/paths.ts';
 import type { WdEntity, WdLabel } from './wd.ts';
+import { museumSchema } from '../../lib/schema.ts';
 
 export type LabelRule = {
   name: string;
@@ -30,7 +29,7 @@ export type LabelFile = {
   /** The Wikidata id, the label, the id of the record of another source, the reason. */
   same: string[][];
 };
-export const labelFile = (): LabelFile => JSON.parse(readFileSync(join(ROOT, 'schema', 'label-records.json'), 'utf8'));
+export const labelFile = (): LabelFile => museumSchema<LabelFile>('label-records', { rules: [], records: [], out: [], same: [] });
 
 export type LabelOnly = { e: WdEntity; cls: string; kind: string; how: 'row' | 'rule' };
 

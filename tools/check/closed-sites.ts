@@ -1,8 +1,7 @@
 // The check `closed`: the museum cites no web page of a site whose robots.txt says no to automated reading.
 // The list is schema/closed-sites.json. Sources that come from islam.museum's own records are not ours to judge: they are copied read-only.
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { ROOT, type Check, type Problem } from './lib.ts';
+import { museumSchema } from '../lib/schema.ts';
 
 interface Closed { sites: string[][] }
 interface Source { id: string; url?: string; kind?: string; lic?: string }
@@ -33,8 +32,8 @@ export const closedCheck: Check = {
   name: 'closed',
   about: 'no source of the museum is a page of a site whose robots.txt says no (schema/closed-sites.json)',
   run: (): Problem[] => {
-    const closed = JSON.parse(readFileSync(join(ROOT, 'schema/closed-sites.json'), 'utf8')) as Closed;
-    const { sources } = JSON.parse(readFileSync(join(ROOT, 'schema/sources.json'), 'utf8')) as { sources: Source[] };
+    const closed = museumSchema('closed-sites') as Closed;
+    const { sources } = museumSchema('sources') as { sources: Source[] };
     return closedProblems(sources, closed.sites).map((message) => ({ file: 'schema/sources.json', message }));
   },
 };

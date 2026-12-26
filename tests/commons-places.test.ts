@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { placeReader, placesProblems, wordPattern, type Places } from '../tools/ingest/lib/commons-places.ts';
 import { waitFor } from './lib/records.ts';
+import { museumSchema } from '../tools/lib/schema.ts';
 
 // The lists of these tests are fixtures: a few words for one country and a few for places abroad.
 const places: Places = { home: ['morocc*', 'maroc*', 'tangier', 'ksar el kebir', 'draa'], elsewhere: ['jerusalem', 'holy land', 'palestin*', "souvenirs d'orient, 1878"] };
 const where = placeReader(places);
-const real = (): Places => JSON.parse(readFileSync(join(import.meta.dirname, '..', 'schema', 'commons-places.json'), 'utf8')) as Places;
+const real = (): Places => museumSchema('commons-places') as Places;
 
 test('a place word is matched whole, without regard to capitals; * stands for further letters', () => {
   const re = wordPattern(['tangier', 'morocc*', 'draa']);

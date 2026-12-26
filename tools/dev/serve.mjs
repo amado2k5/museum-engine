@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 // The museum on this machine. It runs the same Worker code as production (workers/site/src/) against a
 // stand-in bucket that reads folders on disk, so headers, redirects, the 404 page and range requests are the ones
-// a visitor of morocco.islam.museum gets. It listens on 127.0.0.1 only.
+// a visitor of the public host gets. It listens on 127.0.0.1 only.
 //
 //   node tools/dev/serve.mjs --dist dist --port 4321 [--media <folder>] [--tiles <folder>]
 //        [--robots allow|noindex] [--indexnow-key <key>] [--graph <origin>] [--quiet]
 //
-//   --dist     the build output; it stands for morocco/site/ (and dist/_meta/redirects.json for the redirect table)
-//   --media    a folder that stands for morocco/media/ (so /media/commons/1-960.avif is <folder>/commons/1-960.avif)
-//   --tiles    a folder that stands for morocco/tiles/
+//   --dist     the build output; it stands for <slug>/site/ (and dist/_meta/redirects.json for the redirect table)
+//   --media    a folder that stands for <slug>/media/ (so /media/commons/1-960.avif is <folder>/commons/1-960.avif)
+//   --tiles    a folder that stands for <slug>/tiles/
 //   --robots   the Worker's ROBOTS variable: "allow" (the default, as production) or "noindex" (as UAT)
 //   --graph    the origin of a graph service on this machine (for example http://127.0.0.1:8787); without it
-//              /api/graph/* answers 503, and the explorer says that the graph service is resting
+//              /api/graph/* answers 503, and a page that asks it must say so
 //
 // What differs from production, and why:
 //   - There is no edge cache, so a new build is seen at once. In production a page can be five minutes old.

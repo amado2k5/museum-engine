@@ -5,10 +5,9 @@
 // records of two sources that are one thing, and a date that only a book gives. Every row names its entity and the
 // label that the stored file has. A row that finds nothing stops the run: a repair that no longer applies must be
 // looked at, and not carried along (lesson `identifiers-from-tools`).
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ROOT } from '../../lib/paths.ts';
 import type { DateV, Src } from './types.ts';
+import { museumSchema } from '../../lib/schema.ts';
 
 export type FixFile = {
   about: string;
@@ -44,7 +43,7 @@ export type FixFile = {
 
 let file: FixFile | undefined;
 export function fixesFile(): FixFile {
-  return file ??= JSON.parse(readFileSync(join(ROOT, 'schema', 'record-fixes.json'), 'utf8')) as FixFile;
+  return file ??= museumSchema('record-fixes') as FixFile;
 }
 
 type Entity = { ar?: string; aar?: string[]; aen?: string[]; q: string; en?: string; den?: string; dar?: string; c: Record<string, unknown[]> };
@@ -61,7 +60,7 @@ export const isArabicText = (text: string): boolean => count(text, /\p{Script=Ar
 
 /**
  * The first sentence of the other record's description, when it says more than the one that the record has: none at all, or
- * a few words with no name of its own ("Temple", "Archaeological site in Morocco"). "An ancient place, cited: BAtlas …" says nothing.
+ * a few words with no name of its own ("Temple", "Archaeological site" with the name of the country). "An ancient place, cited: BAtlas …" says nothing.
  */
 export function betterLine(own: string | undefined, other: string | undefined): string | undefined {
   if (!other || /^An ancient place, cited/.test(other)) return undefined;
@@ -70,7 +69,7 @@ export function betterLine(own: string | undefined, other: string | undefined): 
 }
 
 /** A description that says only what kind of thing it is and on which continent: "building in Africa". */
-export const SAYS_ONLY_A_CONTINENT = /^[\p{L} -]{2,40} in (?:north |northern |north-?east(?:ern)? )?africa$/iu;
+export const SAYS_ONLY_A_CONTINENT = /^[\p{L} -]{2,40} in (?:(?:north|south|east|west|central|north-?east|north-?west|south-?east|south-?west)(?:ern)? )?(?:africa|asia|europe)$/iu;
 
 /**
  * The statements that no tool reads. `apply` changes an entity as it is read; `done` stops the run when a row found

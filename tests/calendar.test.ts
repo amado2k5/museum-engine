@@ -13,6 +13,7 @@ import {
 } from '../site/lib/calendar.ts';
 import { spansChapters } from '../site/lib/store.ts';
 import { monthLists } from '../site/templates/calendar.ts';
+import { museumSchema } from '../tools/lib/schema.ts';
 
 const item = (cls: string, more: Partial<Item> = {}): Item => ({ id: `${cls}/x`, cls, label: 'X', ...more });
 
@@ -421,7 +422,7 @@ test('the list for "Surprise me" has pictures and text, a fixed order, and the s
 });
 
 test('schema/rulers.json names records that exist, and each office has the label that the file expects', () => {
-  const rules = JSON.parse(readFileSync(join(ROOT, 'schema', 'rulers.json'), 'utf8')) as RulerRules;
+  const rules = museumSchema('rulers') as RulerRules;
   const jurisdictions = (rules as unknown as { jurisdictions: { id: string; wikidata: string; label: string }[] }).jurisdictions;
   const want = new Set<string>([...rules.offices.map((o) => o.id), ...rules.ruler_of, ...rules.houses, ...rules.exclude.map((x) => x.person),
     ...jurisdictions.map((j) => j.id), ...rules.offices.flatMap((o) => (o.within ? [o.within] : []))]);
@@ -452,7 +453,7 @@ test('schema/rulers.json names records that exist, and each office has the label
 });
 
 test('schema/rulers.json: the mark of an approximate date has the label of the source, where the harvest holds it', (t) => {
-  const about = JSON.parse(readFileSync(join(ROOT, 'schema', 'rulers.json'), 'utf8')).about_dates as { values: { wikidata: string; label: string }[] };
+  const about = museumSchema('rulers').about_dates as { values: { wikidata: string; label: string }[] };
   let harvested: ReturnType<typeof wdLabels>;
   try { harvested = wdLabels(); } catch { t.skip('the harvest of labels is not on this machine'); return; }
   const known = about.values.filter((v) => harvested.has(v.wikidata));

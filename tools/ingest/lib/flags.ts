@@ -1,6 +1,6 @@
 // Two handling flags that are decided from the words of a source record.
 //
-// `human-remains`: the picture shows the remains of a person. The page shows it only behind a notice (D30).
+// `human-remains`: the picture shows the remains of a person. The page shows it only behind a notice (Morocco D30).
 // `prophet-depiction`: the object is a figurative depiction of a prophet or of a Companion of the Prophet
 // Muhammad. The rule comes from islam.museum and is strict: such a picture is never shown, historical art
 // included. The record and its text stay; the picture is not derived, not packed and not shown.
@@ -68,7 +68,7 @@ const HAIR_WORK = /\bwigs?\b|\bhair ?pieces?\b|\bhair extensions?\b|\bextensions
 const HAIR_WORDS = /\b(?:human )?hair\b(?: \((?:probably|possibly) human\))?/g;
 const ANIMAL_REMAINS = new RegExp(`\\banimal remains\\b|\\bsacred animal\\b|\\banimal mumm|\\b${ANIMAL}s? bones?\\b`);
 // A title that names the remains first, or says that the object holds them.
-const TITLE_LEAD = /^\s*(?:(?:the|an?|egyptian|partial|unwrapped|wrapped|naturally|contracted|upper|lower|part of an?) ){0,3}(?:(?:head|hands?|foot|feet|arms?|legs?|body|face|skull|remains) of (?:an? |the )?(?:[a-z]+ )?)?(?:human )?(?:mumm(?:y|ies)|mummified|skulls?|skeletons?|embalmed)\b/; // residue-ok: a word that stands before the remains in titles of museums; the rule must find them as before
+const TITLE_LEAD = /^\s*(?:(?:the|an?|egyptian|partial|unwrapped|wrapped|naturally|contracted|upper|lower|part of an?) ){0,3}(?:(?:head|hands?|foot|feet|arms?|legs?|body|face|skull|remains) of (?:an? |the )?(?:[a-z]+ )?)?(?:human )?(?:mumm(?:y|ies)|mummified|skulls?|skeletons?|embalmed)\b/;
 const TITLE_HOLDS = /\b(?:and|with|containing|contains|including|holding|enclosing)\s+(?:the |an? |its |his |her |their )?(?:[a-z]+ ){0,2}?(?:mumm(?:y|ies)|mummified (?:bod|remains|human|man|woman|child)|skeletons?|skulls?)\b/;
 
 function strip(text: string): string {
@@ -189,7 +189,7 @@ const ALWAYS: RegExp[] = [
   /\bmother of god\b/, /\bmaria lactans\b/, /\bgalaktotrophousa\b/,
   /\bholy family\b/, /\bnativity\b/, /\bcrucifixion\b/, /\bcrucifix(?:es)?\b/, /\bcrucified\b/, /\bpiet[aà]\b/,
   /\bman of sorrows\b/, /\becce homo\b/, /\blast supper\b/, /\bpantocrator\b/, /\bsalvator mundi\b/,
-  /\bflight (?:in)?to egypt\b/, /\brest on the flight\b/, /\badoration of the (?:magi|shepherds|kings|child)\b/, // residue-ok: the names of scenes of a prophet in art; the rule must find them wherever they are shown
+  /\bflight (?:in)?to egypt\b/, /\brest on the flight\b/, /\badoration of the (?:magi|shepherds|kings|child)\b/,
   /\bannunciation\b/, /\bpresentation in the temple\b/, /\btransfiguration\b/, /\bdescent from the cross\b/,
   /\bentry into jerusalem\b/, /\braising of lazarus\b/, /\bmassacre of the innocents\b/,
   /\bgod the father\b/, /\bholy trinity\b/,
@@ -214,7 +214,7 @@ const ALWAYS: RegExp[] = [
   /\bmoses in the bulrushes\b/, /\bking (?:david|solomon)\b/,
   /\bdavid and goliath\b/, /\bjudge?ment of solomon\b/, /\bjonah and the (?:whale|fish|great fish)\b/,
   /\bdaniel in the lions'? den\b/, /\bchariot of fire\b/, /\bjoseph'?s (?:coat|dream|dreams|brothers|brethren)\b/,
-  /\bpotiphar\b/, /\bpharaoh'?s dreams?\b/, // residue-ok: the name of a scene of a prophet in art; the rule must find it wherever it is shown
+  /\bpotiphar\b/, /\bpharaoh'?s dreams?\b/,
   // The Companions, by the forms of their names that are not everyday names.
   /\bcompanions? of the prophet\b/, /\bsahaba\b/, /\brashidun caliphs?\b/, /\brightly[- ]guided caliphs?\b/,
   /\babu bakr al-siddiq\b/, /\b(?:caliph|khalifa) (?:abu bakr|umar|omar|uthman|othman|ali)\b/,
@@ -236,7 +236,7 @@ const IN_TITLE: RegExp[] = [
   /\bresurrection\b/, /\bascension\b/, /\bentombment\b/, /\blamentation over\b/, /\bdeposition\b/, /\bgood shepherd\b/,
   /\bour lord\b/, /\bcircumcision of\b/, /\btablets of the law\b/, /\bten commandments\b/,
   /\bcrossing (?:of )?the red sea\b/, /\bparting of the red sea\b/, /\bgolden calf\b/, /\bbrazen serpent\b/,
-  /\bplagues? of egypt\b/, /\bthe israelites\b/, /\bchildren of israel\b/, /\bthe exodus\b/, /\bpassage of the red sea\b/, // residue-ok: the names of scenes of a prophet in art; the rule must find them wherever they are shown
+  /\bplagues? of egypt\b/, /\bthe israelites\b/, /\bchildren of israel\b/, /\bthe exodus\b/, /\bpassage of the red sea\b/,
 ];
 
 // Words that say that a text describes what a picture shows. In longer text the name of Jesus or of the Prophet
@@ -333,7 +333,7 @@ const NOT_A_PICTURE: RegExp[] = [
   new RegExp(`\\b(?:engraved by|drawn by|painted by|published by|printed by|collection of|gift of) ${P}\\b`, 'g'),
   // A later saint with the name of a prophet and a byname: "Saint Moses the Black", "Saint Samuel of Qalamun".
   new RegExp(`\\b(?:saint|st\\.?) ${P} (?=(?:the|of) )`, 'g'),
-  /\bpharaoh of the exodus\b/g, // residue-ok: a phrase that is taken out before the test, as it was; the rule stays exactly as strict
+  /\bpharaoh of the exodus\b/g,
   // A person with two names: "Moses Maimonides", "David Roberts", "Joseph ben Jacob". Tested on the original
   // capitals, before the text is lowered: see `maskPersonNames`.
   // Dates.

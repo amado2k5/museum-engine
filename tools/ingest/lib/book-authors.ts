@@ -1,12 +1,10 @@
 // Who wrote the books of the library: schema/book-authors.json, a list that was read row by row. A library catalogue writes one author in
 // five ways ("Budge, E.A.Wallis", "Budge, E. A. Wallis (Ernest Alfred Wallis), Sir, 1857-1934"), and it also calls editors and translators
 // authors, so a rule by name would be wrong in both directions.
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { ROOT } from '../../lib/paths.ts';
+import { museumSchema } from '../../lib/schema.ts';
 
 export type BookAuthors = { about: string; books: Record<string, string[]> };
-export const bookAuthors = (): BookAuthors => JSON.parse(readFileSync(join(ROOT, 'schema', 'book-authors.json'), 'utf8')) as BookAuthors;
+export const bookAuthors = (): BookAuthors => museumSchema<BookAuthors>('book-authors', { about: '', books: {} });
 
 let table: Map<string, string[]> | undefined;
 /** The person id with the ids of the books, sorted. */

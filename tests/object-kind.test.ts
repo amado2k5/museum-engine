@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { objectKind, type KindText } from '../tools/ingest/lib/object-kind.ts';
+import { schema } from '../tools/lib/schema.ts';
 
 const cases: [string, KindText][] = [
   ['astrolabe', { name: 'Astrolabe' }],
@@ -126,7 +127,7 @@ for (const [want, text] of cases) {
 }
 
 test('every kind that the classifier can give is an object kind of the schema', () => {
-  const kinds = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'schema', 'kinds.json'), 'utf8')).kinds.object;
+  const kinds = schema('kinds').kinds.object;
   const source = readFileSync(join(import.meta.dirname, '..', 'tools', 'ingest', 'lib', 'object-kind.ts'), 'utf8');
   const named = [...source.matchAll(/\['([a-z-]+)',\s*\//g)].map((m) => m[1]);
   assert.ok(named.length > 30, 'the rules were not found in the source');

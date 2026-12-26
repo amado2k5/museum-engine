@@ -7,9 +7,10 @@ import { firstNames, guideFile, guides, peopleToStartWith, wordFaults, type Firs
 import { loadStories } from '../site/lib/story.ts';
 import type { Store } from '../site/lib/store.ts';
 import { answer, guideKey, norm, type GuideFile, type Index } from '../site/scripts/search-keys.js';
+import { museumSchema } from '../tools/lib/schema.ts';
 
 const ROOT = join(import.meta.dirname, '..');
-const file = JSON.parse(readFileSync(join(ROOT, 'schema', 'search-guides.json'), 'utf8')) as { guides: GuideSource[]; first: FirstSource[]; start: { people: Record<string, number> } };
+const file = museumSchema('search-guides') as { guides: GuideSource[]; first: FirstSource[]; start: { people: Record<string, number> } };
 
 test('the words that do not name a subject are left out of a query', () => {
   assert.equal(guideKey('the kasbahs of ancient Morocco'), 'kasbahs');

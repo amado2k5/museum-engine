@@ -1,10 +1,8 @@
 // The one line that says what a person from another country has to do with the country of the museum (schema/ties.json).
-// Without it the page of a Roman emperor, or of a scholar of Mecca who had studied in Fez, does not say why the museum has it.
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+// Without it the page of a Roman emperor, or of a scholar from elsewhere who had studied here, does not say why the museum has it.
 import { country } from '../../lib/config.mjs';
-import { ROOT } from '../../lib/paths.ts';
 import type { Fact, Rec, Src } from './types.ts';
+import { museumSchema } from '../../lib/schema.ts';
 
 export type TiesFile = {
   about: string;
@@ -13,11 +11,11 @@ export type TiesFile = {
   im: { im: string; label: string; tie: string; says: string }[];
 };
 
-/** The key of the fact; the page prints it with a capital: "In Morocco". */
+/** The key of the fact; the page prints it with a capital: "In" and the name of the country. */
 export const TIE = `in ${country().name}`;
 
 let file: TiesFile | undefined;
-export const tiesFile = (): TiesFile => (file ??= JSON.parse(readFileSync(join(ROOT, 'schema', 'ties.json'), 'utf8')) as TiesFile);
+export const tiesFile = (): TiesFile => (file ??= museumSchema<TiesFile>('ties', { about: '', offices: [], books: [], im: [] }));
 
 /** The same letters for a comparison: no vowel marks, no marks of direction, one space. */
 const plain = (s: string): string => s.replace(/[\u064b-\u0652\u0670\u0640\u200e\u200f\u2066-\u2069]/g, '').replace(/\s+/g, ' ');

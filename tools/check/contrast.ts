@@ -7,6 +7,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, type Check, type Problem } from './lib.ts';
+import { museumSchema } from '../lib/schema.ts';
 
 type Rgb = [number, number, number];
 
@@ -101,7 +102,7 @@ const THEME_NAMES = { light: 'Limewash', dark: 'Night' } as const;
 
 /** The colours of the quarters: one token `--q-<id>` for each quarter of schema/lands.json. They colour words too. */
 export function quarterTokens(): string[] {
-  const lands = JSON.parse(readFileSync(join(ROOT, 'schema', 'lands.json'), 'utf8')) as { quarters: { id: string }[] };
+  const lands = museumSchema('lands') as { quarters: { id: string }[] };
   return lands.quarters.map((q) => `q-${q.id}`);
 }
 

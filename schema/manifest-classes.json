@@ -1,0 +1,32 @@
+{
+ "about": "The licence classes of the harvest manifests, and what the engine makes of each (docs/engineering/03-data-and-ingest.md, section 5). `engine` is a class of schema/licences.json. `copied`: `yes`; `data` for data only, never a picture or a text; `fonts` for typefaces only; `no`. `reads` are the classes that tools/ingest/lib/licence.ts may read in the statement of such a line: with any other answer the two disagree, and the file is not copied. `names` is a pattern that the statement must hold, and `names_what` says it in words. A class that is not here is not copied. A museum has no file of this name: it cannot open a class.",
+ "classes": {
+  "cc0": {"engine": "cc0", "copied": "yes", "reads": ["cc0"]},
+  "pd": {"engine": "pd", "copied": "yes", "reads": ["pd"], "names": "\\bmark\\b|publicdomain/|\\bpdm\\b|\\bpd-[a-z0-9]|\\b1\\d{3}\\b|\\b20\\d\\d\\b|published|\\bdied\\b|death|expired|\\blaws?\\b|u\\.s\\.c|government|gov-work|released|dedicat|not in copyright|statement|https?:", "names_what": "the reason, or the mark of the holder"},
+  "pdm": {"engine": "pd", "copied": "yes", "reads": ["pd"], "names": "\\bmark\\b|publicdomain/|\\bpdm\\b", "names_what": "the mark of the holder"},
+  "cc-by": {"engine": "cc-by", "copied": "yes", "reads": ["cc-by"], "version": true},
+  "cc-by-sa": {"engine": "cc-by-sa", "copied": "yes", "reads": ["cc-by-sa"], "version": true},
+  "us-gov": {"engine": "us-gov", "copied": "yes", "reads": ["us-gov", "pd", "official"], "names": "\\bu\\.?s\\.? (?:federal )?government|united states (?:federal )?government|gov-work|17 u\\.s\\.c|geological survey", "names_what": "the government of the United States"},
+  "official": {"engine": "official", "copied": "yes", "reads": ["official"], "law": true},
+  "odbl": {"engine": "odbl", "copied": "data", "reads": ["odbl"]},
+  "copernicus": {"engine": "copernicus", "copied": "data", "reads": ["copernicus", "open-attribution"]},
+  "ofl": {"engine": "ofl", "copied": "fonts", "reads": ["ofl"]},
+  "unknown": {"engine": "link-only", "copied": "no", "reads": ["unknown", "read-only", "link-only", "nc", "no-known-restrictions"]},
+  "read-only": {"engine": "link-only", "copied": "no", "reads": ["unknown", "read-only", "link-only", "nc", "no-known-restrictions"]}
+ },
+ "no_known_restrictions": "\\bno (?:known )?(?:copyright )?restrictions\\b|\\bno known copyright\\b",
+ "closed": {
+  "en": "non-?\\s?commercial|no[- ]?deriv|all rights reserved|(?<!\\bnot )\\bin copyright\\b|under copyright|copyrighted",
+  "fr": "non[- ]commercial|pas d['’]utilisation commerciale|pas de modification|tous droits r[ée]serv[ée]s|prot[ée]g[ée]e?s? par (?:le|un) (?:droit d['’]auteur|copyright)",
+  "de": "nicht[- ]?kommerziell|keine bearbeitung|alle rechte vorbehalten|urheberrechtlich gesch[üu]tzt",
+  "es": "no comercial|sin (?:obra )?derivad|todos los derechos reservados",
+  "it": "non commerciale|non opere derivate|tutti i diritti riservati",
+  "pt": "n[ãa]o[- ]comercial|sem deriva|todos os direitos reservados",
+  "nl": "niet[- ]commercieel|geen afgeleide|alle rechten voorbehouden",
+  "tr": "ticar[iî] olmayan|gayri ?ticar[iî]|t[üu]retilemez|t[üu]m haklar[ıi] sakl[ıi]d[ıi]r|her hakk[ıi] (?:sakl[ıi]|mahfuz)|telif hakk[ıi] ile korun",
+  "id": "non-?\\s?komersial|tanpa turunan|hak cipta dilindungi|semua hak dilindungi",
+  "ar": "غير (?:ال)?تجاري|(?:منع|بدون|لا) (?:ال)?اشتقاق|(?:جميع|كل|كافة) الحقوق محفوظة|محمي بحقوق",
+  "fa": "غیر ?‌?تجاری|(?:تمام|تمامی|کلیه|همه) ?‌?(?:ی )?حقوق.{0,30}محفوظ",
+  "ur": "غیر تجارتی|جملہ حقوق.{0,20}محفوظ|تمام حقوق.{0,20}محفوظ"
+ }
+}

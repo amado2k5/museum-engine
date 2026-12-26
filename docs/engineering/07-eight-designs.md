@@ -208,7 +208,7 @@ Open Font License.
 | Indonesia | Literata | Plus Jakarta Sans | Noto Sans Arabic | A face made for long reading on screens, and a sans made for Jakarta. Noto Sans Arabic holds every Jawi and Pegon letter. |
 | Pakistan | Merriweather | Merriweather | Noto Nastaliq Urdu; Lateef for Sindhi, Pashto and Balochi | A sturdy face that keeps its shape when small, as a lithographed page does, with the commentary set in the same face. Urdu is written in Nastaliq. Lateef was drawn for Sindhi. |
 | Yemen | Alegreya | Alegreya Sans | Markazi Text | One family in two cuts, with a written rhythm that suits a line that turns at each end. Markazi Text is a reading face for Arabic. |
-| Sudan | Charis SIL | Andika | Harmattan | The only reading face of the 41 that holds every letter of Sudan's languages. Andika has round, open forms. Harmattan was drawn for the Arabic script of the Sahel. |
+| Sudan | Charis SIL | Andika | Harmattan | Four families hold every letter of Sudan's languages. Of these, Charis SIL is the reading face with an italic that no sister uses. Andika has round, open forms. Harmattan was drawn for the Arabic script of the Sahel. |
 | Algeria | EB Garamond | Inter | Mada | The book face of the French tradition, here under Algerian text, with a sans whose figures line up in columns for the shares. Mada holds the letters of Algerian names (ڨ, ڥ, ڭ). |
 
 Rules that go with the table:

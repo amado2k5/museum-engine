@@ -217,11 +217,14 @@ Rules that go with the table:
   the reading face, also inside the header and the lists. The interface face sets only the museum's own words and
   figures. Plus Jakarta Sans lacks four letters used in transliteration (ʿ, ʾ, ʻ, ʼ), so this rule matters most for
   Indonesia.
-- **`check fonts` reads the built pages.** It compares every character with the character maps of the served faces that
-  set its script, and fails where a character would fall to a face of the device. It also fails for a font stack that
-  names no museum face for a character shown in its script: the interface face of Indonesia must have the reading face
-  after it. The lab measured the files; this check proves the pages (work order E-08, built: `tools/check/fonts.ts`). It
-  does not know which rule sets which word, so "the reading face sets every name" is still seen by eye.
+- **`check fonts` reads the built pages.** It compares every character with the character map of the face that sets them:
+  the first family of the font stack that reaches the text. That family must be a face of the museum; a face of the device may stand
+  only behind it. What the first family lacks must be held by a later face of the museum in the same stack: the interface face
+  of Indonesia must have the reading face after it. The page needs a stack on `body`, and each script one through its language
+  (`:lang(ar)`); Arabic under the Latin stack of the page fails. Italics are compared with the italic files, and a letter and its mark
+  must be in one file. The lab measured the files; this check proves the pages (work order E-08, built: `tools/check/fonts.ts`,
+  whose first lines say what a static check cannot see). It does not know which rule with a class sets which word, so "the
+  reading face sets every name" is still seen by eye.
 - **Weight on the wire.** Fonts are repository files, split by Unicode range, so a page fetches only the ranges it
   uses. The first two files of the reading face are preloaded; nothing else is. Charis SIL and Harmattan are the
   heaviest (113 KB and 133 KB at regular weight); `museum fonts:subset` cuts each museum's font files down to the characters its
@@ -251,13 +254,24 @@ its words for moving, its typefaces by role, its two grounds and its link colour
 corners. The engine compares the eight files pair by pair (work order E-07, built:
 `tools/check/fingerprint.ts`, with the copies and the rulings in `registry/designs/`):
 
-- no two museums have the same typeface in the same role;
-- no two have the same header words or the same words for moving;
-- no two have first grounds or second grounds closer than 4 units of colour distance (CIE76) in the same theme, the first
-  compared with the first and the second with the second;
-- no two have link colours closer than 12 units in the same theme, except by a ruling;
-- no two have the same type numbers, corners, movements, layout, captions or list, graph and field words;
-- none uses a typeface of Egypt or Morocco from section 6, or a header word or an address from the list in section 1.
+- no two museums have the same typeface, whatever its role and however its name is written;
+- no two have the same header words or the same words for moving, and a header word of one is not a move word of another;
+- no two share an address: the lists, the graph and the addresses of its own are one set;
+- no two have first grounds, second grounds or link colours closer than a stated distance (CIEDE2000) in the same theme, each
+  compared with its own kind, except by a ruling;
+- no two have the same type numbers, corners, curve of a movement, layout or caption, or the same words in the search field. A number
+  within 2 per cent of another is the same number, and `2` is `2px`;
+- none uses a name, a word or an address from the list in section 1;
+- none has a typeface, a ground, a second ground, a link colour, type numbers, corners, a curve or a duration of Egypt or Morocco.
+  Their designs are in the registry too (`egypt.json`, `morocco.json`, each with the commit and the files it was read from), and a
+  ruling for all museums does not open a value of theirs: only one that names the pair does.
+
+The distances in force are the numbers that were ruled on for the older measure, CIE76: 4 for the grounds and 12 for the links. They stand until
+the lead sets them for CIEDE2000. What is shared today without a ruling is listed in `tests/fingerprint.test.ts` (`OPEN`), and the
+check fails for it in the museum.
+
+A design states a colour by its role, in `tokens` and in a surface; the three must agree. `check painted` then holds the built style
+sheets to them: the custom properties, the background of the page, the colour of a link and the second ground.
 
 A museum changes its design in two places: its own `site/design.json`, and the engine's copy, by
 `MUSEUM_ENGINE_DEV=1 node .engine/bin/museum.ts design:copy` and a pull request in the engine. The footer words and the

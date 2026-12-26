@@ -39,8 +39,8 @@ export type CheckPages = {
 };
 
 export const CHECK_PAGES = 'site/check-pages.json';
-export function readCheckPages(): CheckPages | undefined {
-  const file = join(ROOT, CHECK_PAGES);
+export function readCheckPages(root = ROOT): CheckPages | undefined {
+  const file = join(root, CHECK_PAGES);
   return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) as CheckPages : undefined;
 }
 export const pathOfUrl = (u: string): string => u.split(/[?#]/)[0]!;

@@ -65,15 +65,22 @@ export function codesOf(range: string): Set<number> {
   return set;
 }
 
-/** The characters of each family. A family with several weights holds what each of its upright weights holds: a letter that the bold lacks would fall out of a heading. */
-export function heldBy(rows: readonly FontFile[]): Map<string, Set<number>> {
+/** The files that set the upright letters of a family, or its italics. A family without an italic file is slanted by the browser from the upright one. */
+export function filesOf(rows: readonly FontFile[], family: string, italic: boolean): FontFile[] {
+  const all = rows.filter((r) => r.family === family);
+  const style = all.filter((r) => (r.style !== 'normal') === italic);
+  return style.length ? style : all;
+}
+const byWeight = (rows: readonly FontFile[]) => [...Map.groupBy(rows, (r) => r.weight).values()];
+/** The characters of each family, upright or in italics. A family with several weights holds what each of its weights holds: a letter that the bold lacks would fall out of a heading. */
+export function heldBy(rows: readonly FontFile[], italic = false): Map<string, Set<number>> {
   const out = new Map<string, Set<number>>();
   for (const family of new Set(rows.map((r) => r.family))) {
-    const all = rows.filter((r) => r.family === family);
-    const upright = all.filter((r) => r.style === 'normal');
-    const weights = new Map<string, Set<number>>();
-    for (const r of upright.length ? upright : all) { const set = weights.get(r.weight) ?? new Set<number>(); for (const c of statedCodes(r)) set.add(c); weights.set(r.weight, set); }
-    out.set(family, [...weights.values()].reduce((a, b) => new Set([...a].filter((x) => b.has(x)))));
+    const weights = byWeight(filesOf(rows, family, italic)).map((files) => new Set(files.flatMap((r) => [...statedCodes(r)])));
+    out.set(family, weights.reduce((a, b) => new Set([...a].filter((x) => b.has(x)))));
   }
   return out;
 }
+/** True when one file of the family, in every weight, holds a letter and the mark on it. A browser takes a letter and its mark from one file, or from another typeface. */
+export const joins = (rows: readonly FontFile[], family: string, italic: boolean, base: number, mark: number): boolean =>
+  byWeight(filesOf(rows, family, italic)).every((files) => files.some((r) => statedCodes(r).has(base) && statedCodes(r).has(mark)));

@@ -10,6 +10,7 @@ import { findFontFaults, fontBudget, type FontInput } from '../tools/check/fonts
 import { readCmap } from '../tools/fonts/cmap.ts';
 import { scriptsOf, sourceMark, type SourceFace } from '../tools/fonts/faces.ts';
 import { CUTS, sortIntoCuts } from '../tools/fonts/ranges.ts';
+import { rightmost } from '../tools/fonts/selectors.ts';
 import { readStyles, scriptOfLang, textOf } from '../tools/fonts/text.ts';
 import { tinyTtf, tinyWoff2 } from './lib/tiny-font.ts';
 
@@ -38,6 +39,7 @@ function look(t: TestContext, { body = '<p>Tale</p>', css = CSS, held = {}, scri
     return { family: face.family, weight: '400', style: 'normal', subset: 'latin', file, range: range(text[face.family]!), scripts: of, source: sourceMark(face, src, of) };
   });
   put('site/design.json', JSON.stringify({ faces: ROLES }));
+  put('site/fonts/src/OFL.txt', 'A licence of a test.\n');
   put('site/fonts/sources.json', JSON.stringify({ faces }));
   put('site/fonts/fonts.json', JSON.stringify(rows));
   put('dist/index.html', page(body));
@@ -107,6 +109,128 @@ test('fonts: a rule whose faces do not hold what the script needs is found, alth
   assert.match(look(t, { css: CSS.replace(/:lang.*/, '') }).fonts.join(), /no rule of the styles names Tiny Arabic/);
 });
 
+test('fonts: the first family of every rule is a face of the museum', (t) => {
+  for (const [css, said] of [
+    [CSS.replace('"Tiny Serif",serif}nav', 'Georgia,"Tiny Serif",serif}nav'), /the rule "body" names Georgia before Tiny Serif: the first family sets the text/],
+    [CSS.replace('--ui:Tiny Sans', '--ui:system-ui,Tiny Sans'), /the rule "nav" names system-ui before Tiny Sans/],
+    [CSS.replace('"Tiny Arabic","Tiny Serif"', '"Geeza Pro","Tiny Arabic"'), /the rule ":lang\(ar\)" names Geeza Pro before Tiny Arabic/],
+    [CSS.replace('body{font:400 1rem/1.5 "Tiny Serif",serif}', 'body{font:400 1rem/1.5 "Tiny Arabic","Tiny Serif"}'), /the rule "body" .* sets the page, and its first family does not set the Latin script/],
+  ] as const) assert.match(look(t, { css }).fonts.join('\n'), said);
+  // Behind the faces of the museum they may stand.
+  assert.deepEqual(look(t, { css: CSS.replace('"Tiny Serif",serif}nav', '"Tiny Serif","Tiny Serif Fallback",Georgia,serif}nav') }).fonts, []);
+});
+
+test('fonts: text is judged by the stack that reaches it, not by a rule that sets something else', (t) => {
+  // Arabic without its language stands in the Latin face of the page.
+  assert.match(look(t, { body: '<p>باب</p>' }).fonts.join('\n'), /the text in "en" is set by the rule "body" \(Tiny Serif, serif\), which names no face that holds "ا" \(U\+0627\), "ب" \(U\+0628\), first shown on dist\/index\.html: name Tiny Arabic there/);
+  // The language is there, and only an unrelated rule names the Arabic face.
+  const unrelated = look(t, { body: '<bdi lang="ar" dir="rtl">باب</bdi>', css: CSS.replace(':lang(ar)', '.poem') }).fonts.join('\n');
+  assert.match(unrelated, /no rule of the styles gives the Arabic script a typeface by its language: `:lang\(ar\) /);
+  assert.match(unrelated, /the text in "ar" is set by the rule "body"/);
+  // The selectors that do reach it.
+  for (const by of ['[lang="ar"]', 'bdi[lang|=ar]', ':is(:lang(ar),:lang(fa))', 'bdi', '[dir=rtl]', 'html [lang^="ar"]']) assert.deepEqual(look(t, { body: '<p>a <bdi lang="ar" dir="rtl">ب <b>ا</b></bdi></p>', css: CSS.replace(':lang(ar)', by) }).fonts, [], by);
+  for (const by of ['.x [lang=ar]', ':lang(ar)::before', '@media print{:lang(ar)', 'p:lang(ar)']) assert.match(look(t, { body: '<bdi lang="ar" dir="rtl">ب</bdi>', css: CSS.replace(/:lang\(ar\)(.*)$/, (_m, rest) => `${by}${rest}${by.startsWith('@') ? '}' : ''}`) }).fonts.join('\n'), /the Arabic script a typeface by its language/, by);
+  // A narrower rule for the language is read too, and so is a rule for the language that names the wrong face first.
+  assert.match(look(t, { body: '<bdi lang="ar">ب</bdi>', css: `${CSS}.card [lang=ar]{font-family:"Tiny Serif"}` }).fonts.join('\n'), /is set by the rule "\.card \[lang=ar\]"/);
+  assert.match(look(t, { css: CSS.replace('"Tiny Arabic","Tiny Serif"', '"Tiny Serif","Tiny Arabic"') }).fonts.join('\n'), /sets the Arabic script, and Tiny Serif is no face for it: name Tiny Arabic first/);
+  // A language inside a language: the nearest one that a rule names.
+  assert.match(look(t, { body: '<bdi lang="ar">ب <i lang="en">ṣ</i></bdi>', css: CSS.replace('"Tiny Arabic","Tiny Serif"', '"Tiny Arabic"') }).fonts.join('\n'), /the italics in "en" is set by the rule ":lang\(ar\)" .*U\+1E63/);
+  // The page itself needs a stack, and a rule for a part of it must hold the Latin letters.
+  assert.match(look(t, { css: CSS.replace('body{', 'main{') }).fonts.join('\n'), /no rule of the styles gives the page a typeface/);
+  assert.match(look(t, { css: `${CSS}h1{font-family:"Tiny Arabic",serif}` }).fonts.join('\n'), /the rule "h1" \(Tiny Arabic, serif\) names no face that holds .* of the Latin script/);
+  assert.match(look(t, { css: `${CSS}*{font-family:"Tiny Serif"}` }).fonts.join('\n'), /the rule "\*" gives every element a typeface/);
+});
+
+test('fonts: text that stands outside the words of the body is read', (t) => {
+  const lost = (o: Case) => look(t, o).fonts.join('\n');
+  for (const body of ['<input type="submit" value="Ḥ">', '<button value="Ḥ">a</button>', '<select><option label="Ḥ">a</option></select>', '<optgroup label="Ḥ"></optgroup>', '<img alt=Ḥ src=x>', '<img alt=\'Ḥ\'>']) assert.match(lost({ body }), /"Ḥ" \(U\+1E24\) would fall/, body);
+  assert.deepEqual(look(t, { body: '<input type="hidden" value="Ḥ"><p data-x="Ḥ">a</p>' }).fonts, []);
+  assert.match(lost({ body: '<p data-x="Ḥ">a</p>', css: `${CSS}p::after{content:" " attr(data-x)}` }), /U\+1E24\) would fall/);
+  assert.match(lost({ css: `${CSS}q{quotes:"⟪" "⟫"}` }), /U\+27EA/);
+  assert.match(lost({ body: '<style>p::before{content:"Ḥ"}</style>' }), /U\+1E24\) would fall/);
+  // Typefaces in the page itself, and those of the system.
+  assert.match(lost({ body: '<p style="font-family:Arial">a</p>' }), /the rule "p\[style\]" sets its text in Arial, and none of these is a face of the museum/);
+  assert.match(lost({ body: '<bdi lang="ar" style="font-family:Tiny Serif">ب</bdi>' }), /is set by the rule "bdi\[lang\|=ar\]" \(Tiny Serif\)/);
+  assert.match(lost({ body: '<style>h2{font:700 1rem Verdana}</style>' }), /"h2" sets its text in Verdana/);
+  for (const word of ['caption', 'menu', 'status-bar', '-apple-system-body']) assert.match(lost({ css: `${CSS}label{font:${word}}` }), new RegExp(`"label" sets its text in ${word}`));
+  assert.deepEqual(look(t, { css: `${CSS}label{font:inherit}` }).fonts, []);
+  // Every style sheet of the museum, whatever its name.
+  for (const name of ['page2.css', 'Print.css', 'more/x.css']) assert.match(lost({ change: (root) => { mkdirSync(join(root, 'dist/assets/more'), { recursive: true }); writeFileSync(join(root, 'dist/assets', name), 'code{font-family:monospace}'); } }), /"code" sets its text in monospace/, name);
+});
+
+test('fonts: the text that a script puts into a page is read from its files', (t) => {
+  const put = (file: string, value: unknown) => (root: string) => { const at = join(root, 'dist', file); mkdirSync(dirname(at), { recursive: true }); writeFileSync(at, JSON.stringify(value)); };
+  const row = { v: 1, r: [['/place/x/', 'Ḥama', 'Town · ب', 1]] };
+  assert.match(look(t, { change: put('search/sk/hm.json', row) }).fonts.join('\n'), /^dist\/search\/sk\/hm\.json: "Ḥ" \(U\+1E24\) would fall/);
+  assert.match(look(t, { change: put('search/text/p/0.json', { p: [['/x/', 'a', 'b', '', 'ۋ']] }) }).fonts.join('\n'), /^dist\/search\/text\/p\/0\.json: "ۋ"/);
+  // The rules of the search are shown to nobody, and an address is no text.
+  assert.deepEqual(look(t, { change: put('search/index.json', { rules: ['Ḥ'] }) }).fonts, []);
+  assert.deepEqual(look(t, { change: put('search/sk/a.json', ['/Ḥ/']) }).fonts, []);
+  // A page that asks only for names does not show the passages.
+  assert.deepEqual(look(t, { change: (root) => { put('search/text/p/0.json', ['ۋ'])(root); writeFileSync(join(root, 'site/check-pages.json'), JSON.stringify({ families: {}, scripted: [{ fills: 'x', service: 'graph' }] })); } }).fonts, []);
+});
+
+/** Gives a tiny face more files: [family, style, subset, characters]. */
+const files = (root: string, more: [string, string, string, string][], drop?: string) => {
+  const at = join(root, 'site/fonts/fonts.json');
+  let rows = JSON.parse(readFileSync(at, 'utf8')) as { family: string; style: string; subset: string; file: string; range: string }[];
+  if (drop) rows = rows.filter((r) => r.family !== drop);
+  let css = readFileSync(join(root, 'dist/assets/site.css'), 'utf8');
+  const first = JSON.parse(readFileSync(at, 'utf8')) as typeof rows;
+  if (drop) { rmSync(join(root, 'dist/assets/fonts', first.find((r) => r.family === drop)!.file)); css = css.replace(new RegExp(`@font-face\\{font-family:"${drop}".*\\n`), ''); }
+  for (const [family, style, subset, text] of more) {
+    const file = `text/${family}-${style}-${subset}.woff2`.replaceAll(' ', '-');
+    writeFileSync(join(root, 'dist/assets/fonts', file), tinyWoff2(text));
+    rows.push({ ...first.find((r) => r.family === family)!, style, subset, file, range: range(text) });
+    css = `@font-face{font-family:"${family}";src:url("/assets/fonts/${file}");unicode-range:${range(text)}}\n${css}`;
+  }
+  writeFileSync(at, JSON.stringify(rows));
+  writeFileSync(join(root, 'dist/assets/site.css'), css);
+};
+
+test('fonts: italics are checked on their own', (t) => {
+  const change = (root: string) => files(root, [['Tiny Serif', 'italic', 'latin', ASCII]]);
+  const said = /the italics in "en" is set by the rule "body" \(Tiny Serif, serif\), and the italic files of Tiny Serif do not hold "ṣ" \(U\+1E63\)/;
+  assert.match(look(t, { body: '<p>a <i>Qaṣr</i></p>', change }).fonts.join('\n'), said);
+  assert.deepEqual(look(t, { body: '<p>Qaṣr <i>a</i></p>', change }).fonts, []);
+  // A family without an italic file is slanted by the browser.
+  assert.deepEqual(look(t, { body: '<p><em>Qaṣr</em></p>' }).fonts, []);
+  // A rule that slants, on an element and on what stands in it; and one that sets an <em> upright.
+  assert.match(look(t, { body: '<p class="note x">a <b>ṣ</b></p>', change, css: `${CSS}main .note{font-style:italic}` }).fonts.join('\n'), said);
+  assert.match(look(t, { body: '<h2>ṣ</h2>', change, css: `${CSS}h2{font:italic 1rem "Tiny Serif"}` }).fonts.join('\n'), said);
+  assert.deepEqual(look(t, { body: '<p><em>Qaṣr</em></p>', change, css: `${CSS}em{font-style:normal}` }).fonts, []);
+});
+
+test('fonts: a letter and its mark must stand in one file', (t) => {
+  const body = '<p>h\u0331</p>';
+  const cutApart = (root: string) => files(root, [['Tiny Serif', 'normal', 'latin', ASCII], ['Tiny Serif', 'normal', 'latin-ext', 'ṣʿ\u0331']], 'Tiny Serif');
+  const css = CSS.replace('Tiny Sans,"Tiny Serif"', '"Tiny Serif",Tiny Sans');
+  assert.match(look(t, { body, css, change: cutApart }).fonts.join('\n'), /the text in "en": no file of Tiny Serif holds a letter together with the mark on it: "h" \(U\+0068\) with U\+0331, first shown on dist\/index\.html; run `museum fonts:subset`/);
+  const together = (root: string) => files(root, [['Tiny Serif', 'normal', 'latin', `${ASCII}\u0331`], ['Tiny Serif', 'normal', 'latin-ext', 'ṣʿ']], 'Tiny Serif');
+  assert.deepEqual(look(t, { body, css, change: together }).fonts, []);
+});
+
+test('cuts: a combining mark goes into every file that holds a letter which it follows', () => {
+  const codes = (x: string) => [...x].map((c) => c.codePointAt(0)!);
+  const cuts = (text: string, marks: [string, string][], scripts: string[] = []) => [...sortIntoCuts(codes(text), scripts, new Map(marks.map(([m, bases]) => [m.codePointAt(0)!, new Set(codes(bases))])))].map(([name, c]) => [name, String.fromCodePoint(...c)]);
+  assert.deepEqual(cuts('hṣ\u0331', [['\u0331', 'h']]), [['latin', 'h\u0331'], ['latin-ext', 'ṣ']]);
+  assert.deepEqual(cuts('hṣꜣ\u0331', [['\u0331', 'hṣꜣ']]), [['latin', 'h\u0331'], ['latin-ext', '\u0331ṣ'], ['latin-more', '\u0331ꜣ']]);
+  assert.deepEqual(cuts('ب\u0301', [['\u0301', 'ب']], ['arab']), [['arab', '\u0301ب']]);
+  // A mark alone stays where it belongs.
+  assert.deepEqual(cuts('h\u0331', []), [['latin', 'h'], ['latin-ext', '\u0331']]);
+  // The pages say which letter a mark follows; a second mark belongs to the same letter, and a capital has the same marks.
+  const { marks } = textOf(page('<p>h\u0331a\u0304\u0301</p>'), new Map());
+  assert.deepEqual([...marks].map(([m, b]) => [m, String.fromCodePoint(...b)]), [[0x331, 'h'], [0x304, 'a'], [0x301, 'a']]);
+});
+
+test('selectors: the last part of a selector says whom it means', () => {
+  const [a, b] = rightmost('.x > bdi[lang|="ar"], :root :where(em, .y)') as [ReturnType<typeof rightmost>[number], ReturnType<typeof rightmost>[number]];
+  assert.deepEqual([a.tag, a.prefix, a.more, a.languages[0]?.value], ['bdi', true, false, 'ar']);
+  assert.deepEqual([b.tag, b.prefix, b.more], ['em', false, false]);
+  assert.deepEqual(rightmost('.x:is(em)').map((c) => [c.tag, c.classes]), [['em', ['x']]]);
+  assert.equal(rightmost('a:hover')[0]!.more, true);
+});
+
 test('fonts: a declared script without a face fails, with text and without', (t) => {
   const scripts = [...SCRIPTS, { id: 'hebr', lang: 'he' }];
   const got = look(t, { scripts, body: '<bdi lang="he">א</bdi>' }).fonts.join('\n');
@@ -131,6 +255,9 @@ test('fonts: a stale manifest is found, whatever changed', (t) => {
   assert.match(said((r) => rmSync(join(r, 'dist/assets/fonts/text/Tiny-Sans.woff2'))), /names text\/Tiny-Sans\.woff2, which is not in the build/);
   assert.match(said((r) => writeFileSync(join(r, 'dist/assets/fonts/text/extra.woff2'), tinyWoff2('a'))), /serves text\/extra\.woff2, which the manifest does not name/);
   assert.match(said((r) => writeFileSync(join(r, 'site/fonts/src/Tiny Serif.ttf'), 'a new version')), /stale: Tiny Serif .* has no file that was cut from this source/);
+  assert.match(said((r) => rmSync(join(r, 'site/fonts/src/OFL.txt'))), /Tiny Serif \(Tiny Serif\.ttf\): its licence is not in site\/fonts\/src\//);
+  assert.match(said((r) => rmSync(join(r, 'site/fonts/src/Tiny Sans.ttf'))), /Tiny Sans \(Tiny Sans\.ttf\): the file is not in site\/fonts\/src\//);
+  assert.match(said(edit('dist/assets/site.css', /^/, '@font-face{font-family:"Tiny Serif";src:local("Georgia")}')), /gives the name Tiny Serif to something that the manifest does not name \(a typeface of the device\)/);
   assert.match(said(edit('site/design.json', '"interface":"Tiny Sans"', '"interface":"Tiny Serif"')), /stale: Tiny Sans/);
   assert.match(said(edit('site/design.json', 'Tiny Serif', 'New Serif')), /names New Serif, and the manifest has no file of it/);
   assert.match(said(edit('dist/assets/site.css', /unicode-range:U\+20, /, 'unicode-range:')), /unicode-range of text\/Tiny-Serif\.woff2 in the built styles differs/);
@@ -158,7 +285,7 @@ function museum(t: TestContext): { root: string; run: (words: string[], env?: Re
   put('site/design.json', JSON.stringify({ faces: ROLES }));
   put('site/fonts/sources.json', JSON.stringify({ faces: [['Tiny Serif', 'serif.ttf'], ['Tiny Sans', 'sans.ttf'], ['Tiny Arabic', 'arabic.ttf']].map(([family, file]) => ({ family, file, weight: '400', licence: 'OFL.txt' })) }));
   put('site/fonts/src/OFL.txt', 'A licence of a test.\n');
-  put('site/fonts/src/serif.ttf', tinyTtf(`${ASCII}ṣʿḤŽ“”‘’…–—·`, 'Tiny Serif'));
+  put('site/fonts/src/serif.ttf', tinyTtf(`${ASCII}\u0331ṣʿḤŽ“”‘’…–—·`, 'Tiny Serif'));
   put('site/fonts/src/sans.ttf', tinyTtf(`${ASCII}…`, 'Tiny Sans'));
   put('site/fonts/src/arabic.ttf', tinyTtf(' ابتثج\u200c', 'Tiny Arabic'));
   mkdirSync(join(root, 'site/styles'));
@@ -214,6 +341,19 @@ test('fonts:subset: the same pages give the same files, and the check passes on 
   assert.match(run(['check:built', 'fonts']).out, /dist\/a\/index\.html: "Ḥ" \(U\+1E24\)/);
   cut();
   assert.match(readFileSync(join(root, 'site/fonts/fonts.json'), 'utf8'), /U\+1E24/);
+  // A letter and its mark come out in one file, and a browser finds them there by the ranges of the style sheet.
+  writeFileSync(join(root, 'dist/a/index.html'), page('<p>h\u0331</p>'));
+  assert.match(run(['check:built', 'fonts']).out, /U\+0331/);
+  cut();
+  const cutNow = JSON.parse(readFileSync(join(root, 'site/fonts/fonts.json'), 'utf8')) as { family: string; subset: string; file: string; range: string }[];
+  const latinFile = cutNow.find((r) => r.family === 'Tiny Serif' && r.subset === 'latin')!;
+  assert.ok([0x68, 0x331].every((c) => readCmap(readFileSync(join(root, 'site/fonts', latinFile.file))).has(c)));
+  assert.match(latinFile.range, /U\+0331/);
+  rmSync(join(root, 'dist/assets/fonts/text'), { recursive: true });
+  cpSync(join(root, 'site/fonts/text'), join(root, 'dist/assets/fonts/text'), { recursive: true });
+  writeFileSync(join(root, 'dist/assets/site.css'), readFileSync(join(root, 'site/styles/fonts.css'), 'utf8') + CSS);
+  const joined = run(['check:built', 'fonts']);
+  assert.equal(joined.status, 0, joined.out);
   // A letter that no source holds is named by the command.
   writeFileSync(join(root, 'dist/a/index.html'), page('<p>ẞ</p>'));
   const gone = run(['fonts:subset'], { MUSEUM_PYTHON: python });

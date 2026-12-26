@@ -16,9 +16,10 @@ import { strings } from '../../site/lib/strings.ts';
 import { DIST, records, ROOT } from '../check/lib.ts';
 import { config } from '../lib/config.mjs';
 import { ENGINE } from '../lib/paths.ts';
+import { readCheckPages, SERVICES } from '../check/check-pages.ts';
 import { heldBy, readSources, scriptsOf, sourceFaults, sourceMark, type Roles } from './faces.ts';
 import { cutNamed, LATIN_CUTS, sortIntoCuts, wholeCut } from './ranges.ts';
-import { addText, nameOf, readStyles, textOf, withCapitals, type Langs, type Need, type StyleFacts } from './text.ts';
+import { addInserted, addMarks, addText, nameOf, readStyles, textOf, withCapitals, type Langs, type Marks, type Need, type StyleFacts, type Text } from './text.ts';
 
 export const langsOf = (scripts: readonly { id: string; lang: string }[]): Langs => new Map(scripts.filter((s) => s.id !== 'latn').map((s) => [s.lang.toLowerCase(), s.id]));
 
@@ -26,19 +27,42 @@ export const langsOf = (scripts: readonly { id: string; lang: string }[]): Langs
 export function* builtPages(dist: string): Generator<{ file: string; html: string }> {
   for (const file of (readdirSync(dist, { recursive: true }) as string[]).filter((f) => f.endsWith('.html')).sort()) yield { file, html: readFileSync(join(dist, file), 'utf8') };
 }
-/** The style sheets of a build: the one of the museum and those of single page families. */
-export function builtStyles(dist: string): StyleFacts {
+/** The style sheets of a build. Those of other makers (assets/vendor/) are not the museum's: it sets their typefaces in its own sheets. */
+export function sheetsOf(dist: string): string[] {
   const dir = join(dist, 'assets');
-  return readStyles((existsSync(dir) ? readdirSync(dir) : []).filter((f) => /^[a-z-]+\.css$/.test(f)).sort().map((f) => readFileSync(join(dir, f), 'utf8')));
+  return (existsSync(dir) ? readdirSync(dir, { recursive: true }) as string[] : []).filter((f) => f.endsWith('.css') && !/^vendor[\\/]/.test(f)).sort().map((f) => readFileSync(join(dir, f), 'utf8'));
+}
+/** The styles say more than the text of a page holds: signs, and capitals. */
+export function addStyled(to: Text, styles: Pick<StyleFacts, 'content' | 'capitals'>, langs: Langs): void {
+  if (styles.content) addInserted(to, styles.content, langs);
+  if (styles.capitals) withCapitals(to);
 }
 /** The characters of one page, with what the styles add to it. */
-export function needOfPage(html: string, langs: Langs, styles: StyleFacts): { need: Need; faults: string[] } {
-  const got = textOf(html, langs);
-  if (styles.content) addText(got.need, styles.content, 'latn');
-  if (styles.capitals) withCapitals(got.need);
+export function needOfPage(html: string, langs: Langs, styles: StyleFacts): Text {
+  const got = textOf(html, langs, styles);
+  addStyled(got, styles, langs);
   return got;
 }
-const addTo = (to: Need, from: Need) => { for (const [s, set] of from) { const all = to.get(s) ?? new Set<number>(); for (const c of set) all.add(c); to.set(s, all); } };
+
+const stringsIn = (v: unknown): string[] => (typeof v === 'string' ? (v.startsWith('/') ? [] : [v]) : v && typeof v === 'object' ? Object.values(v).flatMap(stringsIn) : []);
+/**
+ * The text of the files from which the museum's scripts fill the parts of a page that carry `data-fills`: the labels and the passages that
+ * the search answers with. site/check-pages.json says which services a page asks; without that file all are read. The two lists that say how the search
+ * cuts its words (index.json) are shown to nobody, and the graph service has no file.
+ */
+export function* insertedText(root: string, dist: string, langs: Langs): Generator<{ file: string; text: Text }> {
+  const dir = join(dist, 'search');
+  if (!existsSync(dir)) return;
+  const services = readCheckPages(root)?.scripted?.map((s) => s.service) ?? Object.keys(SERVICES);
+  for (const f of (readdirSync(dir, { recursive: true }) as string[]).sort()) {
+    const file = `search/${f.replaceAll('\\', '/')}`;
+    if (!file.endsWith('.json') || file.endsWith('/index.json') || !services.some((s) => SERVICES[s]?.test(`/${file}`))) continue;
+    const text: Text = { need: new Map(), marks: new Map(), runs: new Map(), faults: [], css: new Set() };
+    for (const s of stringsIn(JSON.parse(readFileSync(join(dist, file), 'utf8')))) addInserted(text, s, langs);
+    yield { file, text };
+  }
+}
+const addTo = <K>(to: Map<K, Set<number>>, from: ReadonlyMap<K, ReadonlySet<number>>) => { for (const [s, set] of from) { const all = to.get(s) ?? new Set<number>(); for (const c of set) all.add(c); to.set(s, all); } };
 
 const INSTALL = 'In the museum: `uv venv .venv && uv pip install --python .venv -r .engine/tools/fonts/requirements.txt` (or `python3 -m venv .venv && .venv/bin/pip install -r .engine/tools/fonts/requirements.txt`). '
   + 'The command uses .venv/bin/python by itself; MUSEUM_PYTHON names another one.';
@@ -55,18 +79,26 @@ export async function subsetFonts({ whole = false }: { whole?: boolean } = {}, s
   // What the pages show must be held; the rest is wanted, and a face that lacks it is no fault.
   const shown: Need = new Map();
   const wanted: Need = new Map();
+  const marks: Marks = new Map();
   if (!whole) {
     if (!existsSync(join(DIST, 'index.html'))) { say(`${relative(ROOT, DIST) || DIST} holds no built site. Run \`museum build\` first. Before the first build, \`museum fonts:subset --whole\` cuts the faces without pages.`); return 1; }
     const langs = langsOf(declared);
-    const styles = builtStyles(DIST);
-    for (const { html } of builtPages(DIST)) addTo(shown, needOfPage(html, langs, styles).need);
+    const sheets = sheetsOf(DIST);
+    const styles = readStyles(sheets);
+    const add = (t: Text) => { addTo(shown, t.need); addTo(marks, t.marks); };
+    const css = new Set<string>();
+    for (const { html } of builtPages(DIST)) { const t = needOfPage(html, langs, styles); add(t); for (const x of t.css) css.add(x); }
+    for (const { text } of insertedText(ROOT, DIST, langs)) { addStyled(text, { content: '', capitals: styles.capitals }, langs); add(text); }
+    const own = readStyles(sheets, [...css]);
+    const more: Text = { need: shown, marks, runs: new Map(), faults: [], css };
+    if (own.content !== styles.content || own.capitals !== styles.capitals) addStyled(more, own, langs);
     addTo(wanted, shown);
-    addText(wanted, Object.values(strings).join('\n'), 'latn');
+    for (const t of Object.values(strings)) { addText(wanted, t, 'latn'); addMarks(marks, t); }
     addTo(wanted, new Map([['latn', new Set(wholeCut({ name: 'ascii', ranges: [[0x20, 0x7e]] }))]]));
-    for (const { rec } of records()) for (const t of [rec.label, ...(rec.names ?? []).map((n) => n.t)]) for (const ch of t ?? '') {
+    for (const { rec } of records()) for (const t of [rec.label, ...(rec.names ?? []).map((n) => n.t)]) { addMarks(marks, t ?? ''); for (const ch of t ?? '') {
       const script = scriptOfCode(ch.codePointAt(0)!)?.id;
       if (script) addTo(wanted, new Map([[script, new Set([ch.codePointAt(0)!])]]));
-    }
+    } }
     // The joiners shape the letters around them.
     for (const [script, set] of wanted) if (script !== 'latn') for (let c = 0x200c; c <= 0x200f; c++) set.add(c);
   }
@@ -74,7 +106,7 @@ export async function subsetFonts({ whole = false }: { whole?: boolean } = {}, s
   const plan = faces!.map((face) => {
     const scripts = scriptsOf(face.family, roles!, faces!, declared);
     const names = face.subsets ?? [...(scripts.includes('latn') ? LATIN_CUTS.map((c) => c.name) : []), ...scripts.filter((s) => s !== 'latn')];
-    const cuts = whole ? new Map(names.map((n) => [n, wholeCut(cutNamed(n)!)])) : sortIntoCuts(scripts.flatMap((s) => [...wanted.get(s) ?? []]), scripts);
+    const cuts = whole ? new Map(names.map((n) => [n, wholeCut(cutNamed(n)!)])) : sortIntoCuts(scripts.flatMap((s) => [...wanted.get(s) ?? []]), scripts, marks);
     return { face, scripts, source: sourceMark(face, readFileSync(join(fonts, 'src', face.file)), scripts), cuts: [...cuts].map(([name, codes]) => ({ name, script: cutNamed(name)!.script ?? null, codes })) };
   });
 
@@ -94,6 +126,11 @@ export async function subsetFonts({ whole = false }: { whole?: boolean } = {}, s
     const families = [...new Set(rows.filter((r) => r.scripts?.includes(script)).map((r) => r.family))];
     const missing = [...set].filter((c) => !families.some((f) => held.get(f)!.has(c))).sort((a, b) => a - b);
     if (missing.length) gone.push(`${script}: ${missing.map(nameOf).join(', ')} ${families.length ? `in no face of the script (${families.join(', ')})` : 'and no face sets this script'}`);
+  }
+    const italic = heldBy(rows, true);
+  for (const family of new Set(rows.map((r) => r.family))) {
+    const lost = [...held.get(family)!].filter((c) => !italic.get(family)!.has(c) && [...shown.values()].some((set) => set.has(c))).sort((a, b) => a - b);
+    if (lost.length) say(`${family}: the italic does not hold ${lost.slice(0, 12).map(nameOf).join(', ')}${lost.length > 12 ? ` and ${lost.length - 12} more` : ''}. The check \`fonts\` fails where a page shows one of them in italics.`);
   }
   if (gone.length) { say(`The files are written. The pages show characters that they do not hold, so the check \`fonts\` will fail:\n${gone.join('\n')}`); return 1; }
   say('Written: site/fonts/text/, site/fonts/fonts.json and site/styles/fonts.css. Build again, then run `museum check:built fonts`.');

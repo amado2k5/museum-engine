@@ -33,15 +33,25 @@ const BY_NAME = new Map(CUTS.map((c) => [c.name, c]));
 export const cutNamed = (name: string): Cut | undefined => BY_NAME.get(name);
 
 const holds = (c: Cut, code: number) => c.ranges.some(([a, b]) => code >= a && code <= b);
-/** Sorts code points into cuts, those of the face's own scripts first. What no cut holds is left out, and the check `fonts` reports it. */
-export function sortIntoCuts(codes: Iterable<number>, scripts: readonly string[]): Map<string, number[]> {
+/**
+ * Sorts code points into cuts, those of the face's own scripts first. What no cut holds is left out, and the check `fonts` reports it.
+ * A browser takes a letter and the marks on it from one file, so a combining mark goes into every cut that holds a character which
+ * it follows in the text (`marks`: each mark with these characters): ẖ is whole in `latin`, although U+0331 belongs to `latin-ext`. It stays in its own cut
+ * only when it follows a letter there, or no letter at all.
+ */
+export function sortIntoCuts(codes: Iterable<number>, scripts: readonly string[], marks: ReadonlyMap<number, ReadonlySet<number>> = new Map()): Map<string, number[]> {
   const order = [...CUTS.filter((c) => c.script && scripts.includes(c.script)), ...CUTS.filter((c) => !c.script || !scripts.includes(c.script))];
-  const got = new Map<string, number[]>();
-  for (const code of [...new Set(codes)].sort((a, b) => a - b)) {
-    const cut = order.find((c) => holds(c, code));
-    if (cut) got.set(cut.name, [...(got.get(cut.name) ?? []), code]);
+  const got = new Map<string, Set<number>>();
+  const put = (cut: string, code: number) => { let set = got.get(cut); if (!set) got.set(cut, set = new Set()); set.add(code); };
+  const all = new Set(codes);
+  const homeOf = (code: number) => order.find((c) => holds(c, code))?.name;
+  for (const code of all) {
+    const home = homeOf(code);
+    if (!home) continue;
+    const homes = new Set([...marks.get(code) ?? []].filter((x) => all.has(x)).flatMap((x) => homeOf(x) ?? []));
+    for (const cut of homes.size ? homes : [home]) put(cut, code);
   }
-  return new Map(CUTS.flatMap((c) => (got.has(c.name) ? [[c.name, got.get(c.name)!] as const] : [])));
+  return new Map(CUTS.flatMap((c) => (got.has(c.name) ? [[c.name, [...got.get(c.name)!].sort((a, b) => a - b)] as const] : [])));
 }
 /** Every code point of a cut. */
 export const wholeCut = (c: Cut): number[] => c.ranges.flatMap(([a, b]) => Array.from({ length: b - a + 1 }, (_, i) => a + i));

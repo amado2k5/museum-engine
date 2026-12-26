@@ -5,58 +5,179 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { copyFault, designFaults, distance, fingerprintFaults, readRegistry, rulingFaults, rulingFor, sharedValues, type DesignFile, type Ruling } from '../tools/check/fingerprint.ts';
+import { copyFault, designFaults, fingerprintFaults, readRegistry, rulingFaults, rulingFor, sharedValues, SISTERS, type DesignFile, type Ruling } from '../tools/check/fingerprint.ts';
 import { MUSEUMS } from '../tools/lib/config.mjs';
 
 const ENGINE = join(import.meta.dirname, '..');
 const { designs, rulings, faults } = readRegistry();
+const EIGHT = Object.keys(MUSEUMS).filter((s) => s !== 'testland').sort();
+const theme = (ground: string, link: string, ground2: string, ring: string): DesignFile['themes']['light'] => ({
+  ground, link, tokens: { ground, link, ground2, focus_on_accent: ring },
+  surfaces: [{ name: 'ground', ground, text: ['#111111', link], ui: [] }, { name: 'ground2', ground: ground2, text: ['#111111'], ui: [] }],
+});
 /** A made-up design that shares nothing with a museum. */
 const made = (): DesignFile => ({
-  museum: 'testland', header: ['Alpha'], moves: ['Beta'], own: ['/gamma/<slug>/'], lists: '/delta/', graph: '/epsilon/', field: 'Zeta', words: { kept: 'Eta <holder>' },
-  faces: { reading: 'Theta Serif', interface: 'Iota Sans', arabic: ['Kappa Arabic'] }, type: { base: 11, scale: 1.1, measure: 51, leading: 1.1, steps: { 1600: 12 } },
-  radius: { control: 77, panel: 78, figure: 79 }, layout: { kind: 'lambda' }, motion: { mu: { ms: 777, easing: 'linear' } },
-  themes: { light: { ground: '#00FF00', link: '#FF00FF', tokens: { ground2: '#00FFFF', focus_on_accent: '#010203' } }, dark: { ground: '#0000FF', link: '#FFFF00', tokens: { ground2: '#FF0000', focus_on_accent: '#040506' } } },
+  museum: 'testland', name: 'Nu', title: '<page> · Nu', header: ['Alpha'], moves: ['Beta'], own: ['/gamma/<slug>/'], lists: '/delta/', graph: '/epsilon/', field: 'Zeta', words: { kept: 'Eta <holder>' },
+  faces: { reading: 'Theta Serif', interface: 'Iota Sans', arabic: ['Kappa Arabic'] }, type: { base: 11, scale: 1.1, measure: 51, leading: 1.1, steps: { 1600: 12, 1920: 13 } },
+  radius: { control: 77, panel: 78, figure: 79 }, layout: { kind: 'lambda' }, motion: { mu: { ms: 777, easing: 'cubic-bezier(.9,.1,.9,.1)' } },
+  themes: { light: theme('#00FF00', '#FF00FF', '#00FFFF', '#010203'), dark: theme('#0000FF', '#FFFF00', '#FF0000', '#040506') },
 });
 const against = (change: (d: DesignFile) => void, allowed: readonly Ruling[] = rulings) => { const d = made(); change(d); return fingerprintFaults('testland', d, designs, allowed).faults; };
+/** What a changed design shares with one museum, by kind. */
+const kinds = (other: string, change: (d: DesignFile) => void) => { const d = made(); change(d); return sharedValues(d, designs[other]!).map((s) => s.kind); };
 
-test('fingerprint: the eight copies are whole, and the only values they share are the 32 that were ruled on', () => {
+/**
+ * What the designs share today and nobody has ruled on. The check fails for each of these in the museum that is named first, and this
+ * list allows nothing: it says what is open, so that a new likeness is seen at once. A line goes when the design is changed or a ruling is made.
+ */
+const OPEN = `
+algeria | egypt | footer word | Open data
+algeria | egypt | light second ground | #EDE2CC ~ #ECE2CD | 0.5
+algeria | morocco | footer word | Open data
+algeria | morocco | light ground | #FDFCFA ~ #F7F3EA | 3.8
+algeria | morocco | light second ground | #EDE2CC ~ #ECE5D6 | 2.8
+algeria | morocco | own address | land
+algeria | pakistan | light second ground | #EDE2CC ~ #E2D9BE | 3.2
+algeria | turkey | light ground | #FDFCFA ~ #EDF0F1 | 3.4
+indonesia | egypt | footer word | Open data
+indonesia | egypt | header word | People
+indonesia | egypt | light ground | #F8EFD6 ~ #F6EFE0 | 3.6
+indonesia | morocco | dark link | #AEBBFF ~ #8FB8F0 | 7.3
+indonesia | morocco | footer word | Open data
+indonesia | morocco | header word | People
+indonesia | morocco | light link | #2433A0 ~ #1A4E8A | 11.2
+indonesia | pakistan | light ground | #F8EFD6 ~ #E9E1C2 | 3.9
+iraq | egypt | caption of the holder | Held by <holder>, <city> ~ Held by <holder>
+iraq | egypt | duration of a movement | 120 ms
+iraq | egypt | header word | Writing
+iraq | morocco | caption of the holder | Held by <holder>, <city> ~ Held by <holder>
+iraq | morocco | duration of a movement | 120 ms
+pakistan | egypt | dark ground | #121110 ~ #0C0A07 | 1.5
+pakistan | egypt | footer word | Open data
+pakistan | egypt | header word | People
+pakistan | egypt | header word | Places
+pakistan | egypt | light second ground | #E2D9BE ~ #ECE2CD | 3.2
+pakistan | morocco | corners (control, panel, figure) | 0 / 0 / 0
+pakistan | morocco | footer word | Open data
+pakistan | morocco | header word | People
+pakistan | sudan | dark link | #F0909F ~ #EBA9CB | 10.7
+pakistan | sudan | light ground | #E9E1C2 ~ #F1E3BC | 3.0
+sudan | egypt | duration of a movement | 360 ms
+sudan | egypt | footer word | How it was made
+sudan | egypt | footer word | Open data
+sudan | egypt | header word | People
+sudan | morocco | dark ground | #121826 ~ #0F1420 | 1.6
+sudan | morocco | dark second ground | #1B2334 ~ #171D2C | 2.1
+sudan | morocco | duration of a movement | 360 ms
+sudan | morocco | footer word | How it was made
+sudan | morocco | footer word | Open data
+sudan | morocco | header word | People
+syria | egypt | footer word | Open data
+syria | egypt | header word | People
+syria | egypt | header word | Places
+syria | egypt | light ground | #E9E4D8 ~ #F6EFE0 | 2.7
+syria | morocco | footer word | Open data
+syria | morocco | header word | People
+syria | morocco | light ground | #E9E4D8 ~ #F7F3EA | 3.5
+syria | morocco | own address | door
+syria | yemen | light link | #1D6746 ~ #2B6731 | 6.4
+turkey | egypt | curve of a movement | cubic-bezier(0.2,0.7,0.2,1)
+turkey | egypt | footer word | Open data
+turkey | egypt | header word | People
+turkey | egypt | header word | Stories
+turkey | morocco | curve of a movement | cubic-bezier(0.2,0.7,0.2,1)
+turkey | morocco | footer word | Open data
+turkey | morocco | header word | People
+turkey | morocco | header word | Stories
+turkey | morocco | words of the search field | Find a place
+yemen | egypt | footer word | Open data
+yemen | egypt | light ground | #F8EDE4 ~ #F6EFE0 | 3.9
+yemen | morocco | footer word | Open data
+yemen | morocco | light ground | #F8EDE4 ~ #F7F3EA | 3.5
+`.trim().split('\n');
+
+test('fingerprint: the ten copies are whole, and what the designs share is the 32 values that were ruled on and the open list', () => {
   assert.deepEqual(faults, []);
-  const slugs = Object.keys(MUSEUMS).filter((s) => s !== 'testland');
-  assert.equal(slugs.length, 8);
-  assert.deepEqual(Object.keys(designs).sort(), slugs.sort());
-  let shared = 0;
+  assert.equal(EIGHT.length, 8);
+  assert.deepEqual(Object.keys(designs).sort(), [...EIGHT, ...SISTERS].sort());
+  const open: string[] = [];
+  let ruled = 0;
   const used = new Set<Ruling>();
-  slugs.forEach((a, i) => {
-    assert.deepEqual(fingerprintFaults(a, designs[a]!, designs, rulings).faults, [], a);
-    for (const b of slugs.slice(i + 1)) for (const s of sharedValues(designs[a]!, designs[b]!)) { shared++; used.add(rulingFor(s, a, b, rulings)!); }
+  EIGHT.forEach((a, i) => {
+    for (const b of [...EIGHT.slice(i + 1), ...SISTERS]) for (const s of sharedValues(designs[a]!, designs[b]!)) {
+      const ruling = rulingFor(s, a, b, rulings);
+      if (ruling) { ruled++; used.add(ruling); } else open.push([a, b, s.kind, s.value === s.other ? s.value : `${s.value} ~ ${s.other}`, ...(s.distance === undefined ? [] : [s.distance.toFixed(1)])].join(' | '));
+    }
   });
-  assert.equal(shared, 32);
+  assert.deepEqual(open.sort(), OPEN);
+  assert.equal(ruled, 32);
   // A ruling that nothing needs would allow a value before anybody ruled on it.
   assert.equal(used.size, rulings.length);
+});
+
+test('fingerprint: Egypt and Morocco are compared, and a ruling for all museums does not open their values', () => {
+  for (const s of SISTERS) assert.match((designs[s] as unknown as { from: { commit: string } }).from.commit, /^[0-9a-f]{40}$/);
+  const own = (d: DesignFile) => { d.header = ['People']; };
+  const said = against(own).filter((x) => /egypt|morocco/.test(x));
+  assert.deepEqual(said, ['egypt', 'morocco'].map((m) => `header word: "People" is also in the design of ${m}, and no ruling allows it`));
+  assert.equal(against(own, [...rulings, { kind: 'header word', value: 'People', museums: ['testland', 'egypt'], why: 'a test' }]).filter((x) => /egypt|morocco/.test(x)).length, 1);
+  assert.deepEqual(kinds('egypt', (d) => { d.moves = ['Upstream']; d.motion = { x: { ms: 120, easing: 'linear' } }; d.title = '<page> · Nu: The Whole Story'; }), ['move word', 'title', 'duration of a movement']);
+  assert.deepEqual(kinds('egypt', (d) => { d.header = ['Today', 'Later']; d.lists = '/year/'; d.faces.reading = 'Amiri'; d.words.footer = ['Open data']; }), ['header word and move word', 'list address and own address', 'Arabic-script face and reading face', 'footer word', 'word of the home page']);
+  assert.deepEqual(kinds('morocco', (d) => { d.motion = { x: { ms: 260, easing: 'cubic-bezier(.2,.7,.2,1)' } }; d.themes.dark = theme('#101521', '#FFFF00', '#0B0F18', '#040506'); }), ['curve of a movement', 'dark ground', 'dark second ground']);
+});
+
+test('fingerprint: a small rewrite is the same value', () => {
+  assert.deepEqual(kinds('algeria', (d) => { d.faces = { reading: '"eb garamond", Georgia, serif', interface: "'INTER'", arabic: ['Mada , serif'] }; }), ['reading face', 'interface face', 'Arabic-script face']);
+  assert.deepEqual(kinds('algeria', (d) => { d.radius = { control: '2px', panel: '.125rem', figure: '0' }; }), ['corners (control, panel, figure)']);
+  assert.deepEqual(kinds('sudan', (d) => { d.radius = { control: '9999px', panel: '20px 20px 20px 20px', figure: 12.2 }; }), ['corners (control, panel, figure)']);
+  assert.deepEqual(kinds('algeria', (d) => { d.type = { base: 20.2, scale: 1.26, measure: 65, leading: 1.52, steps: { 1600: 21.2, 1920: 22.3, 2560: 32.4, 3840: 46.5 } }; }), ['type (size, scale, measure, line height)', 'type sizes on large screens']);
+  assert.deepEqual(kinds('algeria', (d) => { d.type = { base: 20, scale: 1.25, measure: 66, leading: 1.5, steps: { 1600: 21, 1920: 24 } }; }), []);
+  assert.deepEqual(kinds('pakistan', (d) => { d.motion = { x: { ms: 400, easing: 'cubic-bezier(0, 0, .57, 1)' } }; }), ['curve of a movement']);
+  assert.deepEqual(kinds('yemen', (d) => { d.motion = { x: { ms: '.3s', easing: 'steps(4)' } }; }), ['curve of a movement']);
+  assert.deepEqual(kinds('egypt', (d) => { d.motion = { x: { ms: '.12s', easing: 'linear' } }; }), ['duration of a movement']);
+  assert.deepEqual(kinds('syria', (d) => { d.header = ['WALL!']; d.words.kept = 'Shown at: <city>, <holder>'; }), ['header word', 'caption of the holder']);
+});
+
+test('fingerprint: words and addresses are compared across their kinds', () => {
+  assert.deepEqual(kinds('turkey', (d) => { d.header = ['Down']; }), ['header word and move word']);
+  assert.deepEqual(kinds('turkey', (d) => { d.moves = ['Dig']; }), ['header word and move word']);
+  assert.deepEqual(kinds('turkey', (d) => { d.own = ['/ties/<slug>/']; d.graph = '/list/'; }), ['graph address and own address', 'graph address and list address']);
+  // A ruling on a header word is none for the pair of kinds.
+  assert.match(against((d) => { d.moves = ['Things']; }).join(), /header word and move word: "Things" is also in the design of iraq/);
+});
+
+test('fingerprint: a colour that is stated twice must be the same colour', () => {
+  const said = (change: (d: DesignFile) => void) => { const d = structuredClone(designs.turkey!); change(d); return designFaults(d, 'turkey').join('\n'); };
+  assert.equal(said(() => {}), '');
+  assert.match(said((d) => { d.themes.light.ground = '#D0E0F0'; }), /"themes\.light\.tokens\.ground" is #EDF0F1, and "themes\.light\.ground" is #D0E0F0/);
+  assert.match(said((d) => { d.themes.light.ground = d.themes.light.tokens.ground = '#D0E0F0'; }), /the surface "ground" of themes\.light is #EDF0F1/);
+  assert.match(said((d) => { d.themes.dark.tokens.ground2 = '#000000'; }), /the surface "ground2" of themes\.dark is #20262A/);
+  assert.match(said((d) => { d.themes.dark.link = d.themes.dark.tokens.link = '#FFFFFF'; }), /does not name the link #FFFFFF among its text/);
+  assert.match(said((d) => { d.themes.dark.surfaces = []; }), /has no surface with the name "ground2"/);
 });
 
 test('fingerprint: a design with nothing in common passes', () => assert.deepEqual(against(() => {}), []));
 
 test('fingerprint: a twin ground is found, and a link is held to a wider distance', () => {
-  assert.match(against((d) => { d.themes.light.ground = '#EDF0F2'; }).join(), /^light ground: #EDF0F2 is too near to #EDF0F1 of turkey: the distance is 0\.\d, and it must be 4 or more$/);
+  assert.match(against((d) => { d.themes.light.ground = '#EDF0F2'; }).find((x) => x.includes('turkey'))!, /^light ground: #EDF0F2 is too near to #EDF0F1 of turkey: the distance is 0\.\d, and it must be 4 or more$/);
   assert.match(against((d) => { d.themes.dark.link = '#62CBD1'; }).join(), /^dark link: #62CBD1 is too near to #62CBD1 of turkey/);
   // Light is not compared with dark.
   assert.deepEqual(against((d) => { d.themes.light.ground = designs.turkey!.themes.dark.ground; }), []);
-  assert.ok(Math.abs(distance('#2A211A', '#1F1B16') - 4.6) < 0.05);
-  assert.ok(Math.abs(distance('#000000', '#FFFFFF') - 100) < 0.1);
+  // A blue that CIE76 set 13.5 from Indonesia's link.
+  assert.match(against((d) => { d.themes.light.link = '#1430B4'; }).join('\n'), /light link: #1430B4 is too near to #2433A0 of indonesia: the distance is 2\.9/);
 });
 
 test('fingerprint: a twin second ground is found, in both themes and against second grounds only', () => {
   for (const theme of ['light', 'dark'] as const) {
-    const twin = designs.yemen!.themes[theme].tokens!.ground2!;
-    assert.deepEqual(against((d) => { d.themes[theme].tokens!.ground2 = twin; }), [`${theme} second ground: ${twin} is too near to ${twin} of yemen: the distance is 0.0, and it must be 4 or more`]);
-    assert.deepEqual(against((d) => { d.themes[theme].tokens!.ground2 = designs.turkey!.themes[theme].ground; }).filter((x) => x.includes('turkey')), []);
+    const twin = designs.yemen!.themes[theme].tokens.ground2!;
+    assert.deepEqual(against((d) => { d.themes[theme].tokens.ground2 = twin; }), [`${theme} second ground: ${twin} is too near to ${twin} of yemen: the distance is 0.0, and it must be 4 or more`]);
+    assert.deepEqual(against((d) => { d.themes[theme].tokens.ground2 = designs.algeria!.themes[theme].ground; }).filter((x) => x.includes('algeria')), []);
   }
 });
 
 test('fingerprint: a shared header word fails without a ruling and passes with one', () => {
   const dig = (d: DesignFile) => { d.header = ['Alpha', 'dig ']; };
-  assert.deepEqual(against(dig), ['header word: "dig " is also in the design of turkey, and no ruling allows it']);
+  assert.deepEqual(against(dig), ['header word: "dig " is also in the design of turkey as "Dig", and no ruling allows it']);
   assert.deepEqual(against(dig, [...rulings, { kind: 'header word', value: 'Dig', why: 'a test' }]), []);
   assert.deepEqual(against((d) => { d.header = ['Things']; }), []);
   assert.equal(against((d) => { d.header = ['Things']; }, []).length, 5);
@@ -73,17 +194,14 @@ test('fingerprint: the ruling on two near colours holds for those colours only',
 
 test('fingerprint: a shared typeface pairing, equal numbers, addresses and fields are found', () => {
   assert.deepEqual(against((d) => { d.faces = { reading: 'Spectral', interface: 'commissioner', arabic: ['Kappa Arabic'] }; }).map((x) => x.split(':')[0]), ['reading face', 'interface face']);
-  assert.deepEqual(against((d) => { d.motion = { x: { ms: 360, easing: 'cubic-bezier(0.40, 0, 0.2, 1.0)' } }; }), ['movement: "360 ms cubic-bezier(0.4,0,0.2,1)" is also in the design of sudan, and no ruling allows it']);
-  assert.equal(against((d) => { d.motion = { x: { ms: 240, easing: 'cubic-bezier(.42,0,.58,1)' } }; }).length, 1);
-  assert.deepEqual(against((d) => { d.motion = { x: { ms: 360, easing: 'linear' } }; }), []);
+  assert.deepEqual(kinds('sudan', (d) => { d.motion = { x: { ms: 500, easing: 'cubic-bezier(0.40, 0, 0.2, 1.0)' } }; }), ['curve of a movement']);
+  assert.equal(against((d) => { d.motion = { x: { ms: 500, easing: 'cubic-bezier(.42,0,.58,1)' } }; }).length, 1);
+  // One duration that two of the eight have in common says nothing.
+  assert.deepEqual(kinds('syria', (d) => { d.motion = { x: { ms: 240, easing: 'cubic-bezier(.9,.1,.9,.1)' } }; }), []);
   assert.match(against((d) => { d.radius = { control: 2, panel: 2, figure: 0 }; }).join(), /corners .*algeria/);
   assert.match(against((d) => { d.type = { ...d.type, base: 20, scale: 1.25, measure: 64, leading: 1.5 }; }).join(), /^type .*algeria/);
   assert.match(against((d) => { d.own = ['/level/x/']; }).join(), /^own address: "level" .*turkey/);
   for (const [k, v, who] of [['lists', '/ledger/', 'algeria'], ['graph', '/stair/', 'yemen'], ['field', 'Type a name', 'pakistan']] as const) assert.match(against((d) => { d[k] = v; }).join(), new RegExp(who));
-});
-
-test('fingerprint: what Egypt and Morocco had first is taken', () => {
-  assert.equal(against((d) => { d.header = ['Today']; d.lists = '/year/'; d.faces.reading = 'Amiri'; }).filter((x) => x.includes('belongs to Egypt or Morocco')).length, 3);
 });
 
 test('fingerprint: a stale copy fails on a release of the engine, and the message names the command', () => {
@@ -113,8 +231,12 @@ test('fingerprint: the command and the check work in a museum, and the test muse
   mkdirSync(join(root, 'site'));
   cpSync(join(ENGINE, 'fixture', 'schema'), join(root, 'schema'), { recursive: true });
   cpSync(join(ENGINE, 'registry', 'designs', 'turkey.json'), join(root, 'site', 'design.json'));
-  const good = run(root, ['check', 'fingerprint']);
-  assert.equal(good.status, 0, good.stdout + good.stderr);
+  // Turkey as it stands: the check names what is open (OPEN above) and nothing else.
+  const now = run(root, ['check', 'fingerprint']);
+  const open = OPEN.filter((x) => x.split(' | ').slice(0, 2).includes('turkey'));
+  assert.equal(now.status, open.length ? 1 : 0, now.stdout + now.stderr);
+  assert.equal(now.stdout.split('\n').filter((x) => /no ruling allows it|is too near to/.test(x)).length, open.length, now.stdout);
+  assert.doesNotMatch(now.stdout, /another version|registry\/designs/);
   writeFileSync(join(root, 'site', 'design.json'), JSON.stringify({ ...designs.turkey, field: 'Find a name' }));
   const bad = run(root, ['check', 'fingerprint']);
   assert.equal(bad.status, 1);

@@ -118,7 +118,9 @@ values. Before the review of section 8 it found 35.
   (Turkey), bitumen brown (Iraq), basalt grey (Syria), indigo (Indonesia), lamp black (Pakistan), violet basalt
   (Yemen), river blue (Sudan), olive night (Algeria). No two are closer than 4 units.
 - The engine's check `fingerprint` (work order E-07) runs this comparison in CI against the other seven museums'
-  published `site/design.json`, and fails for a new shared value that this section does not allow.
+  published `site/design.json`, and fails for a new shared value that this section does not allow. Since then it measures
+  colours by CIEDE2000 and compares with Egypt and Morocco too (`07-eight-designs.md`, section 7); the distances in this document
+  are CIE76.
 
 ## 8. What two fresh reviewers objected to, and what changed
 

@@ -695,12 +695,13 @@ number in `tools/safety/blocked.ts`.
 
 26 December 2026. Work orders E-07 and E-08 of `07-eight-designs.md`.
 
-- **`fingerprint`** measures as the script of the comparison did (`fingerprint-draft.mjs`): the same kinds of value, CIE76, below 4 for
-  the grounds and below 12 for the link. The eight copies share 32 values, and seven rulings allow them, all from section 7 of
-  `09-eight-designs-compared.md`. A ruling on two near colours holds for those two colours only.
-- **The second grounds are compared too**, which the script did not do. Six pairs were closer than 4 units. The lead ruled that no pair may
-  be near and changed the second grounds of Indonesia, Yemen, Algeria and Pakistan; no ruling was added.
-- **The rulings on the footer words and on the faces of the ancient scripts** have no row: the check compares neither.
+- **`fingerprint`** began with the measure of the comparison script (`fingerprint-draft.mjs`, CIE76). It now uses CIEDE2000
+  (`tools/lib/colour.ts`), because CIE76 is weak for saturated blues: `#1430B4` is 13.5 from Indonesia's link by the old measure and 2.9 by the new. The eight copies
+  share 32 values that seven rulings allow, all from section 7 of `09-eight-designs-compared.md`.
+- **Egypt and Morocco are read from their style sheets and strings**, not from the digest. They have several search fields and two second grounds (raised and
+  sunken), so their files hold a list for the one and `ground3` for the other. Both are compared.
+- **What is shared without a ruling** stands in `tests/fingerprint.test.ts` (`OPEN`). The list allows nothing: the check fails in the museum.
+- **The rulings on the footer words and on the faces of the ancient scripts** have no row: among the eight the check compares neither. The footer words are compared with Egypt and Morocco.
 - **A stale copy** fails when `engine.ref` is a version such as `v1.2.3`, also with `MUSEUM_ENGINE_DEV=1`: `museum design:copy` then mends it.
 - **`fonts:subset` reads the built pages**, not the records: only a page shows the language of a text and the words of the templates.
   The first cut has no pages, so `--whole` cuts the whole ranges once.
@@ -710,7 +711,10 @@ number in `tools/safety/blocked.ts`.
 - **No fontkit.** `tools/fonts/cmap.ts` reads the character map of TrueType, OpenType and WOFF2 with Node alone.
 - **`budgets.fonts` is new.** Typefaces counted in no budget before. The number is the most that a page can load: every weight and style.
 - **`site/fonts/src/` is not served any more**: a source that is a WOFF2 file was copied into the build.
-- **What the check cannot see**: which rule sets which word, an italic that lacks a letter of the upright, and the placing of marks.
+- **`fonts` judges text by the stack that reaches it**: the root stack, or the rule for its language (`tools/fonts/selectors.ts` reads that much of CSS and no more).
+  A run of a script inside the text of a class is judged by its language, never by the class. The first lines of `tools/check/fonts.ts` list what stays unseen.
+- **A mark goes where its letter is.** U+0331 alone is in `latin-ext`, h in `latin`; ẖ then came from two files. CI tests the sorting and the check on made-up files; the
+  test with fonttools runs only where the packages are.
 
 ## Set 6a: editorial tools and the registry
 

@@ -22,7 +22,7 @@ import { classAddressFaults } from './museum.ts';
 import { neverShownOf, neverShownProblems } from './never-shown.ts';
 import { scriptFaults } from './scripts.ts';
 
-/** Budgets in bytes (docs/engineering/03-design-system.md and 04-architecture.md). The budget of the scripts of one page is the museum's own: `budgets.scripts` of museum.json. */
+/** Budgets in bytes of one page and of one stylesheet. The budget of the scripts of one page is the museum's own: `budgets.scripts` of museum.json. */
 export const LIMITS = { page: 200_000, css: 60_000 };
 /** Folders of the site that this build does not make: media and tiles are in R2, /api/ is a Worker. */
 const NOT_BUILT = ['/media/', '/tiles/', '/api/'];

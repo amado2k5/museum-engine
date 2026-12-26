@@ -43,6 +43,8 @@ variable the installer removes the browsers of other projects on the same machin
 ## For museum authors
 
 - `<header class="site-head">`, `<footer class="site-foot">`, `main#main` and `a.skip` are hooks that the checks need; the header and the footer are the same on every page because a change of them writes every page of the museum again.
+- A search page reads the words from the part of the address behind the `#` (`askedIn` and `searchAddress` of `site/scripts/search-keys.js`), and the field of a search form has no `name`: what a visitor types reaches no server.
+- The files that a museum must have, and the check that reads each, are in `docs/engineering/02-architecture.md`, section 6.
 
 ## Where to start
 

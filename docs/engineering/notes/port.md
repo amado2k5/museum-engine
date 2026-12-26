@@ -195,7 +195,7 @@ From the tests of the deploy side:
 | `tools/ingest/lib/chronology.ts:59` | first days of chapters | `first_days`, the same file |
 | `tools/ingest/lib/odd-facts.ts:20–21` | Arabic not before 600 | `later_languages`, the same file |
 | `tools/ingest/lib/odd-facts.ts:31–34` | politicians only after the chapter of the conquest | `public_life_from`, the same file |
-| `site/scripts/search-keys.js:101–111` | `skeleton()`: one fixed rule for Arabic names in French spelling | `FOLDS`; the museum selects rows in `schema/search-folds.json` |
+| `site/scripts/search-keys.js:101–111` | `skeleton()`: one fixed rule for Arabic names in French spelling | the groups of spellings in the museum's `schema/search.json` |
 | `site/scripts/search-keys.js:272` | titles such as "moulay", "lalla" | `own.titles`, the same file |
 | `site/lib/search.ts`, `provincesOf` | provinces and prefectures | `unitsOf` with the `levels` of `schema/admin.json` |
 | `site/config/site.json`, `long_view` | shares of a long view | `longView` of `site/museum.ts` |
@@ -252,7 +252,7 @@ Line numbers are those of the source.
 |---|---|---|---|
 | Timer | `workers/graph/wrangler.production.toml` 28, `.uat.toml` 22 | `23 4 * * *`, `53 4 * * *` | `heartbeatCron` |
 | Rate-limit counter | the same, 54 and 35 | `7321`, `7322` | `rateLimitNamespace` |
-| Database id | the same, 40 and 28 | `e2acaa1c` | `graph.instance` of `museum.json` |
+| Database id | the same, 40 and 28 | a part of the address of a database | in no file (E14): the stamp in the database |
 | Budget of writes | `publish.mjs` 56, 200, 282 (and the media tool) | `20_000` | `floors.max_writes` or `--max-writes`; none: the tool stops |
 | the same | `deploy.yml` 22, `deploy-uat.yml` 21, `media.yml` 30 | `"20000"` | empty |
 | Least pages | `publish.mjs` 200, 282, 427 | `1` | `floors.min_pages`; none: the tool stops |
@@ -341,15 +341,9 @@ withdrawal. The branches `withdraw-ans-smithsonian` (Turkey) and `withdraw-ans` 
 
 ## 13. Open points
 
-1. **Decision E6 says that a museum may choose the class word of its addresses; the charter (`07-eight-designs.md`,
-   section 4) says that it may not.** The code and `02-architecture.md` follow the charter. `docs/decisions.md` still needs a
-   sentence from the lead.
-2. `/island/<island>/` of Indonesia (charter, section 5) is a page of its own structure. The records of its areas stand at
-   `/area/<slug>/`.
-3. **`docs/engineering/06-registry.md` (section 3) gives another form of `registry/subjects.json` than the check reads.** There
-   `id` is the slug alone with the class in `class`, and a home may be `islam`, `egypt`, `morocco` or none. The check
-   `registry` compares `id` with whole record ids (`state/ottoman-empire`), and records say `own: "im"`. With the form of
-   that document the check would find nothing and pass. Settle the form before the file is written.
+1. Settled by E16: the class word of an address is the same in every museum.
+2. Settled by E16 and `standsFor` (section 15b): the areas of Indonesia can stand at `/island/<island>/`.
+3. Settled: `docs/engineering/06-registry.md`, section 3, gives the form that the check reads.
 4. `neo4j-sync.yml` calls `.engine/tools/graph/sync.ts`, which comes with a later set. Until then it fails in its last step.
    `tools/dev/graph-local.mjs`, the part of the check `ready` that counts nodes, and the tests named in section 8 wait for it too.
 5. GitHub's own behaviour could not be tried: `secrets: inherit` between repositories of a personal account, the dynamic
@@ -466,8 +460,7 @@ messages of the build; the reference theme's own page texts, which no museum may
   and `llms.txt` use that address, and `/<class>/<slug>/` gets a row in `_meta/redirects.json`. Where the function gives `null` or nothing, the record keeps its page under the class and gets no row.
   Testland shows all its areas at `/shire/<slug>/`, and of its topics only the kind `script` at `/script/<slug>/`. This answers open point 2.
   `loadMuseum()` puts the rule in force, so a tool that calls `load()` without it sees the addresses of the classes.
-- The check `built` finds the page of a person who is never shown by the address of the class. Until it reads the own address, `standsFor` refuses a
-  record with `no-depiction` or `image-withheld`, and the build stops.
+- A record that is never shown can stand at an own address like any other: the check `images` takes the address that the kit gives (section "Final integration").
 - An own address must come from what does not change. When a slug changes, `/<class>/<old>/` leads on by itself; the old own address does not.
 
 ### 15c. Search
@@ -548,11 +541,6 @@ No entry point of the engine reaches these modules on 26 December 2026. "Yes": t
 Of the modules without a test, `geo`, `labelonly`, `object-importance` and `picture-targets` are needed and have tests in `tests/ingest-modules.test.ts`, with
 `tar` and `ties`, which had none either. `rawcache` is deleted: it kept a copy of the earlier museum's catalogue files because its disk was slow, and it served a changed file from the old copy.
 
-### 15f. For other files
-
-- `docs/engineering/02-architecture.md` (section 9 and the table of section 15) still names `schema/search-folds.json` and the folds as rows of the engine.
-- `docs/decisions.md` has no E16 yet.
-
 ## Repairs after the review (safety and deploy)
 
 26 December 2026, on pull request 7.
@@ -578,5 +566,28 @@ Of the modules without a test, `geo`, `labelonly`, `object-importance` and `pict
 - **A changed media file** under an old name is refused; the tiles have the write budget of the media.
 - **The Cloudflare check** takes only a slug of the registry with that museum's own IndexNow secret, and puts no secret on a
   command line. The Neo4j driver is pinned with hashes in `tools/deploy/neo4j-requirements.txt`.
-- **For other files**: `docs/engineering/02-architecture.md` (lines 83 and 97), `tools/lib/config.mjs` (a comment),
-  `tools/lib/config.d.mts` and `tools/dev/graph-local.mjs` still name `graph.instance` or `GRAPH_INSTANCE`.
+
+## Final integration
+
+26 December 2026, on pull request 7, after the three sets of repairs. Where this section differs from the ones above, it is right.
+
+- **Preview cards.** `underCaution` in `tools/media/lib/published.ts` is the one rule: the four protective flags, the flag `contested`, and an
+  editorial frame (`x.frame`, the slug of the frame). Such a record shows its pictures on its page as before; its card is `/share.jpg`, and its JSON-LD has no
+  `image`. The checks `head` and `licences` ask the same function. A story has no field for a frame yet: it is no record of `data/`, and its
+  front part cannot name one.
+- **A record that is never shown** (`tools/check/never-shown.ts`, a part of the check `images`). The check compares addresses, at the page's
+  final address. Whose a file is, it learns from `img`, the picture links, the parts of the stories and `depicts` of the media records. A file of the record itself
+  is a fault anywhere in the page. A picture in `<main>` of which no record says whose it is, is a fault too; SVG files of the site and inline SVG are the
+  museum's own marks. A small picture of another record may stand in a list, unless its media record says that it depicts this person. "Never
+  shown" means `no-depiction`, and `image-withheld` without a review mark: a mark opens a withheld picture, as before.
+- **`standsFor`** takes a record with those flags now.
+- **Search.** `/search/#q=…` in the place of `/search/?q=…`, with `&in=place` in the same part. The old form is not read. `scripted` in
+  `site/check-pages.json` uses the new form. The page still asks the host for its index files, and the name of such a file is the first letters of a word, or the
+  last two digits of a number; the privacy page of the reference theme says so.
+- **`own-voice`.** A new check of `museum check`, with `schema/own-voice.json`. Four values of the engine's `schema/kinds.json` print a word of the list, so
+  every museum gives them a neutral name in its `site/strings/en.json`, singular and plural: `kind.event.conquest`, `kind.event.massacre`,
+  `kind.event.occupation` and `kind.event.revolution`. The check fails until it does, also when no record has the kind. It finds the plain plural
+  of a word too ("coups"). `schema/values.json` prints none of the words. The word "occupation" for the work of a person counts as well: a string says "work" or "profession".
+- **Graph.** No type, tool or document asks for a part of the address of a database. `assertNoInstance` in `tools/deploy/wrangler-config.mjs` and two lines of
+  `docs/runbook.md` still name the field: they refuse it. Section 9b of this file held a part of such an address, and it is taken out.
+- **Comments that name a document of a sister museum** (`docs/engineering/10-library-and-citations.md`, `13-media.md`) came with the port; the engine has no such file.

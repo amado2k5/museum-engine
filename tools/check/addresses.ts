@@ -1,5 +1,5 @@
 // The check `addresses`: no address of the published version is lost. An id of the museum is permanent, because it is an
-// address on the web (docs/engineering/02-concept-and-journeys.md, section 4b). A record that leaves gives its id to another record as an
+// address on the web (docs/engineering/02-architecture.md, section 5). A record that leaves gives its id to another record as an
 // alias, or stands in schema/former.json with the record that took its place or the reason why it is gone.
 //
 // A record is one half. The other half are the pages that are no record: the museum's own structures, its landing pages, the first page of

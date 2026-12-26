@@ -80,7 +80,7 @@ The one file that names the museum. `tools/lib/config.mjs` is the only reader; i
   "scripts": [ { "id": "arab", "lang": "ar" }, { "id": "grek", "lang": "grc" } ],
   "map": { "frame": [25.0, 35.5, 45.0, 42.5],
            "known": { "north_of": ["place/sinop", "place/antakya"], "east_of": ["place/van", "place/izmir"] } },
-  "graph": { "instance": "…" }
+  "budgets": { "scripts": 60000 }
 }
 ```
 
@@ -94,9 +94,11 @@ Wikidata id and ISO code. `egypt/` and `morocco/` are closed: a tool that is ask
 `ownsKey(key, slug)` is the one guard that every writing tool asks; `tests/config.test.js` compares all of these
 values for the eight museums and against the two sisters.
 
-The id of the graph database (`graph.instance`, the first part of the host name of the Aura instance) is the one
-hosting value that cannot be computed. The museum writes it in `museum.json`; the tools and the graph Worker refuse
-a connection whose address does not begin with it.
+Which graph database belongs to the museum stands in no file, because a part of its address is a part of a secret
+(decision E14). The database says it itself: the sync writes the museum's stamp (`<slug>-museum`) into it, and the
+deploy (`tools/deploy/graph-stamp.mjs`) and the graph Worker refuse a database that carries another stamp.
+
+`budgets.scripts` is the number of bytes of all scripts that one page may load, with the ones they import.
 
 A museum may keep keys of its own in `museum.json` for its templates (its name in its scripts, the names of its
 navigation). The engine reads only the keys of `MuseumConfig`.
@@ -196,12 +198,25 @@ question: "a new class of record").
 ## 6. The base schema, and how a museum adds to it
 
 `schema/*.json` of the engine: `classes`, `kinds`, `predicates`, `flags`, `licences`, `values`, `wikidata-types`,
-`no-depiction`, `quran-suras`. A museum's file of the same name adds keys; it cannot change the meaning of a base
+`no-depiction`, `own-voice`, `quran-suras`, `quran-grams`. A museum's file of the same name adds keys; it cannot change the meaning of a base
 key (the check `schema` compares). The loader (`tools/lib/schema.ts`) merges the two, one level deep.
 
 Files that only a museum has: `periods.json`, `areas.json`, `admin.json`, `sources.json`, `holders.json`,
-`rulers.json`, `gaps.json`, `search-guides.json`, `closed-sites.json`, `living.json`, and any list its own
+`rulers.json`, `gaps.json`, `search-guides.json`, `search.json`, `closed-sites.json`, `living.json`, and any list its own
 templates read.
+
+**Files that a check or the build asks for**, besides the records, the lists above and `site/museum.ts`:
+
+| File | Holds | Read by |
+|---|---|---|
+| `site/design.json` | the surfaces of the design: each ground, with the colours of the text and the controls on it, in both themes (E22) | `contrast` |
+| `site/check-pages.json` | `families`: one address of every page family, and under `method` the page that says how the museum was made; `scripted`: the parts that a script fills, each with the name of the part in `fills` (the value of `data-fills`) | `fills`, `method`, the browser check |
+| `site/addresses.lock` | the address of every page that is not at the address of a class; `museum addresses:lock` writes it | `addresses` |
+| `museum.json`, `budgets.scripts` | the bytes of scripts that one page may load | `weight` |
+| `schema/search.json` | the spellings that are one in the museum's names, and its article (section 9) | the build, `search` |
+| `schema/own-voice.json` | only where a settled name holds a word that the museum's own voice does not use: the name and the reason | `own-voice` |
+| `site/strings/en.json` | the museum's own words. It must give neutral names to the kinds `conquest`, `massacre`, `occupation` and `revolution` of an event (`kind.event.<kind>` and `kind.event.<kind>.plural`) | `own-voice`, the build |
+| `content/reviews/media.json` | the pictures that look like a depiction and are none: who looked, on which day, and why | `depiction`, `reviewed` |
 
 ## 7. The generator
 
@@ -260,7 +275,8 @@ every museum, because a check or the Worker needs them: a page at `/` and a file
 rewrites every page; one such deploy wrote 146,803 files). `head()` writes, in a fixed order: the character set
 and the viewport; the title and the description; the canonical address; the preview card (`og:image` and
 `twitter:image`: a JPEG of 1200 × 630, never AVIF, at `/media/cards/<class>/<slug>.jpg` for a record that has one
-and the museum's own `/share.jpg` for every other page), with its width, height and alt text; the JSON-LD of the
+and the museum's own `/share.jpg` for every other page; a record under a caution, by a protective flag, by the flag
+`contested` or by an editorial frame in `x.frame`, has no card of its own and no `image` in its JSON-LD), with its width, height and alt text; the JSON-LD of the
 page; the preloads of the museum's first typefaces (`crossorigin`); the one stylesheet; the theme colour for each
 theme; the icons. It writes no version, date, commit or count. The zone adds one script tag
 (`/.webmcp/bridge.js`) to every HTML page at the edge and removes its ETag: the smoke test removes exactly that tag
@@ -293,12 +309,15 @@ as a described figure with its source, never as invented characters.
 ## 9. Search
 
 1. **Names index** of every record: small JSON shards keyed by the first letters of each normalised name.
-   Normalisation is a list of folds; the engine holds the folds of each script and romanisation habit
-   (`site/scripts/search-keys.js`), and a museum names the ones it needs in `schema/search-folds.json` (Arabic
-   without diacritics and with unified alef, ya and ta marbuta; Turkish dotted and dotless i; `ou`/`u`/`w`;
-   `dj`/`j`; `oe`/`u` of older Indonesian spelling; and so on). Every fold has a test with a real pair of names.
+   The engine (`site/scripts/search-keys.js`) folds case, the accents of Latin, Greek and Cyrillic letters, the vowel
+   marks of Arabic and the forms of alef, ya and ta marbuta. Every other fold is a pair or a group of spellings in the
+   museum's `schema/search.json` (`ou`/`u`/`w`; `dj`/`j`; `oe`/`u` of older Indonesian spelling; and so on). Every fold
+   has a test with a real pair of names.
 2. **Texts**: an index of the passages of every page with prose.
 3. **Without scripts**: A to Z lists for every class, and the tree of places.
+4. **The words of a visitor stay in the browser.** The address of a search is `/search/#q=…`: a browser sends the part
+   behind the `#` to no server. The field of a search form has no `name`, so that the form sends no words without scripts either:
+   it opens the search page, which says that the search needs scripts and leads to the lists.
 
 ## 10. Maps
 
@@ -319,9 +338,17 @@ and `museum check:launch`. None is ever weakened to pass.
 Records and sources: `hygiene`, `encoding`, `engine-pin`, `own-design`, `safety`, `honorifics`, `quran`, `ids`,
 `addresses`, `gaps`, `closed`, `schema`, `sources`, `values`, `rawtext`, `lives`, `licences`, `depiction`,
 `reviewed`, `cites`, `accounts`, `textlinks`, `doclinks`, `contrast`, `scripts`, `positions`, `floor`, `ledes`,
-`claims`, `class-paths`, `registry` (a shared subject is written only by its home museum).
+`claims`, `class-paths`, `registry` (a shared subject is written only by its home museum), `own-voice` (no word that
+carries a judgment in the museum's own strings, chapter titles, class names and printed kinds).
 
-Built site: `html`, `links`, `empty`, `images`, `weight`, `shell`, `sitemaps`, `manifest`, `search`, `texts`.
+Built site: `html`, `head` (the elements of the kit's head in their order, and preview cards of the right size),
+`links`, `empty`, `images`, `weight`, `shell`, `sitemaps`, `manifest`, `fills` (every part that a script fills is tested in
+its three states), `method` (one page says that AI agents built the museum), `addresses` (every locked address is a page
+or a redirect), `class-paths` (every record answers at `/<class>/<slug>/`), `claims`, `search`, `texts`.
+
+`images` looks at addresses and not at class names, because each museum lays out its figures itself: the page of a record
+that is never shown, wherever it stands, holds no file of that record and no picture of which nobody can say whose it is.
+Marks of the museum on such a page are SVG.
 
 Browser: axe on one page of every family in both themes; 14 sizes or more from 320 × 568 to 3840 × 2160, with the
 low wide phones 740 × 360 and 844 × 390 among them; scripts on and off; layout shift on a slow network with late
@@ -334,7 +361,7 @@ neighbourhood, with none, and with the service down). The museum names these pag
 `PLAYWRIGHT_SKIP_BROWSER_GC=1` is set wherever a browser is installed: the installer otherwise removes the browsers
 of other projects on the Mac.
 
-Launch: fullness (`coverage`, `places-complete`, no `verify-at-launch` note left). The production deploy runs it.
+Launch: `verified` (no `verify-at-launch` note left), `coverage`, `places-complete`, `ready`, `protected-folder`. The production deploy runs it.
 
 `safety` is the hard block of islam.museum (`tools/safety/blocked.ts`), with the names and acronyms of the listed
 groups in Arabic, Urdu, Persian, Turkish, Indonesian and French. `depiction` works from both sides: the marks
@@ -430,7 +457,7 @@ ported; the port reports (`docs/engineering/notes/`) list every instance.
 | Rate-limit namespaces | `namespace_id` in the Wrangler files (7311 to 7322) | computed by `hosting(slug)` |
 | Minimum counts | `MIN_NODES` of the graph sync (15,000), `min_pages` and `max_writes` of the publisher | no default in the engine: a museum states its numbers in `museum.json` (`floors`), measured from its own build; a tool without the number stops |
 | Start lists and example queries | the start records of the explorer, the search guides, the "surprise" list | the museum's `schema/search-guides.json`; an empty list is said on the page in a sentence |
-| Search rules tuned for another romanisation | `skeleton()` in `site/scripts/search-keys.js` | a list of folds; a museum selects its own in `schema/search-folds.json`, each with a test of a real pair of names |
+| Search rules tuned for another romanisation | `skeleton()` in `site/scripts/search-keys.js` | a list of folds; the groups of spellings in the museum's `schema/search.json`, each with a test of a real pair of names |
 | Decision numbers in comments (Egypt's `D…`, `H…`) | throughout the code | kept where they name the origin of a rule, with the museum named ("Egypt D358"); the engine's own decisions are `E…` in `docs/decisions.md` |
 | The administrative ranks of one country | a constant in the store | the museum's `schema/admin.json` |
 | The frame of the maps, the two known pairs of places | constants and tests | `museum.json` (`map.frame`, `map.known`) |

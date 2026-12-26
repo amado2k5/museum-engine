@@ -7,7 +7,8 @@ const sets = d => ({
   'reading face': [d.faces.reading], 'interface face': [d.faces.interface], 'Arabic-script face': d.faces.arabic,
   'light ground': [d.themes.light.ground], 'dark ground': [d.themes.dark.ground], 'light link': [d.themes.light.link], 'dark link': [d.themes.dark.link],
   'layout kind': [d.layout.kind], 'movement': Object.values(d.motion).map(v => `${v.ms} ms ${v.easing}`),
-  'type': [`${d.type.base}/${d.type.scale}/${d.type.measure}/${d.type.leading}`], 'corners': [`${d.radius.control}/${d.radius.panel}/${d.radius.figure}`],
+  'type': [`${d.type.base}/${d.type.scale}/${d.type.measure}/${d.type.leading}`], 'caption of the holder': typeof d.words.kept === 'string' ? [d.words.kept] : Object.values(d.words.kept), 'large-screen sizes': [Object.values(d.type.steps).join('/')], 'ring on the accent': Object.values(d.themes).map(t => t.tokens.focus_on_accent),
+  'corners': [`${d.radius.control}/${d.radius.panel}/${d.radius.figure}`],
 });
 let n = 0; const rows = [];
 for (let i = 0; i < M.length; i++) for (let j = i + 1; j < M.length; j++) {

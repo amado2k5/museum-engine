@@ -73,7 +73,7 @@ The sidecar. Every value is text. Missing is `""`. All 15,379 have one.
 | `categories` | `"Self-published work\|Karatay Ceramics Museum vessels\|…"`, joined with `\|` | 5 |
 
 **`date` is the day of the photograph or the date of the work, and nothing says which.** A photograph of 2019 can show a bowl of 1200. So it becomes a fact, never `start` or `end`.
-The rule of the pictures (`tools/safety/pictures/rule.ts`) reads the year of that fact: a record of the kind `image` with a year of 1900 or later counts as a photograph of that year, and waits for a look (section 8). A fact makes a picture modern, and never old.
+The rule of the pictures (`tools/safety/pictures/rule.ts`) reads the year of that fact: a record of the kind `image` with a year of 1900 or later counts as a photograph of that year, and waits for a look (section 8). A fact makes a picture modern, and never old. A picture with no year at all (no fact `date`, no `start`, no `end`) waits for a look too, like a photograph without a date: about 4 in 100 sidecars have no `date`, and such a file may be a photograph of today.
 
 Endings: 13,820 `jpg`/`jpeg`, 1,013 `png`, 190 `tif`/`tiff`, 168 `svg`, 113 `pdf`, 22 sound or film (`ogg`, `ogv`, `wav`), 17 `webm`, 14 `gif`, 12 `djvu`, 10 `webp`.
 Read `jpg`, `jpeg`, `png`, `tif`, `tiff`, `webp`, `gif`. Count the others (311 files after joining the sets) and leave them out: an `svg` here is a modern drawing or flag, a `pdf` or `djvu` is a book.
@@ -108,7 +108,7 @@ For the other sources write one function in the same form, `otherMediaRecord`, i
 | Key | Commons | The other sources | When it is missing |
 |---|---|---|---|
 | `id` | `media/commons-<pageid>` | `media/nasa-<id>`, `media/esa-<mediaId>`, `media/dvids-<photo_id>`, `media/bell-<number>`, `media/awm-<number>`, each through `slugify` | no record; counted |
-| `kind` | `image` | `image`; `photograph` for `gertrude-bell` and `dvids` | – |
+| `kind` | `image`. The rule of the pictures takes it as a kind that is not known: with a year of 1900 or later, or with no year at all, the record is a photograph and waits for a look; with years before 1900 alone it is none | `image`; `photograph` for `gertrude-bell` and `dvids` | – |
 | `label` | the file name without `File:` and ending, cut to 90 letters | `title`, cut to 90 | no record |
 | `desc` | the description when it is in Latin letters, cut to 240; else the label | `description`, cut to 240; for `gertrude-bell` the title | the label |
 | `facts` | `author`, `licence` with its version (for the public domain with its reason, word for word: section 4, rule 2), `date` in the source's words, `origin` | the same | no fact |

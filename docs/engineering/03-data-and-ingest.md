@@ -192,7 +192,7 @@ Each rule names the engine module that holds it. An importer that does not call 
     and answered `no-figure` (or `refuse`) in `content/reviews/media.json`. Common given names make this net catch much
     that is harmless. That is accepted: waiting costs a look, a miss costs the rule. A museum cannot make the net smaller.
   - **Photographs since 1900 wait for a look.** A photograph (the kind `photograph`; or the kind `image`, or none, with a
-    year of 1900 or later) that is dated 1900 or later, or has no date, waits until a reader who is not the importer
+    year of 1900 or later or with no year at all) that is dated 1900 or later, or has no date, waits until a reader who is not the importer
     answers `no-people`, `people-alive-and-free` or `refuse`. `refuse` sets `modern-dead`. A photograph of a building or
     a landscape gets `no-people` in one look. **One kind of picture is exempt from this wait: a holder's picture of its
     own object.** Its record was made by the objects importer (`prov.by` is `ingest/objects-<source>`); every record

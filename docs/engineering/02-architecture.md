@@ -248,8 +248,10 @@ What makes a picture `never`:
 
 What makes it `waiting`: the wide net (a work of art with a name of the engine's lists); a photograph of 1900 or later, or
 without a date; `human-remains` or `image-withheld` without the review mark; human remains that nothing dates. A photograph is a media record of the kind
-`photograph`, or one of the kind `image` or of no kind whose year is 1900 or later; the year is the record's own date, or
-a fact that holds a date (a fact can make a picture modern, never old).
+`photograph`, or one of the kind `image` or of no kind whose latest year is 1900 or later **or that states no year at
+all**; the year is the record's own date, or a fact that holds a date (a fact can make a picture modern, never old). A
+record of the kind `image` whose only years are before 1900 is no photograph, and neither is one of a named kind
+(`drawing`, `map`, `plate`, …).
 
 **Human remains are judged by the date of the remains, not of the photograph**, in this order. (a) The remains of an
 object or a person of 1900 or later: `never`, as above. (b) Else the picture depicts an object or a person dated before
@@ -259,7 +261,7 @@ not asked of it. A place, a building, an event, a story or a topic never proves 
 without a year of death proves it only when born more than 120 years before 1900. (c) Else a photograph of 1900 or later,
 or without a date, waits, and opens to the veil only by a look of two readers with the answer `remains-before-1900` and
 a reason that names the source of the date; that look stands where the review mark stands in case b. A picture that is
-no photograph (a drawing, an engraving; a record of the kind `image` without any year) and a photograph of 1890 go the
+no photograph (a drawing, an engraving; a record of the kind `image` whose only years are before 1900) and a photograph of 1890 go the
 way of case b.
 
 **One exemption from the wait of the photographs: a holder's picture of its own object.** A picture does not wait for

@@ -1,10 +1,8 @@
 import './lib/many.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { allRecords } from '../tools/ingest/lib/jsonl.ts';
 import { CHAPTERS, firstDatedYear, chapterPrecision } from '../tools/ingest/lib/chronology.ts';
 import { guardEarlyYears } from '../tools/ingest/lib/early-years.ts';
-import { waitFor } from './lib/records.ts';
 
 const wd = [{ id: 'source/wikidata', ref: 'Q90000001' }], museum = [{ id: 'source/a-museum' }];
 
@@ -45,12 +43,3 @@ test('a later year, and the years of a museum, stay as they are', () => {
   assert.equal(guardEarlyYears({ start: { y: SURE + 1400, m: 4, d: 16, p: 'day' }, src: wd }), 0);
   assert.equal(guardEarlyYears({ start: { y: SURE - 1300, p: 'year' }, end: { y: SURE - 1200, p: 'year' }, src: museum }), 0);
 });
-
-test('no record says an exact early year on the word of Wikidata',
-  waitFor('person', 'event', 'monument', 'state', 'topic', 'group', 'work'), () => {
-    const left: string[] = [];
-    for (const r of allRecords(['person', 'event', 'monument', 'state', 'topic', 'group', 'work'])) {
-      if (guardEarlyYears(structuredClone(r) as unknown as Record<string, unknown>)) left.push(r.id);
-    }
-    assert.deepEqual(left, []);
-  });

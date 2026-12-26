@@ -3,15 +3,11 @@
 import './lib/many.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { loadFormer } from '../tools/check/addresses.ts';
 import { belongFile, belonging, type BelongFile } from '../tools/ingest/lib/belong.ts';
 import { country } from '../tools/lib/config.mjs';
-import { allRecords } from '../tools/ingest/lib/jsonl.ts';
 import { stateFile, stateReader, type StateFile } from '../tools/ingest/lib/states.ts';
-import { accountOf, idsInText, idsInTexts } from '../tools/ingest/lib/textids.ts';
+import { accountOf, idsInText } from '../tools/ingest/lib/textids.ts';
 import type { WdEntity } from '../tools/ingest/lib/wd.ts';
-import { typesFile } from '../tools/ingest/lib/leftout.ts';
-import { waitFor } from './lib/records.ts';
 
 const HOME = country();
 // Every id of these tests but the id of the country is invented: it has the shape of an id and names nothing.
@@ -165,14 +161,6 @@ test('the ids that a text names are read, and an account is about its own record
   assert.equal(accountOf('content/en/pages/about.md'), undefined);
 });
 
-test('no record that an account, a page or a guide of the search names is gone, and none that is gone is here', () => {
-  const { gone } = loadFormer();
-  const ids = new Set([...allRecords()].map((r) => r.id));
-  const texts = idsInTexts();
-  assert.deepEqual(Object.keys(gone).filter((id) => texts.has(id)), []);
-  assert.deepEqual(Object.keys(gone).filter((id) => ids.has(id)), []);
-});
-
 test('a state that the list does not know is named, and a listed or a joined one is not', () => {
   const f: StateFile = {
     about: '', line: [['state/a-kingdom', 'Q90000030', 'A kingdom']], dynasties: [], eras: [],
@@ -205,20 +193,4 @@ test('the list of the states is well formed: an id, a Wikidata id or none, a lab
   for (const r of f.others) assert.ok(r[3]!.length > 10, r[0]);
   for (const r of f.out) assert.ok(/^Q\d+$/.test(r[0]!) && r[1]!.trim() && r[2]!.length > 10, r.join(' | '));
   assert.ok(f.out.every((r) => !qs.includes(r[0]!)));
-});
-
-test('each state of the list has a record, and each state of the museum is on the list', waitFor('state'), () => {
-  const f = stateFile();
-  const states = new Map([...allRecords(['state'])].map((r) => [r.id, r]));
-  const listed = [...f.line, ...f.dynasties, ...f.eras, ...f.others];
-  for (const [id, q, label] of listed) {
-    const r = states.get(id!);
-    assert.ok(r, `${id} has no record`);
-    assert.equal(r.ext?.wikidata ?? '', q, id);
-    assert.equal(r.label, label, id);
-  }
-  // Every state of the museum is on the list, and the joined ones are not records.
-  const known = new Set(listed.map((r) => r[0]));
-  assert.deepEqual([...states.keys()].filter((id) => !known.has(id)), []);
-  for (const row of typesFile().same ?? []) if (row[2]!.startsWith('state/')) assert.ok(states.has(row[2]!), row[2]);
 });

@@ -5,7 +5,6 @@ import assert from 'node:assert/strict';
 import { CHAPTERS } from '../tools/ingest/lib/chronology.ts';
 import { allRecords, recordLine } from '../tools/ingest/lib/jsonl.ts';
 import { forbiddenTies, guardLiving, guardOf, lineOfWork, livingFile, mayBeLiving, plainLine } from '../tools/ingest/lib/living.ts';
-import { waitFor } from './lib/records.ts';
 
 const wd = { prov: { by: 'ingest/wikidata' } };
 // The movements of these tests are made up. The table of the museum names its own, and no test repeats them.
@@ -85,12 +84,4 @@ test('the table of the museum is well formed: no list names a value twice, and a
   for (const id of t.movements) assert.match(id, /^(?:group|topic)\/[a-z0-9-]+$/);
   for (const [id, line] of Object.entries(t.lines)) assert.ok(/^person\/[a-z0-9-]+$/.test(id) && line.trim().length > 3, id);
   assert.ok(t.words.length > 0 && t.occupations.length > 0);
-});
-
-test('every record of a person in the museum went through the guard', waitFor('person'), () => {
-  for (const r of allRecords(['person'])) {
-    if (!mayBeLiving(r as never)) continue;
-    const line = JSON.stringify(r);
-    assert.equal(recordLine(JSON.parse(line)), line, r.id);
-  }
 });

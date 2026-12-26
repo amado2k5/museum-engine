@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { placeReader, placesProblems, wordPattern, type Places } from '../tools/ingest/lib/commons-places.ts';
-import { waitFor } from './lib/records.ts';
 import { museumSchema } from '../tools/lib/schema.ts';
 
 // The lists of these tests are fixtures: a few words for one country and a few for places abroad.
@@ -59,8 +58,4 @@ test('the file of the museum has its two lists, and nothing but words in them', 
   assert.ok(Array.isArray(f.home) && Array.isArray(f.elsewhere));
   // An empty list is reported, and it is the only problem that the file may have before the pictures are read.
   assert.deepEqual(placesProblems(f).filter((p) => !/is not a list of words$/.test(p)), []);
-});
-
-test('the word lists of the museum have no problem when the museum has pictures', waitFor('media'), () => {
-  assert.deepEqual(placesProblems(real()), []);
 });

@@ -20,6 +20,15 @@
    "publisher": "Test Publisher"
   },
   {
+   "id": "source/wikidata",
+   "kind": "dataset",
+   "label": "Wikidata",
+   "desc": "The free knowledge base; the entities that Testland names here are made up",
+   "lic": "cc0",
+   "url": "https://www.wikidata.org/",
+   "publisher": "Wikimedia Foundation"
+  },
+  {
    "id": "source/test-collection",
    "kind": "museum-collection",
    "label": "Test Collection Data",

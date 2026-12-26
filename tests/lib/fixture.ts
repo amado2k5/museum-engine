@@ -45,7 +45,7 @@ add('place/test-river', 'river', 'Test River', { geo: [5.5, 5.5], geop: 'approx'
 
 // States, people, groups, events.
 add('state/test-dynasty-one', 'dynasty', 'Test Dynasty One', { imp: 1, start: { y: 100 }, end: { y: 300 }, rel: [['seat_at', 'place/test-town-beta']] });
-add('state/test-dynasty-two', 'dynasty', 'Test Dynasty Two', { imp: 1, start: { y: 600 }, end: { y: 900 }, rel: [['seat_at', 'place/test-town-alpha'], ['successor_of', 'state/test-dynasty-one']] });
+add('state/test-dynasty-two', 'dynasty', 'Test Dynasty Two', { imp: 1, ext: { wikidata: 'Q90000012' }, start: { y: 600 }, end: { y: 900 }, rel: [['seat_at', 'place/test-town-alpha'], ['successor_of', 'state/test-dynasty-one']] });
 add('person/test-ruler-one', 'person', 'Test Ruler One', { imp: 1, desc: 'A made-up ruler of the first test dynasty', start: { y: 200, p: 'circa' }, end: { y: 260 }, aliases: ['person/test-ruler-old'],
   names: [{ t: 'حاكم الاختبار', lang: 'ar', s: 0 }], rel: [['member_of', 'state/test-dynasty-one'], ['ruler_of', 'place/test-country'], ['born_in', 'place/test-town-beta']], facts: [{ k: 'occupation', v: 'test ruler', s: 0 }], img: ['media/test-2'] });
 add('person/test-ruler-two', 'person', 'Test Ruler Two', { start: { y: 640 }, end: { y: 700, m: 3, d: 4, p: 'day' }, rel: [['member_of', 'state/test-dynasty-two'], ['born_in', 'place/test-town-alpha'], ['successor_of', 'person/test-ruler-one']], facts: [{ k: 'occupation', v: 'test ruler', s: 0 }] });
@@ -53,6 +53,10 @@ add('person/test-writer', 'person', 'Test Writer', { start: { y: 1500 }, end: { 
 add('person/test-figure-never-shown', 'person', 'Test Figure Never Shown', { desc: 'A made-up record that no page may show in a picture', start: { y: 50, p: 'circa' }, end: { y: 90, p: 'circa' }, flags: ['no-depiction'], rel: [['lived_in', 'place/test-town-beta'], ['related_to', 'person/test-ruler-one']] });
 add('person/test-scholar-shared', 'person', 'Test Scholar Shared', { own: 'im', ext: { im: 'person/test-scholar-shared' }, tie: 'A made-up scholar who taught in Test Town Alpha.', start: { y: 1000 }, end: { y: 1060 }, rel: [['worked_in', 'place/test-town-alpha'], ['member_of', 'group/test-order']] });
 add('person/test-traveller-sister', 'person', 'Test Traveller of a Sister Museum', { own: 'turkey', tie: 'A made-up traveller who came to Test Town Beta.', start: { y: 1700 }, end: { y: 1750 }, rel: [['travelled_to', 'place/test-town-beta'], ['travelled_to', 'place/test-town-alpha']] });
+// Two records as an importer of Wikidata makes them: a person who may be living, and an event before the first dated year.
+const wikidata = (q: string): Partial<Rec> => ({ src: [{ id: 'source/wikidata', loc: q }], ext: { wikidata: q }, prov: { by: 'ingest/wikidata', v: 1 } });
+add('person/test-living-writer', 'person', 'Test Living Writer', { ...wikidata('Q90000010'), desc: 'Test writer', start: { y: 1950 }, rel: [['born_in', 'place/test-town-beta'], ['member_of', 'group/test-order']], facts: [{ k: 'occupation', v: 'test writer', s: 0 }] });
+add('event/test-early-battle', 'battle', 'Test Early Battle', { ...wikidata('Q90000011'), start: { y: -500, m: 4, d: 6, p: 'day', s: 0 }, rel: [['occurred_at', 'place/test-ruin-delta'], ['in_period', 'period/test-chapter-one']] });
 add('group/test-order', 'order', 'Test Order', { start: { y: 950 }, rel: [['founded_in', 'place/test-town-alpha']] });
 add('group/test-people', 'people', 'Test People', { rel: [['lived_in', 'place/test-village-gamma'], ['in_period', 'period/test-chapter-one'], ['related_to', 'group/test-order']] });
 add('event/test-battle', 'battle', 'Test Battle', { imp: 1, start: { y: 250 }, rel: [['occurred_at', 'place/test-town-beta'], ['had_participant', 'person/test-ruler-one']] });

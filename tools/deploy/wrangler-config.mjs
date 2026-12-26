@@ -28,7 +28,7 @@ export function wranglerConfig({ slug, environmentName, worker, graphInstance = 
   const env = museum.environments[environmentName];
   if (graphInstance !== '' && !INSTANCE.test(graphInstance)) throw new Error('the id of the graph database is the first part of its host name: lower-case letters, digits and dashes');
   if (worker === 'graph' && graphInstance === '' && !allowEmptyGraphInstance) {
-    throw new Error(`${museum.repository}: the id of the graph database is not known. Run the workflow "Neo4j connection check", which prints it, and write it in museum.json as "graph": { "instance": "<id>" }`);
+    throw new Error(`${museum.repository}: the id of the graph database is not known. It is the first part of the host name in NEO4J_URI (the Aura console shows it): write it in museum.json as "graph": { "instance": "<id>" }`);
   }
   const values = {
     SLUG: slug,

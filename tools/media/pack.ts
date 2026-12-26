@@ -136,9 +136,10 @@ function groupOf(key: string): string {
 }
 
 function main(): void {
+  // First the rule: where the list of the readers cannot be read, this tool stops here, before it makes a folder.
+  const want = expected();
   mkdirSync(PACKS, { recursive: true });
   mkdirSync(MEDIA_WORK, { recursive: true });
-  const want = expected();
   const disk = onDisk();
   const have = new Set(disk);
 

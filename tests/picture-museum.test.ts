@@ -16,6 +16,8 @@ const tmp = mkdtempSync(join(tmpdir(), 'picture-museum-'));
 after(() => rmSync(tmp, { recursive: true, force: true }));
 for (const dir of ['site', 'tools', 'node_modules']) symlinkSync(join(ENGINE, dir), join(tmp, dir));
 const museum = join(tmp, 'fixture');
+// The tools that make files get a work folder of their own: without it they would use the drive of the Mac that builds the museums.
+process.env.MUSEUM_WORK = join(tmp, 'work');
 cpSync(join(ENGINE, 'fixture'), museum, { recursive: true, filter: (from) => !from.startsWith(join(ENGINE, 'fixture', 'dist')) });
 execFileSync('git', ['init', '-q'], { cwd: museum });
 
@@ -355,6 +357,7 @@ test('third review: a list of the readers that cannot be read stops the build, t
       writeFileSync(file, text);
       const stops = /content\/reviews\/media\.json cannot be read: [\s\S]*nothing is built, packed or uploaded/;
       for (const got of [run('build'), tool('tools/media/pack.ts'), tool('tools/media/hidden-files.ts')]) { assert.notEqual(got.code, 0, name); assert.match(got.out, stops, name); assert.match(got.out, says, name); }
+      assert.equal(existsSync(process.env.MUSEUM_WORK!), false, 'the tools read the list before they make a folder');
       assert.throws(() => upload(['test/h1-960.avif']), stops, name);
       const got = run('check', 'depiction');
       assert.equal(got.code, 1, name);

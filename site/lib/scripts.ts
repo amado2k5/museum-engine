@@ -150,6 +150,6 @@ export function runsOf(text: string): { text: string; script?: Script }[] {
 
 /** Letters of the Latin alphabet of a language that a museum sets in another typeface: `{ "id": "latn", "lang": "…-Latn", "letters": "…" }` in museum.json. */
 export function latinLetters(): { lang: string; letters: string } | undefined {
-  const l = config().scripts.find((s) => s.id === 'latn') as { lang: string; letters?: unknown } | undefined;
-  return l && typeof l.letters === 'string' && l.letters ? { lang: l.lang, letters: l.letters } : undefined;
+  const l = config().scripts.find((s) => s.id === 'latn');
+  return l?.letters ? { lang: l.lang, letters: l.letters } : undefined;
 }

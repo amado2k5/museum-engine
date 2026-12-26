@@ -59,7 +59,7 @@ export const positionsCheck: Check = {
   run() {
     const problems: Problem[] = [];
     const { map } = config();
-    const outside = new Set((map as { outside?: string[] }).outside ?? []);
+    const outside = new Set(map.outside ?? []);
     const placed: Placed[] = [];
     const at = new Map<string, readonly [number, number]>();
     for (const { file, line, rec } of records()) {

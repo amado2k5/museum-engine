@@ -176,7 +176,7 @@ const SAYS_MORE = /^(?:medium|classification|object name|technique)$/i;
  * ("glasnegatief"), so a long word counts inside another one too. Read in the normal form of tools/safety/normalise.ts.
  */
 export const PHOTOGRAPHIC_WORDS = new RegExp([
-  'photo|fotogra|negati[ve]|album|daguerr?eotyp|ambrotyp|tintyp|ferrotyp|calotyp|kalotyp|talbotyp|cyanotyp|platinotyp|collotyp|autochrom|heliogra|stereogra|stereoscop|stereoview|lichtdruck|lichtdruk|heliotyp',
+  'photo|fotogra|negati[ve]|album|daguerr?eotyp|ambrotyp|tintyp|ferrotyp|calotyp|kalotyp|talbotyp|cyanotyp|platinotyp|collotyp|autochrom|woodburytyp|heliogra|stereogra|stereoscop|stereo ?(?:view|kaart|kart|card|foto)|salzpapier|zoutpapier|lichtdruck|lichtdruk|heliotyp',
   'post ?card|postkart|ansichts?kart|ansichts? ?kaart|briefkaart|cartes? postales?|cabinet ?(?:cards?|kaart|photo)|kabinett?(?:kart|foto|kaart)|cartes? (?:de visite|cabinet)|visitkart|visitekaart|lobby card',
   '(?<![\\p{L}])(?:silver|platinum|palladium|salt|salted paper|carbon|chromogenic|contact|pigment|c|dye transfer|bromide|collodion|van dyke|color|colour) prints?(?![\\p{L}])|[\\p{L}]*abzuge?(?![\\p{L}])',
   '(?:zilver|silber|platina?|zout|salz|kool|kohle|pigment|brom[\\p{L}]*) ?dru[ck]k?(?![\\p{L}])',

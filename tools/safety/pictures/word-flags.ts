@@ -36,7 +36,7 @@ export const CANDIDATES: readonly { flag: 'human-remains' | 'prophet-depiction';
  */
 export const REMAINS_WORDS: Readonly<Record<string, readonly string[]>> = {
   tr: ['mumya*', 'iskelet*', 'kafatas*', 'kuru kafa*', 'ceset*', 'cesed*', 'naaş*', 'kadavra*', 'kesik baş*', 'ölü beden*', 'insan kemi*', 'insan kalınt*', 'insan saç*', 'insan diş*', 'insan deri*'],
-  id: ['mumi', 'mumi mumi', 'mumifikasi', 'tengkorak*', 'kerangka manusia', 'kerangka orang', 'rangka manusia', 'tulang manusia', 'tulang belulang*', 'jenazah*', 'mayat*', 'jasad*', 'sisa manusia', 'sisa sisa manusia', 'sisa jasad*', 'rambut manusia', 'gigi manusia', 'kulit manusia', 'kepala terpenggal', 'kepala kayau*'],
+  id: ['mumi', 'mumi mumi', 'mumifikasi', 'tengkorak*', 'kerangka manusia', 'kerangka orang', 'rangka manusia', 'tulang manusia', 'tulang belulang*', 'jenazah*', 'mayat', 'mayatnya', 'mayat mayat', 'jasad*', 'sisa manusia', 'sisa sisa manusia', 'sisa jasad*', 'rambut manusia', 'gigi manusia', 'kulit manusia', 'kepala terpenggal', 'kepala kayau*'],
   fa: ['مومیا*', 'اسکلت*', 'جمجمه*', 'کاسه سر', 'جسد*', 'اجساد', 'نعش*', 'لاشه', 'لاشه ها*', 'جنازه*', 'سر بریده', 'سرهای بریده', 'استخوان انسان*', 'استخوانهای انسان*', 'استخوان های انسان*', 'بقایای انسان*', 'بقایای جسد*', 'موی انسان*', 'دندان انسان*', 'پوست انسان*'],
   ur: ['ممی', 'ممیاں', 'ممیوں', 'کھوپڑی*', 'لاش', 'لاشیں', 'لاشوں', 'میت', 'میتیں', 'انسانی ڈھانچ*', 'انسانی ہڈی*', 'انسانی باقیات', 'انسانی بال', 'انسانی دانت*', 'انسانی کھال', 'انسانی اعضا*', 'حنوط شدہ لاش*', 'حنوط شدہ جسم*', 'حنوط شدہ انسان*'],
 };

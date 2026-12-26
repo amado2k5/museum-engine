@@ -110,11 +110,11 @@ const cup = (facts: { k: string; v: string; s: number }[], more: Partial<Rec> = 
 const own = (more: Partial<Rec> = {}) => pic({ kind: 'photograph', start: undefined, label: 'Test Cup, the front', prov: holder, ...edges(['depicts', 'object/cup']), ...more });
 
 test('2: the exemption reads the medium, the classification and the object name of the object, in the languages of the holders', () => {
-  for (const words of ['Clay, painted', 'Keramik', 'aardewerk', 'Ink and gold on paper']) assert.equal(state([cup([fact('medium', words)]), own()]), 'shown', words);
+  for (const words of ['Clay, painted', 'Keramik', 'aardewerk', 'Ink and gold on paper', 'Silver and niello', 'Woodblock print', 'Salt-glazed stoneware', 'Platinum', 'Cotton, printed', 'Zilver, gedreven', 'Druck auf Papier']) assert.equal(state([cup([fact('medium', words)]), own()]), 'shown', words);
   for (const [k, words] of [['classification', 'Photographs'], ['medium', 'Gelatin silver print'], ['medium', 'Albumen silver print from glass negative'], ['object name', 'Glass negative'], ['object name', 'Tintype'], ['object name', 'Cabinet card'],
     ['object name', 'Carte-de-visite'], ['object name', 'Postcard'], ['classification', 'Film'], ['object name', 'Photograph album'], ['object name', 'Lantern slide'], ['object name', 'Stereograph'], ['medium', 'Daguerreotype'],
     ['object name', 'foto'], ['object name', 'glasnegatief'], ['medium', 'gelatinezilverdruk'], ['object name', 'prentbriefkaart'], ['object name', 'Fotografie'], ['object name', 'Ansichtskarte'], ['object name', 'Glasnegativ'], ['object name', 'Diapositiv'],
-    ['object name', 'Photographie'], ['medium', 'Tirage argentique'], ['object name', 'Carte postale']] as const) {
+    ['object name', 'Photographie'], ['medium', 'Tirage argentique'], ['object name', 'Carte postale'], ['medium', 'Woodburytype'], ['medium', 'Salzpapier'], ['object name', 'stereokaart'], ['technique', 'Albuminabzug']] as const) {
     for (const start of [{ y: 1948 }, { y: 1870 }]) {
       const v = verdict([cup([fact('medium', 'paper'), fact(k, words)], { kind: 'print', start }), own()]);
       assert.deepEqual([v.state, v.why], ['waiting', 'photograph'], `${k}: ${words}`);
@@ -170,7 +170,7 @@ test('4: human remains are found in Turkish, Persian, Urdu and Indonesian, and t
     const v = verdict([pic({ kind: 'photograph', start: { y: 2015 }, label: title })], { looks: [look('no-people')] });
     assert.notEqual(v.state, 'shown', title);
   }
-  for (const title of ['Eminönü İskelesi', 'İskele Meydanı', 'İskelede balıkçılar', 'Kemik saplı bıçak', 'Mümine Hatun Türbesi', 'Mum dolabı', 'Kerangka atap masjid', 'Rangka kapal', 'Tulang ikan', 'Mukmin', 'Kereta jenazah',
+  for (const title of ['Eminönü İskelesi', 'İskele Meydanı', 'İskelede balıkçılar', 'Kemik saplı bıçak', 'Mümine Hatun Türbesi', 'Mum dolabı', 'Kerangka atap masjid', 'Rangka kapal', 'Tulang ikan', 'Mukmin', 'Mayatinggi', 'Kereta jenazah',
     'دیوار سنگ لاشه', 'لاشه سنگ', 'اسکلت فلزی پل', 'بنات نعش', 'مسجد جامع', 'تلاش', 'اہمیت', 'ممیز', 'حنوط شدہ پرندے', 'بحرالمیت', 'عمارت کا ڈھانچہ', 'مومن مسجد']) assert.equal(asks(title), false, title);
 });
 

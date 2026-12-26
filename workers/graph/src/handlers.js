@@ -93,7 +93,7 @@ export const ENDPOINTS = Object.freeze({
       for (const r of found) if (!r.record) throw new P.NotFound(`There is no record "${r.id}" in the graph.`);
       const cards = Object.fromEntries(found.map((r) => [r.id, tidy(r.record)]));
       // First along the edges that tie two records together. Only when there is no such path does the search
-      // also go through chapters, areas and the museums that keep objects, and the answer says which kind of
+      // also go through like names and the museums that keep objects, and the answer says which kind of
       // path it found. When the question itself names a museum, the edge to the museum is one of the first kind.
       const params = { from: query.from, to: query.to, limit: PATH_FETCH };
       const aboutHolder = cards[query.from].cls === 'holder' || cards[query.to].cls === 'holder';

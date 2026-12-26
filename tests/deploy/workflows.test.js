@@ -329,8 +329,21 @@ test('every workflow of a museum fetches the museum first, then the engine that 
     // The museum is compared with the repository before any tool of a deploy runs.
     assert.match(run(steps, 'Read the facts of the museum'), /node \.engine\/tools\/deploy\/facts\.mjs "\$\{args\[@\]\}"$/);
   }
-  // No package of another author runs in the job that holds only the connection of a database.
-  assert.doesNotMatch(bare(EVERY['neo4j-sync.yml']), /npm |cache:/);
+  // One package of another author runs in the job that holds only the connection of a database: the official driver of that
+  // database, from the lock file, without the scripts of any package, and only in a run that writes. The step holds no secret.
+  const sync = stepsOf(EVERY['neo4j-sync.yml']);
+  const install = sync.filter((s) => /\bnpm\b/.test(bare(s.text)));
+  assert.deepEqual(install.map((s) => [s.name, s.run.trim(), s.if]), [['Install the Neo4j driver', 'npm ci --omit=dev --ignore-scripts --no-audit --no-fund', "${{ github.event_name == 'workflow_dispatch' && !inputs.dry_run }}"]]);
+  assert.doesNotMatch(install[0].text, /secrets\.|env:/);
+  assert.equal(sync[sync.indexOf(install[0]) + 1].name, 'Sync');
+  assert.doesNotMatch(bare(EVERY['neo4j-sync.yml']), /cache:/);
+  const { dependencies } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+  assert.deepEqual(Object.keys(dependencies), ['neo4j-driver'], 'every other package is a devDependency, and --omit=dev leaves it out');
+  assert.match(dependencies['neo4j-driver'], /^\d+\.\d+\.\d+$/);
+  const { packages } = JSON.parse(readFileSync(new URL('../../package-lock.json', import.meta.url), 'utf8'));
+  const installed = Object.entries(packages).filter(([path, x]) => path && !x.dev && !x.optional && !x.devOptional && !x.peer);
+  assert.deepEqual(installed.map(([path]) => path.replace('node_modules/', '')), ['base64-js', 'buffer', 'ieee754', 'neo4j-driver', 'neo4j-driver-bolt-connection', 'neo4j-driver-core', 'rxjs', 'safe-buffer', 'string_decoder', 'tslib']);
+  for (const [path, x] of installed) assert.match(x.integrity ?? '', /^sha512-/, path);
 });
 
 test('the pin is a full commit or a version, and nothing else', () => {
@@ -459,7 +472,8 @@ test('neo4j-sync.yml: a dry run unless a person cleared the box, a write only on
   const script = run(stepsOf(EVERY['neo4j-sync.yml']), 'Sync');
   assert.match(script, /write=false\n\s+if \[ "\$EVENT" = "workflow_dispatch" \] && \[ "\$DRY_RUN" = "false" \]; then write=true; fi/);
   assert.match(script, /if \[ "\$write" = "true" \] && \[ "\$GITHUB_REF" != "refs\/heads\/main" \]; then\n\s+echo "::error::[^\n]*\n\s+exit 1/);
-  assert.match(script, /if \[ "\$write" = "true" \]; then echo "This run writes\."; else args\+=\(--dry-run\)/);
+  assert.match(script, /if \[ "\$write" = "true" \]; then args\+=\(--write --at "\$\(date -u \+%Y-%m-%dT%H:%M:%SZ\)" --commit "\$\(git rev-parse HEAD\)"\); echo "This run writes\."; else args\+=\(--plan-only\)/);
+  assert.match(script, /node \.engine\/tools\/graph\/sync\.ts "\$\{args\[@\]\}"$/);
   assert.match(script, /jq -r '\.floors\.min_nodes \/\/ empty' museum\.json/);
   assert.match(script, /The number min_nodes is not known[^\n]*\n\s+exit 1/);
   assert.doesNotMatch(script, /--min-nodes \d|MIN_NODES=\d/);
@@ -477,8 +491,7 @@ test('every tool of the engine that a workflow calls is there, and every command
       else assert.match(readFileSync(new URL(path, root), 'utf8'), /isMain\(import\.meta\.url\)/, path);
     }
   }
-  // The graph tools come with a later set. This line fails on the day they are here, and is then taken out.
-  assert.deepEqual([...missing], ['tools/graph/sync.ts']);
+  assert.deepEqual([...missing], []);
 });
 
 test('validate.yml: every check, the tests of the museum, two equal builds, and the browser', () => {

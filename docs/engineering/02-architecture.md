@@ -198,7 +198,7 @@ question: "a new class of record").
 ## 6. The base schema, and how a museum adds to it
 
 `schema/*.json` of the engine: `classes`, `kinds`, `predicates`, `flags`, `licences`, `values`, `wikidata-types`,
-`no-depiction`, `own-voice`, `quran-suras`, `quran-grams`. A museum's file of the same name adds keys; it cannot change the meaning of a base
+`no-depiction`, `own-voice`, `graph`, `quran-suras`, `quran-grams`. A museum's file of the same name adds keys; it cannot change the meaning of a base
 key (the check `schema` compares). The loader (`tools/lib/schema.ts`) merges the two, one level deep.
 
 Files that only a museum has: `periods.json`, `areas.json`, `admin.json`, `sources.json`, `holders.json`,
@@ -214,6 +214,7 @@ templates read.
 | `site/addresses.lock` | the address of every page that is not at the address of a class; `museum addresses:lock` writes it | `addresses` |
 | `museum.json`, `budgets.scripts` | the bytes of scripts that one page may load | `weight` |
 | `schema/search.json` | the spellings that are one in the museum's names, and its article (section 9) | the build, `search` |
+| `schema/graph.json` | `steps`: the order in which the records are loaded into the graph, most important first (`05-graph.md`, section 3) | `graph`, `museum graph:plan`, the sync |
 | `schema/own-voice.json` | only where a settled name holds a word that the museum's own voice does not use: the name and the reason | `own-voice` |
 | `site/strings/en.json` | the museum's own words. It must give neutral names to the kinds `conquest`, `massacre`, `occupation` and `revolution` of an event (`kind.event.<kind>` and `kind.event.<kind>.plural`) | `own-voice`, the build |
 | `content/reviews/media.json` | the pictures that look like a depiction and are none: who looked, on which day, and why | `depiction`, `reviewed` |
@@ -339,7 +340,8 @@ Records and sources: `hygiene`, `encoding`, `engine-pin`, `own-design`, `safety`
 `addresses`, `gaps`, `closed`, `schema`, `sources`, `values`, `rawtext`, `lives`, `licences`, `depiction`,
 `reviewed`, `cites`, `accounts`, `textlinks`, `doclinks`, `contrast`, `scripts`, `positions`, `floor`, `ledes`,
 `claims`, `class-paths`, `registry` (a shared subject is written only by its home museum), `own-voice` (no word that
-carries a judgment in the museum's own strings, chapter titles, class names and printed kinds).
+carries a judgment in the museum's own strings, chapter titles, class names and printed kinds), `graph` (the records fit
+into the graph database, and its fixed questions name only what the sync writes).
 
 Built site: `html`, `head` (the elements of the kit's head in their order, and preview cards of the right size),
 `links`, `empty`, `images`, `weight`, `shell`, `sitemaps`, `manifest`, `fills` (every part that a script fills is tested in

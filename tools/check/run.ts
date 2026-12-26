@@ -13,6 +13,7 @@ import { doclinks } from './doclinks.ts';
 import { encoding } from './encoding.ts';
 import { floorCheck, ledesCheck } from './floor.ts';
 import { gapsCheck } from './gaps.ts';
+import { graphCheck } from './graph.ts';
 import { honorificsCheck } from './honorifics.ts';
 import { hygiene } from './hygiene.ts';
 import { LAUNCH } from './launch.ts';
@@ -34,7 +35,7 @@ export type CheckSet = 'sources' | 'built' | 'launch';
 export const CHECKS: Record<CheckSet, Check[]> = {
   sources: [hygiene, encoding, enginePinCheck, ownDesignCheck, safetyCheck, honorificsCheck, quranCheck, idsCheck, addressesCheck, gapsCheck, closedCheck,
     schemaCheck, sourcesCheck, valuesCheck, rawCheck, livesCheck, licences, depictionCheck, reviewed, cites, accounts, textlinks, doclinks,
-    contrastCheck, scriptsCheck, positionsCheck, floorCheck, ledesCheck, claimsCheck, classPathsCheck, registryCheck, ownVoiceCheck],
+    contrastCheck, scriptsCheck, positionsCheck, floorCheck, ledesCheck, claimsCheck, classPathsCheck, registryCheck, ownVoiceCheck, graphCheck],
   built: [...BUILT, searchCheck, textCheck],
   launch: LAUNCH,
 };

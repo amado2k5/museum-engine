@@ -99,9 +99,11 @@ a saved manifest. For scale: 88,259 files (8.3 GB) of the Egypt museum took 24 m
 
 ### 6. The graph
 
-Workflow **Neo4j sync**, branch `main`: first `dry_run` on, `allow_large_delete` off, `min_nodes` empty. Read the plan: a
-first sync adds everything and removes nothing. Then the same with `dry_run` off. A second real run writes nothing,
-which proves the first. The site can be deployed while the database is empty; the smoke test then prints a warning.
+Workflow **Neo4j sync**, branch `main`: first `dry_run` on, `allow_large_delete` off, `min_nodes` empty. Read the plan in
+the summary: how many records are loaded, how much of each limit they use, and what each step leaves out. A dry run asks no
+database; `museum graph:plan` prints the same plan on any machine. Then the same with `dry_run` off. The run says first
+`the graph belongs to this museum: yes`, then what it will write and remove. A second real run on the same commit writes
+nothing, which proves the first. The site can be deployed while the database is empty; the smoke test then prints a warning.
 
 ### 7. UAT
 
@@ -219,6 +221,10 @@ Rules of spacing:
 | **the smoke test** | the files are published and IndexNow was told nothing. Correct the cause and **start the next deploy with `announce_all` on** |
 | `the edge still gives an old copy` after 600 seconds | the clock of the Worker must prevent this: treat it as a defect |
 | `the graph belongs to this museum: no`, `carries the stamp of another museum` | the four `NEO4J_` secrets are those of another museum: set this museum's own in its repository |
+| `the database has no stamp and is not empty` | somebody loaded it by another way: look at it in the Aura console before anything else. Nothing was written |
+| `the run would remove … stored nodes` | records left the museum, or the checkout is not whole. If it is meant, start again with `allow_large_delete` on |
+| `the projection has … nodes; the least is …` | records are missing, or `floors.min_nodes` is too high |
+| `the database did not answer` | it may be paused: resume it in the Aura console, then start the same workflow again; it goes on where it stopped |
 | `The graph database could not be asked` | a `NEO4J_` secret is missing or misspelled, or the user name or the password is wrong |
 | `museum.json holds graph.instance` | remove the field from `museum.json` |
 | `is not on the list SEPARATE` | stop: the clean-up of the main site would delete this museum. The founder adds the folder there first |

@@ -13,6 +13,8 @@ const HELP = `museum <command>
   check:built      checks the built site in dist/ (--dist <folder> for another)
   check:browser    opens one page of every family in a browser (needs a build)
   check:launch     checks that the museum is full enough to open (--list: prints the open points and never fails)
+  graph:plan       counts what the graph database would hold, and writes derived/graph-plan.json (no network)
+      --summary <file>        adds the plan to this file
   addresses:lock   writes site/addresses.lock from the build: the addresses of all pages that are not of a record
   serve            shows the built site on this machine (--port, --media, --tiles; see tools/dev/serve.mjs)
 
@@ -74,6 +76,13 @@ try {
     case 'check:browser': {
       const { runBrowser } = await import('../tools/check/browser.ts');
       process.exitCode = await runBrowser(rest);
+      break;
+    }
+    case 'graph:plan': {
+      const { values, words } = flags(rest, ['summary']);
+      if (words.length) fail(`"graph:plan" takes no word: ${words.join(' ')}`);
+      const { run } = await import('../tools/graph/plan.ts');
+      process.exitCode = run(values.summary ? ['--summary', values.summary] : []);
       break;
     }
     case 'addresses:lock': {

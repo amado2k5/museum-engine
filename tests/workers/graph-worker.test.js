@@ -1,6 +1,6 @@
 // The graph Worker without a Workers runtime: routing, validation, the statements, the answers, the cache, CORS,
 // failures and the heartbeat. The database is the stand-in of graph-fake.js, loaded as the sync
-// leaves it. That the statements and the words of the Worker agree with tools/graph/ is tested beside those tools.
+// leaves it. That the questions agree with the projection is tested in tests/graph/.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -47,14 +47,16 @@ async function world(options = {}) {
 
 // ---------- the statements ----------
 
-const PREDICATES = new URL('../../schema/predicates.json', import.meta.url);
+const schemaOf = (name) => JSON.parse(readFileSync(new URL(`../../schema/${name}.json`, import.meta.url), 'utf8'));
 
-test('the relationship types of the Worker are the predicates of the schema, in its order', () => {
-  assert.deepEqual([...S.REL_TYPES], Object.keys(JSON.parse(readFileSync(PREDICATES, 'utf8')).predicates).map((p) => p.toUpperCase()));
+test('the relationship types of the Worker are the predicates of the schema, in its order, without those that are a property of the node', () => {
+  const properties = Object.keys(schemaOf('graph').properties);
+  assert.deepEqual(properties, ['in_period', 'in_area', 'made_of', 'example_of']);
+  assert.deepEqual([...S.REL_TYPES], Object.keys(schemaOf('predicates').predicates).filter((p) => !properties.includes(p)).map((p) => p.toUpperCase()));
 });
 
 test('the lists of the Worker hold relationship types only', () => {
-  for (const list of [S.HUB_TYPES, S.KEPT_TYPES, S.LINEAGE_TYPES, S.PROVENANCE_TYPES, S.UPWARD_TYPES]) {
+  for (const list of [S.NAMESAKE_TYPES, S.KEPT_TYPES, S.LINEAGE_TYPES, S.PROVENANCE_TYPES, S.UPWARD_TYPES]) {
     for (const type of list) assert.ok(S.REL_TYPES.includes(type), type);
   }
 });
@@ -85,12 +87,14 @@ test('the Worker reads only: the heartbeat is its one write', () => {
     assert.ok(!writes.test(text), `${name} writes`);
   }
   assert.equal(S.HEARTBEAT, "MERGE (m:Meta {id: 'heartbeat'}) SET m.at = $at RETURN m.at AS at");
-  // The path statements differ only in the hub types and in the type that names the holder of an object.
-  assert.ok(!/IN_PERIOD|IN_AREA|HELD_BY/.test(S.PATH_DIRECT));
-  assert.ok(!/IN_PERIOD|IN_AREA/.test(S.PATH_HOLDER) && /\|HELD_BY\|/.test(S.PATH_HOLDER));
-  assert.ok(/\|HELD_BY\|/.test(S.PATH_ANY));
+  // The path statements differ only in the like names and in the type that names the holder of an object.
+  assert.ok(!/NAMESAKE_NEAR|HELD_BY/.test(S.PATH_DIRECT));
+  assert.ok(!/NAMESAKE_NEAR/.test(S.PATH_HOLDER) && /\|HELD_BY\|/.test(S.PATH_HOLDER));
+  assert.ok(/\|HELD_BY\|/.test(S.PATH_ANY) && /\|NAMESAKE_NEAR\*/.test(S.PATH_ANY));
   assert.equal(S.PATH_HOLDER.replace('HELD_BY|', ''), S.PATH_DIRECT);
-  assert.ok(/\|IN_PERIOD\|/.test(S.PATH_ANY) && /\|IN_AREA\|/.test(S.PATH_ANY));
+  assert.equal(S.PATH_ANY.replace('|NAMESAKE_NEAR', ''), S.PATH_HOLDER);
+  // The chapter, the area, the material and "example of" are properties of the node: no question walks them as a relationship.
+  for (const [name, text] of Object.entries(S.STATEMENTS)) assert.doesNotMatch(text, /IN_PERIOD|IN_AREA|MADE_OF|EXAMPLE_OF/, name);
   assert.match(S.PATH_ANY, /allShortestPaths\(\(a\)-\[:[A-Z_|]+\*\.\.6\]-\(b\)\)/);
   assert.match(S.LINEAGE_BACK, /-\[:SUCCESSOR_OF\*1\.\.40\]->/);
   assert.match(S.LINEAGE_FORWARD, /<-\[:CHILD_OF\*1\.\.40\]-/);
@@ -127,7 +131,7 @@ test('every statement that the Worker sends is one of the named statements, what
   for (const c of searches) assert.match(c.parameters.q, /^[\p{L}\p{N}]+( [\p{L}\p{N}]+)*$/u);
   assert.equal(w.fake.writes, writes + 1, 'the heartbeat is the one write');
   assert.equal(w.fake.nodes.size, 22);
-  assert.equal(w.fake.rels.length, 34);
+  assert.equal(w.fake.rels.length, 25);
 });
 
 test('the entry module of the Worker exports its handlers and nothing else', async () => {
@@ -285,12 +289,12 @@ test('neighbours groups the edges of a record by predicate and direction', async
   const w = await world();
   const a = await w.body('/neighbours?id=person/sened&limit=1');
   assert.deepEqual(a.groups.map((g) => [g.dir, g.predicate, g.total, g.items.length]), [
-    ['out', 'child_of', 2, 1], ['out', 'in_period', 1, 1], ['out', 'ruler_of', 1, 1], ['out', 'successor_of', 1, 1],
+    ['out', 'child_of', 2, 1], ['out', 'ruler_of', 1, 1], ['out', 'successor_of', 1, 1],
     ['in', 'child_of', 1, 1], ['in', 'commissioned_by', 1, 1], ['in', 'depicts', 1, 1], ['in', 'successor_of', 1, 1],
   ]);
-  assert.deepEqual(a.counts, { groups: 8, edges: 9 });
+  assert.deepEqual(a.counts, { groups: 7, edges: 8 });
   // The qualifiers of the edge travel with the record at its other end.
-  assert.deepEqual(a.groups[2].items[0], { id: 'state/house-of-reeds', cls: 'state', kind: 'dynasty', label: 'House of Reeds', imp: 2, from: -1850, to: -1820 });
+  assert.deepEqual(a.groups[1].items[0], { id: 'state/house-of-reeds', cls: 'state', kind: 'dynasty', label: 'House of Reeds', imp: 2, from: -1850, to: -1820 });
   assert.equal(a.groups[0].items[0].role, 'father');
   // Two terms of one office are two edges to one record.
   const office = await w.body('/neighbours?id=topic/keeper-of-the-seal');
@@ -305,7 +309,7 @@ test('neighbours groups the edges of a record by predicate and direction', async
   assert.match((await missing.json()).error.message, /no record "person\/nobody"/);
 });
 
-test('path prefers the edges that tie two records together, and says when it went through a chapter', async () => {
+test('path prefers the edges that tie two records together, says when it went through a like name, and never goes through a chapter', async () => {
   const w = await world();
   const direct = await w.body('/path?from=person/meret&to=holder/reed-museum');
   assert.deepEqual([direct.found, direct.via, direct.length, direct.paths.length], [true, 'direct', 3, 1]);
@@ -316,10 +320,15 @@ test('path prefers the edges that tie two records together, and says when it wen
     { predicate: 'depicts', a: 'object/stela-of-sened', b: 'person/sened', forward: false },
     { predicate: 'held_by', a: 'object/stela-of-sened', b: 'holder/reed-museum', forward: true, from: 1905 },
   ]);
-  // Two records that share only a chapter.
-  const shared = await w.body('/path?from=person/al-aziz-scribe&to=object/loose-bead');
-  assert.deepEqual([shared.found, shared.via, shared.length], [true, 'shared', 2]);
-  assert.deepEqual(shared.paths[0].nodes.map((n) => n.id), ['person/al-aziz-scribe', 'period/third-age', 'object/loose-bead']);
+  // Two records that share only a chapter are not tied: the chapter is a property of both, and no way leads through it.
+  assert.deepEqual(['person/al-aziz-scribe', 'object/loose-bead'].map((id) => w.fake.nodes.get(id).props.period), ['period/third-age', 'period/third-age']);
+  const chapter = await w.body('/path?from=person/al-aziz-scribe&to=object/loose-bead');
+  assert.deepEqual([chapter.found, chapter.paths.length, 'via' in chapter], [false, 0, false]);
+  // Two places that share only a like name: the second search finds them, and the answer says that it is the weak kind.
+  await load(w.fake, [...fixture(), { id: 'place/lone-ahmar', kind: 'village', label: 'Lone Ahmar', src: [], prov: { by: 't', v: 1 }, rel: [['namesake_near', 'place/kom-al-ahmar-east']] }]);
+  const shared = await w.body('/path?from=place/lone-ahmar&to=place/kom-al-ahmar-east');
+  assert.deepEqual([shared.found, shared.via, shared.length], [true, 'shared', 1]);
+  assert.deepEqual(shared.paths[0].steps.map((s) => s.predicate), ['namesake_near']);
   // Four shortest ways exist between these two; three are returned.
   const many = await w.body('/path?from=person/teti-ankh&to=person/hor-aha');
   assert.deepEqual([many.via, many.length, many.paths.length], ['direct', 2, 3]);
@@ -419,9 +428,9 @@ test('health reports the counts against the Free limits, the last sync and the l
   const res = await w.get('/api/graph/health');
   assert.equal(res.headers.get('cache-control'), 'public, max-age=60');
   assert.deepEqual(await res.json(), {
-    endpoint: 'health', status: 'ok', environment: 'uat', counts: { nodes: 23, relationships: 34 },
+    endpoint: 'health', status: 'ok', environment: 'uat', counts: { nodes: 23, relationships: 25 },
     limits: { nodes: 200_000, relationships: 400_000, nodes_used_percent: 0, relationships_used_percent: 0 },
-    graph: { rev: w.want.rev, commit: COMMIT, synced: '2026-12-24T06:00:00Z', records: 22, edges: 34 },
+    graph: { rev: w.want.rev, commit: COMMIT, synced: '2026-12-24T06:00:00Z', records: 22, edges: 25 },
     heartbeat: { schedule: 'daily' },
   });
   assert.deepEqual(FREE_TIER, { nodes: 200_000, relationships: 400_000 });

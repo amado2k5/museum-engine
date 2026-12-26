@@ -344,8 +344,7 @@ withdrawal. The branches `withdraw-ans-smithsonian` (Turkey) and `withdraw-ans` 
 1. Settled by E16: the class word of an address is the same in every museum.
 2. Settled by E16 and `standsFor` (section 15b): the areas of Indonesia can stand at `/island/<island>/`.
 3. Settled: `docs/engineering/06-registry.md`, section 3, gives the form that the check reads.
-4. `neo4j-sync.yml` calls `.engine/tools/graph/sync.ts`, which comes with a later set. Until then it fails in its last step.
-   `tools/dev/graph-local.mjs`, the part of the check `ready` that counts nodes, and the tests named in section 8 wait for it too.
+4. Settled by set 4: `tools/graph/` is here (the last section of this file).
 5. GitHub's own behaviour could not be tried: `secrets: inherit` between repositories of a personal account, the dynamic
    `secrets[format(…)]`, the matrix of called workflows, the skipped `media` job, the names in the queue. If `inherit`
    does not pass, a run stops in its second step with the name of the missing secret, and the callers then name each one.
@@ -591,3 +590,22 @@ Of the modules without a test, `geo`, `labelonly`, `object-importance` and `pict
 - **Graph.** No type, tool or document asks for a part of the address of a database. `assertNoInstance` in `tools/deploy/wrangler-config.mjs` and two lines of
   `docs/runbook.md` still name the field: they refuse it. Section 9b of this file held a part of such an address, and it is taken out.
 - **Comments that name a document of a sister museum** (`docs/engineering/10-library-and-citations.md`, `13-media.md`) came with the port; the engine has no such file.
+
+## Set 4: graph tools
+
+26 December 2026. `docs/engineering/05-graph.md`, section 9, says where the code differs from the design.
+
+- **Written new, not ported.** Morocco's `tools/graph/` gave every node a relationship to its chapter and its area, and its list
+  of tiers was one country's. The files here: `project.ts`, `plan.ts`, `sync.ts`, `statements.ts` (every Cypher text),
+  `driver.ts` (the door to the database), `questions.ts` (what the Worker's questions name).
+- **Not brought back**, as the section above asks: `NOT_THIS_MUSEUM` and `tests/graph-instance.test.js`. The sync reads the text
+  `STAMP` of the Worker itself, so the two cannot differ.
+- **Four relationship types left the Worker** (`IN_PERIOD`, `IN_AREA`, `MADE_OF`, `EXAMPLE_OF`); `HUB_TYPES` is now
+  `NAMESAKE_TYPES`. The tests of the Worker that went through a chapter now say that no way leads through one.
+- **The stand-in database** (`tests/workers/graph-fake.js`) lays records out with the real projection, and has a second door,
+  `driver()`, for the statements of the sync. It knows them by their text and reads no Cypher.
+- **`tools/dev/graph-local.mjs`** runs the Worker in workerd and no longer in Node, asks each question once, and stops there with `--once`.
+- **The line "no package of another author runs in the job of the sync"** in `tests/deploy/workflows.test.js` is now a list of what
+  that job may install: the official driver and the nine packages under it, from the lock file, without scripts, in a run that writes.
+- **The options of the sync** are `--plan-only` (the default) and `--write`; the older `--dry-run`, which read the database, is gone.
+- `site/lib/place-in-time.ts` was a part of `site/lib/store.ts`. The graph needs it without `markdown-it`, which a dry run does not have.

@@ -125,7 +125,38 @@ Read from https://neo4j.com/pricing/ on 26 December 2026 (its `robots.txt` allow
   step are left out. Until the first import of each museum is counted, nobody knows which museum that is. The
   recommendation is to launch all eight on the free tier and to read the plan file of each before deciding.
 
-## 9. What is not verified
+## 9. As built
 
-No sync has run. The numbers of each museum's projection do not exist before its first import. The limits of the
+Built on 26 December 2026 (`tools/graph/`). Only what differs from the sections above, or fills a gap in them:
+
+- **Two files `schema/graph.json`** (sections 2 and 3). The engine's holds what is the same everywhere: the limits, the
+  classes that make no node, the four predicates that are a property, and the properties of a row. The museum's holds
+  `steps`. A museum without `steps` fails the check `graph`: the engine has no order of its own.
+- **Material and "example of"** are the properties `material` and `example_of`, each a list of ids, because an object may
+  have two. `period` and `area` hold one id: the chapter and the area of the record's page, which the build may find from
+  a date, a place or a kin. The rule stands in `site/lib/place-in-time.ts`, and the site and the graph both ask it.
+- **The Worker lost four relationship types**, because rule 1 makes them properties: no path runs through a chapter, an
+  area, a material or "example of". The answer `via: "shared"` now means a museum that keeps two objects, or a like name.
+  No question filters on `period` or `area` yet, so there is no index for them.
+- **No flag leaves a record out.** This document names none, and no flag of `schema/flags.json` takes a record from the
+  public: the flags on pictures close pictures, and the graph holds no picture; a record `below-floor` keeps its address.
+- **A record that no step selects is left out**, and the plan counts it. Inside a step the order is importance, then id.
+- **The lower limits** of a museum are `graph.budget.nodes` and `graph.budget.relationships` in `museum.json`.
+- **`tools/graph/plan.ts` makes the plan**; `project.ts` started as a program calls it, and so does `museum graph:plan`.
+- **A plan asks no database.** So a dry run cannot say how many rows of the database would go. A run that writes says it
+  before the first row, and stops when it would remove more than 2% of the stored nodes, or more than 500, unless
+  `allow_large_delete` is on.
+- **An empty database is claimed first**: the stamp goes in alone, without a revision, before the first row, and in full at
+  the end. A first run that breaks off can then be finished by the next. A database that has records and no stamp is refused.
+- **Removals come last, but first where old and new together would pass the limit of the database.**
+- **The stamp also holds** the version of the engine and the two counts. Before it is renewed, the sync counts what the
+  database holds and compares.
+- **The official driver** `neo4j-driver` is the one package of the job, in an exact version with the hashes of the lock
+  file. Only a run that writes installs it, in a step without a secret.
+- **A run that writes refuses** any place but the workflow, started by hand on `main` of the museum's own repository.
+
+## 10. What is not verified
+
+No sync has run. No statement of the sync has met a real Neo4j database: the tests use a stand-in, which does not read
+Cypher. The numbers of each museum's projection do not exist before its first import. The limits of the
 free tier are the founder's and the pricing page's statements; `neo4j-check` reads only the counts.

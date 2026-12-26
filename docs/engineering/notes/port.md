@@ -618,3 +618,56 @@ Of the modules without a test, `geo`, `labelonly`, `object-importance` and `pict
   check `images` reads every text file of the build, the packed data included.
 - **The upload.** `media.yml` runs `museum check` first. `publish-media.mjs` asks the records again and lists each file that it leaves out; a
   file that is in the bucket already stays there until a person takes it away.
+
+## Second review: hard block, licences, sources
+
+26 December 2026, on pull request 7. Where this section differs from the ones above, it is right. Entries of the hard block are named by their
+number in `tools/safety/blocked.ts`.
+
+### The hard block
+
+- **What is read.** Every file that git tracks and whose bytes are text, in the engine and in a museum, whatever its folder or extension; `derived/`,
+  captions and scripts too. JSON is known by its content. Two files of the engine are left out, by name: `tools/safety/blocked.ts` and `tests/safety.test.ts`.
+  A museum has no exemption.
+- **Non-matches.** Each removes one exact, complete phrase. The two open ones are gone. `tests/safety.test.ts` tries each both ways and counts them.
+- **How it reads.** Percent-encoding, entities and escapes are decoded and the text is normalised before any pattern sees it. Every joined Arabic particle is read,
+  also lam with the article; so are endings without an apostrophe, Cyrillic and Greek letters that look like Latin ones, and names that a tag, an entity or a
+  line end cuts. An acronym in small letters counts as a whole part of an id, a slug or an address, and stays free in prose. For
+  entries 3, 18, 20 and 23 the bare Arabic word is free in prose; as a whole part of an address or as the whole title of a source it is caught.
+- **What is printed.** `tools/safety/guard.ts` stands before stdout and stderr of every tool, check and build, `redact` before the step summaries, and
+  `guarded` in `tools/lib/museum.py` before the Python tools. A name becomes `[blocked entry N]`.
+- **Set free,** each with a test: the goddess in capitals in a label, in the listed phrases (1); the medieval personal name (18); the town, when the words say that it is one or name
+  its neighbour (72); the mosque and the bank (66); the emperor in capitals (9).
+- **Stays caught, because freeing it opens a hole:** the goddess in small letters alone as an id or a part of an address, and "head of" or "cult of" before the capitals (1);
+  the town's bare name in Latin letters, which is also a Turkish calendar word and a personal name (72); the surname with a final -i in its common spelling (23);
+  the legal maxim in Latin letters (3); the bare capitals outside the emperor's name (9). Write other words.
+- **Free, though it could be the organisation:** two acronyms that are common words in small letters (1, 9) stand free in a slug without a second word that tells.
+- **To do in the museums.** The harvest scripts of Iraq, Syria and Turkey hold lists of these names as filters, and a few research notes name them. Their `safety` check
+  fails until the scripts call `findBlocked` and the notes are rewritten.
+
+### Licences
+
+- `normaliseLicence` reads what restricts first (non-commercial, no derivatives, reserved, in copyright, fair use, unknown, "may be", not public domain), in
+  English and French, and only then what is open. What it cannot read is `unknown`. It knows the wordings of Flickr, Wikimedia Commons, Europeana and rightsstatements.org.
+- "No known copyright restrictions" is a class of its own that no tool copies, also when Commons shortens it to "No restrictions". `toDecide` in
+  `tools/ingest/lib/commons-media.ts` lists the files for a person.
+- The check `schema` compares every statement that a record keeps (the facts on the licence, the rights and the terms; `x.licence_url`, `x.terms`, `x.basis`, `x.rights`) with its class, and the versions
+  of two Creative Commons statements with each other.
+- Only the engine names classes with `copy: true`. A museum's own `schema/licences.json` adds classes with `copy: false`, and `law` and `law_source` for `official`; the load stops at anything else.
+- `odbl` is for data (`data: true`, `copy: false`). A media record under it fails.
+- `open-attribution` covered two data files of Unicode in the earlier museum (Egypt), under the "Unicode License V3"; its note named the Copernicus data as an example.
+  It is kept for the two licences that `schema/licences.json` names, the Unicode one and the legal notice on Copernicus Sentinel data: both allow any use and changes, with a
+  notice or a credit. Other Copernicus licences, such as the one of the elevation model, have duties of their own and read as `unknown`.
+
+### Sources
+
+- A source record needs a title that is no placeholder, in any language it has, and one of: an address; a holder with a shelf mark (the facts `holder` and `shelf mark`, or the edge
+  `held_by`); an author or issuing body with a year. The rules are in `tools/check/source-records.ts`. In Egypt's data 23 books have no address: each needs one of the other two.
+- With two sources or more, `desc`, `geo`, `ext` and `tie` name theirs in `x.s`, for example `"s": {"desc": 0, "geo": 1, "ext": {"wikidata": 0}}`. A field may have a
+  list of numbers, and `ext` and `chapter_lines` one for each part.
+- `tie` is the printed line that says what ties a person or thing from elsewhere to the country. It states a fact, so the rule holds for it.
+- `x` holds what tools need (keys, distances, sizes), which states nothing on a page, with two exceptions that a page prints: `summary` and `chapter_lines`. The rule holds for
+  both. A summary with `{cite:…}` markers names its sources there.
+- `x.ds` and `x.gs` of the older records still count for `desc` and `geo`. `x.ds` says more than a number: the description is the source's own text, and the page credits it. A
+  description that the museum wrote uses `x.s.desc`.
+- `tools/ingest/base.ts` writes these numbers for chapters whose years come from sources; it did not before, and the check would have failed them.

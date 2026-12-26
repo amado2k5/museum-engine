@@ -450,7 +450,9 @@ export function recordView(store: Store, r: R, o: RecordOpts = {}): RecordView {
   if (r.geo) {
     const [lat, lon] = r.geo;
     const doubt = r.flags?.includes('doubtful-position') ? t('rec.geo.doubt') : r.flags?.includes('rough-position') ? t('rec.geo.rough') : r.geop === 'centroid' ? t('rec.geo.centroid') : '';
-    const note = noteOf(typeof r.x?.gs === 'number' ? r.x.gs : undefined);
+    // The number of the source of the position: `x.s.geo`, or `x.gs` of the older records.
+    const from = (r.x?.s as { geo?: unknown } | undefined)?.geo ?? r.x?.gs;
+    const note = noteOf(typeof from === 'number' ? from : undefined);
     position = { lat, lon, text: t('geo.position', t(lat >= 0 ? 'geo.north' : 'geo.south', degrees(lat)), t(lon >= 0 ? 'geo.east' : 'geo.west', degrees(lon))), ...(doubt ? { doubt } : {}), ...(note ? { note } : {}) };
   }
   // A description that is the text of a source (`x.ds` is its index) is credited under the licence of the source.

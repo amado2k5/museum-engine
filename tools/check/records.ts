@@ -4,6 +4,7 @@ import { forbiddenTies } from '../ingest/lib/living.ts';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { licenceDisagreements } from '../ingest/lib/licence.ts';
+import { sourceRecordFaults } from './source-records.ts';
 import { unflaggedProphet } from '../ingest/lib/no-depiction.ts';
 import { recordLine } from '../ingest/lib/jsonl.ts';
 import { isSlug } from '../ingest/lib/slug.ts';
@@ -231,8 +232,12 @@ export const idsCheck: Check = {
   },
 };
 
+/** The fields that state a fact and have no place for a source number of their own: `x.s` holds it. */
+const NUMBERED = ['desc', 'tie', 'geo', 'ext', 'summary', 'chapter_lines'];
+
 /**
- * The statements of one record that do not say where they come from. A name, a fact, an edge, a stop and a date may leave out
+ * The statements of one record that do not say where they come from. A name, a fact, an edge, a stop, a date,
+ * the description, the position, the identifiers, the line of the tie and the texts in `x` may leave out
  * the number of its source only when the record has exactly one: with two or more, a page would credit the first one
  * for a statement that nobody traced. Pure.
  */
@@ -250,18 +255,42 @@ export function sourceFaults(rec: Rec, known: ReadonlySet<string>): string[] {
   for (const x of rec.stops ?? []) look(x.s, `the stop "${x.id ?? x.t}"`);
   if (rec.start) look(rec.start.s, 'the date "start"');
   if (rec.end) look(rec.end.s, 'the date "end"');
+
+  // The fields without a place for a number of their own have it in `x.s`, by the name of the field.
+  const given = rec.x?.s;
+  if (given !== undefined && (typeof given !== 'object' || given === null || Array.isArray(given))) { out.push(`${rec.id}: x.s is no list of source numbers by field`); return out; }
+  const at = (given ?? {}) as Record<string, unknown>;
+  for (const k of Object.keys(at)) if (!NUMBERED.includes(k)) out.push(`${rec.id}: x.s names the field "${k}", and it holds only ${NUMBERED.join(', ')}`);
+  /** One number, a list of numbers (a sentence from two sources), or one of these for each part of the field. */
+  const field = (s: unknown, what: string, parts?: string[]) => {
+    if (Array.isArray(s) && s.length) { for (const one of s) look(one, what); return; }
+    if (parts && s !== null && typeof s === 'object' && !Array.isArray(s)) {
+      for (const p of parts) field((s as Record<string, unknown>)[p], `${what}, "${p}",`);
+      for (const p of Object.keys(s)) if (!parts.includes(p)) out.push(`${rec.id}: x.s gives a source for ${what}, "${p}", which the record does not have`);
+      return;
+    }
+    look(s, what);
+  };
+  const lines = rec.x?.chapter_lines;
+  if (rec.desc) field(at.desc ?? rec.x?.ds, 'the description');
+  if (rec.tie) field(at.tie, 'the line "tie"');
+  if (rec.geo) field(at.geo ?? rec.x?.gs, 'the position');
+  if (rec.ext && Object.keys(rec.ext).length) field(at.ext, 'the identifiers "ext"', Object.keys(rec.ext));
+  // A summary with citation markers names its sources itself; the check `cites` reads them.
+  if (typeof rec.x?.summary === 'string' && !/\{cite:/.test(rec.x.summary)) field(at.summary, 'the summary');
+  if (lines && typeof lines === 'object') field(at.chapter_lines, 'the lines of the chapters', Object.keys(lines));
   return out;
 }
 
 export const sourcesCheck: Check = {
   name: 'sources',
-  about: 'every record has a source that exists; with two sources or more, every name, fact, edge, stop and date says which one it comes from',
+  about: 'every record has a source that exists; with two sources or more, every name, fact, edge, stop, date, description, position and identifier says which one it comes from; a source record has a title and a way to find the source',
   run() {
     const problems: Problem[] = [];
     const sources = new Set<string>();
     eachLine((_f, _n, _t, rec, cls) => { if (cls === 'source' && rec?.id) sources.add(rec.id); });
-    eachLine((file, line, _t, rec) => {
-      if (rec?.id) for (const message of sourceFaults(rec, sources)) problems.push({ file, line, message });
+    eachLine((file, line, _t, rec, cls) => {
+      if (rec?.id) for (const message of [...sourceFaults(rec, sources), ...(cls === 'source' ? sourceRecordFaults(rec) : [])]) problems.push({ file, line, message });
     });
     return problems;
   },

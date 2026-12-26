@@ -39,14 +39,17 @@ function boundaries(c: { shown_start?: string; src: { start?: BoundarySource; en
 const periods: Rec[] = CHAPTERS.map((c, i) => {
   const src: Src[] = [{ id: OWN, note: 'The cut of the story into chapters is the museum\'s own.' }];
   src.push(...boundaries(c));
+  // With sources for the years, every statement says which one it has: the first year, the last year, the rest is the museum's own.
+  const many = src.length > 1;
+  const from = (b?: BoundarySource) => { const i = src.findIndex((s) => s.loc !== undefined && s.loc === (b?.periodo ?? b?.wikidata)); return many ? { s: Math.max(i, 0) } : {}; };
   const first = c.shown_start ?? (c.start < -10000 ? `about ${(-c.start).toLocaleString('en-US')} years before our era` : yearText(c.start));
   return {
     id: c.id, kind: 'chapter', label: c.label, desc: c.long,
-    start: { y: c.start, p: c.deep ? 'millennium' : chapterPrecision(c.start) },
-    ...(c.end !== null ? { end: { y: c.end, p: c.deep ? 'millennium' : chapterPrecision(c.end) } } : {}),
-    rel: i > 0 ? [['follows', CHAPTERS[i - 1]!.id]] : [],
+    start: { y: c.start, p: c.deep ? 'millennium' : chapterPrecision(c.start), ...from(c.src.start) },
+    ...(c.end !== null ? { end: { y: c.end, p: c.deep ? 'millennium' : chapterPrecision(c.end), ...from(c.src.end) } } : {}),
+    rel: i > 0 ? [many ? ['follows', CHAPTERS[i - 1]!.id, { s: 0 }] : ['follows', CHAPTERS[i - 1]!.id]] : [],
     facts: [{ k: 'years', v: `${first} to ${c.end === null ? 'the present' : yearText(c.end)}`, s: 0 }],
-    x: { n: c.n, ...(c.deep ? { deep: true } : {}) },
+    x: { n: c.n, ...(c.deep ? { deep: true } : {}), ...(many ? { s: { desc: 0 } } : {}) },
     src, prov: PROV, imp: 1,
   } satisfies Rec;
 });

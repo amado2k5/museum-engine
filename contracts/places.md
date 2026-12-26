@@ -28,7 +28,7 @@ harvest with 500 items. A *P number* is a property of an item (P625 is the posit
 | `hdx`, licence ODbL (OpenStreetMap) | ODbL is data for a map layer only. A position from OpenStreetMap never goes into a record |
 | `awmc` | ODbL, for the same reason |
 | `geoboundaries` | Shapes of areas, not places. They belong to the contract of the map (E-09), which makes `schema/geo/` of the museum |
-| `natural-earth`, `pcl-maps` | The engine's licence reader refuses the statements |
+| `natural-earth`, `pcl-maps` | Shapes and scans of maps, not places: `contracts/maps.md` |
 | `syriaca` | Its records of places belong to the text importers. A link by identifier can be added later |
 
 **The files of `index/`.** The importer asks for them with `want`, like for any other file. On 26 December 2026 they had no manifest line in
@@ -128,10 +128,11 @@ A pair counts only when `match` is "normalised name", `candidates_in_unit` is 1 
 by "consonant skeleton" does not count. The position itself is read from OCHA's own file, by the code, so the record rests on the
 manifest line of that file. When the code is not in the file, there is no position, and the case is listed.
 
-**The licence.** Creative Commons made its licences for international organisations in one version only, 3.0. So "CC BY-IGO" from a UN office is read as
-CC BY 3.0 IGO: class `cc-by`, licence name "CC BY 3.0 IGO", address `https://creativecommons.org/licenses/by/3.0/igo/`. The credit line is the one that the office
-states (the words after "source:" and "organisation:"). *The founder can reverse this.* The first list of Iraq names OpenStreetMap among its own sources. We take OCHA's statement
-as it stands, and the source record says so. Rows that the ground work took from OpenStreetMap itself (`hotosm-…`) are never used.
+**The licence.** *Decided by the founder on 26 December 2026; it replaces the lead's earlier ruling.* "CC BY-IGO" without a version is **not** read as CC BY 3.0 IGO, because some bodies of the United Nations use non-commercial licences. The engine reads such a line as the class
+`unknown`: facts and a link, nothing copied. The report counts it under "IGO licence without a version". A position is a fact, so a joined place may take the numbers of its position from OCHA, one by one, and the source record leads to OCHA's page on HDX (`source_url` of the line). No name, no text
+and no list of OCHA is copied, no file of it is given to a visitor, and the record states no open licence for it. The source record keeps the words after "source:" and "organisation:" as the name of the holder. The first list of Iraq names OpenStreetMap among its own sources; the source record says so. Rows that the ground work took from OpenStreetMap itself (`hotosm-…`) are never used.
+
+How many lines say "CC BY-IGO" without a version, all of them from `hdx` (26 December 2026): Turkey 0, Iraq 27, Syria 23, Indonesia 34. This importer uses 3 of Iraq and 1 of Syria. A line that names "CC BY 3.0 IGO" in full stays open.
 
 ## 3. From field to record
 
@@ -531,9 +532,8 @@ Outside every repository, in the file of `--blocked-report`: the cases of sectio
 
 ## 11. Open points
 
-Everything else was decided by the lead on 26 December 2026 and stands in the sections above.
+Everything else was decided by the lead or the founder on 26 December 2026 and stands in the sections above.
 
 1. **Waits for the ground work: lines for `index/`.** Asked on 26 December 2026. Until they are there the importer stops (section 1).
 2. **Waits for the ground work: labels of types.** Asked for as `wikidata/labels/`, in Egypt's shape. Q48336 is one type without a label. Until then the importer reports what has no label and does not guess.
 3. **Waits for the ground work: the manifest line of Turkey's shapes.** `places/admin-divisions/geoBoundaries-TUR-ADM1-all.zip` stands there as "CC BY 4.0 / ODbL". Its own file says CC BY-SA 2.0. `in_area` does not need it. The outline tests of section 3.3 and the places of section 4.3 (968 in Turkey) do, through E-09.
-4. **The founder can reverse: "CC BY-IGO" is read as CC BY 3.0 IGO** (section 2.6). It touches 34 positions in Iraq and 15 in Syria.

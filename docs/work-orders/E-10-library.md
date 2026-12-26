@@ -6,7 +6,7 @@
 | Needs | E-01 (it gives `museum ingest --plan` the option `--plan-out`); **E-11, step 1** (the rule for CC BY-SA, a pull request of its own) |
 | May run beside | any order that does not touch `tools/ingest/run.ts`, `tools/ingest/lib/library.ts`, `tools/ingest/lib/licence-class.ts` or `site/lib/prose.ts`. So not beside E-09, step 2 |
 | Model | Opus |
-| Size | 1 importer, 2 small tools, 5 small changes of the engine, about 40 tests. Input that passes the licence reader, measured on 26 December 2026: Internet Archive 547 items (Turkey) and 87 (Iraq); ACO 402, 400 and 400 volumes, which are 332, 347 and 334 books; FRUS 129, 42, 31 and 17 volumes; Gutenberg 1 book in Indonesia and 11 in Iraq (these when their corrected lines count); one catalogue in Syria. Works with a text: 632 Syriac and 7,262 cuneiform (Iraq), 102 Old Javanese and other (Indonesia) |
+| Size | 1 importer, 2 small tools, 5 small changes of the engine, about 40 tests. Input that passes the licence reader, measured on 26 December 2026: Internet Archive 547 items (Turkey) and 87 (Iraq); ACO 402, 400 and 400 volumes, which are 332, 347 and 334 books; FRUS 129, 42, 31 and 17 volumes; Gutenberg 1 book in Indonesia and 11 in Iraq; one catalogue in Syria. Works with a text: 632 Syriac and 7,262 cuneiform (Iraq), 102 Old Javanese and other (Indonesia) |
 | Second reader | yes: 40 records of Iraq chosen by chance, each against its `_meta.json`, MARC or TEI file, and the whole list "perhaps the same book"; 30 of the 104 articles whose title came from the file, each against its PDF; 20 works against their files |
 
 ## Goal
@@ -37,7 +37,7 @@ The Syriac, cuneiform and Old Javanese texts of three open collections become wo
 1. Branch `wo/E-10-library` from `main`. Right result: `git status` is clean on the new branch.
 2. **Amend the law**, `docs/engineering/03-data-and-ingest.md`, section 7, the point "A scan carries its title page". The new words: "A book or an article has the picture or the text of its title page in the record of the source. The marker of a citation counts the leaf, because the leaf opens the scan. The reader sees the printed page where the page data gives it, and otherwise the words 'leaf n of the scan'; a printed page is never guessed. A citation of a scan whose title page is not confirmed, or that no page index can check, waits: `museum check` counts it, `museum check:launch` fails on it." Right result: the document says what the code of step 4 does.
 3. **The law of official texts.** `classOfLine` takes the law from the museum's `schema/official-law.json` (section 3.9 of the contract), and no longer from `classes.official.law`. All six keys must be there, and `source` must be a record. Move the test museum's law. Right result: tests for no file, a file with an empty key, a source that does not exist, and a complete file.
-4. **Citations.** `tools/cite/leaves.ts` and `derived/leaves.json` (section 3.4). The strings `src.page` and `src.volumePage` become "leaf {0} of the scan" and "volume {0}, leaf {1} of the scan", in every language that has them; two new ones say "page {0}" and "volume {0}, page {1}". A new launch check `title-pages`, whose note `museum check` prints. The limit `x.limits` in the check of quotations, in the index and in the search. First compare one item of Turkey with hidden pictures (`amasyatrhi01yasauoft`: 434 pictures, 6 hidden) with the number of pages of its PDF: 428 is right. If it differs, stop and report. Right result: tests for hidden pictures before the leaf (our leaf is not `leafNum`), for a number with a confidence of 89, 90 and none, for an item without page data, for a leaf with and without a printed number; a citation that waits is green in `check` and red in `check:launch`; a quotation of 40 words passes and one of 41 fails.
+4. **Citations.** `tools/cite/leaves.ts` and `derived/leaves.json` (section 3.4). The strings `src.page` and `src.volumePage` become "leaf {0} of the scan" and "volume {0}, leaf {1} of the scan", in every language that has them; two new ones say "page {0}" and "volume {0}, page {1}". A new launch check `title-pages`, whose note `museum check` prints. The limit `x.limits` in the check of quotations, in the index and in the search. First compare one item of Turkey with hidden pictures (`amasyatrhi01yasauoft`: 434 pictures, 6 hidden) with the number of pages of its PDF: 428 is right. If it differs, stop and report. Right result: tests for hidden pictures before the leaf (our leaf is not `leafNum`), for a number with a confidence of 89, 90 and none, for an item without page data, for a leaf with and without a printed number; a citation that waits is green in `check` and red in `check:launch`; a quotation of 40 words passes and one of 41 fails; a `media` record that shows a page of a source with `"page_pictures": false` fails.
 5. Add the predicate `edition_of` to `schema/predicates.json`: "Edition of", "Editions". Right result: a source with the edge shows it, and the work shows its editions.
 6. Write `tools/ingest/lib/imprint.ts`: one pure function for the dates of section 3.2. Right result: a test for each row of that table, with its example text.
 7. Write `tools/ingest/lib/xml-lite.ts` if the engine has no reader for XML: a small pure reader for elements, attributes and text, with no network and no outside entities. Right result: tests on a made-up MARC file, a TEI head and a file with a `DOCTYPE`, which it refuses.
@@ -56,7 +56,7 @@ The Syriac, cuneiform and Old Javanese texts of three open collections become wo
    - the same DOI in two sources; an article with a title from its data, one from its first page, one whose title does not stand on the first page, one without a line;
    - a title page that fits, one that does not fit, none;
    - a scan with some printed pages, with none, and without an index;
-   - an ACO book of 1930, one of 1931 and one without a year: `x.limits`; a pair of `works` with both records and with one; a title of the Qur'an; a held licence, grouped in the report;
+   - an ACO book of 1930, one of 1931 and one without a year: `x.limits`, a quotation of 40 words and one of 41, a picture of a page (refused); an article of OpenArabicPE: a record with its printed page, and no text; a pair of `works` with both records and with one; a title of the Qur'an; a held licence, grouped in the report;
    - a second run: no change and the same slugs. A run after one line was withdrawn: the record or the volume goes.
    - a work with an author's number that a person has, with a number that nobody has, with a name only; two files with one work number; a fragment with an uncertain genre, without a genre, from a site abroad, and one that stands twice; a text file without a credit, which stops the step.
 13. Extend the test museum: a step `library` in `fixture/ingest/order.json`, and the rows that it needs.
@@ -88,15 +88,15 @@ The Syriac, cuneiform and Old Javanese texts of three open collections become wo
 |---|---|
 | `npm run ci` | passes; no test is skipped that was not skipped before |
 | `MUSEUM_ROOT=fixture node --test tests/ingest-library.test.ts` | at least 40 tests, all pass |
-| the plan of step 14 | no error; nothing written into `data/`. ACO gives about 347 records, FRUS 42, Gutenberg 0 or 11 (section 11 of the contract, point 1), the Internet Archive at most 87; works 632 and 7,262 (the 15 articles only with their lines in `article-titles.jsonl`). Explain a difference of more than 5% |
+| the plan of step 14 | no error; nothing written into `data/`. ACO gives about 347 records, FRUS 42, Gutenberg 11, the Internet Archive at most 87; works 632 and 7,262 (the 15 articles only with their lines in `article-titles.jsonl`). Explain a difference of more than 5% |
 | the plan of step 15 | 102 works, 102 text files or a list of the empty ones |
 | the same plan again | the same counts and the same ids |
-| the held list of the plan | while the old lines count: `openarabicpe` 3,625, `wikisource` 106, `gutenberg` 26 and `pmc` 125, each as one grouped row. After that: only the 4 `read-only` lines of `gutenberg` |
+| the held list of the plan | of `openarabicpe`, `wikisource`, `gutenberg` and `pmc`: only the 4 `read-only` lines of `gutenberg` (2 books) |
 | `node -e` over `out/records/source.jsonl` with `sourceRecordFaults` | no fault |
 | `git -C <each museum repository> status --short` | empty |
 
 ## Hand back
 
-The pull request in `amado2k5/museum-engine` holds: records by source; how many have no author, no year, no title page, no printed page; ACO books from 1931 or later, for the founder; works by collection, with the authors joined; the articles whose title came from the file; the
+The pull request in `amado2k5/museum-engine` holds: records by source; how many have no author, no year, no title page, no printed page; ACO books from 1931 or later, as a count (their limits are decided); works by collection, with the authors joined; the articles whose title came from the file; the
 groups of held lines; what the second reader found. It names what still waits (section 11 of the contract).
 Write the numbers into `docs/work-orders/STATE.md`.

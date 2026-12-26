@@ -17,20 +17,20 @@ its licence for data. A *Class A operation* is one write to the storage of the m
 **The most important facts.**
 
 - The notice that Copernicus **requires** has the words "all rights reserved", and the engine closes every file whose statement has them. E-09 gives the licence reader a rule for this one notice (section 3.0).
-- There is no extract of OpenStreetMap yet for any country, and three countries still have an old line of Natural Earth (section 12).
+- There is no extract of OpenStreetMap yet for any country (section 12).
 - So today no museum can build its map. The tools can be written and tested.
 
-The lead's rulings of 26 December 2026 are in the sections. Section 12 holds only what waits for somebody else.
+The lead's rulings and the founder's decisions of 26 December 2026 are in the sections. Section 12 holds only what waits for somebody else.
 
 ## 1. What they read
 
 | `source` | Turkey | Iraq | Syria | Indonesia | Class | Licence reader today | Use |
 |---|---|---|---|---|---|---|---|
-| `copernicus-dem`, `copernicus-dem-glo30` (30 m) | 184 | 138 | 79 | 482, still growing | `copernicus` | **all held** until the rule of section 3.0 | relief |
+| `copernicus-dem`, `copernicus-dem-glo30` (30 m) | 184 | 138 | 79 | 541 | `copernicus` | **all held** until the rule of section 3.0 | relief |
 | `copernicus-dem` (90 m, "GLO-90" in the line) | 9 | 4 | 0 | 0 | `copernicus` | the same | relief at the edge |
 | `esa-worldcover` | 27 | 16 (15 tiles, 1 grid) | 9 (8, 1) | 74 (73, 1) | `cc-by` | passes | land cover, water |
-| `natural-earth` | 6 | 6 | 6 | 9 | `pd` | Indonesia's 9 pass. The others are corrected and **not yet in force** (section 12) | sea, coast, land abroad |
-| `geoboundaries` | 2 | 3 | 4 | 3 | `cc-by`, `odbl`, `pd`, `cc0` | Turkey's 2 are corrected (`cc-by-sa` 2.0 and `odbl`) and **not yet in force** (section 12); the others pass | shapes of the units |
+| `natural-earth` | 6 | 6 | 6 | 9 | `pd` | passes in all four | sea, coast, land abroad |
+| `geoboundaries` | 2 | 3 | 4 | 3 | `cc-by`, `cc-by-sa`, `odbl`, `pd`, `cc0` | passes in all four. Turkey's 2 are `cc-by-sa` 2.0 and `odbl` | shapes of the units |
 | `iraq-admin-divisions` | 0 | 488 | 0 | 0 | `cc-by` | passes | names of units, not shapes |
 | OpenStreetMap | – | – | – | – | – | **no manifest line, no extract** | rivers, canals, lakes, coast |
 | `awmc` | 1 | 1 | 1 | 0 | `odbl` | passes as data | not read by default |
@@ -40,14 +40,16 @@ The lead's rulings of 26 December 2026 are in the sections. Section 12 holds onl
 
 | `source` | Lines (Turkey / Iraq / Syria / Indonesia) | What they are | Open? |
 |---|---|---|---|
-| `pcl-maps` | 182 / 174 / 101 / 776 | scans of printed maps, University of Texas | **Held**, by series: section 7a |
+| `pcl-maps` | 182 / 174 / 101 / 776 | scans of printed maps, University of Texas | 1,045 accepted, 182 held, 6 `read-only`: section 7a |
 | `pcl` | 0 / 5 / 0 / 0 | pages of an index | `read-only` |
 | `icgc` | 26 / 8 / 0 / 0 | scans of old maps, Cartographic Institute of Catalonia | yes (`pdm`): `media` |
 | `nasa` | 305 / 378 / 203 / 0 | photographs from space, with captions | yes (`us-gov`): `media` |
 | `esa` | 18 / 8 / 10 / 0 | pictures from space, CC BY-SA 3.0 IGO | yes, share-alike: `media` |
 | `usgs` | 580 / 246 / 389 / 1,686 | reports, grids and pictures of earthquakes | yes, but for 3 files: events and `media`. Never a layer of the land |
 | `noaa-ghcn`, `noaa-ncei-hazards` | 60 / 7 / 18 / 110; 0 / 0 / 0 / 20 | weather series, lists of disasters | data for texts |
-| `hdx` | 0 / 40 / 99 / 84 | population and displacement | most name no licence version. **Never** on a map without the frame of the museum |
+| `hdx` | 0 / 39 / 97 / 83 | population and displacement | 27 / 23 / 34 of Iraq, Syria and Indonesia say "CC BY-IGO" without a version: facts and a link, nothing copied (below). **Never** on a map without the frame of the museum |
+
+**"CC BY-IGO" without a version is no open licence** (decided by the founder on 26 December 2026: some bodies of the United Nations use non-commercial licences). The class is `unknown`: facts and a link, nothing copied, and the report counts it as "IGO licence without a version". So the boundaries of OCHA on HDX (`places/hdx/cod-ab-…`) are never copied into a map. The shapes of `geoboundaries` that rest on OCHA name "CC BY 3.0 IGO" in full, and pass (Iraq 1 file, Syria 3, Indonesia 1).
 
 **A map that somebody drew is never copied into the land.** The land is drawn from data only. No tile comes from a map service.
 
@@ -57,7 +59,7 @@ The lead's rulings of 26 December 2026 are in the sections. Section 12 holds onl
 
 Turkey: `datasets/elevation/copernicus-dem-glo30/`. The other three: `land/copernicus-dem-glo30/`. One file is one square degree: `Copernicus_DSM_COG_10_N35_00_E025_00_DEM.tif`; the name gives the **south-west** corner. A square that is all sea has no file.
 
-**The edge.** Since 26 December 2026 the ground work also brings the squares around each country (`manifests/harvest_manifest-dem-margin.jsonl`): Turkey 50 more, Iraq 81, Syria 45; Indonesia's still run (63 at the last look). So the frame of section 9 has relief abroad too. Beyond the squares the land is flat; that is accepted.
+**The edge.** Since 26 December 2026 the ground work also brings the squares around each country (`manifests/harvest_manifest-dem-margin.jsonl`): Turkey 50 more, Iraq 81, Syria 45, Indonesia 122. So the frame of section 9 has relief abroad too. Beyond the squares the land is flat; that is accepted.
 
 **Two sizes of squares.** Some squares do not exist at 30 m. They come from the 90 m set:
 
@@ -128,7 +130,7 @@ E-09 adds it to `classOfLine` (`tools/ingest/lib/licence-class.ts`). The notice 
 3. In every other class nothing changes: the same notice there closes the file.
 
 Tests: the exact notice passes, as data only; the notice with one word changed is held; the exact notice in the classes `cc-by`, `pd` and `cc0` is held; the exact notice with a second "all rights reserved" after it is held.
-Tried on a line of Iraq: with the notice taken out the reader of today gives `copernicus`, data only. The corrected lines of all four countries hold the notice letter for letter (Turkey 193 of 193). Turkey's 143 older lines lack it and pass today; with the rule they are held until the corrected lines count (section 12).
+Tried on a line of Iraq: with the notice taken out the reader of today gives `copernicus`, data only. The corrected lines of all four countries hold the notice letter for letter (Turkey 193 of 193, Iraq 142, Syria 79, Indonesia 541), and they are in force.
 
 ### 3.1 Copernicus: checked in the licence itself
 
@@ -153,7 +155,7 @@ The credit that the engine had was written from memory. It was compared on 26 De
 
   > The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM™-90
 
-Egypt's credit has 6(b) word for word. **The sentence of 6(c) was found nowhere in Egypt's map document and map tools.** Egypt should add it; that is a matter for the lead, not for E-09. Turkey's old lines say "Airbus 2017-2018": that is wrong, the corrected ones say 2014-2018.
+Egypt's credit has 6(b) word for word. **The sentence of 6(c) was found nowhere in Egypt's map document and map tools.** Egypt should add it; that is a matter for the lead, not for E-09. Turkey's older lines said "Airbus 2017-2018", which is wrong; the corrected ones, now in force, say 2014-2018.
 
 ### 3.2 The credits
 
@@ -274,32 +276,56 @@ A date on a map: the year of the data, as the file gives it. A file without a ye
 - Bases, checkpoints, front lines, camps, and who holds a town today.
 - Pictures of satellites, and every scan of a printed map (section 1).
 
-## 7a. The scans of printed maps (`pcl-maps`): held, for a person to decide by series
+## 7a. The scans of printed maps (`pcl-maps`): the series of the United States are accepted
 
-1,233 scans of the University of Texas Libraries (Perry-Castañeda Library). 1,227 have the class `pd` or `us-gov` and are held; 6 of Iraq are `read-only`. The library's statement is **the same for every series**: "Most of the maps scanned by the University of Texas Libraries … are in the public domain". *Most* is no licence for one map.
-E-09 writes this list as a file, with one example, the maker and the year of each series where the lines have them, and the library's statement word for word: `docs/work-orders/notes/pcl-maps-by-series.md`. A person decides for each series; the maps then go through `media`, never into the land.
+1,233 scans of the University of Texas Libraries (Perry-Castañeda Library): 1,227 of the class `pd` or `us-gov`, and 6 of Iraq that are `read-only`. The library's own statement is **the same for every series**: "Most of the maps scanned by the University of Texas Libraries … are in the public domain". *Most* is no licence for one map. So the maker decides.
 
-| Series (folder under `maps/pcl/`) | Turkey | Iraq | Syria | Indonesia | Class in the lines |
+**Decided by the founder on 26 December 2026.** The series that agencies of the United States government made are accepted as public domain, as works of that government (`us-gov`). The series `historical`, and everything else, stays held until a person has looked at the sheet.
+
+**The guard.** The tool reads the *maker's part* of the line: what stands after "credit 'University of Texas Libraries')". A line is accepted when **all five** are true:
+
+1. Its class is `us-gov`, and its folder is not `historical`.
+2. The maker's part has the word "Producer:".
+3. After "Producer:" stands one of these names: "Army Map Service", "Defense Mapping Agency", "National Imagery and Mapping Agency", "National Geospatial-Intelligence Agency", "Central Intelligence Agency", "Director of Central Intelligence", "CIA" (as a word of its own), "Department of State", "Department of Defense", "U.S. Air Force". These are all the agencies in the lines of the four museums. No file name gives one, so the file name is not read.
+4. The maker's part does not have the words "reproduced by". There the United States printed the sheet again, and another survey made it.
+5. Its folder is not one of these three: `turkey-200k-k511` (Series K511, made by the British War Office), `turkey-800k` (Series K300, the same), `imw-1m` (the International Map of the World; no line names an agency as its maker). The folder is closed as a whole, because two museums describe the same sheets of `turkey-800k` in two ways: Syria's lines name the War Office, Turkey's name the Army Map Service.
+
+Anything else is held, with the first test that failed as the reason.
+
+| Museum | Accepted | Held | Of these held: `historical` | another maker, or none named | `read-only` |
 |---|---|---|---|---|---|
-| `country` | 41 | 66 | 26 | 16 | `us-gov` |
-| `historical` | 43 | 29 | 22 | 13 | `pd`; 3 of Indonesia `us-gov`; 6 of Iraq `read-only` |
-| `city` | 0 | 5 | 2 | 0 | `us-gov` |
-| `turkey-200k-k511` | 60 | 0 | 0 | 0 | `us-gov` |
-| `iraq-iran-253k-k501` | 6 | 41 | 0 | 0 | `us-gov` |
-| `iraq-jog-250k`, `syria-jog-250k` | 0 | 29 | 10 | 0 | `us-gov` |
-| `syria-200k-k521` | 3 | 0 | 13 | 0 | `us-gov` |
-| `sw-asia-250k-k502` | 0 | 4 | 10 | 0 | `us-gov` |
-| `turkey-800k` | 7 | 0 | 3 | 0 | `us-gov` |
-| `levant-500k-k421` | 0 | 0 | 7 | 0 | `us-gov` |
-| `imw-1m`, `onc-1m` | 10 | 0 | 2 | 0 | `us-gov` |
-| `mediterranee-orientale-2m` | 4 | 0 | 2 | 0 | `us-gov` |
-| `caucasia-253k-n561`, `europe-500k`, `tpc-500k` | 8 | 0 | 4 | 0 | `us-gov` |
-| `ams-java_and_madura`, `…_100k` | 0 | 0 | 0 | 245 | `us-gov` |
-| `ams-indonesia`, `ams-east_indies` | 0 | 0 | 0 | 200 | `us-gov` |
-| `ams-sumatra`, `…_750k` | 0 | 0 | 0 | 73 | `us-gov` |
-| `ams-borneo`, `…_250k`, `ams-southeastern_borneo`, `…_100k` | 0 | 0 | 0 | 119 | `us-gov` |
-| `ams-new_guinea`, `…_500k` | 0 | 0 | 0 | 101 | `us-gov` |
-| `ams-celebes` | 0 | 0 | 0 | 9 | `us-gov` |
+| Turkey | 62 | 120 | 43 | 77 (`turkey-200k-k511` 60, `imw-1m` 10, `turkey-800k` 7) | 0 |
+| Iraq | 145 | 23 | 23 | 0 | 6 |
+| Syria | 75 | 26 | 22 | 4 (`turkey-800k` 3, `imw-1m` 1) | 0 |
+| Indonesia | 763 | 13 | 13 | 0 | 0 |
+| Together | 1,045 | 182 | 101 | 81 | 6 |
+
+**What the accepted lines say about older surveys.** 747 lines of Indonesia name the Army Map Service as the maker and add that "many AMS sheets of the 1940s are reproductions of Dutch Topografische Dienst surveys"; they do not say which sheets. Iraq's 41 lines of `iraq-iran-253k-k501` name the Army Map Service and add "compiled from Survey of India and War Office sheets". They pass, because the maker that they name is the agency. The credit of such a map keeps these words.
+
+An accepted map goes through `media`, never into the land. The engine's licence reader still holds all 1,227, because it stops at the words "not marked as copyrighted" in the library's statement: E-09, step 12, gives it this guard. For the 182 held scans E-09 writes `docs/work-orders/notes/pcl-maps-by-series.md`: each series with one example, the maker and the year where the lines have them, the reason, and the library's statement word for word.
+
+| Series (folder under `maps/pcl/`) | Turkey | Iraq | Syria | Indonesia | Class in the lines | |
+|---|---|---|---|---|---|---|
+| `country` | 41 | 66 | 26 | 16 | `us-gov` | accepted |
+| `historical` | 43 | 29 | 22 | 13 | `pd`; 3 of Indonesia `us-gov`; 6 of Iraq `read-only` | held |
+| `city` | 0 | 5 | 2 | 0 | `us-gov` | accepted |
+| `turkey-200k-k511` | 60 | 0 | 0 | 0 | `us-gov` | held |
+| `iraq-iran-253k-k501` | 6 | 41 | 0 | 0 | `us-gov` | accepted |
+| `iraq-jog-250k`, `syria-jog-250k` | 0 | 29 | 10 | 0 | `us-gov` | accepted |
+| `syria-200k-k521` | 3 | 0 | 13 | 0 | `us-gov` | accepted |
+| `sw-asia-250k-k502` | 0 | 4 | 10 | 0 | `us-gov` | accepted |
+| `turkey-800k` | 7 | 0 | 3 | 0 | `us-gov` | held |
+| `levant-500k-k421` | 0 | 0 | 7 | 0 | `us-gov` | accepted |
+| `imw-1m` | 10 | 0 | 1 | 0 | `us-gov` | held |
+| `onc-1m` | 0 | 0 | 1 | 0 | `us-gov` | accepted |
+| `mediterranee-orientale-2m` | 4 | 0 | 2 | 0 | `us-gov` | accepted |
+| `caucasia-253k-n561`, `europe-500k`, `tpc-500k` | 8 | 0 | 4 | 0 | `us-gov` | accepted |
+| `ams-java_and_madura`, `…_100k` | 0 | 0 | 0 | 245 | `us-gov` | accepted |
+| `ams-indonesia`, `ams-east_indies` | 0 | 0 | 0 | 200 | `us-gov` | accepted |
+| `ams-sumatra`, `…_750k` | 0 | 0 | 0 | 73 | `us-gov` | accepted |
+| `ams-borneo`, `…_250k`, `ams-southeastern_borneo`, `…_100k` | 0 | 0 | 0 | 119 | `us-gov` | accepted |
+| `ams-new_guinea`, `…_500k` | 0 | 0 | 0 | 101 | `us-gov` | accepted |
+| `ams-celebes` | 0 | 0 | 0 | 9 | `us-gov` | accepted |
 
 ## 8. A worked example
 
@@ -315,12 +341,11 @@ Palmyra lies in the squares `N34 E038` (heights) and `N33 E036` (land cover, 33 
 
 ```
 held: 79 files of the Copernicus heights: the class is "copernicus", and the statement closes the work
-held: 6 files of natural-earth: the statement does not name the reason, or the mark of the holder
 missing: extracts/syria.osm.pbf
 nothing was written
 ```
 
-With the rule of section 3.0 the first line goes. When the two others are settled (section 12), the plan for Syria is:
+With the rule of section 3.0 the first line goes. When the extract is there (section 12), the plan for Syria is:
 
 ```json
 {"v":1,"country":"syria","frame":[33.5,30.7,44.5,38.9],"zooms":[4,12],
@@ -367,7 +392,7 @@ An unknown key stops the tools.
 | Folder of the heights | `datasets/elevation/…` | `land/…` | `land/…` | `land/…` |
 | Squares of 90 m | 9 | 4 | none | none so far |
 | Folder of the land cover | `datasets/landcover/…` | `land/esa-worldcover-2021/` | the same | the same |
-| Shapes pass today | no: old lines count | yes | yes | yes |
+| Shapes pass today | yes | yes | yes | yes |
 | Archive below 64 MiB | yes | yes | yes | no |
 | Crosses the equator | no | no | no | yes: test names with S |
 | What the land shows best | relief | rivers | relief, steppe | coast and islands |
@@ -379,7 +404,4 @@ Do not build a land for Egypt or Morocco: they have their own.
 
 Only what waits for somebody else. Everything else is decided above.
 
-1. **Waits for the ground work: a later time on the corrected lines.** The ground work corrected these lines on 26 December 2026, but the new line has **the same `timestamp_utc`** as the old one in `harvest_manifest.classified.jsonl`. At equal times the engine's reader takes the line that it reads last, and that file is read after `harvest_manifest-….jsonl`. So the reader still takes the **old** line (checked with `readManifest` on two paths of Turkey, and with the same rule on all). In this family: Turkey's 143 heights, `natural-earth` in Turkey, Iraq and Syria (6 each), and Turkey's two files of shapes.
-2. **Waits for the ground work: the extracts of OpenStreetMap**, and a manifest line for each (class `odbl`). They run. Without a line the ledger cannot say which planet a map rests on.
-3. **Waits for the ground work: the edge of Indonesia's heights.** It runs. The land beyond the squares is flat until then, and that is accepted.
-4. **Waits for the founder: `pcl-maps`, by series** (section 7a). 1,227 scans are held until then. They are the best old maps of the four countries.
+1. **Waits for the ground work: the extracts of OpenStreetMap**, and a manifest line for each (class `odbl`). They run. Without a line the ledger cannot say which planet a map rests on.

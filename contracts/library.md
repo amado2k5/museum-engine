@@ -331,6 +331,7 @@ Nobody writes an article from memory.
 3. The importer checks that the title stands in `first_page`. When it does not, the file gets no record and is listed. A file name is never a title.
 4. Every such record has `x.title_from` and is listed. A second reader checks a sample of 30 against the PDFs.
 5. A first page without letters (a picture) is listed; it waits for OCR.
+6. `first_page` may be cut to the lines that hold the title and the authors, and it must be cut so when the hard block refuses the full text. This is the case of the three articles of `brin` whose journal has the letters of entry 33 as its code: the founder freed the code on that host only, in the address, the file name and the identifier (26 December 2026), and the code in capitals on a first page stays caught. Rule 3 holds for the cut text too.
 
 ## 4. Class, kind and slug
 

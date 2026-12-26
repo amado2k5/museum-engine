@@ -198,3 +198,113 @@ slices hold real records with sources, and no harvested picture. Every choice th
 museum's `docs/engineering/decisions.md` and in a work order that settles it when the material arrives.
 
 **Why.** The founder, 26 December 2026: do not start their harvest yourself.
+
+## E16 · Class words are fixed in addresses, and a museum's own structure may stand for a class (26 December 2026)
+
+**Decided.** This changes E6. A record's address is `/<class>/<slug>/`, with the class word of the engine's
+`schema/classes.json`, the same in all eight museums. A museum may label a class with its own word on the page, but
+it does not change the address. Where a museum shows a class through a structure of its own (its periods as
+`/level/<slug>/`, its areas as `/island/<slug>/`), the record has one page, at the museum's own address, and the
+class address answers with a permanent redirect to it. The museum states this in `site/museum.ts` (`standsFor`).
+The check `class-paths` holds it.
+
+**Why.** The registry links a shared subject to its home museum by one address form; with free class words every
+link would need a table for every museum. A museum's own words in the addresses of its own structures stay part of
+its design (the charter, section 5). One page for one thing: two pages for the same period would drift apart.
+
+**To reverse.** Remove `standsFor` for a class: its records get their pages back at the class address, and the
+redirect table covers the own addresses.
+
+## E17 · When the build image stalls, commit through the GitHub API (26 December 2026)
+
+**Decided.** Documents and small sets of files are committed through the git data API (blobs, a tree, a commit, a
+reference), as one commit on a branch, and merged through a pull request as always. Helpers that need a working
+tree clone to the Mac's internal disk and push often. The APFS image on the LaCie stays the place for full builds.
+
+**Why.** While several sessions write to the LaCie, `git checkout` on the image ran for eleven minutes and a fetch
+for more than four. A stalled command also leaves a lock that the next command meets.
+
+**To reverse.** Nothing to undo; use the image again when the drive is quiet.
+
+## E18 · Typefaces are chosen from measured coverage and are repository files (26 December 2026)
+
+**Decided.** Each museum's reading face, interface face and Arabic-script face are those of the charter, section 6.
+The choice rests on `docs/engineering/notes/font-lab.md`. Font files are files of the museum's repository, split by
+Unicode range and cut to the characters its records use. The reading face sets every name. `check fonts` compares
+the characters of every built page with the character map of the face that sets them.
+
+**Why.** A face chosen from memory fails on the first name with an unusual letter, and the fallback face then shows
+as a patch in the line. Files in the repository make a build the same on every machine, and no visitor's page waits
+for another host.
+
+**Set aside.** One superfamily for all eight (Noto): it would make eight museums one site, and Noto Sans is Egypt's
+interface face.
+
+**To reverse.** Change a face in the museum's `site/design.json` and run the lab's script for the new face.
+
+## E19 · The naming test for armed organisations of modern history (26 December 2026)
+
+**Decided.** As `docs/engineering/08-editorial-method.md`, section 6. islam.museum's hard block is unchanged. For an
+armed organisation that is not on that list and not a state's own force: it is named only if it became a
+government, an army or a legal party, or a state signed a published agreement with it, and no official list holds
+it. Otherwise it is described. A name that a museum's frames put to the founder stays out until he answers.
+
+**Why.** The first wording (no organisation but a state's army is named) left the front of Algeria's war of
+independence and the signatories of peace agreements without a name, and a page without them cannot be understood.
+The founder's list holds organisations linked to Islam; he has not ruled on the others.
+
+**To reverse.** The founder's ruling on a name; then one line in that museum's frames.
+
+## E20 · A statement may omit its source number only in a record with one source (26 December 2026)
+
+**Decided.** In a record with two or more sources, every name, fact, edge, stop and date carries the number of its
+source. In a record with exactly one source, the number may be omitted. The check `sources` holds this.
+
+**Why.** The review of the engine found that a statement without a number passed, and the page then credited the
+record's first source for it. A page must not cite a source that does not say the thing.
+
+**To reverse.** Not to be reversed; it is the founder's rule that every fact cites a source.
+
+## E21 · The header and the footer of a museum are the same on every page (26 December 2026)
+
+**Decided.** The built check stays: within one museum, `<header class="site-head">` and `<footer class="site-foot">`
+are the same on every page (the mark of the current page aside). A museum draws them as it likes.
+
+**Why.** The review read this check as the engine deciding a visible thing. It is kept for cost: a header that
+differs by page, or that holds a count, changes on every page when one record changes, and each changed page is a
+paid write to the shared bucket. The same navigation in the same order on every page is also a rule of WCAG.
+
+**To reverse.** Only together with a publisher that does not count those writes.
+
+## E22 · A museum declares its surfaces, and contrast is measured on each (26 December 2026)
+
+**Decided.** `site/design.json` lists, for each theme, the surfaces of the museum: a ground, the text colours and
+the control colours that stand on it. The contrast check measures each colour on its own surface, and fails for a
+colour in a style sheet that is in no surface.
+
+**Why.** The ported check measured every colour on every background. Syria has two grounds in each theme, Sudan a
+black band and Yemen brick blocks: each would have failed, or would have hidden its second ground from the check.
+
+**To reverse.** A museum with one ground lists one surface; nothing else changes.
+
+## E23 · The hard-block check never prints what it found (26 December 2026)
+
+**Decided.** The check reports the file, the line and the number of the entry in the list. It prints no label and
+no matched text. It reads text after normalising it (hyphens, underscores, percent-encoding, Arabic vowel marks,
+line breaks), and it reads every text a museum publishes or keeps, `museum.json` included.
+
+**Why.** The review found that the ported check printed the label of the entry, which is the name itself, into
+logs that are public, and that it missed a name written with a hyphen, with an underscore in an address, with
+Arabic vowel marks or across two lines.
+
+**To reverse.** Not to be reversed.
+
+## E24 · Indonesia's first commit was made by this session (26 December 2026)
+
+**Decided.** The first commit in `amado2k5/indonesia-museum` holds only `.github/workflows/keep-awake.yml` and was
+made by this session, at the written request of the ground-work session through the shared mailbox, so that the
+free graph database would not pause before the ground work lands. The ground work's own first pull request merges
+on top of it.
+
+**Why.** A free database pauses after 72 hours without a query, and a scheduled workflow runs only from the default
+branch.

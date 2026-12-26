@@ -54,8 +54,10 @@ evidence.
 - **Ancient and non-Muslim history:** academic consensus first, then each community's own account.
 - **The Islamic era:** Sunni sources first, then the academic view, then every other view.
 - **Modern painful history:** the agreed core first. Then findings of UN bodies and courts; then academic work; then
-  the official positions of the states involved, in alphabetical order; then the communities' own accounts, in
-  alphabetical order. The page says: "The order of these accounts is fixed and says nothing about their weight."
+  the official positions of the states involved; then the communities' own accounts. Within each of these two
+  groups the order is the one that the museum's frames give for the subject, the same on every page of that
+  subject; where the frames give none, it is alphabetical. The page says: "The order of these accounts is fixed and
+  says nothing about their weight."
 - The museum gives no verdict. Where a verdict exists in law, the page reports it as that court's finding.
 
 ## 5. The museum's own voice
@@ -66,6 +68,9 @@ evidence.
   massacre, martyr, terrorist, traitor, liberation, occupation, conquest, uprising, rebellion, revolution, regime,
   coup, invasion, pacification, relocation. Where a UN body, a court or a parliament used the word, the page says
   which one, when, and in which document.
+- The same holds for the title of an age, the heading of a page and the printed kind of an event: "Sindh in 711
+  and 712", not a title with one of those words. The museum's strings and its `schema/periods.json` are checked for
+  them.
 - No adjectives of feeling: tragic, barbaric, heroic, glorious, shameful.
 - A name of a place or a people is the one its people use, with the other names beside it on first mention.
 - The dead are counted and, where a published list exists, named from it. A private living person is named only
@@ -84,9 +89,21 @@ In a museum of this engine:
   the fact, or leaves the fact out.
 - Where a listed organisation governs a place, the page says "the authorities in <city>".
 - A person whose biography islam.museum removed under this rule is not named in any museum.
-- **Until the founder answers the two questions put to him,** the stricter reading holds (decision E9): no armed
-  organisation that is not a state's army is named on a page about modern history, listed or not. The page still says
-  what was done, where, when, and to how many.
+- **The naming test.** islam.museum's list holds organisations linked to Islam. Other armed organisations of modern
+  history are on official lists too, and the founder has not ruled on them. So, until he does, an armed organisation
+  of the years since 1900 that is not a state's own force is named only if both of these hold:
+  1. it became a state's government, army or legal party, or a state signed a published agreement with it; and
+  2. none of the official lists that islam.museum's rule names holds it, and the list of the state on whose land it
+     fought does not hold it either.
+
+  An organisation that fails the test, or about which the writer is in doubt, is described and not named. Each
+  museum's frames give the describing words. A party is named as a party; its armed wing is not named. The page still
+  says what was done, where, when, and to how many.
+- **A name that is published cannot be taken back; a name left out can be added in one line** (decision E9). Where a
+  museum's frames ask the founder whether a name may be used, the name stays out until he answers.
+- **Words that only look like a listed name stay free.** The check matches whole words and keeps islam.museum's list
+  of non-matches. Each museum adds its own with a test: "Muhamasheen" in Yemen, "crisis", the plain word for
+  "students" in Urdu, Pashto and Persian, "an Islamic state" as a common noun.
 - `check hard-block` reads every record, page, caption, source title and address in every language of the list. It
   prints the file and the line, never the matched name. A hit is repaired by rewriting or leaving out. Nobody adds an
   exception or weakens a pattern: that is the founder's decision alone.

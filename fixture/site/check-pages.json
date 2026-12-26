@@ -1,5 +1,5 @@
 {
- "about": "One address of every page family of the test museum, and the pages that a script fills (tools/check/browser.ts).",
+ "about": "One address of every page family of the test museum, and the parts of its pages that a script fills (tools/check/check-pages.ts).",
  "families": {
   "home": "/",
   "record": "/place/test-town-alpha/",
@@ -14,6 +14,7 @@
   "stories": "/stories/",
   "story": "/story/test-walk/",
   "about": "/about/",
+  "method": "/about/method/",
   "search": "/search/"
  },
  "also": [
@@ -25,6 +26,7 @@
  ],
  "scripted": [
   {
+   "fills": "search",
    "page": "/search/?q=test+town",
    "service": "search",
    "ready": "[data-answered]",
@@ -32,6 +34,7 @@
    "empty": "/search/?q=zzzz+qqqq"
   },
   {
+   "fills": "search",
    "page": "/search/?q=ruler+made-up",
    "service": "texts",
    "ready": "[data-answered]",

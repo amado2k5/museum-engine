@@ -13,6 +13,7 @@ const HELP = `museum <command>
   check:built      checks the built site in dist/ (--dist <folder> for another)
   check:browser    opens one page of every family in a browser (needs a build)
   check:launch     checks that the museum is full enough to open (--list: prints the open points and never fails)
+  addresses:lock   writes site/addresses.lock from the build: the addresses of all pages that are not of a record
   serve            shows the built site on this machine (--port, --media, --tiles; see tools/dev/serve.mjs)
 
 Work on the engine and a museum at once: MUSEUM_ENGINE_DEV=1. Install the browser of check:browser with
@@ -73,6 +74,12 @@ try {
     case 'check:browser': {
       const { runBrowser } = await import('../tools/check/browser.ts');
       process.exitCode = await runBrowser(rest);
+      break;
+    }
+    case 'addresses:lock': {
+      if (rest.length) fail(`"addresses:lock" takes no word: ${rest.join(' ')}`);
+      const { writeLock } = await import('../tools/check/addresses.ts');
+      process.exitCode = writeLock();
       break;
     }
     case 'serve': {

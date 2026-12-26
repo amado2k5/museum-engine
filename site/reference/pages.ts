@@ -69,7 +69,7 @@ export function searchPage(ctx: Ctx): void {
   ctx.page('/search/', frame(store, { url: '/search/', title: t('search.title'), scripts: ['/assets/search.js'] }, h`${crumbs([])}<h1>${t('search.title')}</h1><p class="lede">${t('search.page.lede')}</p>
 <form action="/search/" role="search"><label for="q">${t('search.title')}</label> <input id="q" name="q" type="search" autocomplete="off" spellcheck="false"> <button type="submit">${t('find.button')}</button></form>
 <noscript><p class="m-notice">${t('search.page.noscript')}</p></noscript>
-<p id="find-status" class="status" role="status"></p><div id="results" data-strings="${JSON.stringify(words)}"></div>
+<p id="find-status" class="status" role="status" data-fills="search"></p><div id="results" data-fills="search" data-strings="${JSON.stringify(words)}"></div>
 <section aria-labelledby="h-az"><h2 id="h-az">${t('search.page.az')}</h2><p>${t('search.page.az.lede')}</p>${classLinks(store)}</section>`), { family: 'search' });
 }
 
@@ -78,14 +78,14 @@ export function aboutPages(ctx: Ctx): void {
   const { title, tagline } = config();
   const { parent } = family();
   const sources = (store.byClass.get('source') ?? []).filter((s) => ['dataset', 'museum-collection'].includes(s.kind));
-  const page = (key: string, body: Raw) => {
+  const page = (key: string, body: Raw, family = 'about') => {
     const url = key ? `/about/${key}/` : '/about/';
     const name = key ? t(`about.${key}.title`) : t('about.title');
-    ctx.page(url, frame(store, { url, title: name }, h`${crumbs(key ? [['/about/', t('about.title')]] : [])}<h1>${name}</h1>${body}`), { family: 'about' });
+    ctx.page(url, frame(store, { url, title: name }, h`${crumbs(key ? [['/about/', t('about.title')]] : [])}<h1>${name}</h1>${body}`), { family });
   };
   const total = [...store.byClass].filter(([c]) => c !== 'media').reduce((n, [, l]) => n + l.length, 0);
   page('', h`<p class="lede">${tagline}</p><p>${title} is a museum of the family of <a href="${parent.url}" rel="external">${parent.name}</a>. It holds <span data-claim="records">${num(total)}</span> records.</p><ul>${['method', 'sources', 'licences', 'privacy'].map((k) => h`<li><a href="/about/${k}/">${t(`about.${k}.title`)}</a></li>`)}</ul>`);
-  page('method', h`<p>Every record names its sources, and every statement points to one of them by a number. Programs collect the records from open data and books; the texts name who wrote them and on which day. A person can read every record and every program in the open repository of the museum.</p>`);
+  page('method', h`<p>Every record names its sources, and every statement points to one of them by a number. AI agents built this museum: they wrote its programs, which collect the records from open data and books, and they wrote its texts. Each text names who wrote it and on which day. A person can read every record and every program in the open repository of the museum.</p>`, 'method');
   page('sources', h`<p>The museum takes data from <span data-claim="data-sources">${num(sources.length)}</span> open collections of data.</p><ul>${sources.map((s) => h`<li><a href="${s.url}">${s.label}</a>${licenceName(store, s) ? `: ${licenceName(store, s)}` : ''}</li>`)}</ul>`);
   page('licences', h`<p>The texts are under ${textLicence()}. ${dataTermsLine(store)}</p><p>Each picture keeps the licence that stands beside it, with the name of its maker or holder.</p>`);
   page('privacy', h`<p>The museum sets no cookies and has no accounts. The search runs in the browser: what is typed is not sent to the museum. The browser stores the choice of the theme on the device alone.</p><p>The host of the site, Cloudflare, adds one script to each page (<code>/.webmcp/bridge.js</code>), which lets a program that a visitor uses ask for the tools of the page.</p>`);

@@ -22,7 +22,7 @@ export function frame(store: Store, o: FrameOpts, body: Raw): string {
   const { parent, sisters } = family();
   const nav = [['/chapters/', 'nav.chapters'], ['/areas/', 'nav.areas'], ['/time/', 'nav.time'], ['/all/', 'nav.records'], ['/stories/', 'nav.stories'], ['/search/', 'nav.search']] as const;
   return h`<!doctype html>
-<html lang="${lang}">
+<html lang="${lang}" dir="ltr">
 <head>
 ${head(LOOK, { early: ['/assets/theme.js'], ...o })}
 </head>

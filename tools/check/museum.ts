@@ -3,11 +3,13 @@
 // check:engine-pin   the museum runs the engine that museum.json names, and its workflows call the same version.
 // check:own-design   the museum imports nothing from the reference theme and ships no file of it.
 // check:class-paths  the address of a record begins with the same class word in every museum.
+//                    In the built site, every record answers at that address: with its page, or with a redirect to one.
 // check:registry     a subject that several museums tell is written by its home museum alone (registry/subjects.json).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { addressOf } from '../../site/lib/address.ts';
 import { config, country, OWNER } from '../lib/config.mjs';
 import { ENGINE } from '../lib/paths.ts';
 import { schema } from '../lib/schema.ts';
@@ -105,6 +107,23 @@ export function classPathFaults(base: ClassPaths, all: ClassPaths): string[] {
     const [want, got] = [base[cls]!.path ?? cls, all[cls]?.path ?? cls];
     return got === want ? [] : [`the class "${cls}" has the path "${got}", and in every museum its addresses begin with /${want}/: the other museums link to a shared subject at https://<home>.islam.museum/${want}/<slug>/. A page of the museum's own structure may have a word of its own`];
   });
+}
+
+/**
+ * The records that the built site does not answer at `/<class>/<slug>/`. A museum may show a class through a structure of its own
+ * (docs/decisions.md, E16): then the record has one page there, and the address of the class is a row of the redirect table that leads to that
+ * page. `pages` are the addresses of the built pages.
+ */
+export function classAddressFaults(ids: Iterable<string>, pages: ReadonlySet<string>, redirects: Readonly<Record<string, string>>): string[] {
+  const out: string[] = [];
+  for (const id of ids) {
+    const url = addressOf(id);
+    if (pages.has(url)) continue;
+    const to = Object.hasOwn(redirects, url) ? redirects[url]! : undefined;
+    if (to === undefined) out.push(`${id} has neither a page at ${url} nor a redirect from there: the other museums link to that address`);
+    else if (!pages.has(to.split(/[?#]/)[0]!)) out.push(`${id}: ${url} redirects to ${to}, which is no page of the build`);
+  }
+  return out;
 }
 
 export const classPathsCheck: Check = {

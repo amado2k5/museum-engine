@@ -2,23 +2,33 @@
 // Run `npm run build` first. Without dist/ every check here reports that one problem.
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
+import { loadMuseum } from '../../site/build.ts';
 import { isFileName } from '../../site/lib/pictext.ts';
-import { addressOf } from '../../site/lib/address.ts';
+import { addressOf, idOfAddress } from '../../site/lib/address.ts';
+import { loadStories } from '../../site/lib/story.ts';
 import { ANY_SCRIPT } from '../../site/lib/scripts.ts';
-import { hosting } from '../lib/config.mjs';
+import { config, hosting } from '../lib/config.mjs';
+import { WORK } from '../lib/paths.ts';
+import { schema } from '../lib/schema.ts';
+import { readIndex } from '../media/lib/pack-index.ts';
+import { LOCK, lockFaults, lockLines, ownAddresses, readLock } from './addresses.ts';
+import { CHECK_PAGES, fillsFaults, fillsOf, pathOfUrl, readCheckPages, saysWhoBuilt } from './check-pages.ts';
 import { CLAIMS_CHECK } from './claims.ts';
+import { cardFault, cardsOf, headProblems, kitOrder } from './head.ts';
 import { waitsForReview } from '../media/lib/published.ts';
-import { DIST, ROOT, type Check, type Problem } from './lib.ts';
+import { DIST, records, ROOT, type Check, type Problem } from './lib.ts';
+import { classAddressFaults } from './museum.ts';
 import { scriptFaults } from './scripts.ts';
 
-/** Budgets in bytes (docs/engineering/03-design-system.md and 04-architecture.md). */
-export const LIMITS = { page: 200_000, css: 60_000, firstScripts: 35_000 };
+/** Budgets in bytes (docs/engineering/03-design-system.md and 04-architecture.md). The budget of the scripts of one page is the museum's own: `budgets.scripts` of museum.json. */
+export const LIMITS = { page: 200_000, css: 60_000 };
 /** Folders of the site that this build does not make: media and tiles are in R2, /api/ is a Worker. */
 const NOT_BUILT = ['/media/', '/tiles/', '/api/'];
 
-type Found = Record<'html' | 'links' | 'empty' | 'images' | 'weight' | 'shell' | 'sitemaps' | 'manifest', Problem[]>;
-let cache: Found | undefined;
+const PARTS = ['html', 'head', 'links', 'empty', 'images', 'weight', 'shell', 'sitemaps', 'manifest', 'fills', 'method', 'addresses', 'classPaths'] as const;
+type Found = Record<(typeof PARTS)[number], Problem[]> & { notes: Partial<Record<(typeof PARTS)[number], string>> };
+let cache: Promise<Found> | undefined;
 
 function walk(dir: string, base: string, out: string[]): void {
   for (const f of readdirSync(dir)) {
@@ -264,13 +274,36 @@ export function pictureProblems(html: string, rules: PictureRules, url = ''): st
   return [...p];
 }
 
-function scan(): Found {
-  if (cache) return cache;
-  const found: Found = { html: [], links: [], empty: [], images: [], weight: [], shell: [], sitemaps: [], manifest: [] };
+/** The scripts that a page loads: the ones in its markup, and those that they import with a fixed address (`import … from './x.js'`). An `import()` is loaded later, on demand, and does not count. */
+export function scriptsOf(html: string, read: (path: string) => string | undefined): { paths: string[]; foreign: string[]; missing: string[] } {
+  const paths = new Set<string>();
+  const foreign: string[] = [];
+  const missing: string[] = [];
+  const visit = (path: string) => {
+    if (paths.has(path)) return;
+    paths.add(path);
+    const code = read(path);
+    if (code === undefined) { missing.push(path); return; }
+    for (const m of code.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(?:^|[;}\n])\s*(?:import|export)\s*(?:[\w*$\s{},]+?\s*from\s*)?["']([^"']+)["']/g)) {
+      if (/^(?:\.{0,2}\/)/.test(m[1]!)) visit(posix.resolve(posix.dirname(path), m[1]!)); else foreign.push(m[1]!);
+    }
+  };
+  for (const m of html.matchAll(/<script\b[^>]*\ssrc="([^"]*)"/g)) { const src = pathOfUrl(m[1]!); if (/^\/(?!\/)/.test(src)) visit(src); else foreign.push(m[1]!); }
+  return { paths: [...paths].sort(), foreign, missing };
+}
+/** The budget of the scripts of one page in bytes, as the museum states it, or what is wrong with it. */
+export function scriptBudget(budgets: unknown): number | string {
+  const n = (budgets as { scripts?: unknown } | undefined)?.scripts;
+  return Number.isSafeInteger(n) && (n as number) > 0 ? n as number : 'the museum states no budget for the scripts of one page: "budgets": { "scripts": <bytes> }';
+}
+
+/** Reads the build once. Every check of this file reports its own part. */
+function scan(): Promise<Found> { return cache ??= readBuild(); }
+async function readBuild(): Promise<Found> {
+  const found = { ...Object.fromEntries(PARTS.map((k) => [k, []])), notes: {} } as unknown as Found;
   if (!existsSync(join(DIST, 'index.html'))) {
-    const missing = [{ file: 'dist/', message: 'the site is not built; run `npm run build` first' }];
-    cache = { html: missing, links: missing, empty: missing, images: missing, weight: missing, shell: missing, sitemaps: missing, manifest: missing };
-    return cache;
+    for (const k of PARTS) found[k].push({ file: 'dist/', message: 'the site is not built; run `npm run build` first' });
+    return found;
   }
   const files: string[] = [];
   walk(DIST, '', files);
@@ -290,6 +323,30 @@ function scan(): Found {
     return have.has(rel);
   };
   const rules = pictureRules();
+  // The pages of the records that no preview card shows: at the address of the class, or where its redirect leads.
+  const cardless = new Set([...rules.keys()].filter((k) => k.startsWith('card:')).map((k) => addressOf(k.slice(5))).map((url) => (have.has(`${url.slice(1)}index.html`) ? url : redirects[url] ?? url)));
+  const orderOf = kitOrder(await loadMuseum());
+  // Each preview card is read once, and a fault of it is reported with the first page that names it. The cards of the records are in the bucket: the media index names them, and their bytes are read where the machine has them.
+  const cards = new Set<string>();
+  const packed = new Set(readIndex().lines.map((l) => l.k));
+  let unread = 0;
+  const faultOfCard = (path: string): string | undefined => {
+    if (cards.has(path)) return undefined;
+    cards.add(path);
+    const file = [join(DIST, path), ...(path.startsWith('/media/') ? [join(WORK, path)] : [])].find((x) => existsSync(x));
+    if (file) return cardFault(readFileSync(file));
+    if (!path.startsWith('/media/')) return 'is not in the build';
+    if (!packed.has(path.slice('/media/'.length))) return 'is not in the media index (derived/media)';
+    unread++;
+    return undefined;
+  };
+  const budget = scriptBudget(config().budgets);
+  if (typeof budget === 'string') found.weight.push({ file: 'museum.json', message: budget });
+  const code = new Map<string, string | undefined>();
+  const codeOf = (path: string) => { if (!code.has(path)) code.set(path, have.has(path.slice(1)) ? readFileSync(join(DIST, path), 'utf8') : undefined); return code.get(path); };
+  /** Pages that load the same scripts are reported once, by the first of them. */
+  const loads = new Set<string>();
+  const fills = new Map<string, string>();
   const pages: string[] = [];
   // The links that lead to a place inside a page: the page that links, the page it leads to, and the place there.
   const fragments: { file: string; path: string; fragment: string }[] = [];
@@ -314,6 +371,23 @@ function scan(): Found {
     const file = `dist/${f}`;
     if (f !== '404.html') pages.push('/' + f.replace(/index\.html$/, ''));
     for (const message of pageProblems(f, html, origin)) found.html.push({ file, message });
+    for (const message of headProblems(html, orderOf)) found.head.push({ file, message });
+    const address = `/${f.replace(/index\.html$/, '')}`;
+    for (const card of cardsOf(html, origin)) {
+      const fault = faultOfCard(card);
+      if (fault) found.head.push({ file, message: `the preview card ${card} ${fault}` });
+      if (cardless.has(address) && card.startsWith('/media/')) found.head.push({ file, message: `the record carries a flag of caution, and its page names the picture card ${card}: it takes the card of the museum` });
+    }
+    for (const name of fillsOf(html)) if (!fills.has(name)) fills.set(name, address);
+    const markup = [...html.matchAll(/<script\b[^>]*\ssrc="[^"]*"/g)].join();
+    if (markup && !loads.has(markup)) {
+      loads.add(markup);
+      const { paths, foreign, missing } = scriptsOf(html, codeOf);
+      const bytes = paths.reduce((n, x) => n + Buffer.byteLength(codeOf(x) ?? ''), 0);
+      if (typeof budget === 'number' && bytes > budget) found.weight.push({ file, message: `the page loads ${bytes} bytes of scripts (${paths.join(', ')}); the budget of the museum is ${budget}` });
+      for (const x of foreign) found.weight.push({ file, message: `the script ${x} is no file of the site, so nobody can measure it` });
+      for (const x of missing) found.weight.push({ file, message: `the page loads the script ${x}, which the build did not make` });
+    }
     // A piece of a text keeps the whole text in memory: the copy lets the page go, and 140,000 pages with it.
     const title = Buffer.from(/<title>([^<]*)<\/title>/.exec(html)?.[1] ?? '').toString();
     const twin = titles.get(title);
@@ -366,8 +440,6 @@ function scan(): Found {
     if (!/^assets\/[a-z-]+\.css$/.test(f) || f === 'assets/site.css') continue;
     if (sizeOf(f) > LIMITS.css) found.weight.push({ file: `dist/${f}`, message: `the stylesheet is ${sizeOf(f)} bytes; the limit is ${LIMITS.css}` });
   }
-  const js = sizeOf('assets/theme.js') + sizeOf('assets/site.js');
-  if (js > LIMITS.firstScripts) found.weight.push({ file: 'dist/assets/', message: `the scripts of every page are ${js} bytes; the limit is ${LIMITS.firstScripts}` });
 
   // Sitemaps and robots.txt: every page is in exactly one sitemap, and nothing is closed to crawlers.
   const inMaps = new Map<string, number>();
@@ -387,16 +459,45 @@ function scan(): Found {
   if (/^Disallow: \S/m.test(robots)) found.sitemaps.push({ file: 'dist/robots.txt', message: 'robots.txt closes a path to crawlers' });
   if (!robots.includes(`Sitemap: ${origin}/sitemap.xml`)) found.sitemaps.push({ file: 'dist/robots.txt', message: 'robots.txt does not name the sitemap' });
   if (!have.has('llms.txt')) found.sitemaps.push({ file: 'dist/llms.txt', message: 'llms.txt is missing' });
-  cache = found;
+  if (unread) found.notes.head = `${unread} preview cards of records are in the media index and not on this machine, so their size was not read`;
+
+  // The parts that a script fills, the page that says how the museum was made, and the addresses.
+  const list = readCheckPages();
+  const pageAt = (url: string) => (pageSet.has(url) ? readFileSync(join(DIST, url, 'index.html'), 'utf8') : undefined);
+  if (!list) for (const k of ['fills', 'method'] as const) found[k].push({ file: CHECK_PAGES, message: 'the museum has no such file: it names one address of every page family, and the parts that a script fills' });
+  else {
+    for (const message of fillsFaults(fills, list, pageSet, (url) => fillsOf(pageAt(url) ?? ''))) found.fills.push({ file: CHECK_PAGES, message });
+    const method = list.families?.method;
+    const html = method === undefined ? undefined : pageAt(pathOfUrl(method));
+    if (method === undefined) found.method.push({ file: CHECK_PAGES, message: '"families" names no page of the family "method": the page that says how the museum was made' });
+    else if (html === undefined) found.method.push({ file: CHECK_PAGES, message: `the method page ${method} is no page of the build` });
+    else if (!saysWhoBuilt(html)) found.method.push({ file: `dist${pathOfUrl(method)}index.html`, message: 'the page does not say who made the museum: one sentence must say that AI agents (or AI models) built or wrote the museum' });
+  }
+  const classes = schema('classes').classes as Record<string, { page?: boolean }>;
+  const ids: string[] = [];
+  for (const { rec } of records()) if (classes[rec.id.slice(0, rec.id.indexOf('/'))]?.page !== false) ids.push(rec.id);
+  for (const s of loadStories()) ids.push(`story/${s.slug}`);
+  for (const message of classAddressFaults(ids, pageSet, redirects)) found.classPaths.push({ file: 'dist/_meta/redirects.json', message });
+  const known = new Set(ids);
+  const own = ownAddresses(pages, (url) => known.has(idOfAddress(url) ?? ''), (url) => /\srel="prev"/.test(pageAt(url) ?? ''));
+  for (const message of lockFaults(lockLines(readLock() ?? ''), own.addresses, pageSet, redirects)) found.addresses.push({ file: LOCK, message });
+  found.notes.addresses = `${own.addresses.length} addresses${own.later ? `; ${own.later} later pages of lists are not locked` : ''}`;
   return found;
 }
 
-export const htmlCheck: Check = { name: 'html', about: 'every built page is well formed: a title of its own, one h1, headings in order, alt text, no inline code', run: () => scan().html };
-export const linksCheck: Check = { name: 'links', about: 'every link inside the site leads to a page that the build made, and to a place that the page has', run: () => scan().links };
-export const emptyCheck: Check = { name: 'empty', about: 'no built page holds an empty landmark or list: a nav without a link, a list without an item', run: () => scan().empty };
-export const imagesCheck: Check = { name: 'images', about: 'no picture of a prophet or a Companion is shown; human remains stand behind their notice', run: () => scan().images };
-export const weightCheck: Check = { name: 'weight', about: 'pages, the stylesheet and the scripts are inside their budgets', run: () => scan().weight };
-export const shellCheck: Check = { name: 'shell', about: 'the header and the footer are the same on every page', run: () => scan().shell };
-export const sitemapsCheck: Check = { name: 'sitemaps', about: 'every page is in one sitemap and open to every crawler', run: () => scan().sitemaps };
-export const manifestCheck: Check = { name: 'manifest', about: 'the manifest names every built file with its size and hash', run: () => scan().manifest };
-export const BUILT: Check[] = [htmlCheck, linksCheck, emptyCheck, imagesCheck, weightCheck, shellCheck, sitemapsCheck, manifestCheck, CLAIMS_CHECK];
+/** One part of the scan, with its note on the check. */
+const part = (k: (typeof PARTS)[number]): Check['run'] => async function (this: Check) { const found = await scan(); this.note = found.notes[k]; return found[k]; };
+export const htmlCheck: Check = { name: 'html', about: 'every built page is well formed: a title of its own, one h1, headings in order, alt text, no inline code', run: part('html') };
+export const headCheck: Check = { name: 'head', about: 'the head of every page has the elements of the head of the kit in their order; <html> has lang and dir; every preview card is a JPEG of 1200 × 630', run: part('head') };
+export const linksCheck: Check = { name: 'links', about: 'every link inside the site leads to a page that the build made, and to a place that the page has', run: part('links') };
+export const emptyCheck: Check = { name: 'empty', about: 'no built page holds an empty landmark or list: a nav without a link, a list without an item', run: part('empty') };
+export const imagesCheck: Check = { name: 'images', about: 'no picture of a prophet or a Companion is shown; human remains stand behind their notice', run: part('images') };
+export const weightCheck: Check = { name: 'weight', about: 'pages, the stylesheets and all scripts that a page loads are inside their budgets', run: part('weight') };
+export const shellCheck: Check = { name: 'shell', about: 'the header and the footer are the same on every page', run: part('shell') };
+export const sitemapsCheck: Check = { name: 'sitemaps', about: 'every page is in one sitemap and open to every crawler', run: part('sitemaps') };
+export const manifestCheck: Check = { name: 'manifest', about: 'the manifest names every built file with its size and hash', run: part('manifest') };
+export const fillsCheck: Check = { name: 'fills', about: 'every part of a page that a script fills (data-fills) has its three states in site/check-pages.json', run: part('fills') };
+export const methodCheck: Check = { name: 'method', about: 'the page that says how the museum was made says that AI agents built it', run: part('method') };
+export const lockCheck: Check = { name: 'addresses', about: `every address of ${LOCK} is a page or a redirect, and every page that is not of a record is in it`, run: part('addresses') };
+export const classAddressCheck: Check = { name: 'class-paths', about: 'every record answers at /<class>/<slug>/, with its page or with a redirect to a page', run: part('classPaths') };
+export const BUILT: Check[] = [htmlCheck, headCheck, linksCheck, emptyCheck, imagesCheck, weightCheck, shellCheck, sitemapsCheck, manifestCheck, fillsCheck, methodCheck, lockCheck, classAddressCheck, CLAIMS_CHECK];

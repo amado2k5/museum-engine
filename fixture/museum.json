@@ -66,5 +66,8 @@
   "start_people": 1,
   "typed_queries": 1,
   "min_nodes": 40
+ },
+ "budgets": {
+  "scripts": 50000
  }
 }

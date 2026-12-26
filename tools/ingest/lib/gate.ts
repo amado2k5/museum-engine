@@ -21,10 +21,11 @@ import { rawLede } from '../../check/floor.ts';
 import { entriesOf } from '../../check/hard-block.ts';
 import { ENGINE, RAW, ROOT, WORK } from '../../lib/paths.ts';
 import { schema } from '../../lib/schema.ts';
+import { lineFaults } from '../../safety/never-shown/review-line.ts';
 import { flagsFor, isHumanRemainsCaption, type FlagText } from './flags.ts';
 import { sameSubject, type Known } from './joins.ts';
 import { recordLine, takeShardKey } from './jsonl.ts';
-import { compare, readLedger, redirects, rowKey, takeOut, withoutRecords, writeLedger, type Compared, type Entry, type LedgerLine, type State } from './ledger.ts';
+import { compare, numbers, readLedger, redirects, rowKey, takeOut, withoutRecords, writeLedger, type Compared, type Entry, type LedgerLine, type State } from './ledger.ts';
 import { classOfLine, mayCopy, type Use, type Verdict } from './licence-class.ts';
 import { forbiddenTies } from './living.ts';
 import { isFinished, manifestFiles, readFileOf, readManifest, type Manifest, type ManifestLine } from './manifest.ts';
@@ -442,7 +443,7 @@ export class Gate {
   private flags(): void {
     const known = flagClasses();
     const marks = loadMarks();
-    const cleared = new Set((marks.cleared ?? []).map((c) => c.id));
+    const cleared = new Set((marks.cleared ?? []).filter((c) => !lineFaults(c, true).length).map((c) => c.id));
     const add = (rec: Rec, flags: Iterable<string>) => { const all = [...new Set([...(rec.flags ?? []), ...flags])].filter((f) => !known[f] || known[f]!.classes.includes(clsOf(rec.id))).sort(); if (all.length) rec.flags = all; else delete rec.flags; };
     const wordsOf = ({ rec, opts }: Pending): string[] => {
       const medium = rec.facts?.find((f) => /^(?:medium|material)$/.test(f.k));
@@ -477,8 +478,9 @@ export class Gate {
 
   /** The rules of the pictures. A picture that breaks one is not written. */
   private pictures(): void {
+    // A line with a fault lets nothing through. The hash of the file is compared by the check `depiction`: a new picture is derived after the import.
     const reviewed = new Set(readReviews().entries.map((e) => e.id));
-    const cleared = new Set((loadMarks().cleared ?? []).filter((c) => c.why?.trim()).map((c) => c.id));
+    const cleared = new Set((loadMarks().cleared ?? []).filter((c) => !lineFaults(c, true).length).map((c) => c.id));
     const get = (id: string): Rec | undefined => this.pending.get(id)?.rec ?? this.run.shards.recs.get(id);
     const never = (id: string): boolean => Boolean(get(id)?.flags?.includes(NO_DEPICTION));
     for (const [id, { rec, opts }] of [...this.pending]) {
@@ -556,7 +558,7 @@ export class Gate {
     if (!this.whole) for (const [id, r] of out.changed) if (!this.pending.has(id) && !out.removed.has(id)) shards.put(r);
     const written: string[] = [];
     const formerly = new Set(this.run.formerIds());
-    for (const { rec } of this.pending.values()) if (shards.put(rec, this.shard)) written.push(rec.id);
+    for (const { rec } of this.pending.values()) if (shards.put(numbers(rec), this.shard)) written.push(rec.id);
     const back = [...this.pending.keys()].filter((id) => formerly.has(id));
     if (removed.length || back.length) taken.push(...this.run.retire(removed, back));
 

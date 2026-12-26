@@ -34,7 +34,9 @@ test('the classes of the harvest map as the contract says', () => {
     const v = of(cls, statement);
     assert.deepEqual([v.cls, v.copied, v.look], [engine, copied, undefined], `${cls}: ${statement}`);
   }
-  assert.deepEqual([classOfLine({ license_class: 'ofl', license: 'OFL 1.1' }, reads('ofl')).copied, of('withdrawn', '').cls], ['fonts', 'withdrawn']);
+  assert.deepEqual([of('ofl', 'SIL Open Font License 1.1').copied, of('ofl', 'OFL 1.1').copied, of('withdrawn', '').cls], ['fonts', 'fonts', 'withdrawn']);
+  // The reader has no word for these two licences: a doubt or a restriction beside the name still stops the line.
+  for (const s of ['Copernicus DEM licence, status unknown', 'Copernicus DEM licence, non-commercial use only', 'Maybe the Copernicus licence']) assert.ok(of('copernicus', s).look, s);
 });
 
 test('where the class and the statement differ nothing is copied, and a person looks', () => {

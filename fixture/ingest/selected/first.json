@@ -73,6 +73,12 @@
    "img": [
     "media/test-cup"
    ],
+   "x": {
+    "s": {
+     "desc": 0,
+     "ext": 0
+    }
+   },
    "src": [
     {
      "id": "source/test-collection",

@@ -109,6 +109,46 @@ export function withoutRows(rec: Rec, lost: ReadonlySet<number>): Rec | undefine
   if (rec.stops) list('stops', rec.stops.flatMap(keep));
   if (rec.rel) list('rel', rec.rel.flatMap((e) => (e[2] === undefined ? [e] : keep(e[2] as { s?: number }).map((q): typeof e => [e[0], e[1], q as Record<string, unknown>]))));
   for (const k of ['start', 'end'] as const) { const d = rec[k]; if (d) { const [x] = keep(d); if (x) out[k] = x; else delete out[k]; } }
+  return numbers(out, (n) => to.get(n));
+}
+
+type Numbers = number | number[] | Record<string, number | number[]>;
+/** The fields whose source number stands in `x.s` (tools/check/records.ts), each with the place of its text. */
+const IN_X = new Set(['summary', 'chapter_lines']);
+/**
+ * Renumbers the sources of the fields that have no number of their own: the description, the position, the identifiers, the line of
+ * the tie, the texts in `x`. A field, or a part of one, whose every source is lost goes. A number of a field that is not there goes too. Pure.
+ */
+export function numbers(rec: Rec, to: (n: number) => number | undefined = (n) => n): Rec {
+  if (!rec.x) return rec;
+  const one = (v: number | number[]): number | number[] | undefined => {
+    if (!Array.isArray(v)) return to(v);
+    const left = v.flatMap((n) => to(n) ?? []);
+    return left.length ? left : undefined;
+  };
+  const out: Rec = { ...rec };
+  const x: Record<string, unknown> = { ...rec.x };
+  const holder = (k: string) => (IN_X.has(k) ? x : out as unknown as Record<string, unknown>);
+  const drop = (k: string) => { delete holder(k)[k]; if (k === 'geo') delete out.geop; };
+  for (const [short, field] of [['ds', 'desc'], ['gs', 'geo']] as const) if (typeof x[short] === 'number') {
+    const n = to(x[short]);
+    if (n === undefined) drop(field);
+    if (n === undefined || out[field] === undefined) delete x[short]; else x[short] = n;
+  }
+  if (x.s && typeof x.s === 'object') {
+    const s: Record<string, Numbers> = {};
+    for (const [k, v] of Object.entries(x.s as Record<string, Numbers>)) {
+      const value = holder(k)[k];
+      if (value === undefined) continue;
+      if (typeof v === 'object' && !Array.isArray(v)) {
+        const parts = { ...(value as Record<string, unknown>) }, of: Record<string, number | number[]> = {};
+        for (const [p, n] of Object.entries(v)) { const m = one(n); if (m === undefined) delete parts[p]; else if (parts[p] !== undefined) of[p] = m; }
+        if (Object.keys(parts).length) { holder(k)[k] = parts; s[k] = of; } else drop(k);
+      } else { const m = one(v); if (m === undefined) drop(k); else s[k] = m; }
+    }
+    if (Object.keys(s).length) x.s = s; else delete x.s;
+  }
+  if (Object.keys(x).length) out.x = x; else delete out.x;
   return out;
 }
 

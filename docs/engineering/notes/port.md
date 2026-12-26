@@ -688,6 +688,10 @@ number in `tools/safety/blocked.ts`.
 - **Cases that the table of the contract does not name.** A line whose licence class changed is imported again, also with the same bytes. A file that is not
   finished takes nothing back. A harvest without any manifest stops the run when the ledger names its files: the disk is away.
 - **`us-gov` stays a class of its own** (`schema/licences.json`), and is not `official`: the check `schema` asks a museum with an `official` record for the law of its own country.
+- **The reader of licences has no word for the Copernicus terrain and for the typeface licence.** The table gives their names (`own_name`): the statement must begin with
+  one, and the reader must find no doubt and no restriction in the rest. A bare "Public domain" names no reason, so it is not copied and is listed for a person.
+- **`x.s`** goes with its source like every other number (`numbers` in `ledger.ts`).
+- **A review line** counts at the gate when its form is right; its hash is compared by the check `depiction`, because a new picture is derived after the import.
 - **A redirect to the list of a class** is a row of `schema/former.json` whose target is the name of the class (`"object/x": "object"`). `site/lib/meta.ts` and the check `addresses` read it.
 - **`trackedFiles`** leaves out a file that is deleted and not yet committed: an import can empty a shard, and the checks that read files would stop.
 - **The hard block at the door** is `entriesOf` of `tools/check/hard-block.ts`, the same reading as the check `safety`.

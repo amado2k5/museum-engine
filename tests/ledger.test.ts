@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { compareDescriptions, compareYears, sameSubject } from '../tools/ingest/lib/joins.ts';
-import { compare, heirOf, readLedger, redirects, rowKey, takeOut, withoutRows, writeLedger, type LedgerLine, type State } from '../tools/ingest/lib/ledger.ts';
+import { compare, heirOf, numbers, readLedger, redirects, rowKey, takeOut, withoutRows, writeLedger, type LedgerLine, type State } from '../tools/ingest/lib/ledger.ts';
 import type { Rec } from '../tools/ingest/lib/types.ts';
 
 const A = { id: 'source/a', loc: '1' }, B = { id: 'source/b', loc: '2' };
@@ -33,6 +33,13 @@ test('what cited only the line goes, and the numbers of the other sources close 
   assert.deepEqual(changed.get('object/x'), rec('object/x', { src: [B], names: [{ t: 'b', lang: 'en', s: 0 }], rel: [['held_by', 'holder/h', { s: 0 }]], end: { y: 9, s: 0 } }));
   assert.equal(takeOut(map(r), [led('1', { 'object/x': [rowKey(A)] })], [led('3', { 'object/x': [rowKey(A)] })]).changed.size, 0, 'another line stands behind the same row');
   assert.equal(withoutRows(r, new Set([0, 1])), undefined);
+});
+
+test('the fields whose source number stands in x.s go and are renumbered in the same way', () => {
+  const r = rec('object/x', { src: [A, B], desc: 'One.', tie: 'Two.', geo: [1, 2], geop: 'exact', ext: { a: '1', b: '2' }, x: { n: 1, s: { desc: 0, tie: [0, 1], geo: 0, ext: { a: 0, b: 1 } } } } as Partial<Rec>);
+  assert.deepEqual(withoutRows(r, new Set([0])), rec('object/x', { src: [B], tie: 'Two.', ext: { b: '2' }, x: { n: 1, s: { tie: [0], ext: { b: 0 } } } }));
+  assert.deepEqual(withoutRows(rec('object/x', { src: [A, B], desc: 'One.', geo: [1, 2], x: { ds: 0, gs: 1 } } as Partial<Rec>), new Set([0])), rec('object/x', { src: [B], geo: [1, 2], x: { gs: 0 } } as Partial<Rec>));
+  assert.deepEqual(numbers(rec('object/x', { x: { s: { desc: 0 } } })), rec('object/x'), 'a number of a field that is not there');
 });
 
 test('a record without a source goes, a picture goes with its line, and nothing names them any more', () => {

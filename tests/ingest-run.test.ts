@@ -76,6 +76,7 @@ test('a withdrawn line takes its statements with it, and the record that has ano
   assert.equal(got.code, 0, got.text);
   const cup = m.record('object/test-cup')!;
   assert.deepEqual(cup.src, [{ id: 'source/test-book', loc: 'p. 30' }]);
+  assert.deepEqual([cup.desc, cup.ext, cup.x], [undefined, undefined, undefined], 'what only the file said, by the numbers in x.s');
   assert.deepEqual([cup.facts, cup.start, cup.names?.[0]?.s, cup.rel], [undefined, undefined, 0, [['in_reign_of', 'person/test-ruler-one', { s: 0 }]]]);
   assert.ok(!m.ledger().some((l) => l.path === CUP));
   assert.match(m.read('ingest/reports/withdrawn-2026-12-28.md'), /`object\/test-cup` lost what only that file said \(1 source, 2 facts, 2 edges\)/);
@@ -84,7 +85,7 @@ test('a withdrawn line takes its statements with it, and the record that has ano
 test('a published record whose only line is withdrawn leaves a redirect, and comes back with its line', (t) => {
   const m = new TestMuseum(t);
   // The book is taken away, so the record rests on the file alone.
-  m.list((l) => { const r = l.records[0]!; r.src.pop(); delete r.names; r.rel!.pop(); });
+  m.list((l) => { const r = l.records[0]!; r.src.pop(); delete r.names; delete r.x; r.rel!.pop(); });
   assert.equal(m.ingest().code, 0);
   m.publish();
   m.harvest('harvest_manifest-two.jsonl', { ...m.lineOf(CUP), ...later({ license_class: 'withdrawn', withdrawn: true, reason: 'closed' }) });

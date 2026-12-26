@@ -9,8 +9,8 @@
   "us-gov": {"engine": "us-gov", "copied": "yes", "reads": ["us-gov", "pd", "official"], "names": "\\bu\\.?s\\.? (?:federal )?government|united states (?:federal )?government|gov-work|17 u\\.s\\.c|geological survey", "names_what": "the government of the United States"},
   "official": {"engine": "official", "copied": "yes", "reads": ["official"], "law": true},
   "odbl": {"engine": "odbl", "copied": "data", "reads": ["odbl"]},
-  "copernicus": {"engine": "copernicus", "copied": "data", "reads": ["copernicus", "open-attribution"]},
-  "ofl": {"engine": "ofl", "copied": "fonts", "reads": ["ofl"]},
+  "copernicus": {"engine": "copernicus", "copied": "data", "reads": ["copernicus", "open-attribution"], "own_name": "(?:the )?(?:licen[cs]e (?:of|for) )?copernicus\\b"},
+  "ofl": {"engine": "ofl", "copied": "fonts", "reads": ["ofl"], "own_name": "(?:sil )?open font licen[cs]e\\b|(?:sil )?ofl\\b"},
   "unknown": {"engine": "link-only", "copied": "no", "reads": ["unknown", "read-only", "link-only", "nc", "no-known-restrictions"]},
   "read-only": {"engine": "link-only", "copied": "no", "reads": ["unknown", "read-only", "link-only", "nc", "no-known-restrictions"]}
  },

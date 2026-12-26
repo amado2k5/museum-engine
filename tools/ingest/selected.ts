@@ -147,14 +147,18 @@ async function make(gate: Gate, run: ImportRun, item: ListRecord, set: string, p
     if (to) edges.push(e.q ? [e.rel, to, e.q] : [e.rel, to]);
     else gate.hold(what, `the edge ${e.rel} to "${e.name}" is not made: a name alone joins nothing (reports/joins.md)`);
   }
-  const whole: Rec = { ...fields, ...(edges.length ? { rel: edges } : {}), src, prov };
+  const ids = Object.fromEntries(Object.entries(ext ?? {}).map(([list, e]) => [list, e.id]));
+  const whole: Rec = { ...fields, ...(ext ? { ext: ids } : {}), ...(edges.length ? { rel: edges } : {}), src, prov };
   const rec = withoutRows(whole, lost);
   if (!rec) return;
   const kept = lines.filter((_, i) => !lost.has(i));
 
   const reads: string[] = [];
   const names = [item.label, ...(item.names ?? []).map((n) => n.t)];
-  for (const [list, e] of Object.entries(ext ?? {})) {
+  // An identifier goes with its source, like every statement; one that stays is read in its file.
+  const stated = Object.entries(ext ?? {}).filter(([list]) => rec.ext?.[list] !== undefined);
+  delete rec.ext;
+  for (const [list, e] of stated) {
     const take = () => { rec.ext = { ...rec.ext, [list]: e.id }; reads.push(e.line); };
     if (!gate.usable(e.line)) { gate.hold(what, `the identifier ${list} ${e.id} is left out: its file cannot be read today`); continue; }
     const bytes = gate.look(e.line);

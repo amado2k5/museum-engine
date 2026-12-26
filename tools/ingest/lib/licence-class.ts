@@ -10,7 +10,7 @@ import { normaliseLicence, type Licence } from './licence.ts';
 import type { ManifestLine } from './manifest.ts';
 
 export type Copied = 'yes' | 'data' | 'fonts' | 'no';
-export type ClassRow = { engine: string; copied: Copied; reads: string[]; names?: string; names_what?: string; version?: boolean; law?: boolean };
+export type ClassRow = { engine: string; copied: Copied; reads: string[]; names?: string; names_what?: string; version?: boolean; law?: boolean; own_name?: string };
 type Table = { classes: Record<string, ClassRow>; no_known_restrictions: string; closed: Record<string, string> };
 export const CLASS_TABLE = JSON.parse(readFileSync(join(ENGINE, 'schema', 'manifest-classes.json'), 'utf8')) as Table;
 const NO_KNOWN = new RegExp(CLASS_TABLE.no_known_restrictions, 'iu');
@@ -34,12 +34,18 @@ export function classOfLine(
   law: boolean = Boolean((schema('licences').classes.official as { law?: string }).law?.trim()),
 ): Verdict {
   if (line.license_class === 'withdrawn') return { cls: 'withdrawn', copied: 'no' };
-  const said = read(line.license);
+  let said = read(line.license);
   const stop = (cls: string, look: string): Verdict => ({ cls, copied: 'no', look });
   // Whatever the class of the line says.
   if (NO_KNOWN.test(line.license) || said.cls === 'no-known-restrictions') return stop('no-known-restrictions', 'the holder knows of no restrictions, which is no licence');
   const row = Object.hasOwn(CLASS_TABLE.classes, line.license_class) ? CLASS_TABLE.classes[line.license_class]! : undefined;
   if (!row) return stop('link-only', `the class "${line.license_class}" is not in schema/manifest-classes.json`);
+  // A licence that the reader has no word for: the statement must begin with its name, and the reader must find no doubt and no
+  // restriction in the rest. The rest is read with the name of a licence that it knows in the place of this one.
+  if (row.own_name && said.cls === 'unknown') {
+    const rest = line.license.replace(new RegExp(`^\\s*(?:${row.own_name})`, 'iu'), 'CC BY 4.0 ');
+    if (rest !== line.license && read(rest).cls === 'cc-by') said = { cls: row.engine, copy: false };
+  }
   if (row.copied !== 'no' && closes(line.license)) return stop('link-only', `the class is "${line.license_class}", and the statement closes the work`);
   if (!row.reads.includes(said.cls)) return stop('link-only', `the class is "${line.license_class}", and the engine reads "${said.cls}" in the statement`);
   if (row.copied === 'no') return { cls: row.engine, copied: 'no' };

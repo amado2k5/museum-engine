@@ -51,7 +51,7 @@ export class TestMuseum {
   }
   ledger(): Record<string, unknown>[] {
     const dir = join(this.root, 'ingest', 'ledger');
-    return readdirSync(dir).sort().flatMap((f) => readFileSync(join(dir, f), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as Record<string, unknown>));
+    return (existsSync(dir) ? readdirSync(dir) : []).sort().flatMap((f) => readFileSync(join(dir, f), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as Record<string, unknown>));
   }
   list(change: (l: SelectedList) => void): void { const l = this.json<SelectedList>('ingest/selected/first.json'); change(l); this.write('ingest/selected/first.json', l); }
 

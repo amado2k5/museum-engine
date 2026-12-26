@@ -27,7 +27,8 @@ of each record. The importer checks what was written against the files, and pass
 | `ext` | `{ "wikidata": { "id": "Q…", "line": "<path>" } }`: the file in which the identifier stands beside a name of the record |
 | `credit`, `page` | of a picture, when its line has no `credit`, and when the page of the original is not `source_url` |
 
-With two sources or more, every name, fact, edge, stop and date says which one it rests on (`s`). A list with a mistake is
+With two sources or more, every name, fact, edge, stop and date says which one it rests on (`s`), and the description, the
+position, the identifiers and the tie have theirs in `x.s`: `{ "desc": 0, "ext": 0 }`. A list with a mistake is
 refused as a whole, with every mistake named.
 
 A record of the class `media` is a picture. The first row of its `src` names one line, that of its file. The list gives no
@@ -66,7 +67,7 @@ The list (shortened):
  "rel":[["found_at","place/test-ruin-delta",{"s":0}],
         {"rel":"in_reign_of","name":"Test Ruler One","class":"person","start":{"y":200,"p":"circa"},"end":{"y":260},"desc":"A ruler of the first dynasty of the test museum","q":{"s":1}}],
  "facts":[{"k":"accession number","v":"T.7","s":0}],
- "ext":{"wikidata":{"id":"Q90000020","line":"wikidata/Q90000020.json"}},"img":["media/test-cup"],
+ "ext":{"wikidata":{"id":"Q90000020","line":"wikidata/Q90000020.json"}},"img":["media/test-cup"],"x":{"s":{"desc":0,"ext":0}},
  "src":[{"id":"source/test-collection","line":"objects/cup.json"},{"id":"source/test-book","loc":"p. 30"}]}
 ```
 
@@ -74,7 +75,7 @@ The record that comes out has the source rows of the line, and the ruler is join
 
 ```json
 {"id":"object/test-cup", …,"rel":[["found_at","place/test-ruin-delta",{"s":0}],["in_reign_of","person/test-ruler-one",{"s":1}]],
- "ext":{"wikidata":"Q90000020"},"img":["media/test-cup"],
+ "ext":{"wikidata":"Q90000020"},"img":["media/test-cup"],"x":{"s":{"desc":0,"ext":0}},
  "src":[{"id":"source/test-collection","loc":"T.7","url":"https://collection.example/7","at":"2026-12-26"},{"id":"source/test-book","loc":"p. 30"}],
  "prov":{"by":"ingest/selected-first","v":1}}
 ```
@@ -83,7 +84,7 @@ The record that comes out has the source rows of the line, and the ruler is join
 
 > `object/test-cup`, in_reign_of: "Test Ruler One" is joined to `person/test-ruler-one`: years 200 to 260 and 200 to 260: they agree; descriptions: they share "dynasty", "first": they agree
 
-When the harvest withdraws `objects/cup.json`, the cup keeps its name and its ruler, which the book gives, and loses the rest.
+When the harvest withdraws `objects/cup.json`, the cup keeps its Arabic name and its ruler, which the book gives, and loses the rest.
 
 ## 5. How to run it
 

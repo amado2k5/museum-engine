@@ -1,0 +1,20 @@
+# State of the engine's orders
+
+One line for each order: open, taken (by whom, since when), in review, merged (pull request), blocked (the
+question). The agent that takes an order writes its line first, in a pull request of its own, so that two agents
+never take the same order. Numbers that an order hands back are written under its line.
+
+| Order | Title | State | By, since | Pull request | Numbers handed back |
+|---|---|---|---|---|---|
+| E-01 | places | open | | | |
+| E-02 | records of islam.museum | open | | | |
+| E-03 | Wikidata | open | | | |
+| E-06 | the registry's missing identifiers | open | | | |
+| E-07 | people who appear in more than one museum | open | | | |
+| E-09 | maps | open | | | |
+| E-10 | library | open | | | |
+| E-11 | inscriptions (step 1: the rule for CC BY-SA; then the importer) | open | | | |
+| E-12 | routes | open | | | |
+| E-13 | museum objects | open | | | |
+| E-14 | Wikimedia Commons and other pictures | open | | | |
+| E-20 | doors on islam.museum | open | | | |

@@ -5,6 +5,44 @@ that it is done. The engine's orders are in this folder (`E-…`). Each museum's
 `docs/work-orders/` (`T-…` Turkey, `I-…` Iraq, `S-…` Syria, `N-…` Indonesia, `P-…` Pakistan, `Y-…` Yemen,
 `D-…` Sudan, `A-…` Algeria). `docs/HANDOFF-PHASE-B.md` says in which order to take them.
 
+## The engine's orders
+
+Take them in this order. Orders in one row of "Step" may run beside each other; each order's own head says which
+files it touches.
+
+| Step | Id | Order | Needs | Model | Second reader |
+|---|---|---|---|---|---|
+| 1 | E-11, step 1 only | [The rule for CC BY-SA in the licence reader](E-11-inscriptions.md) | nothing | Opus | yes |
+| 1 | E-13 | [The importer of museum objects](E-13-objects.md) | nothing | Sonnet | yes |
+| 1 | E-20 | [Doors to the eight country museums on islam.museum](E-20-doors-on-islam-museum.md) | nothing. Its pull request is in `amado2k5/islam-museum`, and the founder merges it | Sonnet | yes |
+| 2 | E-01 | [Importer: places](E-01-places.md) | the manifest lines for `index/` | Opus | yes |
+| 2 | E-14 | [The importer of Wikimedia Commons and other pictures](E-14-commons.md) | E-13 | Sonnet | yes |
+| 3 | E-02 | [Importer: records of islam.museum](E-02-im.md) | E-01 | Opus | yes |
+| 3 | E-10 | [Importer: library](E-10-library.md) | E-01; E-11, step 1 | Opus | yes |
+| 3 | E-11, the rest | [Importer: inscriptions](E-11-inscriptions.md) | E-01 | Opus | yes |
+| 3 | E-12 | [Importer: routes](E-12-routes.md) | E-01 | Sonnet | yes |
+| 3 | E-09 | [Maps: the land under the atlas, the locator, the shapes](E-09-maps.md) | E-11, step 1; E-01 for the trial on real data | Opus | yes |
+| 3 | E-06 | [The registry's missing identifiers](E-06-registry-identifiers.md) | E-01 | Sonnet | yes |
+| 4 | E-03 | [Importer: Wikidata](E-03-wikidata.md) | E-01, E-02 | Opus | yes |
+| 5 | E-07 | [People who appear in more than one museum](E-07-people-in-two-museums.md) | E-03, E-06, and the persons of two museums (each museum's own order 04) | Sonnet | yes |
+
+The numbers that are missing (E-04, E-05, E-08, E-15 to E-19) were never orders. `STATE.md` has one line for each
+order; `QUESTIONS.md` takes what an order cannot decide.
+
+## Open for the founder
+
+Nothing here stops an order. Each line is something that only the founder can do or decide.
+
+- **Every deploy, media upload and graph sync.** The founder starts each by hand; plan-only runs and dry runs too.
+- **The token `MUSEUMS_ACTIONS_TOKEN`.** The founder decided to create it; the steps are in `docs/runbook.md`.
+  Until it is a secret of this repository, a museum's graph sync is started in the museum's own repository.
+- **The pull request of E-20** in `amado2k5/islam-museum`: the founder merges it.
+- **A new look-alike of the hard block.** Each false match is a narrow exception that the founder decides
+  (`docs/engineering/08-editorial-method.md`, section 6). An order that meets one writes it into `QUESTIONS.md` by
+  the number of the entry, never by the name.
+- **Which country's law governs the hosting** (defamation, privacy, copyright, a take-down notice). It is written
+  nowhere. `docs/runbook.md` says what to do when a picture or a page must go; it does not say whose law decides.
+
 ## The rules of every order
 
 1. **Read before you start:** `docs/plan.md` and `docs/HANDOFF-PHASE-B.md` of the engine, the order itself, and the

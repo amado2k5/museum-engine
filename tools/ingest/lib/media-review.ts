@@ -8,6 +8,9 @@
 //   flag     a flag that the words did not give
 //   clear    a flag that the words gave wrongly
 //   drop     a record that the museum leaves out
+//   seen     the review mark of one record: who or what looked at it, on which day, and what they saw. A picture of human
+//            remains, and every picture of a record that islam.museum withholds, stays out of the build and out of the
+//            packs until it has one. A mark never opens a depiction of a prophet or of a Companion.
 //
 // An entry names a picture (`media/…`) or an object (`object/…`). An entry for an object holds for the object
 // and for every picture of it; an entry for a picture holds for that picture alone and is read after the
@@ -25,7 +28,9 @@ export const REVIEW_FLAGS = ['human-remains', 'prophet-depiction'];
 export type Looked = { set: string; pictures: number; how: string; at: string };
 export type FlagEntry = { id: string; flag: string; why: string };
 export type DropEntry = { id: string; why: string };
-export type ReviewFile = { about: string; looked: Looked[]; flag: FlagEntry[]; clear: FlagEntry[]; drop: DropEntry[] };
+/** The review mark of one record. */
+export type SeenEntry = { id: string; by: string; at: string; says: string };
+export type ReviewFile = { seen?: SeenEntry[]; about: string; looked: Looked[]; flag: FlagEntry[]; clear: FlagEntry[]; drop: DropEntry[] };
 export type ReviewEntry = { file: string; list: 'flag' | 'clear' | 'drop'; id: string; flag?: string; why: string };
 
 const ID = /^(?:media|object)\/[a-z0-9]+(?:-[a-z0-9]+)+$/;
@@ -37,7 +42,8 @@ export function reviewShapeProblems(file: string, data: unknown): string[] {
   const out: string[] = [];
   if (!data || typeof data !== 'object' || Array.isArray(data)) return [`${file}: is not an object`];
   const d = data as Record<string, unknown>;
-  if (!keysAre(d, ['about', 'looked', 'flag', 'clear', 'drop'])) out.push(`${file}: the keys must be about, looked, flag, clear and drop`);
+  if (!keysAre(d, ['about', 'looked', 'flag', 'clear', 'drop', ...('seen' in d ? ['seen'] : [])])) out.push(`${file}: the keys must be about, looked, flag, clear and drop, and seen where there is a review mark`);
+  if ('seen' in d && !Array.isArray(d.seen)) out.push(`${file}: "seen" must be a list`);
   if (!isText(d.about)) out.push(`${file}: "about" must say in words what the file is`);
   for (const k of ['looked', 'flag', 'clear', 'drop']) if (!Array.isArray(d[k])) out.push(`${file}: "${k}" must be a list`);
   if (out.length) return out;
@@ -60,6 +66,15 @@ export function reviewShapeProblems(file: string, data: unknown): string[] {
       if (!isText(f.why)) out.push(`${at}: "why" must give the reason`);
     });
   }
+  ((d.seen ?? []) as unknown[]).forEach((e, i) => {
+    const at = `${file}: seen[${i}]`;
+    if (!e || typeof e !== 'object' || !keysAre(e, ['id', 'by', 'at', 'says'])) return void out.push(`${at}: the keys must be id, by, at and says`);
+    const s = e as SeenEntry;
+    if (!isText(s.id) || !/^[a-z]+\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s.id)) out.push(`${at}: "${String(s.id)}" is not the id of a record`);
+    if (!isText(s.by)) out.push(`${at}: "by" must name who or what looked`);
+    if (!isText(s.at) || !/^\d{4}-\d{2}-\d{2}$/.test(s.at)) out.push(`${at}: "at" must be a day, as 2026-12-24`);
+    if (!isText(s.says)) out.push(`${at}: "says" must say what the look found`);
+  });
   (d.drop as unknown[]).forEach((e, i) => {
     const at = `${file}: drop[${i}]`;
     if (!e || typeof e !== 'object' || !keysAre(e, ['id', 'why'])) return void out.push(`${at}: the keys must be id and why`);
@@ -91,6 +106,8 @@ export class MediaReview {
   private flagged = new Map<string, Set<string>>();
   private cleared = new Map<string, Set<string>>();
   private drops = new Map<string, string>();
+  /** The review marks, by the id of the record. */
+  readonly seen = new Map<string, SeenEntry>();
   private used = new Set<string>();
 
   /** The list from the parsed files, by file name. Throws when a file has the wrong shape or two entries disagree. */
@@ -116,6 +133,7 @@ export class MediaReview {
         this.cleared.set(e.id, (this.cleared.get(e.id) ?? new Set()).add(e.flag));
         this.entries.push({ file, list: 'clear', ...e });
       }
+      for (const e of d.seen ?? []) { once(`${e.id} seen`, `the review mark of ${e.id}`); this.seen.set(e.id, e); }
       for (const e of d.drop) {
         once(`${e.id} drop`, `the drop of ${e.id}`);
         this.drops.set(e.id, e.why);
@@ -189,4 +207,13 @@ export class MediaReview {
     for (const l of this.looked) out.set(l.set, (out.get(l.set) ?? 0) + l.pictures);
     return out;
   }
+}
+
+let marks: Map<string, SeenEntry> | undefined;
+/** Writes the review mark of the list on the record (`x.reviewed`), and takes away a mark that the list does not have: nobody types one into a record. */
+export function markReviewed(rec: Record<string, unknown>, list: ReadonlyMap<string, SeenEntry> = marks ??= MediaReview.load().seen): void {
+  const seen = list.get(String(rec.id));
+  const x = { ...(rec.x as Record<string, unknown> | undefined) };
+  if (seen) x.reviewed = { by: seen.by, at: seen.at }; else if ('reviewed' in x) delete x.reviewed; else return;
+  if (Object.keys(x).length) rec.x = x; else delete rec.x;
 }

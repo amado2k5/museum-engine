@@ -9,44 +9,67 @@
 // - what a picture is a picture of: a picture that `depicts` a person who is never shown, and a picture of an object with
 //   human remains.
 //
-// A person who looked at a picture may say that the words mislead: an entry under "clear" of schema/media-review/ with its
-// reason. The other side, a flagged picture that is shown all the same, is the check `images` of the built site.
+// - a list of plain words of its own (`CANDIDATES`), wider than the rules of the ingest tools and not used by them, in every
+//   field: titles, tags, descriptions, the subject terms and the classes of the holder. It finds too much on purpose.
+//
+// Each hit is flagged, or cleared by name with a reason: a picture or an object under "clear" of schema/media-review/, a
+// person under "cleared" of schema/no-depiction.json. Until then the check fails. The other side, a flagged picture that is shown all the same, is the check `images` of the built site.
 import { schema } from '../lib/schema.ts';
 import { isHumanRemains, prophetWords } from '../ingest/lib/flags.ts';
 import { MediaReview } from '../ingest/lib/media-review.ts';
-import { loadMarks, type Marks } from '../ingest/lib/no-depiction.ts';
+import { loadMarks, personMark, type Marks } from '../ingest/lib/no-depiction.ts';
 import type { Rec } from '../ingest/lib/types.ts';
 import { records, type Check, type Problem } from './lib.ts';
-import { unflaggedProphet } from './records.ts';
 
-type Seen = Pick<Rec, 'id' | 'kind' | 'label' | 'desc' | 'names' | 'facts' | 'flags' | 'rel' | 'img' | 'ext'>;
-const plain = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().toLowerCase();
+type Seen = Pick<Rec, 'id' | 'kind' | 'label' | 'desc' | 'names' | 'facts' | 'flags' | 'rel' | 'img' | 'ext' | 'x'>;
+/** The facts and the values of `x` that hold the words of a holder: tags, subject terms, classes. */
+const TERMS = /^(?:tags?|keywords?|subjects?|subject terms?|categor(?:y|ies)|class(?:ification)?|genre|theme|themes|iconography|depicts|type|object name)$/i;
+/** Every text of a record that a person wrote about it, each with the field it stands in. */
+export function wordsOf(rec: Pick<Rec, 'label' | 'desc' | 'names' | 'facts' | 'x'>): { field: string; text: string }[] {
+  const out = [{ field: 'title', text: rec.label ?? '' }, { field: 'description', text: rec.desc ?? '' }];
+  for (const n of rec.names ?? []) out.push({ field: 'other title', text: n.t });
+  for (const f of rec.facts ?? []) if (TERMS.test(f.k)) out.push({ field: f.k, text: String(f.v) });
+  for (const [k, v] of Object.entries(rec.x ?? {})) if (TERMS.test(k)) for (const t of Array.isArray(v) ? v : [v]) if (typeof t === 'string') out.push({ field: k, text: t });
+  return out.filter((w) => w.text.trim());
+}
 
-/** Why a person must never be shown, by marks that are not the flag, or nothing. */
-export function personMark(rec: Seen, marks: Pick<Marks, 'wikidata' | 'records' | 'entities'>): string | undefined {
-  const labels = new Set(marks.wikidata.map((w) => w.label.toLowerCase()));
-  for (const f of rec.facts ?? []) if (['occupation', 'office', 'title', 'role'].includes(f.k) && labels.has(String(f.v).toLowerCase())) return `its source gives the ${f.k} "${String(f.v)}"`;
-  const wikidata = rec.ext?.wikidata;
-  const names = new Set([rec.label, ...(rec.names ?? []).map((n) => n.t)].map(plain));
-  for (const l of [...marks.records, ...marks.entities]) {
-    if (wikidata !== undefined ? l.wikidata === wikidata : names.has(plain(l.label))) return `schema/no-depiction.json names "${l.label}"`;
-  }
-  return unflaggedProphet({ ...rec, flags: [] }) ? `its label or its line says so ("${rec.label}${rec.desc ? `: ${rec.desc}` : ''}")` : undefined;
+const HOLY = "(?:the )?(?:(?:holy )?prophets?|muhammad the prophet|mahomet|jesus|christ|(?:virgin|saint|st\\.?) mary|virgin and child|madonna|moses|abraham|noah|jonah|lot and his daughters|adam and eve|king solomon|king david|john the baptist|elijah|ezekiel|the companions? of the prophet)";
+/** A building, a street or a feast that bears a holy name is no picture of its bearer. */
+const NAMED_AFTER = new RegExp(`\\b(?:mosque|church|cathedral|chapel|monastery|convent|tomb|shrine|mausoleum|school|hospital|street|gate|birthday|order|college) (?:of|dedicated to) ${HOLY}(?:'s)?|\\bprophet's (?:mosque|birthday|chamber|mantle|sayings?|city)\\b|\\b(?:before|after) christ\\b`, 'gi');
+/** Plain words that ask for a decision. They are not the words of the ingest rules (flags.ts): a second look has eyes of its own. */
+export const CANDIDATES: readonly { flag: 'human-remains' | 'prophet-depiction'; words: RegExp }[] = [
+  { flag: 'human-remains', words: /\b(?:mumm(?:y|ies|ified)|skulls?|skeletons?|skeletal|corpses?|cadavers?|crani(?:um|a)|embalmed|severed heads?|(?:shrunken|trophy) heads?|dead bod(?:y|ies)|human (?:remains?|bones?|hair|skin|teeth|tooth|tissue)|momie|squelette|mumie|skelett|relics? of (?:a |the )?saints?)\b|مومياء|مومياوات|هيكل عظمي|جمجمة|رفات/iu },
+  { flag: 'prophet-depiction', words: new RegExp(`\\b${HOLY}\\b|\\b(?:mi'?raj|buraq|nativity|crucifixion|crucifix|last supper|annunciation|sacrifice of isaac|joseph and (?:zulaykha|zuleika|potiphar))\\b|النبي|المعراج|البراق|المسيح|العذراء`, 'iu') },
+];
+/** What the second list finds in a record: the flag, the field and the words. One hit for each flag. */
+export function candidates(rec: Pick<Rec, 'label' | 'desc' | 'names' | 'facts' | 'x'>): { flag: string; field: string; said: string }[] {
+  const texts = wordsOf(rec).map((w) => ({ ...w, text: w.text.replace(/[\u2018\u2019`]/g, "'").replace(NAMED_AFTER, ' ') }));
+  return CANDIDATES.flatMap(({ flag, words }) => {
+    for (const { field, text } of texts) { const m = words.exec(text); if (m) return [{ flag, field, said: m[0] }]; }
+    return [];
+  });
 }
 
 /** Every record that should carry a protective flag and does not. `cleared` holds the pairs "id flag" that a person has decided. */
 export function missingFlags(recs: readonly Seen[], marks: Pick<Marks, 'wikidata' | 'records' | 'entities'>, cleared: ReadonlySet<string> = new Set()): { id: string; message: string }[] {
   const out: { id: string; message: string }[] = [];
   const byId = new Map(recs.map((r) => [r.id, r]));
+  const said = new Set<string>();
   const say = (r: Seen, flag: string, why: string) => {
-    if (r.flags?.includes(flag) || cleared.has(`${r.id} ${flag}`)) return;
+    if (r.flags?.includes(flag) || cleared.has(`${r.id} ${flag}`) || said.has(`${r.id} ${flag}`)) return;
+    said.add(`${r.id} ${flag}`);
     out.push({ id: r.id, message: `${r.id} should carry the flag ${flag}: ${why}` });
   };
   /** Never shown by the flag or by the marks: a person whose flag was lost still protects the pictures. */
-  const never = new Set(recs.filter((r) => r.id.startsWith('person/') && (r.flags?.includes('no-depiction') || personMark(r, marks))).map((r) => r.id));
+  const never = new Set(recs.filter((r) => r.id.startsWith('person/') && (r.flags?.includes('no-depiction') || (!cleared.has(`${r.id} no-depiction`) && personMark(r, marks)))).map((r) => r.id));
   const remains = new Set<string>();
   for (const r of recs) {
-    if (r.id.startsWith('person/')) { const why = personMark(r, marks); if (why) say(r, 'no-depiction', why); continue; }
+    if (r.id.startsWith('person/')) {
+      const tag = wordsOf(r).find((w) => TERMS.test(w.field) && /^(?:prophets?|companions?|sahaba|ahl al-bayt|biblical figures?)$/i.test(w.text.trim()));
+      const why = personMark(r, marks) ?? (tag && `its ${tag.field} is "${tag.text}"`);
+      if (why) say(r, 'no-depiction', why);
+      continue;
+    }
     const media = r.id.startsWith('media/');
     if (!media && !r.id.startsWith('object/')) continue;
     const text = { title: r.label, desc: r.desc, name: r.kind === 'human-remains' ? 'human remains' : undefined };
@@ -54,6 +77,7 @@ export function missingFlags(recs: readonly Seen[], marks: Pick<Marks, 'wikidata
     if (words.some(isHumanRemains)) { remains.add(r.id); say(r, 'human-remains', `its words say that it is, or shows, the remains of a person ("${r.label}")`); }
     const prophet = words.map(prophetWords).find(Boolean);
     if (prophet) say(r, 'prophet-depiction', `its words name a depiction that the museum does not show ("${prophet.trim()}")`);
+    for (const c of candidates(r)) say(r, c.flag, `the word "${c.said}" stands in its ${c.field}; flag it, or clear it by name with a reason under "clear" of schema/media-review/`);
     if (media) for (const e of r.rel ?? []) if (e[0] === 'depicts' && never.has(e[1])) say(r, 'prophet-depiction', `it is a picture of ${e[1]}, who is never shown`);
   }
   // A picture takes after its object: what the object is, its picture shows.
@@ -75,10 +99,12 @@ export const depictionCheck: Check = {
     const where = new Map<string, { file: string; line: number }>();
     const recs: Rec[] = [];
     for (const { file, line, rec } of records(['person', 'object', 'media'])) { recs.push(rec); where.set(rec.id, { file, line }); }
-    const cleared = new Set(MediaReview.load().entries.filter((e) => e.list === 'clear').map((e) => `${e.id} ${e.flag}`));
     const known = schema('flags').flags as Record<string, unknown>;
-    const problems: Problem[] = ['no-depiction', 'prophet-depiction', 'human-remains'].filter((f) => !known[f]).map((f) => ({ file: 'schema/flags.json', message: `the protective flag "${f}" is gone from the list` }));
-    for (const { id, message } of missingFlags(recs, loadMarks(), cleared)) problems.push({ ...where.get(id)!, message });
+    const problems: Problem[] = ['no-depiction', 'prophet-depiction', 'human-remains', 'image-withheld'].filter((f) => !known[f]).map((f) => ({ file: 'schema/flags.json', message: `the protective flag "${f}" is gone from the list` }));
+    const marks = loadMarks();
+    const cleared = new Set([...MediaReview.load().entries.filter((e) => e.list === 'clear').map((e) => `${e.id} ${e.flag}`), ...(marks.cleared ?? []).map((c) => `${c.id} no-depiction`)]);
+    for (const c of marks.cleared ?? []) if (!c.why?.trim()) problems.push({ file: 'schema/no-depiction.json', message: `cleared ${c.id}: "why" must give the reason` });
+    for (const { id, message } of missingFlags(recs, marks, cleared)) problems.push({ ...where.get(id)!, message });
     return problems;
   },
 };

@@ -21,7 +21,7 @@ import { ENCODE, FORMAT, MAX_PIXELS, VEIL } from './lib/format.ts';
 import { SOURCES } from './lib/originals.ts';
 import { familyNamed, familyOfKey, type Family } from './lib/pack-family.ts';
 import { FAILED_FILE, loadProbe, MEDIA_WORK, usablePictures } from './lib/probe.ts';
-import { isHidden, originalOf } from './lib/published.ts';
+import { isHidden, originalOf, waitsForReview } from './lib/published.ts';
 import { fileKey, VEIL_WIDTH, widthsFor } from './lib/widths.ts';
 import { schema } from '../lib/schema.ts';
 
@@ -74,8 +74,8 @@ function jobs(): Job[] {
   const probe = loadProbe();
   const licences = schema('licences').classes;
   for (const rec of allRecords(['media'])) {
-    // A picture flagged `prophet-depiction` has no file and is never made.
-    if (!rec.file || rec.file.fmt !== FORMAT || isHidden(rec)) continue;
+    // A picture flagged `prophet-depiction` has no file and is never made; a picture that waits for its review is not made yet.
+    if (!rec.file || rec.file.fmt !== FORMAT || isHidden(rec) || waitsForReview(rec)) continue;
     // The still of a model or a film is made with the model or the film (tools/media/models.py, tools/media/av.ts).
     if (rec.play) continue;
     if (!rec.lic || !licences[rec.lic]?.copy) continue;

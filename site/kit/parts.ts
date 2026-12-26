@@ -3,6 +3,7 @@
 import { bounded, date } from '../lib/dates.ts';
 import { esc, h, isolate, raw, tagRun, type Raw } from '../lib/html.ts';
 import { honorify, newHonState, type HonState } from '../lib/honorific.ts';
+import { waitsForReview } from '../../tools/media/lib/published.ts';
 import { guarded, hasThumb, markOf, neverShown, picturesOf } from '../lib/labels.ts';
 import { scriptById } from '../lib/scripts.ts';
 import type { R, Store } from '../lib/store.ts';
@@ -45,7 +46,7 @@ export function hijri(d: DateV): Raw {
 }
 
 /** The small picture of a record for a list, or nothing: a hidden or a veiled picture never stands in a list. */
-export function thumb(store: Pick<Store, 'byId'>, r: Pick<R, 'flags' | 'img'>, width = 400): Raw | '' {
+export function thumb(store: Pick<Store, 'byId'>, r: Pick<R, 'flags' | 'img' | 'x'>, width = 400): Raw | '' {
   const f = hasThumb(store, r) ? store.byId.get(picturesOf(r)[0]!)?.file : undefined;
   if (!f) return '';
   const w = f.w.find((x) => x >= width) ?? f.w.at(-1)!;
@@ -88,8 +89,8 @@ export function credit(store: Pick<Store, 'schema'>, m: R): Raw {
 }
 
 /** The notice that stands in the place of a depiction that the museum does not show, with the way to its holder. */
-export const withheld = (holderUrl?: string): Raw =>
-  h`<aside class="m-notice"><p>${t('notHere.prophet')}</p>${holderUrl && /^https?:\/\//.test(holderUrl) ? h`<p><a href="${holderUrl}" rel="external">${t('fig.original')}</a></p>` : ''}</aside>`;
+export const withheld = (holderUrl?: string, words = 'notHere.prophet'): Raw =>
+  h`<aside class="m-notice"><p>${t(words)}</p>${holderUrl && /^https?:\/\//.test(holderUrl) ? h`<p><a href="${holderUrl}" rel="external">${t('fig.original')}</a></p>` : ''}</aside>`;
 
 /** The film, the sound or the model of a record. It is asked for only when the visitor starts it. */
 function player(m: R, poster: string | undefined, ratio: number): Raw | '' {
@@ -128,6 +129,8 @@ export function figure(store: Pick<Store, 'byId' | 'schema'>, mediaId: string, o
   if (!m) return '';
   // This test comes before every other, so that a record with a file by mistake shows nothing either.
   if (m.flags?.includes('prophet-depiction') || neverShown(m)) return withheld(m.page);
+  // Human remains, and what islam.museum withholds, wait until somebody has looked and the list names who and when.
+  if (waitsForReview(m)) return withheld(m.page, 'notHere.review');
   // A class of licence that the museum may not copy gives no picture: the check `licences` reports the record.
   if (m.lic && store.schema.licences[m.lic]?.copy === false) return '';
   const f = m.file;

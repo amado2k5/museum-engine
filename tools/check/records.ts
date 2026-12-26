@@ -3,6 +3,7 @@
 import { forbiddenTies } from '../ingest/lib/living.ts';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { unflaggedProphet } from '../ingest/lib/no-depiction.ts';
 import { recordLine } from '../ingest/lib/jsonl.ts';
 import { isSlug } from '../ingest/lib/slug.ts';
 import { CLASSES, type Rec } from '../ingest/lib/types.ts';
@@ -102,18 +103,6 @@ export function entityProblems(entities: { wikidata: string; label: string }[], 
   return out;
 }
 
-/**
- * A person whose own label or line says that they are a prophet or a Companion must carry the flag `no-depiction`. The
- * flag comes from statements of the sources, and a change of the ingest once dropped such a statement and the flag
- * with it. A priest of an old god is called a prophet in some translations ("Second Prophet of" a god); he is not meant. Pure.
- */
-export function unflaggedProphet(rec: Pick<Rec, 'id' | 'label' | 'desc' | 'flags'>): string | undefined {
-  if (rec.flags?.includes('no-depiction')) return undefined;
-  const says = `${rec.label}. ${rec.desc ?? ''}`;
-  const holy = /(?:^|\. )(?:Islamic |Biblical |Hebrew |Quranic |Qur'anic )?prophets?(?: and| in| of (?:Islam|God|Israel)|,|\.|$)|\bcompanion of (?:the prophet|muhammad)\b|\b(?:biblical|quranic|qur'anic) (?:figure|character|patriarch|matriarch)\b/i;
-  return holy.test(says) ? `${rec.id}: "${rec.label}" is described as a prophet, a Companion or a figure of scripture and does not carry the flag no-depiction (schema/no-depiction.json)` : undefined;
-}
-
 export const schemaCheck: Check = {
   name: 'schema',
   about: 'every record has the shape of the schema; kinds, predicates, licences and flags come from the lists; edges resolve',
@@ -122,6 +111,7 @@ export const schemaCheck: Check = {
     const kinds = schema('kinds').kinds as Record<string, Record<string, string[]>>;
     const flags = schema('flags').flags as Record<string, { classes: string[] }>;
     const listed = schema('no-depiction').records as Listed[];
+    const cleared = new Set(((schema('no-depiction').cleared ?? []) as { id: string }[]).map((c) => c.id));
     const listedIds = new Set(listed.map((l) => l.id));
     const entities = (schema('no-depiction').entities ?? []) as { wikidata: string; label: string }[];
     const entityIds = new Set(entities.map((e) => e.wikidata));
@@ -175,7 +165,7 @@ export const schemaCheck: Check = {
       }
       if (rec.own !== undefined && !OWNERS.has(rec.own)) bad(`${rec.id}: own is "${rec.own}", which is neither "im" nor a museum of the family`);
       for (const message of flagProblems(rec, cls, flags)) bad(message);
-      if (cls === 'person') { const holy = unflaggedProphet(rec); if (holy) bad(holy); }
+      if (cls === 'person' && !cleared.has(rec.id)) { const holy = unflaggedProphet(rec); if (holy) bad(holy); }
       for (const tie of forbiddenTies(rec)) bad(`${rec.id} may be living and has the tie "${tie}" to a movement of schema/living.json`);
       if (listedIds.has(rec.id)) listedPeople.set(rec.id, { label: rec.label, ext: rec.ext, flags: rec.flags });
       if (rec.ext?.wikidata && entityIds.has(rec.ext.wikidata)) ofEntities.push({ id: rec.id, ext: rec.ext, flags: rec.flags });

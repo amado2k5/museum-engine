@@ -11,6 +11,7 @@ import { findMarkers } from '../../tools/cite/markers.ts';
 import { writeShards } from '../../tools/ingest/lib/jsonl.ts';
 import { classOf, type Rec } from '../../tools/ingest/lib/types.ts';
 import { writeIndex } from '../../tools/media/lib/pack-index.ts';
+import { markReviewed } from '../../tools/ingest/lib/media-review.ts';
 import { cardKey, publishedKeys } from '../../tools/media/lib/published.ts';
 import { familyOfKey } from '../../tools/media/lib/pack-family.ts';
 
@@ -64,7 +65,7 @@ add('monument/test-church', 'church', 'Test Church', { geo: [3.05, 6.05], start:
 add('object/test-tool', 'stone-tool', 'Test Tool', { start: { y: -300000, p: 'ka' }, rel: [['found_at', 'place/test-ruin-delta'], ['held_by', 'holder/test-holder-one']], facts: [{ k: 'accession number', v: 'T.1', s: 0 }] });
 add('object/test-tablet', 'inscription', 'Test Tablet', { start: { y: -800, p: 'century' }, names: [{ t: '𒁾', lang: 'akk', s: 0 }], rel: [['found_at', 'place/test-ruin-delta'], ['held_by', 'holder/test-holder-one']], facts: [{ k: 'accession number', v: 'T.2', s: 0 }], img: ['media/test-1'] });
 add('object/test-coin', 'coin', 'Test Coin', { start: { y: 210 }, end: { y: 220 }, rel: [['in_reign_of', 'person/test-ruler-one'], ['held_by', 'holder/test-holder-one']], facts: [{ k: 'accession number', v: 'T.3', s: 0 }] });
-add('object/test-remains', 'human-remains', 'Test Human Remains', { start: { y: 300, p: 'century' }, flags: ['human-remains'], rel: [['found_at', 'place/test-ruin-delta'], ['held_by', 'holder/test-holder-one']], img: ['media/test-4'], facts: [{ k: 'accession number', v: 'T.4', s: 0 }] });
+add('object/test-remains', 'human-remains', 'Test Human Remains', { start: { y: 300, p: 'century' }, flags: ['human-remains'], rel: [['found_at', 'place/test-ruin-delta'], ['held_by', 'holder/test-holder-one']], img: ['media/test-4', 'media/test-6'], facts: [{ k: 'accession number', v: 'T.4', s: 0 }] });
 add('object/test-manuscript', 'manuscript', 'Test Manuscript', { start: { y: 1400 }, flags: ['prophet-depiction'], rel: [['made_in', 'place/test-town-alpha'], ['held_by', 'holder/test-holder-one']], facts: [{ k: 'accession number', v: 'T.5', s: 0 }] });
 add('object/test-low-row', 'vessel', 'Test Low Row', { start: { y: 400 }, rel: [['held_by', 'holder/test-holder-one']], facts: [{ k: 'accession number', v: 'T.6', s: 0 }] });
 add('work/test-chronicle', 'chronicle', 'Test Chronicle', { start: { y: 1530 }, rel: [['written_by', 'person/test-writer'], ['about', 'state/test-dynasty-two']] });
@@ -74,12 +75,13 @@ add('topic/test-script', 'script', 'Test Script', { rel: [['related_to', 'object
 add('route/test-road', 'road', 'Test Road', { start: { y: 150 }, rel: [['related_to', 'place/test-river']],
   stops: [{ id: 'place/test-town-alpha', s: 0 }, { t: 'Test Milestone', geo: [5, 5.2], s: 0 }, { id: 'place/test-town-beta', s: 0 }] });
 
-// The pictures: three open ones, one of human remains, one that is never shown.
+// The pictures: three open ones, two of human remains (one was reviewed, one waits), one that is never shown.
 picture('1', 'Test view of Test Town Alpha', 'cc-by-sa', { facts: [{ k: 'licence', v: 'CC BY-SA 4.0' }], rel: [['depicts', 'place/test-town-alpha']] });
 picture('2', 'Test coin portrait', 'pd', { rel: [['depicts', 'person/test-ruler-one']] });
 picture('3', 'Test view of the temple', 'cc0', { rel: [['depicts', 'monument/test-temple']] });
 picture('4', 'Test picture of human remains', 'cc-by', { flags: ['human-remains'], facts: [{ k: 'licence', v: 'CC BY 4.0' }], rel: [['depicts', 'object/test-remains']] });
 picture('5', 'Test miniature that is never shown', 'pd', { flags: ['prophet-depiction'], file: undefined, x: { set: 'test', base: 'test/5' }, rel: [['depicts', 'object/test-manuscript']] });
+picture('6', 'Test second picture of human remains', 'cc-by', { flags: ['human-remains'], facts: [{ k: 'licence', v: 'CC BY 4.0' }], rel: [['depicts', 'object/test-remains']] });
 // A source that may be read and cited, and not copied.
 add('source/test-closed-book', 'book', 'Test Closed Book', { lic: 'read-only', page: 'https://closed-book.example/', src: [{ id: 'source/test-closed-book', url: 'https://closed-book.example/' }] });
 
@@ -141,6 +143,7 @@ Both accounts are made up {cite:test-book p.24}.
 
 // The index of the media packs: the files do not exist, so a hash is the hash of the key.
 const byId = new Map(recs.map((r) => [r.id, r]));
+for (const r of recs) markReviewed(r as unknown as Record<string, unknown>);
 const keys = [...recs.filter((r) => r.id.startsWith('media/')).flatMap(publishedKeys),
   ...[...recs, { id: 'story/test-walk', img: ['media/test-1'] } as unknown as Rec].flatMap((r) => (r.img?.length ? cardKey(r, byId.get(r.img[0]!)) ?? [] : []))];
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');

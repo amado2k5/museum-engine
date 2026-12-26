@@ -8,6 +8,7 @@ import { addressOf } from '../../site/lib/address.ts';
 import { ANY_SCRIPT } from '../../site/lib/scripts.ts';
 import { hosting } from '../lib/config.mjs';
 import { CLAIMS_CHECK } from './claims.ts';
+import { waitsForReview } from '../media/lib/published.ts';
 import { DIST, ROOT, type Check, type Problem } from './lib.ts';
 import { scriptFaults } from './scripts.ts';
 
@@ -139,7 +140,7 @@ export function pageProblems(file: string, html: string, origin: string): string
  * has a preview card stands here by the address of the card (`card:person/<slug>`), and a person who is never shown by
  * the address of the page (`page:/person/<slug>/`).
  */
-export type PictureRules = Map<string, 'hidden' | 'veiled'>;
+export type PictureRules = Map<string, 'hidden' | 'veiled' | 'waits'>;
 
 export function pictureRules(root = ROOT): PictureRules {
   const rules: PictureRules = new Map();
@@ -148,9 +149,9 @@ export function pictureRules(root = ROOT): PictureRules {
   for (const cls of readdirSync(data).filter((x) => x !== 'media' && !x.startsWith('.'))) for (const f of readdirSync(join(data, cls)).filter((x) => x.endsWith('.jsonl'))) {
     for (const line of readFileSync(join(data, cls, f), 'utf8').split('\n')) {
       if (!line.includes('"flags":[')) continue;
-      const r = JSON.parse(line) as { id: string; flags?: string[] };
-      if (r.flags?.some((x) => x === 'no-depiction' || x === 'prophet-depiction' || x === 'human-remains')) rules.set(`card:${r.id}`, 'hidden');
-      if (r.flags?.includes('no-depiction')) rules.set(`page:${addressOf(r.id)}`, 'hidden');
+      const r = JSON.parse(line) as { id: string; flags?: string[]; x?: Record<string, unknown> };
+      if (r.flags?.some((x) => x === 'no-depiction' || x === 'prophet-depiction' || x === 'human-remains' || x === 'image-withheld')) rules.set(`card:${r.id}`, 'hidden');
+      if (r.flags?.includes('no-depiction') || (r.flags?.includes('image-withheld') && waitsForReview(r))) rules.set(`page:${addressOf(r.id)}`, 'hidden');
     }
   }
   const dir = join(data, 'media');
@@ -158,10 +159,11 @@ export function pictureRules(root = ROOT): PictureRules {
   for (const f of readdirSync(dir).filter((x) => x.endsWith('.jsonl'))) {
     for (const line of readFileSync(join(dir, f), 'utf8').split('\n')) {
       if (!line.includes('"flags":[')) continue;
-      const m = JSON.parse(line) as { flags?: string[]; file?: { base?: string }; x?: { base?: string } };
+      const m = JSON.parse(line) as { flags?: string[]; file?: { base?: string }; x?: { base?: string; reviewed?: unknown } };
       const base = m.file?.base ?? m.x?.base;
       if (!base) continue;
       if (m.flags?.includes('prophet-depiction')) rules.set(base, 'hidden');
+      else if (waitsForReview(m)) rules.set(base, 'waits');
       else if (m.flags?.includes('human-remains')) rules.set(base, 'veiled');
     }
   }
@@ -249,11 +251,12 @@ export function pictureProblems(html: string, rules: PictureRules, url = ''): st
   // A preview card goes into chats, where no notice stands before it.
   for (const m of html.matchAll(/\/media\/cards\/([\w./-]+?)\.jpg/g)) if (rules.has(`card:${m[1]}`)) p.add(`the preview card of ${m[1]} is on the page, and the record is never shown in a picture or shows human remains`);
   // The page of a person who is never shown leads with no picture: small pictures of other records may stand in its lists.
-  if (rules.has(`page:${url}`) && /<figure class="[^"]*\bm-fig\b/.test(html)) p.add('this is the page of a person who is never shown, and a picture stands on it');
+  if (rules.has(`page:${url}`) && /<figure class="[^"]*\bm-fig\b/.test(html)) p.add('this is the page of a record whose pictures are never shown, or wait for a review, and a picture stands on it');
   const open = html.replace(/<figure class="[^"]*\bm-veil\b[^"]*">[\s\S]*?<\/figure>/g, '');
   for (const [text, inNotice] of [[html, true], [open, false]] as const) {
     for (const m of text.matchAll(/\/media\/([\w./-]+?)-(\d+|veil)\.[a-z0-9]+/g)) {
       const rule = rules.get(m[1]);
+      if (rule === 'waits') p.add(`the picture ${m[1]} stands on the page, and its flag asks for a review mark that it does not have (who looked, and when)`);
       if (rule === 'hidden') p.add(`the picture ${m[1]} is flagged prophet-depiction and stands on the page`);
       else if (rule === 'veiled' && !inNotice && m[2] !== 'veil') p.add(`the picture ${m[1]} shows human remains and stands outside its notice`);
     }

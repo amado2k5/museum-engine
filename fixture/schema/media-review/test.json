@@ -10,5 +10,13 @@
  ],
  "flag": [],
  "clear": [],
- "drop": []
+ "drop": [],
+ "seen": [
+  {
+   "id": "media/test-4",
+   "by": "Test Reviewer",
+   "at": "2026-12-26",
+   "says": "Made up: the picture stands behind its notice."
+  }
+ ]
 }

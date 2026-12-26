@@ -10,6 +10,8 @@ import { stripHonorifics } from './formulas.ts';
 import { houseStyle } from './house-style.ts';
 import { guardLiving } from './living.ts';
 import { rankByHand } from './rank.ts';
+import { markReviewed } from './media-review.ts';
+import { flagBeforeRules } from './no-depiction.ts';
 import { guardNames } from './names-guard.ts';
 import { DATA } from '../../lib/paths.ts';
 import { plainLabel } from './plain-names.ts';
@@ -160,6 +162,9 @@ export function oneRowPerSource(rec: Record<string, unknown>): void {
 /** One record as one line: fixed key order, no empty values, NFC. The same record always gives the same bytes. */
 export function recordLine(rec: Rec): string {
   const c = clean(rec) as Record<string, unknown>;
+  // Before every other rule: a rule can take away the statement that a protective flag comes from.
+  flagBeforeRules(c);
+  markReviewed(c);
   // The page writes a full stop and "See it at the source" after the note.
   if (Array.isArray(c.src)) for (const s of c.src as { note?: string; url?: string }[]) if (s.url && s.note) s.note = s.note.replace(/(?<!\.)\.$/, '');
   oneRowPerSource(c);

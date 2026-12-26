@@ -7,6 +7,16 @@ export function isHidden(rec: Pick<Rec, 'flags'>): boolean {
   return Boolean(rec.flags?.includes('prophet-depiction'));
 }
 
+/**
+ * True for a record whose pictures wait for a review: it shows or is human remains, or islam.museum withholds its pictures,
+ * and nobody has looked yet (`x.reviewed`, written from the list `seen` of schema/media-review/). Until then no file of the
+ * picture is made, packed, uploaded or shown.
+ */
+export function waitsForReview(rec: Pick<Rec, 'flags' | 'x'>): boolean {
+  const mark = (rec.x as { reviewed?: { by?: string; at?: string } } | undefined)?.reviewed;
+  return Boolean(rec.flags?.some((f) => f === 'human-remains' || f === 'image-withheld')) && !(mark?.by && mark.at);
+}
+
 /** The base of a media record's picture: from its file, or, for a hidden picture, from `x.base`. */
 export function baseOf(rec: Pick<Rec, 'file' | 'x'>): string | undefined {
   const x = (rec.x as { base?: unknown } | undefined)?.base;
@@ -35,14 +45,14 @@ export function cardKey(rec: Pick<Rec, 'id' | 'flags'>, lead: Pick<Rec, 'file' |
   return lead?.file?.base && !closed(rec) && !closed(lead) ? `cards/${rec.id}.jpg` : undefined;
 }
 /** The flags of a record or a picture that no card shows. */
-const CLOSED: readonly string[] = ['prophet-depiction', 'no-depiction', 'human-remains'];
+const CLOSED: readonly string[] = ['prophet-depiction', 'no-depiction', 'human-remains', 'image-withheld'];
 
 /**
  * The keys of the files that a media record publishes: one for each width of its picture, the veil for human
  * remains, and the model, film or sound itself. A hidden picture publishes nothing.
  */
-export function publishedKeys(rec: Pick<Rec, 'file' | 'play' | 'flags'>): string[] {
-  if (isHidden(rec)) return [];
+export function publishedKeys(rec: Pick<Rec, 'file' | 'play' | 'flags' | 'x'>): string[] {
+  if (isHidden(rec) || waitsForReview(rec)) return [];
   const keys = rec.file
     ? keysOf({ base: rec.file.base, w: rec.file.w ?? [], fmt: rec.file.fmt }, Boolean(rec.flags?.includes('human-remains')))
     : [];

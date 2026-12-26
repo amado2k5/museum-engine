@@ -1,7 +1,8 @@
 // Checks that need a real browser: accessibility (axe-core, WCAG 2.2 AA), and every layout at many screen sizes, from a
 // small phone to a 4K projector, in both themes, with and without JavaScript. In Chromium it also measures how much each
 // page moves while it comes over a slow network with late pictures. Every page that a script fills is looked at in three
-// states: the service answers, it answers with nothing, and it is away.
+// states: the service answers, it answers with nothing, and it is away. The ring of the keyboard focus is never covered by
+// a neighbour (focus-ring.ts).
 //
 //   museum build && museum check:browser [--quick] [--dist <folder>] [--only /place/x/,/search/] [--visitors 4]
 //                                        [--engine chromium|webkit|firefox]
@@ -20,6 +21,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { AxeBuilder } from '@axe-core/playwright';
 import { chromium, firefox, webkit, type Browser, type BrowserContext, type Page } from 'playwright';
+import { focusRingFaults } from './focus-ring.ts';
 import { DIST, ROOT } from './lib.ts';
 
 export const SIZES: [string, number, number][] = [
@@ -239,6 +241,9 @@ export async function runBrowser(args: readonly string[] = [], print: (line: str
   const { base, server, late } = await serveSite(dist);
   print(`${engine} ${browser.version()}: ${pages.length} pages × ${SIZES.length} sizes, ${scripted.length} scripted pages × ${STATES.length} states, at ${base}${only ? ' (only the named pages, not the whole check)' : ''}`);
 
+  /** The controls whose focus ring was looked at already, by theme and size. */
+  const rings = new Map<string, Set<string>>();
+
   /** Looks at one page, at every size, and writes down what is wrong. */
   async function look(page: Page, url: string, js: boolean): Promise<void> {
     let name = url;
@@ -280,6 +285,14 @@ export async function runBrowser(args: readonly string[] = [], print: (line: str
           add(`axe, ${scheme}, ${w}×${hgt}`, `${v.id}: ${v.help} (${v.nodes.length} element${v.nodes.length > 1 ? 's' : ''}; first: ${v.nodes[0]?.target.join(' ')})`);
         }
       }
+    }
+    // The focus ring, on a phone, on a phone on its side and on a laptop, in both themes.
+    for (const scheme of ['dark', 'light'] as const) for (const [w, hgt] of [[390, 844], [844, 390], [1440, 900]] as const) {
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+      await page.setViewportSize({ width: w, height: hgt });
+      const size = `${scheme}, ${w}×${hgt}`;
+      if (!rings.has(size)) rings.set(size, new Set());
+      for (const message of await focusRingFaults(page, rings.get(size))) add(`focus-ring, ${size}`, message);
     }
     await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'no-preference' });
   }

@@ -7,6 +7,7 @@
 // museum by their id, and entities of Wikidata by their id.
 // The functions here are pure; `loadMarks` reads the schema file.
 import { fixesFile } from './fixes.ts';
+import type { Rec } from './types.ts';
 import { schema } from '../../lib/schema.ts';
 
 export const NO_DEPICTION = 'no-depiction';
@@ -21,6 +22,8 @@ export type Marks = {
   records: { id: string; wikidata?: string; label: string; why: string }[];
   /** Named by the Wikidata id alone: the entity may have no record yet, and the record gets the flag when it is made. */
   entities: { wikidata: string; label: string; why: string }[];
+  /** Persons whose words mislead ("companion" of a modern order), by the id of the record, each decided by a person who gives the reason. */
+  cleared?: { id: string; why: string }[];
 };
 
 export function loadMarks(): Marks {
@@ -73,12 +76,13 @@ function values(c: Record<string, unknown[]>, p: string): unknown[] {
  * that the museum does not print (schema/record-fixes.json, `leftOut`) counts too: "occupation: prophet of Islam" is no
  * occupation in a list, and it still forbids a picture.
  */
-export function wdMarks(e: { q?: string; c: Record<string, unknown[]> }, marks: Marks, leftOut: string[][] = fixesFile().leftOut): string[] {
-  const out: string[] = [];
+export function wdMarks(e: { q?: string; c: Record<string, unknown[]>; never?: string[] }, marks: Marks, leftOut: string[][] = fixesFile().leftOut): string[] {
+  // What the entity said before any rule took a statement away (wdEntities keeps it).
+  const out: string[] = [...(e.never ?? [])];
   for (const s of marks.wikidata) {
     if (values(e.c, s.p).includes(s.v) || leftOut.some((row) => row[0] === e.q && row[2] === s.p && row[3] === s.v)) out.push(`Wikidata ${s.p} ${s.v} (${s.label})`);
   }
-  return out;
+  return [...new Set(out)];
 }
 
 /** The reason of the hand lists for a record, by its id or by its Wikidata id. */
@@ -118,3 +122,44 @@ export function entityProblems(marks: Marks, labelOf: (q: string) => string | un
 export function neverShown(rec: { flags?: string[] }): boolean {
   return Boolean(rec.flags?.includes(NO_DEPICTION));
 }
+
+/**
+ * A person whose own label or line says that they are a prophet or a Companion must carry the flag `no-depiction`. The
+ * flag comes from statements of the sources, and a change of the ingest once dropped such a statement and the flag
+ * with it. A priest of an old god is called a prophet in some translations ("Second Prophet of" a god); he is not meant. Pure.
+ */
+export function unflaggedProphet(rec: Pick<Rec, 'id' | 'label' | 'desc' | 'flags'>): string | undefined {
+  if (rec.flags?.includes('no-depiction')) return undefined;
+  const says = `${rec.label}. ${rec.desc ?? ''}`;
+  const holy = /(?:^|\. )(?:Islamic |Biblical |Hebrew |Quranic |Qur'anic )?prophets?(?: and| in| of (?:Islam|God|Israel)|,|\.|$)|\bcompanion of (?:the prophet|muhammad)\b|\b(?:biblical|quranic|qur'anic) (?:figure|character|patriarch|matriarch)\b/i;
+  return holy.test(says) ? `${rec.id}: "${rec.label}" is described as a prophet, a Companion or a figure of scripture and does not carry the flag no-depiction (schema/no-depiction.json)` : undefined;
+}
+
+const plain = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().toLowerCase();
+
+/** Why a person must never be shown, by marks that are not the flag, or nothing. */
+export function personMark(rec: Pick<Rec, 'id' | 'label' | 'desc' | 'names' | 'facts' | 'flags' | 'ext'>, marks: Pick<Marks, 'wikidata' | 'records' | 'entities'>): string | undefined {
+  const labels = new Set(marks.wikidata.map((w) => w.label.toLowerCase()));
+  for (const f of rec.facts ?? []) if (['occupation', 'office', 'title', 'role'].includes(f.k) && labels.has(String(f.v).toLowerCase())) return `its source gives the ${f.k} "${String(f.v)}"`;
+  const wikidata = rec.ext?.wikidata;
+  const names = new Set([rec.label, ...(rec.names ?? []).map((n) => n.t)].map(plain));
+  for (const l of [...marks.records, ...marks.entities]) {
+    if (wikidata !== undefined ? l.wikidata === wikidata : names.has(plain(l.label))) return `schema/no-depiction.json names "${l.label}"`;
+  }
+  return unflaggedProphet({ ...rec, flags: [] }) ? `its label or its line says so ("${rec.label}${rec.desc ? `: ${rec.desc}` : ''}")` : undefined;
+}
+
+/**
+ * The flag of a person, read from the record as the ingest tool hands it over and before any rule of the house takes a
+ * statement away: "occupation: prophet" is on the list of words that the museum does not print, and when that rule ran
+ * first the flag went with the word. `recordLine` calls this before all its rules, so every tool that writes a record passes here.
+ */
+export function flagBeforeRules(rec: Record<string, unknown>, marks: Marks = loadMarks()): void {
+  if (!String(rec.id).startsWith('person/')) return;
+  const flags = Array.isArray(rec.flags) ? rec.flags as string[] : [];
+  if (flags.includes(NO_DEPICTION) || marks.cleared?.some((c) => c.id === rec.id)) return;
+  if (personMark(rec as unknown as Rec, marks)) rec.flags = [...flags, NO_DEPICTION].sort();
+}
+
+/** The flags that islam.museum gives through a field of its own: `image_withheld` on a record of any class. */
+export const imFlags = (im: Record<string, unknown>): string[] => (im.image_withheld ? ['image-withheld'] : []);

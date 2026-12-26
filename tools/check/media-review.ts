@@ -7,6 +7,7 @@
 //   3. No file of a picture that is hidden or dropped is in the pack index. Where the work folder of the derived
 //      pictures is on this machine (`$MUSEUM_WORK/media`), no file of a picture that the list hides or drops lies
 //      there either.
+//      The same holds for a picture of human remains, and one that islam.museum withholds, that has no review mark.
 //   4. Every picture that the site publishes belongs to a set that the list names under `looked`, and the counts
 //      of that set there cover at least as many pictures. The words of each entry say how: the check cannot tell
 //      an entry "looked at" from an entry "not looked at; covered by the word rules alone".
@@ -19,7 +20,7 @@ import { MediaReview, REVIEW_DIR, setOfMedia } from '../ingest/lib/media-review.
 import type { Rec } from '../ingest/lib/types.ts';
 import { isHumanRemains, isHumanRemainsCaption, prophetWords, prophetWordsInHeading } from '../ingest/lib/flags.ts';
 import { readIndex } from '../media/lib/pack-index.ts';
-import { baseOf, baseOfKey, isHidden } from '../media/lib/published.ts';
+import { baseOf, baseOfKey, isHidden, waitsForReview } from '../media/lib/published.ts';
 import { ROOT, type Check, type Problem } from './lib.ts';
 
 const DATA = join(ROOT, 'data');
@@ -97,10 +98,10 @@ export function reviewProblems(
   const hidden = new Set(hiddenByList);
   for (const m of media) {
     const base = baseOf(m.rec);
-    if (isHidden(m.rec) && base) hidden.add(base);
+    if ((isHidden(m.rec) || waitsForReview(m.rec)) && base) hidden.add(base);
   }
   for (const k of indexKeys) {
-    if (hidden.has(baseOfKey(k))) problems.push({ file: 'derived/media/packs.json', message: `${k} is a file of a picture that is hidden or dropped; it must not be in a pack` });
+    if (hidden.has(baseOfKey(k))) problems.push({ file: 'derived/media/packs.json', message: `${k} is a file of a picture that is hidden, dropped or without the review mark that its flag asks for ("seen" in schema/media-review/); it must not be in a pack` });
   }
   for (const k of workFiles ?? []) {
     if (hiddenByList.has(baseOfKey(k))) problems.push({ file: `$MUSEUM_WORK/media/${k}`, message: `a file of a picture that the list hides or drops lies in the work folder of the derived pictures; delete it` });
@@ -109,7 +110,7 @@ export function reviewProblems(
   // 4. Every published picture is covered by the list.
   const published = new Map<string, number>();
   for (const m of media) {
-    if (!m.rec.file || isHidden(m.rec)) continue;
+    if (!m.rec.file || isHidden(m.rec) || waitsForReview(m.rec)) continue;
     const set = setOfMedia(m.rec);
     published.set(set, (published.get(set) ?? 0) + 1);
   }
@@ -173,6 +174,8 @@ export const reviewed: Check = {
         });
       }
     }
+    const waiting = media.filter((m) => m.rec.file && waitsForReview(m.rec)).length;
+    reviewed.note = waiting ? `${waiting} flagged pictures wait for a review mark and stay out of the build` : undefined;
     const index = readIndex(join(ROOT, 'derived', 'media'));
     const work = process.env.MUSEUM_WORK ? workFilesOf(join(process.env.MUSEUM_WORK, 'media')) : undefined;
     return reviewProblems(review, media, objects, index.lines.map((l) => l.k), work);

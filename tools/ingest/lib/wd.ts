@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isArabicText, leftOutReader, SAYS_ONLY_A_CONTINENT } from './fixes.ts';
 import { readJsonl } from './jsonl.ts';
+import { loadMarks, wdMarks } from './no-depiction.ts';
 import { RAW, ROOT, WORK } from '../../lib/paths.ts';
 import { museumSchema, schema } from '../../lib/schema.ts';
 
@@ -12,6 +13,8 @@ export type WdEntity = {
   /** The titles of the articles in English and in Arabic (and in other languages that a museum asks for), and the category of Commons. */
   sl: { en?: string; ar?: string; commons?: string }; nsl: number;
   c: Record<string, unknown[]>;
+  /** Why this entity is never shown, read before any rule takes a statement away (no-depiction.ts). */
+  never?: string[];
 };
 type Words = Record<string, { value: string } | undefined>;
 /**
@@ -35,7 +38,10 @@ export type WdLabel = { q: string; en?: string; ar?: string; den?: string; P31?:
  */
 export function* wdEntities(): Generator<WdEntity> {
   const leftOut = leftOutReader();
+  const marks = loadMarks();
   for (const e of readJsonl<WdEntity>(join(WORK, 'wd', 'compact.jsonl'))) {
+    const never = wdMarks(e, marks, []);
+    if (never.length) e.never = never;
     leftOut.apply(e);
     // Cyrus the Great has fourteen names in Thai letters in the English field.
     if (e.aen?.some((x) => /\p{Script=Thai}/u.test(x))) e.aen = e.aen.filter((x) => !/\p{Script=Thai}/u.test(x));

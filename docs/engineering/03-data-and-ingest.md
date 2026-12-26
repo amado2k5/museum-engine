@@ -194,12 +194,24 @@ Each rule names the engine module that holds it. An importer that does not call 
   - **Photographs since 1900 wait for a look.** A photograph (the kind `photograph`; or the kind `image`, or none, with a
     year of 1900 or later) that is dated 1900 or later, or has no date, waits until a reader who is not the importer
     answers `no-people`, `people-alive-and-free` or `refuse`. `refuse` sets `modern-dead`. A photograph of a building or
-    a landscape gets `no-people` in one look.
+    a landscape gets `no-people` in one look. **One kind of picture is exempt from this wait: a holder's picture of its
+    own object.** Its record was made by the objects importer (`prov.by` is `ingest/objects-<source>`); every record
+    that it depicts is an `object/` of the museum, and there is one; none of them is a photograph, a postcard, a
+    negative, a film or an album; and neither the picture nor an object carries or owes `human-remains`,
+    `prophet-depiction`, `no-depiction`, `modern-dead` or `image-withheld`. The nets, the word list of the modern dead and
+    every flag apply to it as to any picture. A Commons photograph of an object in a hall is not exempt: it waits.
   - **The modern dead.** A word of `schema/modern-dead.json` (English, French, Turkish, Indonesian, Arabic, Urdu,
-    Persian) in the words of a picture of 1900 or later, or without a date, refuses it at once. A photograph of 1900 or
-    later that carries `human-remains` gets `modern-dead` and no file: no veil. The flag `modern-dead` hides for good.
+    Persian) in the words of a picture of 1900 or later, or without a date, refuses it at once. The flag `modern-dead` hides for good.
   - **Human remains** are flagged from the holder's words and wait for the review mark of two readers; then they stand
-    behind the notice, or nowhere where the museum's `pictures.human_remains` is `"none"`.
+    behind the notice, or nowhere where the museum's `pictures.human_remains` is `"none"`. **They are judged by the date
+    of the remains, not of the photograph**, in this order. (a) The picture depicts, or is the `img` of, an object or a
+    person whose own year is 1900 or later: it gets `modern-dead` and no file, with no veil. (b) Else it depicts an
+    object or a person dated before 1900: the remains are old, and the picture goes the way above, also when it is a
+    photograph of 2015; the word list of the modern dead is not asked of it. A place, a building, an event, a story or a
+    topic proves nothing. (c) Else a photograph of 1900 or later, or without a date, waits until two readers have answered
+    `remains-before-1900` with a reason that names the source of the date; without that line it is withheld on every
+    path. So the importer gives a picture of human remains its `depicts` edge to the dated object: that edge is what
+    lets it stand behind the notice.
   The two nets stand in one place, `tools/safety/pictures/nets.ts`, with their table of cases in
   `tests/picture-nets.test.ts`. The count `looked` of `schema/media-review/` stays as the record of a look over a whole
   set; the rule does not rest on it.

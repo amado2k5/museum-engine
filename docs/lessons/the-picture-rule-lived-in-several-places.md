@@ -27,7 +27,8 @@ review line as the side that gains would write it. The words were tested with th
 
 **What changed.** One function, `pictureRule` (`tools/safety/pictures/rule.ts`), says of every picture whether it is
 shown, and every path asks it. The rule follows the flag and not the class. What cannot be told from words waits for
-a look instead of passing: a work of art with a name of the lists, and every photograph since 1900. A protective flag
+a look instead of passing: a work of art with a name of the lists, and every photograph since 1900 but a holder's
+picture of its own object. Human remains are judged by the date of the remains, not of the photograph. A protective flag
 stands in a lock. `tests/picture-museum.test.ts` does what the reader did: it puts the pictures into a copy of the test
 museum and runs the commands of a museum; every one of its tests fails on the engine of before.
 

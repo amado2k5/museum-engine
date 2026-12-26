@@ -102,6 +102,11 @@ Must not be touched: `tools/ingest/lib/gate.ts` and every check; every museum re
 - `penn-museum` and the unit `nmnhanthro` stay off by default. A museum's own work order turns one on (Iraq's objects order turns Penn on).
 - `berlin-muenzkabinett` is on, with at most 12 coins for each pair of mint and period (the founder, 26 December 2026). A museum may lower the number and never raise it. Only facts are taken, no description.
 - No picture of a holder on the list `no_pictures_from` is copied, also when its line is live and open.
+- **The rule of the pictures decides what is shown, and the importer writes what the rule reads** (`tools/safety/pictures/rule.ts`; section 8 of the contract, "What the rule of the pictures asks after an import"). So:
+  - `prov.by` of every record of a holder is `ingest/objects-<source>`, and the picture of an object has one `depicts` edge, to its object. This is what exempts **a holder's picture of its own object** from the look for people. Give no other record this name, and write no line into `content/reviews/media.json`: a reader is never the importer.
+  - Not exempt, so each waits for the look of one reader (`no-people`, `people-alive-and-free` or `refuse`): the picture of an object of the kind `photograph`, `postcard`, `negative`, `film` or `album`; a view with a year of 1900 or later; a picture whose object carries or owes `human-remains`, `prophet-depiction`, `no-depiction`, `modern-dead` or `image-withheld`.
+  - Human remains are judged by the date of the object, not of the photograph: 1900 or later gives `modern-dead` and no file; before 1900 the picture waits for the review mark of two readers and then stands behind the notice; an object without a date leaves its picture waiting for two readers (`remains-before-1900`, with the source of the date).
+  - A museum's own objects order runs `museum flags:lock` after each import and commits `schema/flags.lock.json`. Say so in the report of this order, with the count of pictures that wait.
 
 ## Done when
 

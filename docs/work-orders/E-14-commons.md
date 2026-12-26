@@ -138,6 +138,10 @@ Must not be touched: every other line of `gate.ts` and `licence-class.ts`; `sche
 - The credit line stands word for word.
 - A picture is given to a record only by P18, by "depicts" or by a person's hand. Never by a category, and never because its file name looks like the subject.
 - The queue is looked at under each museum's own picture review order, not under this one.
+- **The rule of the pictures decides what is shown** (`tools/safety/pictures/rule.ts`; section 8 of the contract, "What the rule of the pictures asks after an import"). The importer writes the kind, the fact `date`, the flags, `x.depicts` and `prov`, and decides nothing. What the museum's picture review order then owes:
+  - **A look for every photograph of 1900 or later, or without a year**, whatever the queue caught or missed: a line in `content/reviews/media.json` with `no-people`, `people-alive-and-free` or `refuse`, by one reader who is not the importer (`prov.by`, here `ingest/commons-<source>`). No Commons picture is exempt: the exemption of a holder's picture of its own object is for the objects importer alone, and a Commons photograph of an object in a hall can show visitors.
+  - **Two readers** (two only when neither name holds the other), with a reason: for what the narrow net, the word list of the modern dead or a record that is never shown holds back, and for human remains that no object and no person dates (`remains-before-1900`, with the source of the date). Human remains are judged by the date of the remains, not of the photograph.
+  - **`museum flags:lock` after each import**, and `schema/flags.lock.json` in the same commit.
 - Pictures of modern dead, wounded or detained people are never imported. Do not open such pictures to test: the words are enough.
 - No picture from the harvest goes into the repository, into the pull request or to a server.
 - If the lines for the sidecars are missing: they have been asked for already. Do not write them yourself.

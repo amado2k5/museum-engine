@@ -98,22 +98,26 @@ In a museum of this engine:
 - Where a listed organisation governs a place, the page says "the authorities in <city>".
 - A person whose biography islam.museum removed under this rule is not named in any museum.
 - **The naming test.** islam.museum's list holds organisations linked to Islam. Other armed organisations of modern
-  history are on official lists too, and the founder has not ruled on them. So, until the founder does, an armed organisation
-  of the years since 1900 that is not a state's own force is named only if both of these hold:
+  history are on official lists too. The founder decided the names that were open on 26 December 2026 (decision E25):
+  each one stands, named or described, in the frames of its museum, and the frames go before this test. For every
+  other case the test holds: an armed organisation of the years since 1900 that is not a state's own force is named
+  only if both of these hold:
   1. it became a state's government, army or legal party, or a state signed a published agreement with it; and
   2. none of the official lists that islam.museum's rule names holds it, and the list of the state on whose land it
      fought does not hold it either.
 
-  An organisation that fails the test, or about which the writer is in doubt, is described and not named. Each
-  museum's frames give the describing words. A party is named as a party; its armed wing is not named. The page still
+  An organisation that fails the test, or about which the writer is in doubt, is described and not named, and the
+  case goes to the founder as a new one. Each museum's frames give the describing words. A party is named as a party; its armed wing is not named. The page still
   says what was done, where, when, and to how many.
-- **A name that is published cannot be taken back; a name left out can be added in one line** (decision E9). Where a
-  museum's frames ask the founder whether a name may be used, the name stays out until he answers.
+- **A name that is published cannot be taken back; a name left out can be added in one line** (decision E9). The
+  names that the frames asked about are decided (decision E25) and stand in each museum's frames. A new case goes to
+  the founder, and its name stays out of every page until the founder has decided it.
 - **Words that only look like a listed name stay free.** The check matches whole words and keeps islam.museum's list
   of non-matches, and the engine holds, each with a test, the look-alikes that these eight museums meet:
   "Muhamasheen" in Yemen, "crisis", the plain word for "students" in Urdu, Pashto and Persian, "an Islamic state" as
-  a common noun, the name of the Ottoman fiscal calendar after its years. A museum cannot add one in its own files. A new look-alike is a change of the engine with a test,
-  and the founder is told of it.
+  a common noun, the name of the Ottoman fiscal calendar after its years (entry 72), the code of one journal on its
+  one host (entry 33). **A false match gets a narrow exception for each case, with its own test, decided by the
+  founder** (decision E25). No agent adds one, and a museum cannot add one in its own files.
 - `check hard-block` reads every record, page, caption, source title and address in every language of the list. It
   prints the file and the line, never the matched name. A hit is repaired by rewriting or leaving out. Nobody adds an
   exception or weakens a pattern: that is the founder's decision alone.
@@ -122,11 +126,18 @@ In a museum of this engine:
 
 - No photograph of the dead, the wounded or the detained of the modern period. No picture of war as decoration.
   Such a picture carries `modern-dead` and is never shown. Every photograph of 1900 or later, or without a date, waits
-  until a reader who did not import it has looked and written what it shows.
+  until a reader who did not import it has looked and written what it shows (`no-people`, `people-alive-and-free` or
+  `refuse` in `content/reviews/media.json`). One kind of picture does not wait for this look: a holder's own picture
+  of its own object, made by the objects importer, when the object is no photograph, postcard, negative, film or album
+  and neither the picture nor the object carries or owes a flag of the rule. A photograph of the same object by a
+  visitor in the hall of the museum waits: it can show people.
 - A painful page may show a map, a document, a memorial, a building, a published list of names.
 - Human remains: told in words. A picture stands only after a review mark, behind a notice and a blurred preview; a
-  museum may show none at all (`pictures.human_remains` in `museum.json`). A photograph of 1900 or later of human
-  remains is not shown, also not behind a notice.
+  museum may show none at all (`pictures.human_remains` in `museum.json`). **Human remains are judged by the date of
+  the remains, not of the photograph.** The remains of an object or a person of 1900 or later are never shown, also not
+  behind a notice. A photograph of 2015 of a mummy stands behind its notice, because the record of the mummy is dated
+  before 1900. Where no object and no person dates the remains, a photograph of 1900 or later, or without a date, waits until two readers have written
+  `remains-before-1900` with a reason that names the source of the date; a place, a building or an event dates nothing.
 - No figurative picture of a prophet or a Companion, in any tradition's art. The record keeps its text. The rule
   follows the flag and not the class: a picture of an object, an event or a topic that is never shown is withheld like
   the picture of a person.

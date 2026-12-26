@@ -241,18 +241,41 @@ What makes a picture `never`:
   or membership in the group of the Companions closes, with or without the flag (`closed.ts`);
 - the narrow net catches its words (`nets.ts`, section 7 of `03-data-and-ingest.md`);
 - a word of `schema/modern-dead.json` stands in its words, and it is dated 1900 or later or not at all;
-- it is a photograph of 1900 or later and carries `human-remains`: no veil;
+- it shows human remains (it carries or owes `human-remains`) and it `depicts`, or is the `img` of, an object or a
+  person whose own year (`end`, else `start`) is 1900 or later: no veil, and it owes `modern-dead`. One such record is
+  enough, whatever else the picture depicts;
 - a reader refused it (`"answer": "refuse"`).
 
 What makes it `waiting`: the wide net (a work of art with a name of the engine's lists); a photograph of 1900 or later, or
-without a date; `human-remains` or `image-withheld` without the review mark. A photograph is a media record of the kind
+without a date; `human-remains` or `image-withheld` without the review mark; human remains that nothing dates. A photograph is a media record of the kind
 `photograph`, or one of the kind `image` or of no kind whose year is 1900 or later; the year is the record's own date, or
 a fact that holds a date (a fact can make a picture modern, never old).
 
+**Human remains are judged by the date of the remains, not of the photograph**, in this order. (a) The remains of an
+object or a person of 1900 or later: `never`, as above. (b) Else the picture depicts an object or a person dated before
+1900: the remains are old, and the picture goes the way of old human remains (the review mark of two readers, then
+`veiled`, or `none` by the museum's setting), also when it is a photograph of 2015; the word list of the modern dead is
+not asked of it. A place, a building, an event, a story or a topic never proves that remains are old, and a person
+without a year of death proves it only when born more than 120 years before 1900. (c) Else a photograph of 1900 or later,
+or without a date, waits, and opens to the veil only by a look of two readers with the answer `remains-before-1900` and
+a reason that names the source of the date; that look stands where the review mark stands in case b. A picture that is
+no photograph (a drawing, an engraving; a record of the kind `image` without any year) and a photograph of 1890 go the
+way of case b.
+
+**One exemption from the wait of the photographs: a holder's picture of its own object.** A picture does not wait for
+the look for people when all of these hold: its record was made by the objects importer (`prov.by` is
+`ingest/objects-<source>`: the constant `OBJECTS_IMPORTER`); it has a `depicts` edge, and every such edge goes to an
+`object/` record of the museum; none of these objects is of a photographic kind (`PHOTOGRAPHIC_OBJECT_KINDS`:
+`photograph` and `postcard` of `schema/kinds.json`, and `negative`, `film` and `album` for a museum's own kinds); and
+neither the picture nor an object carries or owes `human-remains`, `prophet-depiction`, `no-depiction`, `modern-dead` or
+`image-withheld`. Nothing else is exempt, and the exemption is from this one wait: the nets, the word list of the modern
+dead and every flag apply to such a picture as to any other. A Commons photograph of an object in the hall of its
+museum is made by another importer and waits.
+
 **A look opens a picture** (`content/reviews/media.json`, `lines.ts`): the id, the reader, the day, the answer
-(`no-figure`, `no-people`, `people-alive-and-free` or `refuse`) and `saw`, the SHA-256 of a file of that picture as
+(`no-figure`, `no-people`, `people-alive-and-free`, `remains-before-1900` or `refuse`) and `saw`, the SHA-256 of a file of that picture as
 `derived/media/` holds it today. The reader is never the importer of the record (`prov.by`). One reader is enough for
-what waits; what is `never` by a net, a word or a record opens only to two readers who are two (after folding case,
+what waits, but for `remains-before-1900`, which asks for two and a reason; what is `never` by a net, a word or a record opens only to two readers who are two (after folding case,
 spaces and punctuation neither name holds the other) with a reason. No line opens a flag. A line for a picture that
 does not exist, or with the hash of another file, is a fault.
 

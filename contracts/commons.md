@@ -6,8 +6,14 @@ It needs one new row in `ENGINE_IMPORTERS` of `tools/ingest/run.ts`: `commons: '
 It turns pictures that have no object record behind them into records of the class `media`. Most come from Wikimedia Commons ("Commons"), the free picture store of
 the Wikipedia projects. It decides nothing about a licence that the source does not say, and it lets no picture with a doubt through: a doubt goes into a list for a person.
 
-**The importer cannot run on Commons before the ground work has written a manifest line for each sidecar.** They were asked for on 26 December 2026: "manifest lines for the Commons sidecars".
-Until then it stops with a message that says so (section 4).
+**The importer needs a manifest line for each sidecar, and stops with a message when one is missing** (section 4). What the drive holds, read on 26 December 2026 at 15:07:
+
+| Museum | Picture lines of Commons | Lines for sidecars |
+|---|---|---|
+| Turkey | 17,685 (15,798 files) | 15,930 in `manifests/harvest_manifest-commons-sidecars.jsonl`; 1,758 pictures have none yet, because the harvest goes on |
+| Iraq | 0 | 0: no such file |
+| Syria | 0 | 0: no such file |
+| Indonesia | 0 | 0: no such file |
 
 All counts are of **26 December 2026**. The harvest grows: count again before you start. A "line" is one line of a manifest. A "sidecar" is the small JSON file that the
 harvest wrote beside a picture. All paths are relative to `/Volumes/LaCie/<country>-museum-raw/`.
@@ -34,7 +40,7 @@ The lines of Commons by the class that the ground work gave them:
 | `cc-by-sa` | 3,371 | 3,212 | copies |
 | `cc0` | 828 | 702 | copies |
 | `cc-by` | 815 | 776 | copies 769, refuses 46 with the statement "Licence Ouverte" |
-| `unknown` and `nkcr` ("No restrictions") | 495 and 89 | 505 together | refuses all: section 4, rule 4 |
+| `unknown` and `nkcr` ("No restrictions") | 495 and 89 | 505 together | refuses all. With section 4, rule 4 (the founder, 26 December 2026): copies 117 lines, 101 files |
 
 So 4,968 lines can be copied today, and 9,419 with rule 2. In the raw manifest files the lines with the bare words "Public domain" are 11,027, because a path can stand in two files; the reader keeps one line for each path.
 
@@ -208,14 +214,14 @@ The list goes into the engine as `schema/pd-reasons.json`. A museum has no file 
 | 3. `released` | 158 | 146 | copied |
 | 4. `government` | 151 | 143 | copied |
 | **Copied, together** | **4,451** | **3,828** | |
-| `age` alone ("more than 70 years ago") | 396 | 330 | a person |
-| `us` alone (`PD US expired`) | 1,341 | 1,201 | a person |
-| Only "old", without a stated age: `PD Old`, `PD-Art (PD-old)`, `PD-Art (PD-old-auto-expired)`, … | 792 | 634 | a person |
-| The law of one country, or another category: `PD-Ottoman`, `PD US`, `PD Tr`, `PD-anon-70-EU`, `PD France`, `PD-author-FlickrPDM`, … | 2,743 | 2,363 | a person |
-| No category of the public domain | 58 | 54 | a person |
-| **For a person, together** | **5,330** | **4,582** | |
+| `age` alone ("more than 70 years ago") | 396 | 330 | held |
+| `us` alone (`PD US expired`) | 1,341 | 1,201 | held |
+| Only "old", without a stated age: `PD Old`, `PD-Art (PD-old)`, `PD-Art (PD-old-auto-expired)`, … | 792 | 634 | held |
+| The law of one country, or another category: `PD-Ottoman`, `PD US`, `PD Tr`, `PD-anon-70-EU`, `PD France`, `PD-author-FlickrPDM`, … | 2,743 | 2,363 | held |
+| No category of the public domain | 58 | 54 | held |
+| **Held, together** | **5,330** | **4,582** | |
 
-With the 4,968 lines of rule 1 and of `cc0`, 9,419 lines pass (8,472 files).
+With the 4,968 lines of rule 1 and of `cc0`, 9,419 lines pass (8,472 files). Rule 4 adds 117 lines (101 files).
 
 **How the gate learns the reason.** Order E-14 adds this to the engine's reader, and nothing else:
 
@@ -226,7 +232,14 @@ With the 4,968 lines of rule 1 and of `cc0`, 9,419 lines pass (8,472 files).
 
 **The reason is kept word for word.** The fact `licence` of the record is `Public domain; Commons category: ` and then `words`, joined with `; `. `lic` is `pd`. The credit line does not change.
 
-**What is not copied is listed for a person**, all of it, in `ingest/reports/commons-licence.jsonl`: `{ "id", "group", "categories", "title", "page", "original", "set" }`, with `group` one of `age`, `us`, `old`, `one-law`, `none`. The importer makes no record of it. This order builds no door by which a person lets one in.
+**What is not copied stays held** (the founder, 26 December 2026): 5,330 lines, 4,582 files. Phase B looks up the Commons template of each file by program. It files each one under the closed list above, or leaves it out. No person clears them one by one.
+
+The sidecars on the drive do not hold the names of the templates. Their thirteen fields are `title`, `pageid`, `file_url`, `downloaded_url`, `description_url`, `license`, `license_url`, `artist`, `credit`, `date`, `description`, `categories` and `set`. `categories` holds only the categories that some templates add, and those are used above already.
+**So the templates are a request to `ground-work`, and never a fetch by the importer:** a field `templates` in each of these sidecars, with the names of all templates of the file page, without `Template:`, joined with `|`, and a new manifest line for the changed sidecar.
+**The signal.** `HARVEST-STATUS.md` (`/Volumes/LaCie/country-museums/`) shows that the harvest of the country has started, and the lines of `manifests/harvest_manifest-commons-sidecars.jsonl` of the museum have the key `templates`. Without both, this step does not start: the lines stay held and are counted.
+When the field is there, `pdReason` reads its names together with the categories, against the same closed list, letter for letter. A name that is on no list opens nothing; the report lists these names with their counts. While the field is missing, the file stays held.
+
+The held files are listed, all of them, in `ingest/reports/commons-licence.jsonl`: `{ "id", "group", "categories", "title", "page", "original", "set" }`, with `group` one of `age`, `us`, `old`, `one-law`, `none`. The importer makes no record of them.
 
 A warning: `commonsLicence` alone lets 8,700 of these lines through, also those with no ground at all. **Never use it in place of the gate.** It runs after the gate as a second reader: of the 3,828 files it stops none.
 
@@ -236,16 +249,111 @@ A warning: `commonsLicence` alone lets 8,700 of these lines through, also those 
 
 ### Rule 4. "No restrictions", "no known copyright restrictions"
 
-584 lines (class `unknown` 495, class `nkcr` 89). It means that the holder knows of no right, not that there is none. **No tool ever decides it.** `toDecide(files)` makes the list for the founder. The importer copies none. Three examples:
+**The founder decided on 26 December 2026: such a file is accepted as public domain, with the holder's own statement as the reason, when both of these hold.** Every other such file stays out: it is counted in the report and not copied.
 
-- `images/commons/abdul-hamid-ii/43574286.jpg`
-- `images/commons/history-of-istanbul/66462750.jpg`
-- `images/commons/turkey-1900s/31333457.jpg` (class `nkcr`)
+- (a) A named public institution (a library, an archive, a museum, a public agency that a public body owns or funds as its own) makes the statement about a file of its own collection, and the sidecar names it.
+- (b) The sidecar dates the work before 1930.
+
+In all 584 lines `license` is `No restrictions`. The class of the line is `unknown` or `nkcr`; the class decides nothing here.
+
+**How (a) is proved.** By the list below, which goes into the engine as `schema/commons-institutions.json`. A museum has no file of this name. Every value is compared letter for letter. Cut blanks from both ends of a value first. Test in this order:
+
+1. `license_url` is `https://www.flickr.com/commons/usage/` **and** `categories` holds `Files from Flickr's 'The Commons'`. That is the programme of Flickr in which institutions make this statement about their own collections. Then:
+   - when `credit` begins with `https://www.flickr.com/photos/<account>/` (or `http://`), `<account>` must be in `flickr` of a row of `public`. When it is not, (a) fails; `artist` is not asked;
+   - else `artist` must equal a text in `artist` of a row of `public`.
+2. Else: `categories` holds the `category` of a row of `public`, **and** `credit` holds its `credit_holds`.
+3. Else (a) fails.
+
+```json
+{
+ "public": [
+  {"name": "the British Library", "flickr": [], "artist": ["The British Library"]},
+  {"name": "the Library of Congress", "flickr": ["library_of_congress"], "artist": ["The Library of Congress", "The Library of Congress from Washington, DC, United States"]},
+  {"name": "the National Archives of the United Kingdom", "flickr": [], "artist": ["The National Archives UK"]},
+  {"name": "the Tasmanian Archive and Heritage Office", "flickr": ["107895189@N03"], "artist": ["Tasmanian Archive and Heritage Office Commons"]},
+  {"name": "the National Library of New Zealand", "flickr": ["nationallibrarynz_commons"], "artist": ["National Library NZ on The Commons"]},
+  {"name": "the Directorate General of Press and Information of Turkey", "flickr": ["128445772@N04"], "artist": ["Directorate General of Press and Information", "Turkey in Photographs, DGPI Archive from Ankara, TURKEY"]},
+  {"name": "the State Library of New South Wales", "flickr": ["statelibraryofnsw"], "artist": ["State Library of New South Wales collection"]},
+  {"name": "the State Library of Queensland", "flickr": ["statelibraryqueensland"], "artist": ["State Library of Queensland, Australia"]},
+  {"name": "the Australian War Memorial", "flickr": ["australian-war-memorial"], "artist": ["Australian War Memorial collection"]},
+  {"name": "the National Library of Australia", "flickr": ["national_library_of_australia_commons"], "artist": ["National Library of Australia"]},
+  {"name": "the Nationaal Archief of the Netherlands", "flickr": ["nationaalarchief"], "artist": ["Nationaal Archief"]}
+ ],
+ "private": [
+  {"name": "SALT Research, Istanbul", "flickr": ["saltonline"], "artist": ["SALTOnline", "SALTOnline from Istanbul, Turkey", "Salt Research"]},
+  {"name": "the Mennonite Church USA Archives", "flickr": ["mennonitechurchusa-archives"], "artist": ["Mennonite Church USA Archives"]},
+  {"name": "Cornell University Library", "flickr": ["cornelluniversitylibrary"], "artist": ["Cornell University Library"]},
+  {"name": "Southern Methodist University Libraries", "flickr": ["smu_cul_digitalcollections"], "artist": ["SMU Central University Libraries"]},
+  {"name": "the New York Public Library", "flickr": [], "artist": ["New York Public Library"]},
+  {"name": "the Brooklyn Museum", "category": "Media contributed by the Brooklyn Museum", "credit_holds": "Brooklyn Museum"}
+ ]
+}
+```
+
+A row has either `flickr` and `artist` (test 1) or `category` and `credit_holds` (test 2). **Only a row of `public` proves (a).** A file of a row of `private` stays out and is counted under its own reason: `a private institution: the founder may widen the rule`.
+
+**The two groups.** The founder's words are "a named public institution", and they are read strictly. `public`: a state, a city or another public body owns the institution or funds it as its own. `private`: a private body runs it, or its own page does not say which it is. The pages were read on 26 December 2026.
+
+| Institution | Lines | Files | Of these before 1930: lines | Files | What its own site says |
+|---|---|---|---|---|---|
+| **Public** | **211** | **187** | **117** | **101** | |
+| Tasmanian Archive and Heritage Office | 40 | 40 | 40 | 40 | part of a department of the Tasmanian Government (`libraries.tas.gov.au`) |
+| Library of Congress | 39 | 25 | 39 | 25 | an agency of the legislative branch of the United States government (`loc.gov`) |
+| National Library of New Zealand | 24 | 24 | 22 | 22 | part of the Department of Internal Affairs (`natlib.govt.nz`) |
+| State Library of New South Wales | 7 | 6 | 6 | 5 | governed by a statutory body under the Library Act 1939 (`sl.nsw.gov.au`) |
+| State Library of Queensland | 6 | 6 | 5 | 5 | governed by the Library Board under the Libraries Act 1988 (`slq.qld.gov.au`) |
+| Australian War Memorial | 3 | 3 | 3 | 3 | a statutory authority of the government (`awm.gov.au`) |
+| National Library of Australia | 2 | 1 | 2 | 1 | an agency in a department of the government (`library.gov.au`) |
+| British Library | 58 | 50 | 0 | 0 | a non-departmental public body (`bl.uk`) |
+| National Archives of the United Kingdom | 10 | 10 | 0 | 0 | a non-ministerial department (`nationalarchives.gov.uk`) |
+| Directorate General of Press and Information of Turkey | 21 | 21 | 0 | 0 | a state body; the Directorate of Communications of the Presidency took over its work (`iletisim.gov.tr`) |
+| Nationaal Archief of the Netherlands | 1 | 1 | 0 | 0 | an agency of a ministry (`nationaalarchief.nl`) |
+| **Private** | **161** | **138** | **23** | **20** | |
+| Brooklyn Museum | 48 | 29 | 8 | 7 | a private, nonprofit institution; the city owns the building and pays a large part (`brooklynmuseum.org`) |
+| Cornell University Library | 8 | 8 | 8 | 8 | a private university with a public mission (`cornell.edu`) |
+| Southern Methodist University Libraries | 6 | 5 | 4 | 3 | a private university (`smu.edu`) |
+| SALT Research | 88 | 85 | 3 | 2 | founded and supported by a bank, Garanti BBVA (`saltonline.org`) |
+| Mennonite Church USA Archives | 10 | 10 | 0 | 0 | the archive of a church (`mennoniteusa.org`) |
+| New York Public Library | 1 | 1 | 0 | 0 | a private, not-for-profit corporation (`nypl.org`) |
+
+The founder can widen the rule with one sentence that names a row, or the whole second group. The row then moves to `public`; the whole group would add 23 lines (20 files).
+
+The account `internetarchivebookimages` is **not** on the list, on purpose. The Internet Archive makes the statement there about books of other libraries ("Contributing Library: Tisch Library"): the statement is not by the holder of the book. This was confirmed on 26 December 2026. That keeps out 203 lines (173 files), all dated before 1930.
+
+**How (b) is proved.** By the field `date` alone. Cut the text from `date QS:` on, and the blanks. Then the whole text must have one of these forms:
+
+| Form | Example | The year that counts |
+|---|---|---|
+| `YYYY`, `YYYY-MM`, `YYYY-MM-DD`, each date also with a time | `1915`, `1915-05`, `1890-01-01 00:00` | `YYYY` |
+| `between YYYY and YYYY`, each year also with `circa` before it | `between circa 1860 and circa 1880` | the second |
+
+The year that counts must be 1929 or earlier. Any other form, and an empty field, fails. Do not look for a year in the description, the title or the categories.
+Many dates are the day of the scan (`2014-02-25 10:00:54`) of an old photograph. Such a file stays out, also when a category says "1903 in Istanbul" (47 lines of the institutions of both groups have such a category).
+
+**What passes, of the 584 lines (505 files), all of Turkey; none of the other seven new museums has lines of Commons yet:**
+
+| | Lines | Files |
+|---|---|---|
+| (a) fails: Internet Archive | 203 | 173 |
+| (a) fails: another account, or no proof | 9 | 7 |
+| (a) fails: a private institution (23 lines, 20 files of them are dated before 1930) | 161 | 138 |
+| (a) holds, (b) fails | 94 | 86 |
+| **Both hold: copied** | **117** | **101** |
+
+The harvest was still running: later that day it had 636 such lines (547 files), and the same 117 lines passed.
+
+Three examples: `images/commons/history-of-istanbul/66462750.jpg` passes (Library of Congress, `1890-01-01 00:00`). `images/commons/battle-of-gallipoli/45237195.jpg` stays out (National Library of New Zealand, but the date is `2005-02-26 15:16:51`). `images/commons/abdul-hamid-ii/43574286.jpg` stays out (Internet Archive).
+
+**What the record says.** `lic` is `pd`. The fact `licence` is `No known copyright restrictions, by the statement of <name>`. The credit line has the same words in the place of the licence:
+`The Library of Congress from Washington, DC, United States, No known copyright restrictions, by the statement of the Library of Congress, via Wikimedia Commons`.
+
+**How the gate learns it.** `institutionReason(sidecar): { name } | { out: 'institution' | 'private' | 'date' }` stands in `tools/ingest/lib/pd-reason.ts`. `gate.reason` calls it when the statement of the line and `license` of the sidecar are both `No restrictions`. With a `name`, the verdict of the picture is `{ cls: 'pd', copied: 'yes' }`; without one the gate refuses as before.
+`commonsLicence`, `creditLine` and `commonsMediaRecord` of `commons-media.ts` get the name as a last argument, and without it they do what they do today. A file that passes still goes through rule 3 and the queue of section 8.
 
 ## 5. One file, one record
 
 - **1,568 files stand in two or more sets** (1,377 in two, 177 in three, 14 in more). They have the same bytes. They give **one record**: that of the first path in the alphabet. Pass only this path in `gate.want`, and count the others.
-- The id comes from the page number alone, so a second run and a renamed file give the same id. For 38 files the lines disagree about the class (`nkcr` and `unknown`): both are refused anyway. If one line is copied and another refused, hold the picture.
+- The id comes from the page number alone, so a second run and a renamed file give the same id. For 38 files the lines disagree about the class (`nkcr` and `unknown`): rule 4 treats both alike. If one line is copied and another refused, hold the picture.
 - A picture of Commons and a picture of a museum's own site can show one thing. **They are not joined.** 72 files of Commons name a holder of the family `objects`, and 68 name an inventory number. A number in a text is no proof. The report lists them.
 
 ## 6. To which record a picture belongs
@@ -412,13 +520,14 @@ The new reader does not exist yet. So for this trial a made-up manifest line car
  "prov": {"by": "ingest/commons-wikimedia-commons", "v": 1}}
 ```
 
-### 10.3 A picture that is listed for a person
+### 10.3 A picture that is held
 
 The page number `94494585`, "File:Ahmet Resat.jpg", set `ottoman-empire-1870s`, class `pd`. Its categories hold `PD Old` and `CC-PD-Mark`: no stated age. No record; one line in `commons-licence.jsonl` with `"group": "old"`.
 
 ### 10.4 The sidecars today
 
-`images/commons/ceramics-sultanate-of-rum/77538353.json` has no manifest line. `gate.want` puts it into `nowhere`, and the importer stops with the message of section 4. For the example 10.1 the sidecar was read around the gate. The importer must not do that.
+`images/commons/ceramics-sultanate-of-rum/77538353.json` has a manifest line now: the kind `image-metadata`, the class `cc-by-sa`, the statement "CC BY-SA 4.0 (the text of Commons' file pages; the picture has its own line and licence)". The gate lets its words be used.
+When the example 10.1 was made, the line was not there, and the sidecar was read around the gate. The importer must not do that. `images/commons/basilica-cistern/176882440.jpg` still has no line for its sidecar: for such a picture `gate.want` puts the sidecar into `nowhere`, and the importer stops with the message of section 4.
 
 ## 11. Settings: `ingest/commons.json` of the museum
 
@@ -453,14 +562,14 @@ museum ingest --plan --quick --raw /Volumes/LaCie/turkey-museum-raw base commons
 
 Beside the engine's reports it writes `ingest/reports/commons.md` with `run.report(…)`, the queue of section 8 (`commons-queue.jsonl`), and the licence list of section 4 (`commons-licence.jsonl`).
 
-- **Counts** for each source: lines; files; second sets of a file; no picture; refused by the gate, by its reason; the ten rows of the table of rule 2; made or changed by artificial intelligence; each group of the queue; records made.
-- **Lists for a person** (at most 50 rows, with the number of all): the files of rule 4 (`toDecide`); the five groups of `commons-licence.jsonl`; "Licence Ouverte"; pictures without a usable description, the linked ones first; authors unknown; files that name a holder of the family `objects`.
+- **Counts** for each source: lines; files; second sets of a file; no picture; refused by the gate, by its reason; the ten rows of the table of rule 2; the five rows of the table of rule 4, and its files by institution, the private ones under their own reason; made or changed by artificial intelligence; each group of the queue; records made.
+- **Lists for a person** (at most 50 rows, with the number of all): the names of templates that are on no list; the five groups of `commons-licence.jsonl`; "Licence Ouverte"; pictures without a usable description, the linked ones first; authors unknown; files that name a holder of the family `objects`.
 
 What differs, in one table:
 
 | Source | Has a record file with a manifest line | Has a credit | People in the pictures | Special |
 |---|---|---|---|---|
-| Commons | not yet: asked for | built from author and licence | many | sets, grounds of the public domain |
+| Commons | yes, but for the newest pictures | built from author and licence | many | sets, grounds of the public domain |
 | NASA | yes | yes | some | many records without a picture |
 | ESA | yes | yes, `ESA` | no | licence version 3.0 IGO |
 | DVIDS | yes | yes | nearly all | off by default; date is month.day.year |
@@ -473,10 +582,10 @@ Between the countries only the settings differ. Iraq, Syria and Indonesia have n
 
 Only what waits for someone else. Everything else is decided above.
 
-1. **Waits for the ground work (asked on 26 December 2026):** manifest lines for the Commons sidecars. 15,379 files, example `images/commons/ceramics-sultanate-of-rum/77538353.json`. The kind is `image-metadata`, as for the other sources. The simplest form has the class and the statement of its picture: the reader of rule 2 then opens both together.
+1. **Waits for the ground work:** the lines for the sidecars that are still missing: 1,758 pictures of Turkey, and each new picture of the other museums. The form is settled: the kind `image-metadata`, the class `cc-by-sa`.
 2. **Waits for the ground work:** the statement "depicts" (P180) of each Commons file, as the field `depicts` of the sidecar (section 6). Without it only P18 and a person's hand give links.
 3. **Waits for the ground work:** Gertrude Bell in Turkey, 55 pictures without a title, a date or a text. Iraq and Syria have the records. Until then each needs a row in `labels`.
 4. **Waits for the ground work:** Iraq, Syria and Indonesia have no lines of Commons at all.
-5. **Waits for the founder:** "No restrictions", 584 lines, 505 files. Three examples stand in section 4, rule 4. None is copied.
+5. **Waits for the ground work:** the field `templates` in the sidecars of the 4,582 files that say "Public domain" without an accepted reason (section 4, rule 2). Until then they stay held.
 6. **Waits for the founder:** "Licence Ouverte", 46 lines. It asks for the source and a date. Shall the engine learn it? None is copied.
 7. **Waits for the founder:** DVIDS. Syria refuses it; Turkey and Iraq have 55 pictures with people who can be known. It is off by default until there is one rule for all museums.

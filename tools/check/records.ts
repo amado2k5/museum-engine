@@ -3,6 +3,7 @@
 import { forbiddenTies } from '../ingest/lib/living.ts';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { licenceDisagreements } from '../ingest/lib/licence.ts';
 import { unflaggedProphet } from '../ingest/lib/no-depiction.ts';
 import { recordLine } from '../ingest/lib/jsonl.ts';
 import { isSlug } from '../ingest/lib/slug.ts';
@@ -127,7 +128,7 @@ export function officialFaults(used: readonly string[], cls: OfficialClass, sour
 
 export const schemaCheck: Check = {
   name: 'schema',
-  about: 'every record has the shape of the schema; kinds, predicates, licences and flags come from the lists; edges resolve',
+  about: 'every record has the shape of the schema; kinds, predicates, licences and flags come from the lists; the statements on the rights agree with the licence class; edges resolve',
   run() {
     const problems: Problem[] = [];
     const kinds = schema('kinds').kinds as Record<string, Record<string, string[]>>;
@@ -181,6 +182,7 @@ export const schemaCheck: Check = {
       if (rec.imp !== undefined && ![1, 2, 3].includes(rec.imp)) bad(`${rec.id}: imp must be 1, 2 or 3`);
       if (!rec.prov || typeof rec.prov.by !== 'string' || !Number.isInteger(rec.prov.v)) bad(`${rec.id}: no provenance (prov.by, prov.v)`);
       if (rec.lic !== undefined && !licences[rec.lic]) bad(`${rec.id}: "${rec.lic}" is not a licence class`);
+      for (const message of licenceDisagreements(rec)) bad(message);
       if (cls === 'media') {
         if (!rec.lic || !licences[rec.lic]?.copy) bad(`${rec.id}: a media record needs a licence class that allows copying`);
         if (!rec.credit) bad(`${rec.id}: a media record needs a credit`);

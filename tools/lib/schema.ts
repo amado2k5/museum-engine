@@ -4,6 +4,7 @@
 // the tool with the key and both values.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { ownLicenceFaults } from '../ingest/lib/licence.ts';
 import { ENGINE, ROOT } from './paths.ts';
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
@@ -34,6 +35,10 @@ const rowKey = (v: Json): string => {
 export function mergeSchema<T = Obj>(name: string, base: unknown, own: unknown): T {
   if (!isObj(base as Json) || !isObj(own as Json)) throw new Error(`schema/${name}.json must hold an object`);
   if (CLOSED.has(name)) throw new Error(`schema/${name}.json belongs to the engine; a museum has no file of this name`);
+  if (name === 'licences') {
+    const faults = ownLicenceFaults(base as Parameters<typeof ownLicenceFaults>[0], own as Parameters<typeof ownLicenceFaults>[1]);
+    if (faults.length) throw new Error(`schema/licences.json of the museum: ${faults.join('; ')}`);
+  }
   const stop = (path: string[], a: Json, b: Json): never => {
     throw new Error(`schema/${name}.json of the museum changes the base key "${path.join('.')}": the engine says ${JSON.stringify(a)}, the museum says ${JSON.stringify(b)}. ` +
       'A museum may add a key; it may not change one. Choose another key, or change the engine through a decision.');

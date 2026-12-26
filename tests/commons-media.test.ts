@@ -1,7 +1,7 @@
 import './lib/many.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { localLaw, aiMade, authorOf, authorUnknown, captionOf, categoriesOf, commonsFlags, commonsLicence, commonsMediaRecord, creditLine, creditOf, fileTitle, localPd, lookedProblems, originOf, plain, usGroundProblems } from '../tools/ingest/lib/commons-media.ts';
+import { localLaw, aiMade, authorOf, authorUnknown, captionOf, categoriesOf, commonsFlags, commonsLicence, toDecide, commonsMediaRecord, creditLine, creditOf, fileTitle, localPd, lookedProblems, originOf, plain, usGroundProblems } from '../tools/ingest/lib/commons-media.ts';
 import { museumSchema } from '../tools/lib/schema.ts';
 
 const picture = { base: 'commons/123', w: [400, 960], ow: 1500, oh: 1000, fmt: 'avif' };
@@ -243,12 +243,16 @@ test('when Commons names no author and the licence asks for a credit, the line n
 });
 
 test('"No restrictions" is the statement of a holder, with a class of its own; it is not the public domain', () => {
-  assert.deepEqual(commonsLicence({ license: 'No restrictions' }), { cls: 'no-known-restrictions', copy: true, name: 'No known copyright restrictions' });
+  const lic = commonsLicence({ license: 'No restrictions' });
+  assert.deepEqual([lic.cls, lic.copy, lic.name], ['no-known-restrictions', false, 'No known copyright restrictions']);
+  assert.match(lic.why!, /a person decides/);
   const made = commonsMediaRecord({ ...side, license: 'No restrictions', license_url: 'https://www.flickr.com/commons/usage/', artist: 'Cornell University Library' }, picture);
-  assert.ok('rec' in made);
-  assert.equal(made.rec.lic, 'no-known-restrictions');
-  assert.equal(made.rec.credit, 'Cornell University Library, no known copyright restrictions, via Wikimedia Commons');
-  assert.deepEqual(made.rec.facts!.find((f) => f.k === 'licence'), { k: 'licence', v: 'No known copyright restrictions', s: 0 });
+  // No tool copies it; the file is in the list for the person who decides.
+  assert.ok('why' in made && /a person decides/.test(made.why));
+  const list = toDecide([{ ...side, license: 'No restrictions' }, { ...side, license: 'CC BY 4.0' }]);
+  assert.equal(list.length, 1);
+  assert.equal(list[0]!.statement, 'No restrictions');
+  assert.match(list[0]!.page, /^https:/);
 });
 
 test('a file that is public domain on the ground of the law of Testland alone is not copied', () => {

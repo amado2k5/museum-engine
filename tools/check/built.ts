@@ -12,7 +12,7 @@ import { config, hosting } from '../lib/config.mjs';
 import { WORK } from '../lib/paths.ts';
 import { schema } from '../lib/schema.ts';
 import { readIndex } from '../media/lib/pack-index.ts';
-import { LOCK, lockFaults, lockLines, ownAddresses, readLock } from './addresses.ts';
+import { LOCK, lockFaults, lockLines, missingOf, ownAddresses, readLock } from './addresses.ts';
 import { CHECK_PAGES, fillsFaults, fillsOf, pathOfUrl, readCheckPages, saysWhoBuilt } from './check-pages.ts';
 import { builtStore, CLAIMS_CHECK } from './claims.ts';
 import { cardFault, cardsOf, headProblems, kitOrder } from './head.ts';
@@ -23,6 +23,8 @@ import { readReviews } from './depiction.ts';
 import { DIST, records, ROOT, type Check, type Problem } from './lib.ts';
 import { classAddressFaults } from './museum.ts';
 import { neverShownOf, neverShownProblems } from './never-shown.ts';
+import { waitingPages } from './second-reader.ts';
+import { waitingAddresses } from './waiting.ts';
 import { scriptFaults } from './scripts.ts';
 
 /** Budgets in bytes of one page and of one stylesheet. The budget of the scripts of one page is the museum's own: `budgets.scripts` of museum.json. */
@@ -487,13 +489,16 @@ async function readBuild(): Promise<Found> {
   }
   const classes = schema('classes').classes as Record<string, { page?: boolean }>;
   const ids: string[] = [];
-  for (const { rec } of records()) if (classes[rec.id.slice(0, rec.id.indexOf('/'))]?.page !== false) ids.push(rec.id);
-  for (const s of loadStories()) ids.push(`story/${s.slug}`);
+  const waiting = waitingPages();
+  for (const { rec } of records()) if (classes[rec.id.slice(0, rec.id.indexOf('/'))]?.page !== false && !waiting.has(rec.id)) ids.push(rec.id);
+  for (const s of loadStories()) if (!waiting.has(`story/${s.slug}`)) ids.push(`story/${s.slug}`);
   for (const message of classAddressFaults(ids, pageSet, redirects)) found.classPaths.push({ file: 'dist/_meta/redirects.json', message });
   const atClass = new Set(ids.map(classAddress));
   const own = ownAddresses(pages, (url) => atClass.has(url), (url) => /\srel="prev"/.test(pageAt(url) ?? ''));
-  for (const message of lockFaults(lockLines(readLock() ?? ''), own.addresses, pageSet, redirects)) found.addresses.push({ file: LOCK, message });
-  found.notes.addresses = `${own.addresses.length} addresses${own.later ? `; ${own.later} later pages of lists are not locked` : ''}`;
+  const locked = lockLines(readLock() ?? '');
+  const waits = waitingAddresses(missingOf(locked, pageSet, redirects));
+  for (const message of lockFaults(locked, own.addresses, pageSet, redirects, waits)) found.addresses.push({ file: LOCK, message });
+  found.notes.addresses = `${own.addresses.length} addresses${own.later ? `; ${own.later} later pages of lists are not locked` : ''}${waits.size ? `; without a page while theirs wait for a second reader: ${[...waits].join(', ')}` : ''}`;
   return found;
 }
 

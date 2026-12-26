@@ -5,12 +5,19 @@ import { directLink } from './address.ts';
 import { date } from './dates.ts';
 import { FORMULA, honorify, newHonState, SIGN } from './honorific.ts';
 import { esc, raw, type Raw, markScripts } from './html.ts';
+import { leavesOf, type Leaves } from './leaves.ts';
+import { leaveOutClosed, openText } from './open-links.ts';
 import { partAt } from './source-parts.ts';
 import { t } from './strings.ts';
 import { schema } from '../../tools/lib/schema.ts';
 import type { Src } from '../../tools/ingest/lib/types.ts';
 
+export { leavesOf, type Leaves };
+
 const md = new MarkdownIt({ html: false, linkify: false, typographer: false });
+leaveOutClosed(md);
+/** The Markdown of a text as the open data gives it: without links to pages that are left out of the build. */
+export const openMarkdown = (text: string): string => openText(md, text);
 // A wide table scrolls inside its own frame, and not the page.
 md.renderer.rules.table_open = () => '<div class="m-table"><table>\n';
 // Words in other scripts inside prose get their language, as everywhere else (site/lib/html.ts).
@@ -30,6 +37,8 @@ export class Notes {
   readonly list: Src[] = [];
   /** The honorifics that the page has shown: a name takes its formula once on a page (site/lib/honorific.ts). */
   readonly hon = newHonState();
+  /** The anchors of the headings that the page has already: each is there once. */
+  readonly anchors = new Set<string>();
   private index = new Map<string, number>();
 
   /** Returns the number (from 1) of a source, adding it when it is new. */
@@ -61,26 +70,6 @@ function markText(escaped: string): string {
     last = m.index + m[0].length;
   }
   return out + markScripts(escaped.slice(last));
-}
-
-/** The address of the scanned page of each checked citation: "source id|locator" to the address. */
-export type Leaves = Map<string, string>;
-
-/**
- * Reads the result file of the citation checker (`<slug>.cites.json`, the text of it) and gives the address of
- * the scanned page for each marker that the checker found on a page. A result with the offset 0 comes first: its
- * address is the page that the marker names.
- */
-export function leavesOf(stored: string | null): Leaves {
-  const out: Leaves = new Map();
-  if (!stored) return out;
-  const entries = (JSON.parse(stored) as { cites?: { s?: string; loc?: string; leaf?: string; offset?: number; status?: string }[] }).cites ?? [];
-  for (const e of [...entries].sort((a, b) => Math.abs(a.offset ?? 0) - Math.abs(b.offset ?? 0))) {
-    if (!e.s || !e.leaf || e.status !== 'verified') continue;
-    const key = `${e.s}|${e.loc ?? ''}`;
-    if (!out.has(key)) out.set(key, e.leaf);
-  }
-  return out;
 }
 
 /**
@@ -138,16 +127,16 @@ function withCites(html: string, notes: Notes, leaves?: Leaves): string {
 /**
  * Gives each heading of a text an anchor made from its words, so that a link or a search result can lead to it.
  * `a-` stands before the words: no other part of a page has an id that begins so. A second heading with the same
- * words gets a number.
+ * words gets a number. `taken` holds the anchors of the page (`Notes.anchors`): a page of several texts hands the same set to each call.
  */
-export function anchorHeadings(html: string): string {
-  const seen = new Map<string, number>();
+export function anchorHeadings(html: string, taken: Set<string> = new Set()): string {
   return html.replace(/<h([2-6])>([\s\S]*?)<\/h\1>/g, (_m, n: string, inner: string) => {
     const words = inner.replace(/<sup class="m-cite">[\s\S]*?<\/sup>/g, '').replace(/<[^>]*>|&[#a-z0-9]+;/gi, '').normalize('NFKD').toLowerCase().replace(/[\u0300-\u036f]/g, '')
       .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/, '') || 'part';
-    const k = (seen.get(words) ?? 0) + 1;
-    seen.set(words, k);
-    return `<h${n} id="a-${words}${k > 1 ? `-${k}` : ''}">${inner}</h${n}>`;
+    let id = `a-${words}`;
+    for (let k = 2; taken.has(id); k++) id = `a-${words}-${k}`;
+    taken.add(id);
+    return `<h${n} id="${id}">${inner}</h${n}>`;
   });
 }
 
@@ -227,6 +216,13 @@ export function opensWith(account: string, line: string): boolean {
   return words(first).startsWith(/…\s*$/.test(line) ? said.slice(0, -4) : said);
 }
 
+/** The line that says who wrote a text and when, with the way to the page on the method. */
+export function writtenLine(front: Written): Raw {
+  const who = [t('rec.written', front.by, date(front.written)),
+    ...(front.revised ?? []).map((r) => t('rec.revised', r.by, date(r.on))), t('rec.written.check')].join(' ');
+  return raw(`<p class="m-written">${esc(who)} <a href="/about/method/">${esc(t('rec.written.how'))}</a>.</p>`);
+}
+
 /**
  * The section "The account" of a page, from the text of a prose file of a record: the heading, the prose, and
  * the line that says who wrote it and when. Every page that shows an account uses this function, so no page can
@@ -235,12 +231,9 @@ export function opensWith(account: string, line: string): boolean {
 export function accountSection(text: string, file: string, notes: Notes, cites: string | null = null, take?: (html: string) => void): Raw {
   const { front, body } = splitFront(text, file);
   const leaves = leavesOf(cites);
-  const who = [t('rec.written', front.by, date(front.written)),
-    ...(front.revised ?? []).map((r) => t('rec.revised', r.by, date(r.on))), t('rec.written.check')].join(' ');
-  const html = anchorHeadings(prose(body, notes, 1, leaves).s);
+  const html = anchorHeadings(prose(body, notes, 1, leaves).s, notes.anchors);
   take?.(html);
-  const line = `<p class="m-written">${esc(who)} <a href="/about/method/">${esc(t('rec.written.how'))}</a>.</p>`;
-  return raw(`<section class="m-account" aria-labelledby="h-account"><h2 id="h-account">${esc(t('rec.account'))}</h2>${html}${line}</section>`);
+  return raw(`<section class="m-account" aria-labelledby="h-account"><h2 id="h-account">${esc(t('rec.account'))}</h2>${html}${writtenLine(front).s}</section>`);
 }
 
 /** Plain text with citation markers (a summary copied from islam.museum) to paragraphs. */

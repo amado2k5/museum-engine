@@ -125,3 +125,11 @@ test('human remains that nobody has looked at have no file in a pack', () => {
   assert.deepEqual(messages(m, [], { packs: [], lines: [] }, licences), []);
   assert.match(messages(m, [], { packs: packs(1), lines: [line('met/1-400.avif')] }, licences).join(), /no media record publishes it/);
 });
+
+test('a picture that only an unread page uses is asked for in no pack, and a file of it in a pack is a fault', () => {
+  const rec = { id: 'media/x-1', kind: 'photograph', label: 'X', lic: 'cc0', credit: 'c', page: 'https://x.example/1', src: [{ id: 'source/x' }], prov: { by: 't', v: 1 }, file: { base: 'x/1', w: [400], ow: 400, oh: 300, fmt: 'avif' } } as never;
+  const of = (lines: string[], unread: Set<string>) => licenceProblems([{ file: 'data/media/x.jsonl', line: 1, rec }], [], { packs: [{ name: 'pack-0001.tar', sha256: 'a'.repeat(64), bytes: 9, files: lines.length }], lines: lines.map((k) => ({ k, h: 'a'.repeat(64), n: 1, p: 'pack-0001.tar' })) }, { cc0: { copy: true } }, undefined, unread).map((p) => p.message);
+  assert.deepEqual(of([], new Set(['media/x-1'])), []);
+  assert.match(of(['x/1-400.avif'], new Set(['media/x-1'])).join(), /waiting for its second reader uses/);
+  assert.deepEqual(of(['x/1-400.avif'], new Set()), []);
+});

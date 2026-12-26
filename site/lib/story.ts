@@ -4,7 +4,9 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from '../../tools/lib/paths.ts';
+import type { Link } from '../../tools/ingest/lib/pictures.ts';
 import type { Rec } from '../../tools/ingest/lib/types.ts';
+import { frameOf } from './frames.ts';
 import { splitFront, type Written } from './prose.ts';
 
 export const STORY_DIR = join(ROOT, 'content', 'en', 'story');
@@ -26,6 +28,8 @@ export type Part = {
   place?: string;
   /** The id of the period that this part speaks of. */
   period?: string;
+  /** The period of the part, where its page waits for a second reader (store.ts): the part keeps its place in a long view, and nothing leads to the period. */
+  waits?: string;
   /** Ids of records to go on to. */
   see: string[];
   views: View[];
@@ -156,6 +160,7 @@ export function longViewFaults(story: Story, startOf: (period: string) => number
   let before = -Infinity;
   const per = new Map<string, number>();
   for (const p of story.parts) {
+    if (p.waits) { per.set(p.waits, (per.get(p.waits) ?? 0) + 1); continue; }
     if (!p.period) { faults.push(`${story.file}: the part "${p.title}" of a long view needs its period (":: period period/…")`); continue; }
     const start = startOf(p.period);
     if (start === undefined) { faults.push(`${story.file}: ${p.period} of the part "${p.title}" is not a period with a first year`); continue; }
@@ -170,6 +175,9 @@ export function longViewFaults(story: Story, startOf: (period: string) => number
   }
   return faults;
 }
+
+/** Every picture of each story, as picture links. The record of a story names its first picture alone. */
+export const storyPictures = (stories: readonly Story[]): Link[] => stories.map((s) => ({ id: `story/${s.slug}`, img: s.parts.flatMap((p) => p.picture ?? []), by: [] }));
 
 /** Every story of the museum, in the order of the file names. */
 export function loadStories(dir = STORY_DIR): Story[] {
@@ -203,11 +211,13 @@ export function recordsOf(story: Story): { records: string[]; pictures: string[]
 export function storyRecord(story: Story, known: (id: string) => boolean): Rec {
   const { records, pictures } = recordsOf(story);
   for (const id of [...records, ...pictures]) if (!known(id)) throw new Error(`${story.file}: the story names ${id}, and the museum has no such record`);
+  // A story has no field for its frame: schema/perspectives.json names the story.
+  const frame = frameOf(`story/${story.slug}`);
   return {
     id: `story/${story.slug}`, kind: story.kind, label: story.title, desc: story.line,
     rel: records.sort().map((id) => ['features', id, {}]),
     src: [], prov: { by: story.front.by, v: 1 }, imp: 1,
     ...(pictures.length ? { img: [pictures[0]] } : {}),
-    x: { parts: story.parts.length },
+    x: { parts: story.parts.length, ...(frame ? { frame: frame.frame } : {}) },
   } as unknown as Rec;
 }

@@ -91,6 +91,7 @@ test('addresses.lock: a locked address is a page or a redirect, and every page o
   const pages = new Set(['/', '/time/']);
   assert.deepEqual(lockFaults(['/', '/old/', '/time/'], ['/', '/time/'], pages, { '/old/': '/time/' }), []);
   assert.match(lockFaults(['/', '/old/', '/time/'], ['/', '/time/'], pages, {}).join(), /^the address \/old\/ is not in the build and has no row in the redirect table/);
+  assert.deepEqual(lockFaults(['/', '/old/', '/time/'], ['/', '/time/'], pages, {}, new Set(['/old/'])), [], 'an address that waits for a second reader is not lost');
   assert.match(lockFaults(['/'], ['/', '/time/'], pages, {}).join(), /^the page \/time\/ is not in the file/);
   assert.deepEqual(lockFormFaults(lockText(['/time/', '/', '/'])), []);
   for (const [text, said] of [[undefined, /has no list/], ['\n', /has no list/], ['/time/\n/\n', /not sorted/], ['/\n/\n', /twice/], ['/time\n', /is no address/], ['https://x.example/\n', /is no address/]] as const) assert.match(lockFormFaults(text).join(), said);

@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadMuseum } from '../../site/build.ts';
 import { nameGroups, namesOf, type NameGroup } from '../../site/lib/search.ts';
-import { addressOf } from '../../site/lib/address.ts';
+import { addressOf, classAddress } from '../../site/lib/address.ts';
 import { museumNumber } from '../../site/lib/labels.ts';
 import { load as loadStore, type R } from '../../site/lib/store.ts';
 import { loadStories, storyRecord } from '../../site/lib/story.ts';
@@ -185,16 +185,18 @@ export async function searchProblems(): Promise<Problem[]> {
       for (let i = 0; i < lines.length; i++) {
         if (!lines[i]) continue;
         const r = JSON.parse(lines[i]) as R;
+        if (store.unread.has(r.id)) continue;
         await ask(r, cls, file, i + 1, store.byId.get(r.id));
       }
     }
   }
   // A story is a file of content/ and not a line of data/: the index has a record for each.
-  for (const s of loadStories()) await ask({ ...storyRecord(s, () => true), cls: 'story' } as unknown as R, 'story', s.file);
+  for (const s of loadStories()) if (!store.unread.has(`story/${s.slug}`)) await ask({ ...storyRecord(s, () => true), cls: 'story' } as unknown as R, 'story', s.file);
   // The whole answer of the page: the famous names and the titles before a name.
   const guideFile = load('search/guides.json') as unknown as GuideFile | null;
   if (!guideFile) problems.push({ file: 'dist/search/guides.json', message: 'the file of the guides is not built' });
-  for (const [query, first] of [...TYPED, ...Object.entries(guideFile?.f ?? {}).map(([q, rows]) => [q, rows[0][0]] as [string, string])]) {
+  const waits = new Set([...store.unread.keys()].map(classAddress));
+  for (const [query, first] of [...TYPED.filter(([, to]) => !waits.has(to)), ...Object.entries(guideFile?.f ?? {}).map(([q, rows]) => [q, rows[0][0]] as [string, string])]) {
     const res = await answer(query, index, load, guideFile);
     if (res.hits[0]?.url !== first) problems.push({ file: 'schema/search-guides.json', message: `"${query}" gives ${res.hits[0]?.url ?? 'nothing'} first, and not ${first}` });
   }

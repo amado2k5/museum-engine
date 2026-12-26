@@ -11,6 +11,7 @@ import { buildAssets } from './lib/assets.ts';
 import { hasPage } from './lib/floor.ts';
 import { firstNames, guideFile, guides } from './lib/guides.ts';
 import { useStandsFor } from './lib/address.ts';
+import { takeAllAsRead } from './lib/frames.ts';
 import { setHonPages } from './lib/honorific.ts';
 import { emitMeta } from './lib/meta.ts';
 import { Out } from './lib/out.ts';
@@ -123,4 +124,24 @@ export async function build(o: BuildOptions = {}): Promise<{ pages: number; file
   console.log(timings.map(([k, ms]) => `${String(ms).padStart(7)} ms  ${k}`).join('\n'));
   console.log(`${pages} pages, ${out.files.size} files, ${Math.round(timings.reduce((n, [, ms]) => n + ms, 0) / 100) / 10} s`);
   return { pages, files: out.files.size, counts };
+}
+
+/** The addresses that the museum has when every page counts as read. It writes no file, and it changes what this process takes as read: only tools/check/waiting.ts calls it, in a process of its own. */
+export async function addressesAsRead(): Promise<string[]> {
+  takeAllAsRead();
+  const museum = await loadMuseum();
+  const store = load();
+  setHonPages((store.byClass.get('person') ?? []).filter((r) => typeof r.ext?.im === 'string').map((r) => [r.url, r.ext!.im as string]));
+  museum.derive?.(store);
+  const out = new Names(ROOT, true);
+  await museum.pages({
+    store, museum, config: config(), out, count: () => {}, partial: false,
+    page: (url, html) => out.page(url, html), notFound: () => {},
+    records: (cls) => (store.byClass.get(cls) ?? []).filter((r) => hasPage(store, r)),
+  });
+  return [...out.files.keys()].filter((f) => f === 'index.html' || f.endsWith('/index.html')).map((f) => `/${f.slice(0, -'index.html'.length)}`);
+}
+/** An output that keeps the names of the files and writes none. */
+class Names extends Out {
+  override write(path: string): void { this.files.set(path, { h: '', n: 0 }); }
 }

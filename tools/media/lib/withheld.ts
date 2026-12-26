@@ -90,13 +90,14 @@ export function openRecord<T extends { id: string }>(rec: T, withheld: Withheld,
 /**
  * Which files of the museum may be uploaded. Returns the reason why a key of the index may not, or nothing: a file goes to the bucket only when a
  * media record names it, the licence class of that record may be copied and the picture is not withheld; a preview card only when its record has one.
- * `reviewed` holds the pictures that content/reviews/media.json lets through (calligraphy with the name of such a person). Pure.
+ * `reviewed` holds the pictures that content/reviews/media.json lets through (calligraphy with the name of such a person), `unread` what waits for its second reader (unread.ts). Pure.
  */
-export function uploadRule(records: Iterable<One>, licences: Record<string, { copy?: boolean }>, reviewed: ReadonlySet<string> = new Set()): (key: string) => string | undefined {
+export function uploadRule(records: Iterable<One>, licences: Record<string, { copy?: boolean }>, reviewed: ReadonlySet<string> = new Set(), unread: Pick<ReadonlySet<string>, 'has'> = new Set()): (key: string) => string | undefined {
   const all = [...records];
   const byId = new Map(all.map((r) => [r.id, r]));
   const withheld = withheldOf(all);
   const no = (m: One): string | undefined => {
+    if (unread.has(m.id)) return `${m.id}: only a page that waits for its second reader uses it`;
     const w = withheld.get(m.id);
     if (w && !(w.why === 'person' && reviewed.has(m.id))) return `${m.id}: ${w.says}`;
     return licences[m.lic ?? '']?.copy ? undefined : `${m.id}: the licence class "${m.lic ?? ''}" does not allow copying`;

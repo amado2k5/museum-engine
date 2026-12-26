@@ -8,7 +8,8 @@ const licences = { cc0: { copy: true }, 'read-only': { copy: false } };
 const media = (id: string, more: Partial<Rec> = {}): { file: string; line: number; rec: Rec } => ({
   file: 'data/media/test-00.jsonl', line: 1,
   rec: {
-    id, kind: 'image', label: 'A picture', lic: 'cc0', credit: 'A museum', page: 'https://example.org/1',
+    // A picture of an unknown kind that states no year waits for a look, like a photograph without a date (tests/picture-rulings.test.ts, ruling 3): these are of 1890.
+    id, kind: 'image', start: { y: 1890 }, label: 'A picture', lic: 'cc0', credit: 'A museum', page: 'https://example.org/1',
     file: { base: id.replace('media/', '').replace('-', '/'), w: [400], fmt: 'avif' },
     src: [{ id: 'source/test' }], prov: { by: 'test', v: 1 }, ...more,
   },
@@ -129,7 +130,7 @@ test('human remains that nobody has looked at have no file in a pack', () => {
 });
 
 test('a picture that only an unread page uses is asked for in no pack, and a file of it in a pack is a fault', () => {
-  const rec = { id: 'media/x-1', kind: 'drawing', label: 'X', lic: 'cc0', credit: 'c', page: 'https://x.example/1', src: [{ id: 'source/x' }], prov: { by: 't', v: 1 }, file: { base: 'x/1', w: [400], ow: 400, oh: 300, fmt: 'avif' } } as never;
+  const rec = { id: 'media/x-1', kind: 'photograph', start: { y: 1890 }, label: 'X', lic: 'cc0', credit: 'c', page: 'https://x.example/1', src: [{ id: 'source/x' }], prov: { by: 't', v: 1 }, file: { base: 'x/1', w: [400], ow: 400, oh: 300, fmt: 'avif' } } as never;
   const of = (lines: string[], unread: Set<string>) => licenceProblems([{ file: 'data/media/x.jsonl', line: 1, rec }], [], { packs: [{ name: 'pack-0001.tar', sha256: 'a'.repeat(64), bytes: 9, files: lines.length }], lines: lines.map((k) => ({ k, h: 'a'.repeat(64), n: 1, p: 'pack-0001.tar' })) }, { cc0: { copy: true } }, undefined, unread).map((p) => p.message);
   assert.deepEqual(of([], new Set(['media/x-1'])), []);
   assert.match(of(['x/1-400.avif'], new Set(['media/x-1'])).join(), /waiting for its second reader uses/);

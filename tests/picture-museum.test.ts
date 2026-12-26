@@ -62,10 +62,12 @@ const TITLES: Record<string, string> = {
   t25: 'Khalid at Yarmuk', t26: 'Painting of the Seal of the Prophets enthroned', t27: 'پیامبر در معراج',
 };
 for (const [slug, label] of Object.entries(TITLES)) picture(slug, label, { rel: river });
-picture('h1', 'Test view of the river bank at dawn', { rel: river });
+// A view of 1880 is harmless and is shown. The same view without any year may be a photograph of today: it waits for its look (ruling 3).
+picture('h1', 'Test view of the river bank at dawn', { rel: river, start: { y: 1880 } });
+picture('u1', 'Test view of the old gate', { rel: river });
 // The wide net: a work of art with a name of the lists waits, and a look opens it.
 picture('w1', 'Portrait of Mehmed Ali Pasha', { rel: river });
-picture('w2', 'Portrait of Osman Hamdi Bey', { rel: river });
+picture('w2', 'Portrait of Osman Hamdi Bey', { rel: river, start: { y: 1880 } });
 // 3. A Companion by the edge to the group alone.
 picture('b4', 'Test leaf, number 4', { rel: [['depicts', 'person/test-abu-test']] });
 // 5. A person of the engine's list, "cleared" by the museum.
@@ -109,7 +111,7 @@ edit('data/event/test-00.jsonl', (recs) => { byId(recs, 'event/test-battle').fla
 edit('data/topic/test-00.jsonl', (recs) => { byId(recs, 'topic/test-craft').flags = ['no-depiction']; });
 edit('data/monument/test-00.jsonl', (recs) => { byId(recs, 'monument/test-temple').flags = ['contested']; });
 edit('data/place/test-00.jsonl', (recs) => {
-  byId(recs, 'place/test-town-beta').img = ['media/test-7', 'media/test-b2', 'media/test-b7', 'media/test-w1', 'media/test-w2', 'media/test-p1', 'media/test-p2', 'media/test-p3', 'media/test-d04', 'media/test-d12', 'media/test-h1'];
+  byId(recs, 'place/test-town-beta').img = ['media/test-7', 'media/test-b2', 'media/test-b7', 'media/test-w1', 'media/test-w2', 'media/test-p1', 'media/test-p2', 'media/test-p3', 'media/test-d04', 'media/test-d12', 'media/test-h1', 'media/test-u1'];
   byId(recs, 'place/test-village-gamma').img = ['media/test-r6'];
 });
 editJson('schema/media-review/test.json', (v) => {
@@ -171,6 +173,9 @@ test('the commands ran: the lock is written, the check fails, and the build stop
   assert.ok(where('test/h1-960.avif').includes('place/test-town-beta/index.html'));
   assert.ok(where('test/7-960.avif').length > 0);
   assert.deepEqual(said('media/test-h1'), []);
+  // The same kind of view without any year waits like a photograph without a date: it is no fault, and it is in no file.
+  assert.deepEqual(said('media/test-u1'), []);
+  nowhere('u1', /it is a photograph of 1900 or later, or without a date: it waits for a look/);
 });
 
 test('finding 1: the rule follows the flag, not the class: a picture of an object, an event or a topic that is never shown is withheld on every path', () => {

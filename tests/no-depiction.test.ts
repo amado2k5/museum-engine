@@ -150,7 +150,7 @@ test('the check schema: a hand-listed person exists, has the listed label and Wi
 
 test('the check licences reports a person who is never shown and has a picture', () => {
   const media = [{ file: 'data/media/test-00.jsonl', line: 1, rec: {
-    id: 'media/commons-1', kind: 'image', label: 'A picture', lic: 'cc0', credit: 'A', page: 'https://example.org/1',
+    id: 'media/commons-1', kind: 'image', start: { y: 1890 }, label: 'A picture', lic: 'cc0', credit: 'A', page: 'https://example.org/1',
     file: { base: 'commons/1', w: [400], fmt: 'avif' }, src: [{ id: 'source/test' }], prov: { by: 'test', v: 1 },
   } }];
   const index = { packs: [{ name: 'pack-0001.tar', sha256: 'b'.repeat(64), bytes: 4096, files: 1 }, { name: 'cards-0001.tar', sha256: 'b'.repeat(64), bytes: 4096, files: 1 }],

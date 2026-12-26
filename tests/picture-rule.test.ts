@@ -18,7 +18,8 @@ import { join } from 'node:path';
 const DAY = '2026-12-26';
 const SHA = 'a'.repeat(64);
 const prov = { by: 'tools/ingest/commons.ts', v: 1 };
-const rec = (id: string, more: Partial<Rec> = {}): One => ({ id, kind: id.startsWith('media/') ? 'image' : id.slice(0, id.indexOf('/')), label: `The ${id}`, prov, ...more }) as One;
+// A picture is a drawing here unless a test says otherwise: a picture of an unknown kind without a year waits like a photograph (tests/picture-rulings.test.ts).
+const rec = (id: string, more: Partial<Rec> = {}): One => ({ id, kind: id.startsWith('media/') ? 'drawing' : id.slice(0, id.indexOf('/')), label: `The ${id}`, prov, ...more }) as One;
 const pic = (slug: string, more: Partial<Rec> = {}): One => rec(`media/${slug}`, { label: `Leaf ${slug}`, file: { base: `test/${slug}`, w: [400], fmt: 'avif' }, lic: 'cc0', ...more } as Partial<Rec>);
 const look = (id: string, answer: Look['answer'][number], more: Partial<Look> = {}): Look => ({ id, reader: 'First Test Reader', date: DAY, answer: [answer], saw: [SHA], ...more });
 const two = { reason: 'Made up: the leaf shows a garden with a pavilion and no person at all.', second: { reader: 'Second Test Reader', date: DAY } };
@@ -151,9 +152,10 @@ test('point 3, finding 6: the flag modern-dead hides for good; the remains of an
   // With nothing that dates the remains, the mark opens nothing: the photograph waits for the look of two readers.
   assert.equal(pictureRule([{ ...trench, rel: [] }], lined).of('media/r').state, 'waiting');
   // The date may stand in a fact, as Wikimedia Commons gives it; a fact makes a picture modern, and never old.
-  assert.equal(state([pic('r', { label: 'Test find', flags: ['human-remains'], facts: [{ k: 'date', v: '2015-03-02' }], ...seen } as Partial<Rec>)], 'media/r'), 'waiting');
+  assert.equal(state([pic('r', { kind: 'image', label: 'Test find', flags: ['human-remains'], facts: [{ k: 'date', v: '2015-03-02' }], ...seen } as Partial<Rec>)], 'media/r'), 'waiting');
   assert.equal(isPhotograph({ kind: 'image', facts: [{ k: 'date', v: '2015-03-02' }] } as never), true);
-  assert.equal(isPhotograph({ kind: 'image' }), false);
+  assert.equal(isPhotograph({ kind: 'image' }), true, 'an unknown kind without any year: it may be a photograph of today');
+  assert.equal(isPhotograph({ kind: 'image', start: { y: 1850 } }), false);
   assert.equal(isPhotograph({ kind: 'drawing', start: { y: 1950 } }), false);
   // A photograph of 1890 of old remains stands behind its veil.
   assert.equal(state([pic('r', { kind: 'photograph', label: 'Test find', start: { y: 1890 }, flags: ['human-remains'], ...seen })], 'media/r'), 'veiled');

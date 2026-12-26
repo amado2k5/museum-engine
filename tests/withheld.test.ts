@@ -10,8 +10,8 @@ import type { Rec } from '../tools/ingest/lib/types.ts';
 import { namer, openRecord, uploadRule, withheldOf } from '../tools/media/lib/withheld.ts';
 
 const rec = (id: string, more: Partial<Rec> = {}): Rec => ({ id, kind: 'thing', label: id, src: [{ id: 'source/test' }], prov: { by: 'test', v: 1 }, ...more });
-// The kind of these pictures is not known and they have no date: a photograph of 1900 or later, or without a date, waits for a look (tests/picture-rule.test.ts).
-const pic = (n: string, more: Partial<Rec> = {}) => rec(`media/test-${n}`, { kind: 'image', lic: 'cc0', file: { base: `test/${n}`, w: [400], fmt: 'avif' }, ...more });
+// These photographs are of 1890: a photograph of 1900 or later, or without a date, waits for a look (tests/picture-rule.test.ts).
+const pic = (n: string, more: Partial<Rec> = {}) => rec(`media/test-${n}`, { kind: 'photograph', start: { y: 1890 }, lic: 'cc0', file: { base: `test/${n}`, w: [400], fmt: 'avif' }, ...more });
 const RECS = [
   rec('person/figure', { flags: ['no-depiction'], img: ['media/test-named'], desc: 'A text that stays.' }),
   rec('person/writer', { img: ['media/test-portrait'] }),

@@ -109,16 +109,16 @@ test('ruling 1, case c: an undated photograph of remains opens to the veil by th
   assert.equal(state(recs, { hashes, looks: [look('media/r', 'remains-before-1900', { ...two, saw: ['b'.repeat(64)] })] }), 'waiting');
   assert.equal(state(recs, { looks: [look('media/r', 'remains-before-1900', { ...two, reader: 'ingest/commons-wikimedia-commons' })] }), 'waiting');
   // A photograph of 1988, and a record of the kind `image` with the year 2015 in a fact, with nothing dated beside them: the same.
-  for (const more of [{ start: { y: 1988 } }, { kind: 'image', start: { y: 1988 } }, { kind: 'image', facts: [{ k: 'date', v: '2015-03-02' }] }] as Partial<Rec>[]) {
+  for (const more of [{ start: { y: 1988 } }, { kind: 'image', start: { y: 1988 } }, { kind: 'image', facts: [{ k: 'date', v: '2015-03-02' }] }, { kind: 'image' }] as Partial<Rec>[]) {
     assert.equal(state([shot({ ...more, ...mark })], lined), 'waiting', JSON.stringify(more));
     assert.equal(state([shot({ ...more, ...mark })], { ...lined, looks: [look('media/r', 'remains-before-1900', two)] }), 'veiled', JSON.stringify(more));
   }
   // The word list of the modern dead still stands in this case: the look for the date does not answer it.
   const worded = verdict([shot({ label: 'Corpses at the test site' })], { looks: [look('media/r', 'remains-before-1900', two)] });
   assert.deepEqual([worded.state, worded.why], ['never', 'words']);
-  // A picture that is no photograph keeps its path: the mark, then the veil. So does a photograph of 1890. A record of the kind `image` without
-  // any year is no photograph (the kind is not known, and no year says 1900 or later).
-  for (const more of [{ kind: 'drawing', start: { y: 1850 } }, { kind: 'photograph', start: { y: 1890 } }, { kind: 'drawing', start: { y: 1950 } }, { kind: 'image' }] as Partial<Rec>[]) {
+  // A picture that is no photograph keeps its path: the mark, then the veil. So does a photograph of 1890, and a record of the kind `image`
+  // whose only year is before 1900. (A record of the kind `image` without any year is a photograph: ruling 3, below.)
+  for (const more of [{ kind: 'drawing', start: { y: 1850 } }, { kind: 'photograph', start: { y: 1890 } }, { kind: 'drawing', start: { y: 1950 } }, { kind: 'drawing' }, { kind: 'image', start: { y: 1850 } }] as Partial<Rec>[]) {
     assert.equal(state([shot({ ...more })]), 'waiting', JSON.stringify(more));
     assert.equal(state([shot({ ...more, ...mark })], lined), 'veiled', JSON.stringify(more));
   }
@@ -207,4 +207,64 @@ test('ruling 2: the word list of the modern dead and the nets apply to the holde
   const leaf = verdict([cup({ kind: 'painting', label: 'Test Leaf' }), own({ label: 'Miniature: Yusuf before the king of the test land' })]);
   assert.notEqual(leaf.state, 'shown', 'a name of the engine\'s lists in the words of a work of art');
   assert.notEqual(leaf.why, 'photograph');
+});
+
+// Ruling 3: a picture of an unknown kind without any year waits like a photograph. The Commons importer writes the kind `image` for every picture,
+// and about 4 in 100 of its sidecars have no date.
+const plain = (more: Partial<Rec> = {}) => pic('r', { kind: 'image', label: 'Test view of the bridge', rel: [['depicts', 'place/bridge']], ...more });
+const bridge = rec('place/bridge');
+
+test('ruling 3: a picture of the kind `image` that states no year at all waits for the look for people', () => {
+  const v = verdict([bridge, plain()]);
+  assert.deepEqual([v.state, v.why, v.make], ['waiting', 'photograph', false]);
+  assert.match(v.says, /no-people, people-alive-and-free or refuse/);
+  // No kind, and an empty one, are unknown kinds too.
+  for (const kind of [undefined, '']) assert.equal(state([bridge, plain({ kind } as Partial<Rec>)]), 'waiting', String(kind));
+  // A fact that is no date states no year.
+  assert.equal(state([bridge, plain({ facts: [{ k: 'licence', v: 'CC BY 4.0' }] } as Partial<Rec>)]), 'waiting');
+  assert.equal(ruleFile.isPhotograph({ kind: 'image' }), true);
+  const rule = pictureRule([bridge, plain()]);
+  assert.deepEqual([rule.faults.length, rule.unflagged, rule.waiting], [0, 0, 1]);
+});
+
+test('ruling 3: the same picture with the look of one reader, `no-people`, is shown', () => {
+  assert.equal(state([bridge, plain()], { looks: [look('media/r', 'no-people')] }), 'shown');
+  assert.equal(state([bridge, plain()], { looks: [look('media/r', 'people-alive-and-free')] }), 'shown');
+  assert.equal(state([bridge, plain()], { looks: [look('media/r', 'no-figure')] }), 'waiting', 'the answer to another question');
+  assert.equal(state([bridge, plain()], { looks: [look('media/r', 'no-people', { reader: 'ingest/commons-wikimedia-commons' })] }), 'waiting', 'the importer');
+});
+
+test('ruling 3: a picture of the kind `image` whose only years are before 1900 is no photograph, and is shown', () => {
+  assert.equal(state([bridge, plain({ facts: [{ k: 'date', v: '1220s' }] } as Partial<Rec>)]), 'shown');
+  assert.equal(state([bridge, plain({ start: { y: 1850 } })]), 'shown');
+  assert.equal(ruleFile.isPhotograph({ kind: 'image', facts: [{ k: 'date', v: '1220s' }] } as never), false);
+});
+
+test('ruling 3: a picture of the kind `image` with the date "2019-03-24" waits', () => {
+  assert.deepEqual([verdict([bridge, plain({ facts: [{ k: 'date', v: '2019-03-24' }] } as Partial<Rec>)]).state, verdict([bridge, plain({ facts: [{ k: 'date', v: '2019-03-24' }] } as Partial<Rec>)]).why], ['waiting', 'photograph']);
+  // A fact makes a picture modern, and never old.
+  assert.equal(state([bridge, plain({ start: { y: 1850 }, facts: [{ k: 'date', v: '2019-03-24' }] } as Partial<Rec>)]), 'waiting');
+});
+
+test('ruling 3: a named kind that is no photograph stays as it was: an undated drawing is shown', () => {
+  const kinds = Object.keys((JSON.parse(readFileSync(join(ENGINE, 'schema/kinds.json'), 'utf8')) as { kinds: { media: Record<string, unknown> } }).kinds.media);
+  assert.ok(kinds.includes('drawing') && kinds.includes('image') && kinds.includes('photograph'));
+  for (const kind of kinds.filter((k) => k !== 'image' && k !== 'photograph')) {
+    assert.equal(state([bridge, plain({ kind })]), 'shown', kind);
+    assert.equal(ruleFile.isPhotograph({ kind }), false, kind);
+  }
+  assert.equal(state([bridge, plain({ kind: 'engraving' })]), 'shown');
+});
+
+test('ruling 3: an undated picture of the kind `image` with human-remains and no dated object waits, and opens to the veil only by two readers with `remains-before-1900`', () => {
+  const bones = (more: Partial<Rec> = {}) => plain({ label: 'Test picture of the find', flags: ['human-remains'], ...more });
+  const v = verdict([bridge, bones(mark)], lined);
+  assert.deepEqual([v.state, v.why, v.make], ['waiting', 'photograph', false]);
+  assert.match(v.says, /remains-before-1900/);
+  assert.equal(state([bridge, bones(mark)], { ...lined, looks: [look('media/r', 'remains-before-1900')] }), 'waiting', 'one reader');
+  assert.equal(state([bridge, bones(mark)], { ...lined, looks: [look('media/r', 'no-people', two)] }), 'waiting', 'another answer');
+  assert.equal(state([bridge, bones()], { looks: [look('media/r', 'remains-before-1900', two)] }), 'veiled');
+  // With an object of before 1900 it is case b: the mark, then the veil.
+  assert.equal(state([mummy, bones({ ...ofMummy, ...mark })], lined), 'veiled');
+  assert.equal(state([bridge, bones(mark)], { ...lined, humanRemains: 'none' }), 'none');
 });

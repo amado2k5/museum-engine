@@ -17,11 +17,11 @@
 //           does a person without a year of death, unless born more than 120 years before 1900;
 //        c. else, a photograph of 1900 or later or without a date (`isPhotograph` below) `waits`, and opens to the veil only by a look of two
 //           readers with the answer `remains-before-1900` and a reason that names the source of the date. A picture that is no photograph (a
-//           drawing, an engraving; a record of the kind `image` without any year), and a photograph of 1890, go the way above.
+//           drawing, an engraving; a record of the kind `image` whose only years are before 1900), and a photograph of 1890, go the way above.
 //   3. No photograph of the dead, the wounded or the detained of the modern period. A picture is `never` when it carries `modern-dead`, when a reader
 //      refused it, when a word of schema/modern-dead.json stands in the words of a picture of 1900 or later or without a date (in every case but 2b),
 //      and when it shows the remains of an object or a person of 1900 or later (2a: no veil). Every other photograph of 1900 or later, or without a
-//      date, `waits` for a look. One kind of picture alone is exempt from that last wait: a holder's picture of its own object (`ownObject` below).
+//      date, `waits` for a look; a picture of an unknown kind (`image`, or none) that states no year at all is such a photograph. One kind of picture alone is exempt from that last wait: a holder's picture of its own object (`ownObject` below).
 //   4. A protective flag is never removed by the side that would gain. Nothing here reads a flag as proof that a picture is harmless: the marks and the
 //      words stand beside it, a reader is never the importer of the record, and what is "never" opens only to two readers who are not one
 //      (lines.ts). The lock of the flags is flags-lock.ts.
@@ -117,11 +117,17 @@ export function yearsOf(m: Pick<One, 'start' | 'end' | 'facts'>): { own?: number
   const all = [...(own === undefined ? [] : [own]), ...stated];
   return { ...(own === undefined ? {} : { own }), ...(all.length ? { latest: Math.max(...all) } : {}) };
 }
-/** True for a photograph: a media record of the kind `photograph`, or one whose kind is not known (`image`, or none) and whose year is 1900 or later. */
+/**
+ * True for a photograph: a media record of the kind `photograph`; and one whose kind is not known (`image`, or none) when its latest stated year is
+ * 1900 or later, or when it states no year at all. The Commons importer writes the kind `image` for every picture, and about 4 in 100 of its
+ * sidecars have no date: such a picture may be a photograph of today. A record of an unknown kind whose only years are before 1900 is no
+ * photograph, and neither is a record of a named kind (`drawing`, `map`, `plate`, …), with or without a year.
+ */
 export function isPhotograph(m: Pick<One, 'kind' | 'start' | 'end' | 'facts'>): boolean {
   if (m.kind === 'photograph') return true;
+  if (m.kind !== undefined && m.kind !== '' && m.kind !== 'image') return false;
   const { latest } = yearsOf(m);
-  return (m.kind === undefined || m.kind === '' || m.kind === 'image') && latest !== undefined && latest >= MODERN_FROM;
+  return latest === undefined || latest >= MODERN_FROM;
 }
 /** True for a picture of the modern period: dated 1900 or later, or not dated by the record itself. A fact with a date can make it modern, and never old. */
 export function isModern(m: Pick<One, 'start' | 'end' | 'facts'>): boolean {

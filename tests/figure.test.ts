@@ -61,8 +61,9 @@ function storeOf(recs: Partial<R>[]): Store {
     stories: new Map(), unread: new Map(), texts: [], library: new Map(),
   };
 }
+// A picture of an unknown kind that states no year waits for a look, like a photograph without a date (tests/picture-rulings.test.ts, ruling 3): this portrait is a painting of 1850.
 const PICTURE: Partial<R> = {
-  id: 'media/commons-7', kind: 'image', label: 'A portrait', desc: 'A portrait of a man.', lic: 'pd', credit: 'A painter, public domain, via Wikimedia Commons',
+  id: 'media/commons-7', kind: 'image', start: { y: 1850 }, label: 'A portrait', desc: 'A portrait of a man.', lic: 'pd', credit: 'A painter, public domain, via Wikimedia Commons',
   page: 'https://commons.wikimedia.org/wiki/File:A.jpg', file: { base: 'commons/7', w: [400, 960], ow: 1200, oh: 900, fmt: 'avif' },
 };
 const html = (x: unknown): string => (x === '' ? '' : (x as { s: string }).s);
@@ -125,8 +126,9 @@ test('a record under a caution shows its pictures and has no card, and its JSON-
 // A store with one media record is all that figure() asks for.
 const SEEN = { x: { reviewed: { by: 'A reviewer', at: '2026-12-24' } } };
 const oneStore = (m: Record<string, unknown>) => ({ byId: new Map([[m.id as string, m]]), schema: { licences: CLASSES } }) as unknown as Parameters<typeof figure>[0];
+// A picture of an unknown kind that states no year waits for a look, like a photograph without a date (tests/picture-rulings.test.ts, ruling 3): this one is of 1890.
 const picture = (more: Record<string, unknown> = {}) => ({
-  id: 'media/met-1', kind: 'image', label: 'Mummy of Nesiamun', desc: 'Mummy: Mummy of Nesiamun', lic: 'cc0',
+  id: 'media/met-1', kind: 'image', start: { y: 1890 }, label: 'Mummy of Nesiamun', desc: 'Mummy: Mummy of Nesiamun', lic: 'cc0',
   credit: 'The Metropolitan Museum of Art, New York', page: 'https://www.metmuseum.org/art/collection/search/1',
   file: { base: 'met/1', w: [400, 960, 1920], ow: 2000, oh: 1000, fmt: 'avif' },
   src: [{ id: 'source/met-open-access', url: 'https://images.metmuseum.org/CRDImages/eg/original/1.jpg' }], ...more,

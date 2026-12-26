@@ -1,8 +1,8 @@
 // The graph Worker without a Workers runtime: routing, validation, the statements, the answers, the cache, CORS,
-// failures and the heartbeat. The database is the stand-in of graph-fake.ts, loaded as the sync
+// failures and the heartbeat. The database is the stand-in of graph-fake.js, loaded as the sync
 // leaves it. That the statements and the words of the Worker agree with tools/graph/ is tested beside those tools.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { ENDPOINTS, FREE_TIER, NEIGHBOURS_DEFAULT, NEIGHBOURS_MAX, PATH_FETCH, PATH_LIMIT, SEARCH_LIMIT } from '../../workers/graph/src/handlers.js';
 import worker from '../../workers/graph/src/index.js';
@@ -50,11 +50,9 @@ async function world(options = {}) {
 
 // ---------- the statements ----------
 
-// The schema is another part of the engine. While it is not in the checkout, this test says so and waits.
 const PREDICATES = new URL('../../schema/predicates.json', import.meta.url);
-const NO_SCHEMA = existsSync(PREDICATES) ? false : 'schema/predicates.json is not in this checkout';
 
-test('the relationship types of the Worker are the predicates of the schema, in its order', { skip: NO_SCHEMA }, () => {
+test('the relationship types of the Worker are the predicates of the schema, in its order', () => {
   assert.deepEqual([...S.REL_TYPES], Object.keys(JSON.parse(readFileSync(PREDICATES, 'utf8')).predicates).map((p) => p.toUpperCase()));
 });
 

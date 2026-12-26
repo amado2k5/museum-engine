@@ -115,8 +115,7 @@ export async function build(o: BuildOptions = {}): Promise<{ pages: number; file
 
   // The manifest is the inventory of the publisher (tools/deploy/). It belongs to the deploy tools, and they own its form.
   const tool = join(ENGINE, 'tools', 'deploy', 'manifest.mjs');
-  if (existsSync(tool)) await (await import(pathToFileURL(tool).href) as { writeManifest(dir: string): Promise<unknown> }).writeManifest(outDir);
-  else console.log('no manifest: this engine has no tools/deploy/manifest.mjs');
+  await (await import(pathToFileURL(tool).href) as { writeManifest(dir: string): Promise<unknown> }).writeManifest(outDir);
   lap('manifest');
 
   console.log(timings.map(([k, ms]) => `${String(ms).padStart(7)} ms  ${k}`).join('\n'));

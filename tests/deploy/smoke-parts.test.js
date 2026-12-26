@@ -322,11 +322,9 @@ test('before a deploy publishes, a file that the smoke test will read and that i
   await assert.rejects(run(['--files-only', '--origin', 'http://127.0.0.1:1']), (error) => error.usage === true && /--files-only asks no host/.test(error.message));
 });
 
-// The lookup of the search page is another part of the engine. While it is not in the checkout this test waits.
 const SEARCH_CODE = new URL('../../site/scripts/search-text.js', import.meta.url);
-const NO_SEARCH_CODE = existsSync(SEARCH_CODE) ? false : 'site/scripts/search-text.js is not in this checkout';
 
-test('the search page has the two functions that the smoke test runs', { skip: NO_SEARCH_CODE }, async () => {
+test('the search page has the two functions that the smoke test runs', async () => {
   const real = await import(SEARCH_CODE.href);
   for (const name of Object.keys(searchCode)) assert.equal(typeof real[name], 'function', name);
 });

@@ -133,3 +133,27 @@ on the old code.
 
 **For the founder, not in this repository.** A list of the repairs that Egypt's and Morocco's museums need from the
 engine, each with its commit, was given to the founder as a file.
+
+## The founder decides the open questions (26 December 2026)
+
+**What happened.** Phase A had collected 24 questions that only the founder could answer: names of parties to
+modern conflicts, two false matches of the hard block, seven readings of licences, the price of the first deploys,
+a token, and the registry's missing identifiers. They were written as one brief with the options for each. The
+founder took a second opinion on the brief and then decided all of them in one answer.
+
+**What changed.**
+- Two narrow exceptions of the hard block, each with tests of what stays caught: the name of the Ottoman fiscal
+  calendar after its years, and the code of one journal on its one host.
+- The frames of the eight museums state each decided name where the question stood. Two parties are now named;
+  the others are described.
+- The classifier holds a line whose statement says "CC BY-IGO" without a version. The contracts state the rules
+  for "No restrictions", for the scanned maps of United States agencies and for the Berlin coins.
+- Two new work orders: E-06 (the registry's identifiers, from the downloaded data) and E-07 (a home museum for a
+  person whom two museums hold).
+- The runbook says that the eight full first deploys may run in one month, and gives the founder's steps for the
+  token.
+
+**What it taught.** Questions that wait in eight files are answered slowly. One brief that gives the context, the
+options and the stricter reading for each question was answered in one message. Lesson:
+`docs/lessons/put-the-open-questions-in-one-brief.md`.
+

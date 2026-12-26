@@ -310,3 +310,41 @@ on top of it.
 
 **Why.** A free database pauses after 72 hours without a query, and a scheduled workflow runs only from the default
 branch.
+
+## E25 · The founder's decisions of 26 December 2026 on the open questions (26 December 2026)
+
+**Decided.** The founder answered the questions that phase A had collected. Each answer is written where it
+applies; this entry is the list.
+
+| Subject | Decision | Where it is written |
+|---|---|---|
+| A false match of the hard block | A narrow exception for each case, with its own test, decided by the founder. No agent adds one, and a museum cannot add one in its own files | `08-editorial-method.md`, section 6; `tools/safety/blocked.ts` |
+| The name of the Ottoman fiscal calendar (entry 72) | Free directly after a year, or two years, from 1200 to 1345. Caught everywhere else | `tools/safety/blocked.ts`, `tests/safety.test.ts` |
+| The code of one journal of Indonesia's research agency (entry 33) | Free on that one host: in its address, in the name of its harvested file, and in the identifier of its manifest line. Caught everywhere else, and in capitals | the same two files |
+| The blocked list | It stays a file of this public repository. No copy of hashes replaces it | `tools/safety/blocked.ts` |
+| Turkey: the Kurdish armed group | Not named: "an armed Kurdish group" | Turkey's `05-editorial-frames.md` |
+| Syria: the movement of Hama, 1982 | Not named: "an Islamist movement" | Syria's frames |
+| Syria: the head of state since 2025 | By office only, for as long as the list holds the group that led the offensive of 2024 | Syria's frames |
+| Sudan: the paramilitary force of the war since 2023 | Named, as the army is | Sudan's frames |
+| Sudan: the Islamist movement of 1989 and its chief thinker | Neither is named, and that person has no record | Sudan's frames |
+| Indonesia: the armed Papuan independence movement | Not named | Indonesia's frames |
+| Algeria: the Islamist party that was legal from 1989 to 1992 | Named. The armed groups that followed are not | Algeria's frames |
+| Yemen since 2014 | "An armed movement from the northern highlands" and "the authorities in Sana'a". The attacks on ships in the Red Sea are told in one neutral sentence with UN sources | Yemen's frames |
+| The form of the sentences on modern violence | Kept. The closing sentence states the naming rule | each museum's frames, section 4 |
+| The order of voices for the Ahmadiyya and the Ibadis | Kept: the community's own account first on its own page, the Sunni account first on shared questions, a label on every page | Pakistan's, Indonesia's and Algeria's frames |
+| "CC BY-IGO" without a version | Not open. A line is open only when its own statement names CC BY 3.0 IGO (or 4.0) in full or links to that deed | `contracts/`, `tools/ingest/lib/licence-class.ts` |
+| "No restrictions" on Wikimedia Commons | Accepted for a named public institution's statement about its own collection, for a work dated before 1930. Others stay out | `contracts/commons.md` |
+| "Public domain" without an accepted reason | Held. Phase B reads each file's Commons template by program | `contracts/commons.md`, work order E-14 |
+| The scanned maps of a university library | The series made by agencies of the United States government are accepted. The rest are held for a look at each sheet | `contracts/maps.md`, work order E-09 |
+| Arabic books printed in 1931 or later | A record and citations by page. No quotation over 40 words, no picture of a page | `contracts/library.md` |
+| Transcriptions of three early journals made by a third party | A record and citations by the printed page. No text of the transcription is quoted | `contracts/library.md` |
+| The Berlin coin cabinet | On, with a cap for each mint and period | `contracts/objects.md`, work order E-13 |
+| R2 writes of the eight full first deploys | Paid once: they may run in one month, for about US$6 to US$10 | `docs/runbook.md` |
+| One token so that a run in this repository can start a museum's graph workflows | The founder creates it. Until it exists, the graph workflows are started in each museum | `docs/runbook.md` |
+| Registry subjects without an identifier | Phase B reads the identifiers from the downloaded data dump | work order E-03 |
+
+**Why.** A museum cannot be written while a name, a licence or a price is open, and none of these was an agent's
+to decide. The founder took a second opinion on a brief of all the questions and then decided.
+
+**To reverse.** Each line is the founder's. A change is a new decision of the founder, written here with its date
+and in the file that the third column names.

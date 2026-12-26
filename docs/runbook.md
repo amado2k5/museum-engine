@@ -22,8 +22,9 @@ keeps the folders on its list and can delete files older than 30 days in any oth
 2. **Never run that script with its dry run switched off until its list has every sister folder**: `egypt`, `morocco`,
    `turkey`, `iraq`, `syria`, `indonesia`, `pakistan`, `yemen`, `sudan`, `algeria`.
 
-The list is being extended by the session of the Egypt museum in one pull request. No pull request is opened from here,
-and no workflow of the engine reads that repository.
+The deploy and media workflows ask this by themselves, plan-only runs included: they read the list of that script on
+`main` before any write, and stop when the folder of the museum is not on it, or when the list cannot be read. So does
+`museum check:launch`. All eight folders were on the list on 26 December 2026. No pull request is opened from here.
 
 ## The order of a first launch
 
@@ -48,9 +49,10 @@ Media, then the graph, then the site; UAT before production. Each step needs the
 Start **Cloudflare secrets check**, then **Neo4j connection check**, both without fields. Green means that each secret
 is set and works for reading. Neither prints a secret or a part of an address.
 
-The id of the graph database is the first part of the host name in `NEO4J_URI`; the Aura console shows it. Write it in
-`museum.json` as `"graph": { "instance": "<id>" }`. Without it the graph Worker is not deployed, and no tool and no Worker
-speaks to the database.
+No part of the connection is ever written down: not in `museum.json`, not in a file of the repository, not in a summary. A
+`museum.json` with `graph.instance` stops the deploy: remove the field. Whether the four secrets are those of this museum,
+the deploy asks the database itself, before it publishes anything. It prints only `the graph belongs to this museum: yes`
+or `no`. A database that no sync has loaded yet, or that is paused, cannot say, and the deploy goes on with a notice.
 
 **Keep the graph database awake** runs once a day by its timer, and may be started by hand. AuraDB Free pauses a database
 after 72 hours without a query and deletes it after 30 days paused.
@@ -63,6 +65,18 @@ Tell the engineer: the callers must then name each secret instead of `secrets: i
 **Before the first media upload, look at every picture that will go up**: depiction rules, licences, wrong subjects. No
 tool of the engine deletes a file of the bucket, so a picture that should not be there is much more work afterwards
 (see "A picture must go").
+
+The check `depiction` stops at every picture whose title, caption or category names a prophet, a Companion or a member of
+the Prophet's household. Either the picture is withheld (the flag `prophet-depiction`), or a person looked at it and wrote
+that down in `content/reviews/media.json` of the museum:
+
+```json
+{ "v": 1, "reviewed": [{ "id": "media/…", "reviewer": "…", "date": "2026-12-26",
+  "reason": "a photograph of the mosque, not a depiction" }] }
+```
+
+A person with a picture whose record has such a word needs the flag `no-depiction`, or a line with a reason under
+`cleared` of the museum's `schema/no-depiction.json`.
 
 ### 4. The media release is public
 
@@ -204,7 +218,14 @@ Rules of spacing:
 | Wrangler | the files are published; read the message, start the deploy again |
 | **the smoke test** | the files are published and IndexNow was told nothing. Correct the cause and **start the next deploy with `announce_all` on** |
 | `the edge still gives an old copy` after 600 seconds | the clock of the Worker must prevent this: treat it as a defect |
-| `does not name the instance of this museum` | `NEO4J_URI` is the address of another database |
+| `the graph belongs to this museum: no`, `carries the stamp of another museum` | the four `NEO4J_` secrets are those of another museum: set this museum's own in its repository |
+| `The graph database could not be asked` | a `NEO4J_` secret is missing or misspelled, or the user name or the password is wrong |
+| `museum.json holds graph.instance` | remove the field from `museum.json` |
+| `is not on the list SEPARATE` | stop: the clean-up of the main site would delete this museum. The founder adds the folder there first |
+| `it is not known whether the folder … is safe` | GitHub did not give the script, or its form has changed: start again later, then tell the engineer |
+| `are in the bucket with other bytes` | a picture or a tile archive changed under an old name: give it a new name in its list and where it is used |
+| `blocked entry N` | the text names a listed organisation. The number is the place in the list of `tools/safety/blocked.ts`; take the name out of the file and line that are given |
+| `needs the flag no-depiction`, `Withhold it` | see "Review the pictures" |
 
 ## Roll back
 

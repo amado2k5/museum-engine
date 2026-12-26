@@ -50,8 +50,8 @@ fails when a value appears twice. Each file has:
 - `workers_dev = false` and `preview_urls = false`: other addresses would be second hosts with the same pages;
 - no log of requests;
 - for the site Worker: the bucket `SITE_BUCKET`, the binding `GRAPH`, and `PREFIX`, `HOST`, `ROBOTS`;
-- for the graph Worker: `MUSEUM`, `ENVIRONMENT`, `HOST`, `GRAPH_INSTANCE`, `ALLOWED_ORIGINS`, the rate limit and the
-  heartbeat. It has no address of its own.
+- for the graph Worker: `MUSEUM`, `ENVIRONMENT`, `HOST`, `ALLOWED_ORIGINS`, the rate limit and the heartbeat. It has no
+  address of its own. No file names its database: the four values are secrets, and no part of one is written (E14).
 
 UAT has a file of its own, not a Wrangler environment in the same file: nothing is inherited by mistake.
 
@@ -212,8 +212,9 @@ The packs are plain tar files of the release `media-packs` of the museum's own r
 - [`hidden-media.mjs`](../../tools/deploy/hidden-media.mjs) names it: it compares the media manifest of the bucket with
   every text file of the build, and prints the objects that nothing names and their public addresses. It changes
   nothing. Every deploy run prints the list, plan-only runs too. A person deletes and purges (runbook).
-- **A name never means other bytes.** Browsers and the edge keep a media file for a year. A changed file needs a new
-  name; a changed tile archive under an old name is refused, because old and new parts would mix on a map.
+- **A name never means other bytes.** Browsers and the edge keep a media file for a year. A changed file or
+  archive under an old name is refused, and the run uploads nothing: it needs a new name.
+- **Both have a write budget**: `--max-writes`, else `floors.max_writes`. In `media.yml` each of the two uploads is held to it.
 - `--require-complete` writes nothing and fails when a file of the index is not in the bucket.
 - **The release must be public.** GitHub answers 404 for every file of a draft.
 
@@ -290,14 +291,22 @@ museum, reads the pin of `museum.json`, checks that version of the engine out in
 **The rules, held by [`workflows.test.js`](../../tests/deploy/workflows.test.js)**: actions pinned to a commit;
 `contents: read` only; the first step lets only the owner or an admin go on, and asks about both who started the run and
 who started this attempt; the second names each missing secret and the repository that lacks it; a secret stands only in
-the environment of one step and is never printed; a value goes to Wrangler as JSON on standard input; no timer
+the environment of one step and is never printed; a value goes to Wrangler as JSON on standard input;
+no secret, and nothing made from one, is an argument of a command in any workflow (curl reads its address and header with
+`--config -`); a Python package has an exact version and a hash; no timer
 starts one of the workflows in the table; a queue
 for each museum and environment, and a run that writes is never cancelled.
 
-**The steps of a deploy**: guard; secrets; museum, engine, Node; facts; files of the smoke test; checks, tests of the
+**The steps of a deploy**: guard; secrets; museum, engine, Node; facts; the clean-up of islam.museum spares the folder
+(`protected-folder.mjs`); the graph belongs to this museum (`graph-stamp.mjs`); files of the smoke test; checks, tests of the
 museum, build, checks of the build; launch check (UAT only lists the open points); media and tiles complete; media that
-no page names; publish. A plan-only run ends here. Then the graph Worker and its connection; the IndexNow key; the site
+no page names; both Workers configured and bundled (`wrangler deploy --dry-run`); publish. A plan-only run ends here, so it
+makes every check of a real run. Then the connection of the graph Worker, and the Worker; the IndexNow key, and the site
 Worker; the smoke test; the record; IndexNow.
+
+**Secrets before the Worker.** Each Worker gets its secrets before its deploy, so no version runs without them. This works
+for a Worker that does not exist yet: `wrangler secret bulk` (4.177.0) then asks whether to make it, answers itself with
+yes outside a terminal, puts up an empty Worker of that name and sets the secrets; a deploy keeps them.
 
 **From the engine's repository** (`deploy-countries.yml`) a deploy sends the files and the site Worker only. The
 connection of a graph database is a secret of the museum's own repository and of no other. So the graph Worker is left
@@ -312,6 +321,9 @@ not wait for each other. Never start both for one museum.
 | Guard | What it stops |
 |---|---|
 | Who may start; only from `main` | a run by a stranger; production from a branch |
+| The list of the clean-up script | files that the clean-up of islam.museum would delete |
+| The stamp, asked before the publish | a graph Worker with the connection of another museum |
+| Both Workers bundled before the publish | files that are live beside a Worker that cannot be deployed |
 | Facts of the museum | a copied `museum.json` that would publish over a sister |
 | Checks, tests, build; launch check | a broken build; a public host with an empty hall |
 | Files of the smoke test | a deploy that publishes and then fails |
@@ -321,7 +333,7 @@ not wait for each other. Never start both for one museum.
 | Marks first, manifest last | a killed run that leaves an unknown state or looks complete |
 | Graph Worker first | a binding to a Worker that does not exist |
 | Smoke test | a deploy that ends green and does not serve the build |
-| `GRAPH_INSTANCE` and the stamp | a query or a write to the database of another museum |
+| The stamp, compared in the graph Worker | an answer from, or a write to, the database of another museum |
 
 ## 9. Roll back
 

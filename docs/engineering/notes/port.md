@@ -551,3 +551,31 @@ Of the modules without a test, `geo`, `labelonly`, `object-importance` and `pict
 
 - `docs/engineering/02-architecture.md` (section 9 and the table of section 15) still names `schema/search-folds.json` and the folds as rows of the engine.
 - `docs/decisions.md` has no E16 yet.
+
+## Repairs after the review (safety and deploy)
+
+26 December 2026, on pull request 7.
+
+- **The hard block.** `tools/safety/normalise.ts` brings a text to one form (percent-encoding, accents, Turkish i, vowel marks
+  and letter forms of Arabic script, separators, line breaks); `blocked.ts` matches on it. The one large pattern is now one
+  numbered entry for each organisation, with its names in English, Arabic, Turkish, Indonesian, French, Urdu and Persian.
+  `tools/check/hard-block.ts` reads every string of every record, all prose, page sources, Workers, `museum.json` and the
+  names of the files, paragraph by paragraph. It prints the file, the line and `blocked entry N`. New entries go to the end.
+- **Known catches of the block.** A history of Indonesia names a militia of 1944 to 1949 whose name is that of a listed
+  organisation; it is caught. An exception is the founder's decision.
+- **The depiction rule.** `tools/check/depiction-words.ts` holds words in seven languages and the names of the 25 prophets.
+  It does not read `schema/no-depiction.json`, except for the persons that are cleared there with a reason. A prophet's name
+  is a common given name, so for a person it counts when it is the whole name, stands alone in a text, or has a title of
+  honour; in the words of a picture it always counts, only Muhammad alone is read as for a person. The review list of
+  a museum is `content/reviews/media.json`; the check `reviewed` takes it too.
+- **No `graph.instance`.** The variable `GRAPH_INSTANCE`, `namesInstance` and the two options of `wrangler-config.mjs` are
+  gone. The Worker reads the stamp with the revision and with the health, and refuses a database with another one. When
+  `tools/graph/` comes back it must not bring `NOT_THIS_MUSEUM` and `tests/graph-instance.test.js` with it (section on the
+  parts left out): its sync compares the stamp only, and reads it with the same text as `STAMP`.
+- **The deploy** asks for the protected folder and for the stamp, and bundles both Workers, before it publishes. The graph
+  Worker gets its secrets before its deploy, as the site Worker does.
+- **A changed media file** under an old name is refused; the tiles have the write budget of the media.
+- **The Cloudflare check** takes only a slug of the registry with that museum's own IndexNow secret, and puts no secret on a
+  command line. The Neo4j driver is pinned with hashes in `tools/deploy/neo4j-requirements.txt`.
+- **For other files**: `docs/engineering/02-architecture.md` (lines 83 and 97), `tools/lib/config.mjs` (a comment),
+  `tools/lib/config.d.mts` and `tools/dev/graph-local.mjs` still name `graph.instance` or `GRAPH_INSTANCE`.

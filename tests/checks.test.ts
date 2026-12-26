@@ -1,11 +1,13 @@
 // The checks that the engine has new: each one finds its fault, and is silent where there is none.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { claimProblems, typedFigures } from '../tools/check/claims.ts';
 import { coloursIn, surfaceProblems, undeclaredColours, type Design } from '../tools/check/contrast.ts';
 import { candidates, missingFlags } from '../tools/check/depiction.ts';
 import { belowFloor, rawLede } from '../tools/check/floor.ts';
-import { classPathFaults, pinFaults, registryFaults, takenFromReference, workflowFaults } from '../tools/check/museum.ts';
+import { classPathFaults, homeSlugs, pinFaults, readSubjects, registryFaults, subjectFaults, takenFromReference, workflowFaults } from '../tools/check/museum.ts';
 import { heaps, knownFaults, positionFault, type Placed } from '../tools/check/positions.ts';
 import { CALENDARS, dateProblem, officialFaults, sourceFaults } from '../tools/check/records.ts';
 import type { Rec } from '../tools/ingest/lib/types.ts';
@@ -103,11 +105,62 @@ test('class-paths: a museum keeps the class words of the engine in its addresses
 });
 
 test('registry: a shared subject is written by its home museum', () => {
-  const homes = new Map([['person/shared', 'homeland']]);
-  assert.deepEqual(registryFaults([{ id: 'person/shared', own: 'homeland' }, { id: 'person/other' }], homes, 'testland'), []);
-  assert.match(registryFaults([{ id: 'person/shared' }], homes, 'testland')[0]!.message, /must carry own "homeland"/);
-  assert.deepEqual(registryFaults([{ id: 'person/shared' }], homes, 'homeland'), []);
-  assert.match(registryFaults([{ id: 'person/shared', own: 'testland' }], homes, 'homeland')[0]!.message, /home is this museum/);
+  const held = new Set(['person']);
+  const of = (recs: { id: string; own?: string }[], slug: string, more: { home?: string | null; also?: string[] } = {}) =>
+    registryFaults(recs, [{ id: 'person/shared', home: 'turkey', also: ['iraq'], ...more }], slug, held).faults.map((f) => f.message).join();
+  assert.equal(of([{ id: 'person/shared', own: 'turkey' }, { id: 'person/other' }], 'iraq'), '');
+  assert.match(of([{ id: 'person/shared' }], 'iraq'), /must carry own "turkey"/);
+  assert.equal(of([{ id: 'person/shared' }], 'turkey'), '');
+  assert.match(of([{ id: 'person/shared', own: 'iraq' }], 'turkey'), /home is this museum/);
+  // A museum that the list does not name may leave the subject out.
+  assert.equal(of([], 'syria'), '');
+  // Without a home, each museum tells the subject as its own.
+  assert.equal(of([{ id: 'person/shared' }], 'iraq', { home: null }), '');
+  assert.match(of([{ id: 'person/shared', own: 'im' }], 'iraq', { home: null }), /without a home/);
+});
+
+test('registry: the home needs the record and a museum of "also" its short one, once it has records of the class', () => {
+  const subjects = [{ id: 'state/shared', home: 'turkey', also: ['iraq'] }];
+  assert.match(registryFaults([], subjects, 'turkey', new Set(['state'])).faults[0]!.message, /home is this museum, and the museum has no record/);
+  assert.match(registryFaults([], subjects, 'iraq', new Set(['state'])).faults[0]!.message, /no short record of it \(own "turkey"\)/);
+  for (const slug of ['turkey', 'iraq']) assert.deepEqual(registryFaults([], subjects, slug, new Set(['place'])), { faults: [], waiting: ['state/shared'] });
+});
+
+test('registry: a file that is missing, empty or of another form fails with a message and does not throw', () => {
+  assert.match(readSubjects('/nowhere/subjects.json').faults.join(), /has no registry\/subjects\.json/);
+  assert.match(readSubjects(import.meta.filename).faults.join(), /is no JSON/);
+  const classes = new Set(['state']);
+  const faults = (file: unknown) => subjectFaults(file, classes, homeSlugs()).join('; ');
+  const good = { id: 'state/x', label: 'X', home: 'turkey', also: ['iraq', 'egypt'], why: 'Its city', wikidata: null, im: null };
+  const one = (more: object) => faults({ live: [], subjects: [{ ...good, ...more }] });
+  assert.equal(one({}), '');
+  for (const home of ['egypt', 'morocco', 'im', null]) assert.equal(one({ home, also: [] }), '');
+  for (const file of [null, [], 'x']) assert.match(faults(file), /one JSON object/);
+  assert.match(faults({ live: [] }), /no list "subjects"/);
+  assert.match(faults({ live: [], subjects: [] }), /is empty/);
+  assert.match(faults({ subjects: [good] }), /"live" must be a list/);
+  assert.match(faults({ live: ['islam'], subjects: [good] }), /names "islam"/);
+  assert.match(faults({ live: [], subjects: [good, good] }), /twice/);
+  assert.match(one({ class: 'state' }), /"class" is no key/);
+  assert.match(one({ id: 'dynasty/x' }), /"dynasty" is no class/);
+  assert.match(one({ id: 'ottoman-empire' }), /must be <class>\/<slug>/);
+  assert.match(one({ id: 'state/Bad Slug' }), /no legal slug/);
+  assert.match(one({ home: 'islam' }), /the home "islam" is no museum/);
+  assert.match(one({ home: 'testland' }), /is no museum/);
+  assert.match(one({ also: ['france'] }), /names "france"/);
+  assert.match(one({ also: ['turkey'] }), /names the home/);
+  assert.match(one({ wikidata: 'Turkey' }), /"wikidata" must be null/);
+  const { why: _, ...without } = good;
+  assert.match(faults({ live: [], subjects: [without] }), /"why" is missing/);
+});
+
+test('registry: the file of the engine is well formed, and the live museums are those of countries.json', () => {
+  const { subjects, faults } = readSubjects();
+  assert.deepEqual(faults, []);
+  assert.ok(subjects!.length >= 3);
+  const read = (name: string) => JSON.parse(readFileSync(join(import.meta.dirname, '..', 'registry', name), 'utf8'));
+  const { museums, sisters } = read('countries.json') as Record<string, { slug: string; live: boolean }[]>;
+  assert.deepEqual(read('subjects.json').live.sort(), [...museums!, ...sisters!].filter((m) => m.live).map((m) => m.slug).sort());
 });
 
 const BANDS: Design = { themes: {

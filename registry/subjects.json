@@ -1,0 +1,8 @@
+{
+  "live": ["egypt"],
+  "subjects": [
+    {"id": "state/ottoman-empire", "label": "Ottoman Empire", "home": "turkey", "also": ["iraq", "syria", "yemen", "sudan", "algeria", "egypt"], "why": "Bursa, Edirne, Istanbul", "wikidata": null, "im": null},
+    {"id": "state/abbasid-caliphate", "label": "Abbasid Caliphate", "home": "iraq", "also": ["syria", "turkey", "pakistan", "algeria", "yemen", "sudan", "egypt"], "why": "Baghdad and Samarra", "wikidata": null, "im": null},
+    {"id": "state/umayyad-caliphate", "label": "Umayyad Caliphate", "home": "syria", "also": ["iraq", "turkey", "pakistan", "algeria", "yemen", "egypt"], "why": "Damascus", "wikidata": null, "im": null}
+  ]
+}

@@ -139,7 +139,7 @@ test('each fault that is put into the build of Testland is found by its check, a
   assert.equal(bad.status, 1);
   for (const said of [
     /stories\/index\.html: the head differs from the head of the kit .* element 1/, /stories\/index\.html: <html> has no dir/,
-    /object\/test-remains\/index\.html: the record carries a flag of caution/, /all\/index\.html: the preview card \/media\/cards\/place\/nobody\.jpg is not in the media index/,
+    /object\/test-remains\/index\.html: the record is under a caution/, /all\/index\.html: the preview card \/media\/cards\/place\/nobody\.jpg is not in the media index/,
     /the preview card \/share\.jpg is 600 × 315 pixels/, /search\/index\.html: the page loads \d+ bytes of scripts \(.*search-keys\.js.*\); the budget of the museum is 50000/,
     /\/areas\/ has a part that a script fills, data-fills="map"/, /about\/method\/index\.html: the page does not say who made the museum/,
     /all\/place\/t\/index\.html: "\d+ records" is a figure/, /dist\/index\.html: "40 places" is a figure/,

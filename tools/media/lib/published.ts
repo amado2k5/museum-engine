@@ -37,15 +37,21 @@ export function originalOf(rec: Pick<Rec, 'file' | 'x'>): string | undefined {
 
 /**
  * The key of the preview card of a record (`cards/person/<slug>.jpg`, tools/media/share.ts), or nothing. `lead` is the
- * media record of its first picture. A record that is never shown, human remains and a picture behind a notice have no
- * card: nobody chose to see it in a chat (docs/engineering/02-architecture.md, section 12).
+ * media record of its first picture. A record under a caution has none (`underCaution`): its page takes the card of the museum.
  */
-export function cardKey(rec: Pick<Rec, 'id' | 'flags'>, lead: Pick<Rec, 'file' | 'flags'> | undefined): string | undefined {
-  const closed = (x: Pick<Rec, 'flags'>) => (x.flags ?? []).some((f) => CLOSED.includes(f));
-  return lead?.file?.base && !closed(rec) && !closed(lead) ? `cards/${rec.id}.jpg` : undefined;
+export function cardKey(rec: Pick<Rec, 'id' | 'flags' | 'x'>, lead: Pick<Rec, 'file' | 'flags' | 'x'> | undefined): string | undefined {
+  return lead?.file?.base && !underCaution(rec) && !underCaution(lead) ? `cards/${rec.id}.jpg` : undefined;
 }
 /** The flags of a record or a picture that no card shows. */
-const CLOSED: readonly string[] = ['prophet-depiction', 'no-depiction', 'human-remains', 'image-withheld'];
+const CLOSED: readonly string[] = ['prophet-depiction', 'no-depiction', 'human-remains', 'image-withheld', 'contested'];
+/**
+ * True for a record or a picture that no preview card shows, because nobody chose to see it in a chat: a person who is never
+ * shown, human remains, a picture behind a notice, a contested subject, and every record under an editorial frame (`x.frame`,
+ * the slug of the frame; docs/engineering/08-editorial-method.md, section 7).
+ */
+export function underCaution(rec: Pick<Rec, 'flags' | 'x'>): boolean {
+  return Boolean((rec.x as { frame?: unknown } | undefined)?.frame) || Boolean(rec.flags?.some((f) => CLOSED.includes(f)));
+}
 
 /**
  * The keys of the files that a media record publishes: one for each width of its picture, the veil for human

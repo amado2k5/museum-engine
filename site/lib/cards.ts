@@ -10,10 +10,11 @@ export const CARD_SIZE = { width: 1200, height: 630 } as const;
 export const MUSEUM_CARD = '/share.jpg';
 
 /**
- * The address of the card of a record, or nothing. A person who is never shown, a record that is or shows human
- * remains, and a record whose lead picture stands behind a notice have no card: nobody chose to see it in a chat.
+ * The address of the card of a record, or nothing. A record under a caution (`underCaution` in tools/media/lib/published.ts:
+ * a person who is never shown, human remains, a contested subject, an editorial frame) has no card, and no more does a
+ * record whose lead picture stands behind a notice: nobody chose to see it in a chat.
  */
-export function cardOf(store: Pick<Store, 'byId'>, r: Pick<R, 'id' | 'flags' | 'img'>): string | undefined {
+export function cardOf(store: Pick<Store, 'byId'>, r: Pick<R, 'id' | 'flags' | 'img' | 'x'>): string | undefined {
   const first = picturesOf(r)[0];
   const key = cardKey(r, first ? store.byId.get(first) : undefined);
   return key && `/media/${key}`;

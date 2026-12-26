@@ -160,8 +160,9 @@ test('the check licences reports a person who is never shown and has a picture',
   const messages = (flags: string[], img: string[]) => licenceProblems(media, [other, ...person(flags, img)], index, { cc0: { copy: true } }).map((p) => p.message);
   assert.deepEqual(messages(['no-depiction'], ['media/commons-1']), ['person/a: is flagged no-depiction (a person who is never shown) and has a picture in img']);
   assert.deepEqual(messages(['no-depiction'], []), []);
-  // A person who may be shown has a card of their own, and the index of this test has none.
-  assert.deepEqual(messages(['contested'], ['media/commons-1']), ['person/a: the preview card cards/person/a.jpg is not in the pack index (tools/media/share.ts)']);
+  // A contested person has pictures on the page and no card; any other person who may be shown has a card, and the index of this test has none.
+  assert.deepEqual(messages(['contested'], ['media/commons-1']), []);
+  assert.deepEqual(messages([], ['media/commons-1']), ['person/a: the preview card cards/person/a.jpg is not in the pack index (tools/media/share.ts)']);
 });
 
 test('a person who is described as a prophet or a Companion and lost the flag is found; a priest of Amun is not', () => {

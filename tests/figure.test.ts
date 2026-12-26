@@ -103,6 +103,18 @@ test('the page of a person who is never shown has no picture, even when the reco
   assert.equal(never.card, undefined, 'the card of the museum stands, and no picture of the person');
 });
 
+test('a record under a caution shows its pictures and has no card, and its JSON-LD names no image', () => {
+  const rec = (id: string, more: object = {}) => ({ id, label: id, img: ['media/commons-7'], ...more });
+  const store = storeOf([PICTURE, { id: 'source/test', kind: 'document', label: 'A test source' }, rec('event/plain'), rec('event/contested', { flags: ['contested'] }), rec('event/framed', { x: { frame: 'a-test-frame' } })]);
+  const of = (id: string) => recordView(store, store.byId.get(id)!);
+  assert.match(String(of('event/plain').jsonLd.image), /\/media\/cards\/event\/plain\.jpg$/);
+  for (const id of ['event/contested', 'event/framed']) {
+    assert.equal(of(id).pictures.lead, 'media/commons-7', id);
+    assert.equal(of(id).card, undefined, id);
+    assert.ok(!('image' in of(id).jsonLd), id);
+  }
+});
+
 // ── The caption, the notices and the small pictures ─────────────────────────────────────────────────────────
 // A store with one media record is all that figure() asks for.
 const SEEN = { x: { reviewed: { by: 'A reviewer', at: '2026-12-24' } } };

@@ -52,9 +52,12 @@ export function playFaults(rec: Rec): string[] {
   return out;
 }
 
+/** A record with its pictures, by its own list or by a picture link. `x` holds the editorial frame of the record. */
+type Pictured = { file: string; line: number; id: string; img: string[]; flags: string[]; x?: Rec['x'] };
+
 /** The problems of the media records and the index. Pure: the caller reads the files. */
 export function licenceProblems(
-  media: Media[], pictures: { file: string; line: number; id: string; img: string[]; flags: string[] }[],
+  media: Media[], pictures: Pictured[],
   index: ReturnType<typeof readIndex>, licences: Record<string, { copy?: boolean }>, indexFile = 'derived/media/packs.json',
 ): Problem[] {
   const problems: Problem[] = [];
@@ -112,7 +115,7 @@ export function licenceProblems(
 
   // The preview cards: one for each record whose first picture may stand in a chat, and none for any other. A record
   // stands here once for its own pictures and once for each picture link: the first picture of the first row leads.
-  const lead = new Map<string, { file: string; line: number; id: string; img: string[]; flags: string[] }>();
+  const lead = new Map<string, Pictured>();
   for (const p of pictures) if (p.img.length && !lead.has(p.id)) lead.set(p.id, p);
   for (const p of lead.values()) {
     const key = cardKey(p, byId.get(p.img[0]!)?.rec);
@@ -160,7 +163,9 @@ export const licences: Check = {
   about: 'pictures, models, films and sounds have an open licence, a credit and a source address; img and the pack index agree with the media records',
   run() {
     const media: Media[] = [];
-    const pictures: { file: string; line: number; id: string; img: string[]; flags: string[] }[] = [];
+    const pictures: Pictured[] = [];
+    /** The records under an editorial frame, with the frame. */
+    const framed = new Map<string, Rec['x']>();
     // The flags of every record of a class that the picture linker serves, for the test of the link files.
     const linkable = new Map<string, string[]>();
     if (existsSync(DATA)) {
@@ -173,7 +178,7 @@ export const licences: Check = {
           lines.forEach((text, i) => {
             if (!text) return;
             // Only a media record, a record with pictures or a flagged record matters here.
-            const matters = cls === 'media' || text.includes('"img"') || text.includes('"prophet-depiction"') || text.includes('"no-depiction"');
+            const matters = cls === 'media' || text.includes('"img"') || text.includes('"flags"') || text.includes('"frame"');
             if (!matters) {
               // The id of a line in the canonical form, without reading the whole record.
               if (linked && text.startsWith('{"id":"')) linkable.set(text.slice(7, text.indexOf('"', 7)), []);
@@ -182,8 +187,9 @@ export const licences: Check = {
             let rec: Rec;
             try { rec = JSON.parse(text) as Rec; } catch { return; }
             if (linked) linkable.set(rec.id, rec.flags ?? []);
+            if (rec.x?.frame) framed.set(rec.id, { frame: rec.x.frame });
             if (cls === 'media') media.push({ file, line: i + 1, rec });
-            else if (rec.img?.length || rec.flags?.length) pictures.push({ file, line: i + 1, id: rec.id, img: rec.img ?? [], flags: rec.flags ?? [] });
+            else if (rec.img?.length || rec.flags?.length) pictures.push({ file, line: i + 1, id: rec.id, img: rec.img ?? [], flags: rec.flags ?? [], x: framed.get(rec.id) });
           });
         }
       }
@@ -207,7 +213,7 @@ export const licences: Check = {
       ofRefused.push(...firstRankProblems(first, (id) => withPicture.has(id), (id) => linkable.get(id)!.includes('no-depiction'), none, waiting).map((message) => ({ file: REFUSED_FILE, message })));
     } catch (e) { ofRefused.push({ file: REFUSED_FILE, message: (e as Error).message }); }
     const ofLinks: Problem[] = [...ofRefused, ...linkProblems(links, (id) => linkable.get(id), (id) => flagsOfMedia.get(id), refused, added)];
-    for (const l of links) pictures.push({ file: l.file, line: l.line, id: l.id, img: l.img, flags: linkable.get(l.id) ?? [] });
+    for (const l of links) pictures.push({ file: l.file, line: l.line, id: l.id, img: l.img, flags: linkable.get(l.id) ?? [], x: framed.get(l.id) });
     // A story is a file of content/ and shows the card of its first picture, as a record does.
     for (const s of loadStories()) { const r = storyRecord(s, () => true) as unknown as Rec; if (r.img?.length) pictures.push({ file: s.file, line: 1, id: r.id, img: r.img, flags: [] }); }
     const classes = schema('licences').classes as Record<string, { copy?: boolean }>;

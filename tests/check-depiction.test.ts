@@ -90,15 +90,17 @@ test('one look is written down once: the check `reviewed` takes the same list', 
   assert.equal(reviewProblems(list, [m], new Map(), [], undefined, new Set(['media/test-1'])).length, 0);
 });
 
-test('a record or a picture with a protective flag has no preview card', () => {
+test('a record or a picture under a caution has no preview card: a protective flag, a contested subject, an editorial frame', () => {
   const file = { base: 'test/1', w: [400], fmt: 'avif' };
   const flags = Object.keys(schema('flags').flags as Record<string, unknown>);
-  const protective = ['human-remains', 'prophet-depiction', 'no-depiction', 'image-withheld'];
+  const protective = ['human-remains', 'prophet-depiction', 'no-depiction', 'image-withheld', 'contested'];
   for (const f of protective) {
     assert.ok(flags.includes(f), f);
     assert.equal(cardKey({ id: 'topic/a', flags: [f] }, { file }), undefined, f);
-    assert.equal(cardKey({ id: 'topic/a' }, { file, flags: ['contested', f] }), undefined, f);
+    assert.equal(cardKey({ id: 'topic/a' }, { file, flags: [f] }), undefined, f);
   }
+  assert.equal(cardKey({ id: 'topic/a', x: { frame: 'a-test-frame' } }, { file }), undefined);
+  assert.equal(cardKey({ id: 'topic/a', flags: ['doubtful-position'], x: { set: 'test' } }, { file }), 'cards/topic/a.jpg');
   assert.equal(cardKey({ id: 'topic/a' }, { file }), 'cards/topic/a.jpg');
 });
 

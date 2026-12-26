@@ -16,7 +16,7 @@ import { LOCK, lockFaults, lockLines, ownAddresses, readLock } from './addresses
 import { CHECK_PAGES, fillsFaults, fillsOf, pathOfUrl, readCheckPages, saysWhoBuilt } from './check-pages.ts';
 import { CLAIMS_CHECK } from './claims.ts';
 import { cardFault, cardsOf, headProblems, kitOrder } from './head.ts';
-import { waitsForReview } from '../media/lib/published.ts';
+import { underCaution, waitsForReview } from '../media/lib/published.ts';
 import { DIST, records, ROOT, type Check, type Problem } from './lib.ts';
 import { classAddressFaults } from './museum.ts';
 import { scriptFaults } from './scripts.ts';
@@ -158,9 +158,9 @@ export function pictureRules(root = ROOT): PictureRules {
   if (!existsSync(data)) return rules;
   for (const cls of readdirSync(data).filter((x) => x !== 'media' && !x.startsWith('.'))) for (const f of readdirSync(join(data, cls)).filter((x) => x.endsWith('.jsonl'))) {
     for (const line of readFileSync(join(data, cls, f), 'utf8').split('\n')) {
-      if (!line.includes('"flags":[')) continue;
+      if (!line.includes('"flags":[') && !line.includes('"frame"')) continue;
       const r = JSON.parse(line) as { id: string; flags?: string[]; x?: Record<string, unknown> };
-      if (r.flags?.some((x) => x === 'no-depiction' || x === 'prophet-depiction' || x === 'human-remains' || x === 'image-withheld')) rules.set(`card:${r.id}`, 'hidden');
+      if (underCaution(r)) rules.set(`card:${r.id}`, 'hidden');
       if (r.flags?.includes('no-depiction') || (r.flags?.includes('image-withheld') && waitsForReview(r))) rules.set(`page:${addressOf(r.id)}`, 'hidden');
     }
   }
@@ -376,7 +376,7 @@ async function readBuild(): Promise<Found> {
     for (const card of cardsOf(html, origin)) {
       const fault = faultOfCard(card);
       if (fault) found.head.push({ file, message: `the preview card ${card} ${fault}` });
-      if (cardless.has(address) && card.startsWith('/media/')) found.head.push({ file, message: `the record carries a flag of caution, and its page names the picture card ${card}: it takes the card of the museum` });
+      if (cardless.has(address) && card.startsWith('/media/')) found.head.push({ file, message: `the record is under a caution (a flag, or an editorial frame), and its page names the picture card ${card}: it takes the card of the museum` });
     }
     for (const name of fillsOf(html)) if (!fills.has(name)) fills.set(name, address);
     const markup = [...html.matchAll(/<script\b[^>]*\ssrc="[^"]*"/g)].join();

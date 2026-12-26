@@ -9,16 +9,12 @@ const FORBIDDEN_EXT = new Set([
 ]);
 // Raster images are allowed only in these folders (small interface images and test fixtures).
 const IMAGE_EXT = new Set(['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif']);
-const IMAGE_OK = ['site/static/', 'tests/fixtures/', 'docs/making-of/'];
+const IMAGE_OK = ['site/static/', 'site/reference/static/', 'tests/fixtures/', 'docs/making-of/'];
 const MAX_BYTES = 9 * 1024 * 1024;
 // Named exemptions from the size limit, each with its reason and its own ceiling.
 // The harvest manifest is the groundwork's one growing file (one line per harvested file). GitHub refuses files
 // above 100 MB, so a manifest must be split before it reaches 90 MB.
-const SIZE_EXEMPT: Record<string, number> = {
-  'manifests/harvest_manifest.jsonl': 90 * 1024 * 1024,
-  // The same manifest with the licence class of each file, as the harvest wrote it.
-  'manifests/harvest_manifest.classified.jsonl': 90 * 1024 * 1024,
-};
+const SIZE_EXEMPT: [RegExp, number][] = [[/^manifests\/harvest_manifest[\w.-]*\.jsonl$/, 90 * 1024 * 1024]];
 // Names that Windows reserves, with or without an extension.
 const RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i;
 
@@ -42,7 +38,7 @@ export const hygiene: Check = {
         problems.push({ file, message: 'is a raster image outside the folders that allow one; media go to R2' });
       }
       const bytes = size(file);
-      const limit = SIZE_EXEMPT[file] ?? MAX_BYTES;
+      const limit = SIZE_EXEMPT.find(([re]) => re.test(file))?.[1] ?? MAX_BYTES;
       if (bytes > limit) {
         const mb = (n: number) => (n / 1048576).toFixed(1);
         problems.push({ file, message: `is ${mb(bytes)} MB; the limit for this file is ${mb(limit)} MB` });

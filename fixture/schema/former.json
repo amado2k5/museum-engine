@@ -1,7 +1,7 @@
 {
  "about": "Former addresses of the test museum.",
  "former": {
-  "person/test-ruler-old": "person/test-ruler-one"
+  "place/test-old-row": "place/test-town-beta"
  },
  "gone": {
   "place/test-lost-row": "A test row that was withdrawn."

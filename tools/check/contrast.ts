@@ -1,11 +1,13 @@
-// Contrast of the colour tokens (WCAG 2.2, 1.4.3 and 1.4.11), in both themes, read from site/styles/tokens.css.
-// Text on its background needs 4.5:1, and so does the colour of a quarter, which colours words. Borders of controls
+// Contrast of the colour tokens (WCAG 2.2, 1.4.3 and 1.4.11), in both themes, read from the style sheet that states the tokens.
+// Text on its background needs 4.5:1, and so does every colour of the museum's own that colours words (schema/contrast.json). Borders of controls
 // and the focus ring need 3:1.
 // Both themes are plain sets of colours, so that the theme switch works in a browser without light-dark(). The check
-// reads the set of Limewash and the two sets of Night (by the device, by the switch), refuses two sets of Night that
+// reads the set of the light theme and the two sets of the dark theme (by the device, by the switch), refuses two sets of the dark theme that
 // differ, and refuses light-dark() in every style sheet of the site.
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
+import { loadMuseum } from '../../site/build.ts';
+import { config } from '../lib/config.mjs';
 import { ROOT, type Check, type Problem } from './lib.ts';
 import { museumSchema } from '../lib/schema.ts';
 
@@ -51,8 +53,8 @@ function colours(body: string | undefined): Map<string, string> {
   return out;
 }
 /**
- * The three sets of colours of the token file: Limewash in the first rule `:root`; Night for the visitor who has
- * chosen nothing, inside the media rule `prefers-color-scheme: dark`; Night for the visitor who chose it with the
+ * The three sets of colours of the token file: the light theme in the first rule `:root`; the dark theme for the visitor who has
+ * chosen nothing, inside the media rule `prefers-color-scheme: dark`; the dark theme for the visitor who chose it with the
  * switch, under `[data-theme="dark"]`. A set that the file does not hold is undefined.
  */
 function themeSets(css: string): { light?: Map<string, string>; device?: Map<string, string>; choice?: Map<string, string> } {
@@ -63,7 +65,7 @@ function themeSets(css: string): { light?: Map<string, string>; device?: Map<str
   return { light: light === undefined ? undefined : colours(light), device: device === undefined ? undefined : colours(device), choice: choice === undefined ? undefined : colours(choice) };
 }
 
-/** Reads the colour of each token in both themes: `{ bg: { light: '#f7f3ea', dark: '#0f1420' } }`. Night is the set of the switch. */
+/** Reads the colour of each token in both themes: `{ bg: { light: '#f7f3ea', dark: '#0f1420' } }`. the dark theme is the set of the switch. */
 export function readTokens(css: string): Record<string, { light: string; dark: string }> {
   const { light, choice } = themeSets(css);
   const out: Record<string, { light: string; dark: string }> = {};
@@ -73,81 +75,82 @@ export function readTokens(css: string): Record<string, { light: string; dark: s
 
 /**
  * What is wrong with the form of the two themes: a set that is missing, a colour that one theme has and the other
- * has not, two sets of Night that differ, and a colour that needs light-dark(). With one of these faults a visitor
+ * has not, two sets of the dark theme that differ, and a colour that needs light-dark(). With one of these faults a visitor
  * would get a page of two themes at once, or a theme switch that changes its label and nothing else.
  */
-export function themeProblems(css: string): string[] {
+export function themeProblems(css: string, names: { light: string; dark: string } = { light: 'light', dark: 'dark' }): string[] {
   const p: string[] = [];
   const { light, device, choice } = themeSets(css);
   if (/light-dark\(/i.test(withoutComments(css))) p.push('a value is written with light-dark(): a browser without that function loses the value, in both themes');
-  if (!light) p.push('no first rule `:root { … }` with the colours of Limewash');
-  if (!device) p.push('no rule `:root:not([data-theme="light"])` inside `@media … (prefers-color-scheme: dark)` with the colours of Night for the visitor who has chosen nothing');
-  if (!choice) p.push('no rule `:root[data-theme="dark"]` with the colours of Night for the visitor who chose it');
+  if (!light) p.push('no first rule `:root { … }` with the colours of ' + names.light);
+  if (!device) p.push('no rule `:root:not([data-theme="light"])` inside `@media … (prefers-color-scheme: dark)` with the colours of ' + names.dark + ' for the visitor who has chosen nothing');
+  if (!choice) p.push('no rule `:root[data-theme="dark"]` with the colours of ' + names.dark + ' for the visitor who chose it');
   if (!light || !device || !choice) return p;
-  for (const name of light.keys()) if (!choice.has(name)) p.push(`--${name} has a colour in Limewash and none in Night`);
-  for (const name of choice.keys()) if (!light.has(name)) p.push(`--${name} has a colour in Night and none in Limewash`);
+  for (const name of light.keys()) if (!choice.has(name)) p.push(`--${name} has a colour in ${names.light} and none in ${names.dark}`);
+  for (const name of choice.keys()) if (!light.has(name)) p.push(`--${name} has a colour in ${names.dark} and none in ${names.light}`);
   for (const name of new Set([...device.keys(), ...choice.keys()])) {
-    if (device.get(name) !== choice.get(name)) p.push(`--${name} is ${device.get(name) ?? 'missing'} in Night by the device and ${choice.get(name) ?? 'missing'} in Night by the switch; the two sets must be the same`);
+    if (device.get(name) !== choice.get(name)) p.push(`--${name} is ${device.get(name) ?? 'missing'} in ${names.dark} by the device and ${choice.get(name) ?? 'missing'} in ${names.dark} by the switch; the two sets must be the same`);
   }
   return p;
 }
 
-const BACKGROUNDS = ['bg', 'bg-raised', 'bg-sunken'];
-const TEXT = ['text', 'text-muted', 'heading', 'link', 'link-hover', 'ok', 'warn'];
-const GRAPHIC = ['line-strong', 'focus'];
-/** Pairs that the design promises above 7:1 on the page background. */
-const STRONG = ['text', 'heading'];
-/** The names of the two themes, as the interface gives them (site/strings/en.json). */
-const THEME_NAMES = { light: 'Limewash', dark: 'Night' } as const;
+/**
+ * What each colour token of the museum does (schema/contrast.json). The engine knows no token by its name, because the
+ * names belong to the design. `text`: it colours words. `strong`: words that the design promises above 7:1 on the first
+ * background. `graphic`: borders of controls, the focus ring. `none`: it carries neither words nor meaning.
+ */
+export type Jobs = { background: string[]; text: string[]; strong?: string[]; graphic?: string[]; none?: string[] };
 
-/** The colours of the quarters: one token `--q-<id>` for each quarter of schema/lands.json. They colour words too. */
-export function quarterTokens(): string[] {
-  const lands = museumSchema('lands') as { quarters: { id: string }[] };
-  return lands.quarters.map((q) => `q-${q.id}`);
+/** The pairs of colours that do not reach their ratio, in both themes. */
+export function contrastProblems(tokens: Record<string, { light: string; dark: string }>, names: { light: string; dark: string }, jobs: Jobs): string[] {
+  const out: string[] = [];
+  const missing = new Set<string>();
+  const need = (name: string) => {
+    if (!tokens[name] && !missing.has(name)) { missing.add(name); out.push(`the token --${name} is missing, or is not a six-digit colour in both themes`); }
+    return tokens[name];
+  };
+  const known = new Set([...jobs.background, ...jobs.text, ...(jobs.strong ?? []), ...(jobs.graphic ?? []), ...(jobs.none ?? [])]);
+  for (const name of Object.keys(tokens)) if (!known.has(name)) out.push(`--${name} stands in no list of schema/contrast.json, so nobody has said what it colours`);
+  if (!jobs.background.length || !jobs.text.length) out.push('schema/contrast.json must name at least one background and one colour of text');
+  for (const theme of ['light', 'dark'] as const) {
+    for (const bgName of jobs.background) {
+      const bg = need(bgName);
+      if (!bg) continue;
+      const bgL = lumHex(bg[theme]);
+      const test = (name: string, min: number) => {
+        const t = need(name);
+        if (!t) return;
+        const r = ratio(lumHex(t[theme]), bgL);
+        if (r < min) out.push(`${names[theme]}: --${name} on --${bgName} is ${r.toFixed(2)}:1; it needs ${min}:1`);
+      };
+      for (const name of jobs.text) test(name, 4.5);
+      for (const name of jobs.graphic ?? []) test(name, 3);
+      if (bgName === jobs.background[0]) for (const name of jobs.strong ?? []) test(name, 7);
+    }
+  }
+  return out;
 }
 
 export const contrastCheck: Check = {
   name: 'contrast',
-  about: 'every colour pair of both themes meets WCAG 2.2 AA, the colours of the quarters included, and both themes are plain sets that need no light-dark()',
-  run: () => {
-    const file = 'site/styles/tokens.css';
-    const css = readFileSync(join(ROOT, file), 'utf8');
-    const tokens = readTokens(css);
-    const problems: Problem[] = themeProblems(css).map((message) => ({ file, message }));
+  about: 'every colour pair of both themes meets WCAG 2.2 AA, and both themes are plain sets that need no light-dark()',
+  run: async () => {
+    const museum = await loadMuseum();
+    const styles = join(museum.site ?? join(ROOT, 'site'), 'styles');
+    const at = (f: string) => `${relative(ROOT, styles)}/${f}`;
+    const sheets = readdirSync(styles).filter((x) => x.endsWith('.css') && !x.startsWith('.')).sort().map((f) => ({ f, css: readFileSync(join(styles, f), 'utf8') }));
+    // The sheet with the tokens is the one that states the light set in its first rule `:root`.
+    const main = sheets.find((x) => x.f === 'tokens.css') ?? sheets.find((x) => /(?:^|\})\s*:root\s*\{[^}]*--bg:/.test(withoutComments(x.css)));
+    if (!main) return [{ file: at(''), message: 'no style sheet has a rule `:root { --bg: … }` with the colours of the light theme' }];
+    const file = at(main.f);
+    const { dark, light } = config().themes;
+    const names = { light, dark };
+    const tokens = readTokens(main.css);
+    const problems: Problem[] = themeProblems(main.css, names).map((message) => ({ file, message }));
     // No other style sheet may bring the function back: its rule would be lost where the tokens are not.
-    const styles = join(ROOT, 'site', 'styles');
-    for (const f of readdirSync(styles).filter((x) => x.endsWith('.css') && x !== 'tokens.css').sort()) {
-      if (/light-dark\(/i.test(withoutComments(readFileSync(join(styles, f), 'utf8')))) problems.push({ file: `site/styles/${f}`, message: 'a value is written with light-dark(): a browser without that function loses the value; use the tokens of site/styles/tokens.css' });
+    for (const { f, css } of sheets) {
+      if (f !== main.f && /light-dark\(/i.test(withoutComments(css))) problems.push({ file: at(f), message: 'a value is written with light-dark(): a browser without that function loses the value, in both themes' });
     }
-    const missing = new Set<string>();
-    const need = (name: string) => {
-      if (!tokens[name] && !missing.has(name)) { missing.add(name); problems.push({ file, message: `the token --${name} is missing, or is not a six-digit colour in both themes` }); }
-      return tokens[name];
-    };
-    const quarters = quarterTokens();
-    // A quarter that has no rule `[data-q="<id>"]` would take the colour of the headings without a word of warning.
-    for (const q of quarters) {
-      if (!css.includes(`[data-q="${q.slice(2)}"] { --land: var(--${q}); }`)) problems.push({ file, message: `the quarter ${q.slice(2)} has no rule [data-q="${q.slice(2)}"] that sets --land` });
-    }
-    for (const theme of ['light', 'dark'] as const) {
-      const themeName = THEME_NAMES[theme];
-      for (const bgName of BACKGROUNDS) {
-        const bg = need(bgName);
-        if (!bg) continue;
-        const bgL = lumHex(bg[theme]);
-        const test = (name: string, min: number) => {
-          const t = need(name);
-          if (!t) return;
-          const r = ratio(lumHex(t[theme]), bgL);
-          if (r < min) problems.push({ file, message: `${themeName}: --${name} on --${bgName} is ${r.toFixed(2)}:1; it needs ${min}:1` });
-        };
-        for (const name of TEXT) test(name, 4.5);
-        // The colour of a quarter fills a tile and also colours the name of the quarter: it needs the ratio of text.
-        for (const name of quarters) test(name, 4.5);
-        for (const name of GRAPHIC) test(name, 3);
-        if (bgName === 'bg') for (const name of STRONG) test(name, 7);
-      }
-    }
-    return problems;
+    return [...problems, ...contrastProblems(tokens, names, museumSchema<Jobs>('contrast')).map((message) => ({ file, message }))];
   },
 };

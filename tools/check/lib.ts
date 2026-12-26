@@ -1,9 +1,14 @@
 // Shared helpers for the checks. A check is a function that returns a list of problems; an empty list passes.
 import { execFileSync } from 'node:child_process';
-import { readFileSync, statSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import type { Rec } from '../ingest/lib/types.ts';
+import { DATA, ROOT } from '../lib/paths.ts';
 
-export const ROOT = resolve(import.meta.dirname, '..', '..');
+/** The museum: every file that a check names is relative to it. */
+export { ROOT };
+/** The built site: dist/ of the museum, or the folder that `check:built --dist` names. */
+export const DIST = resolve(ROOT, process.env.MUSEUM_DIST ?? 'dist');
 
 export type Problem = { file: string; line?: number; message: string };
 /** `note` is what a run found out that a reader of the result needs ("compared with commit 1234567"). */
@@ -24,6 +29,25 @@ export function read(file: string): Buffer {
 
 export function size(file: string): number {
   return statSync(resolve(ROOT, file)).size;
+}
+
+/** Every record of data/ with its file and line. A line that is no JSON is left to the check `schema`. */
+export function* records(classes?: readonly string[]): Generator<{ file: string; line: number; rec: Rec }> {
+  if (!existsSync(DATA)) return;
+  for (const cls of readdirSync(DATA).sort()) {
+    if (cls.startsWith('.') || (classes && !classes.includes(cls))) continue;
+    for (const f of readdirSync(join(DATA, cls)).sort()) {
+      if (!f.endsWith('.jsonl') || f.startsWith('._')) continue;
+      let line = 0;
+      for (const text of readFileSync(join(DATA, cls, f), 'utf8').split('\n')) {
+        line++;
+        if (!text) continue;
+        let rec: Rec;
+        try { rec = JSON.parse(text) as Rec; } catch { continue; }
+        yield { file: `data/${cls}/${f}`, line, rec };
+      }
+    }
+  }
 }
 
 const TEXT_EXT = new Set([

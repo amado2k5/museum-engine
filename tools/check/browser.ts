@@ -1,30 +1,26 @@
-// Checks that need a real browser: accessibility (axe-core, WCAG 2.2 AA), and every layout at many screen
-// sizes, from a small phone to a 4K projector, in both themes, with and without JavaScript, and in Room mode. At
-// every size and in Room mode it opens the two lists of the line "where and when" and measures them (in-page.js).
-// With the keys of a remote control alone it walks through the museum, and from a record page to a hall, to the
-// search page and into its box. In Chromium it also measures how much each page moves while it comes over a slow network.
+// Checks that need a real browser: accessibility (axe-core, WCAG 2.2 AA), and every layout at many screen sizes, from a
+// small phone to a 4K projector, in both themes, with and without JavaScript. In Chromium it also measures how much each
+// page moves while it comes over a slow network with late pictures. Every page that a script fills is looked at in three
+// states: the service answers, it answers with nothing, and it is away.
 //
-//   npm run build && npm run check:browser [-- --quick] [-- --dist <folder>] [-- --only /land/rif/,/people/]
-//                                          [-- --visitors 4] [-- --engine webkit]
+//   museum build && museum check:browser [--quick] [--dist <folder>] [--only /place/x/,/search/] [--visitors 4]
+//                                        [--engine chromium|webkit|firefox]
 //
 // --visitors is the number of pages that are open at the same time.
 // --only looks at the named pages alone, after a repair. A merge needs the whole list.
-// --engine is chromium, webkit (the engine of Safari and of every browser on an iPhone) or firefox. CI runs chromium; run
-// the other two before a launch and after a change of the style sheets (`npx playwright install webkit firefox`).
-// It serves dist/ on a free local port, opens one page of each template, and reports each problem with the page,
-// the size and the element. It exits with 1 when it finds a problem.
-import { createServer } from 'node:http';
+// --engine: CI runs chromium; run the other two (webkit is the engine of Safari and of every browser on an iPhone) before a
+// launch and after a change of the style sheets. Install a browser with
+//   PLAYWRIGHT_SKIP_BROWSER_GC=1 npx playwright install chromium
+// (without the variable the installer removes the browsers of other projects on the same machine).
+//
+// The museum names the pages in site/check-pages.json: one address of every page family that its build makes, and the
+// pages that a script fills. A family that is missing from the file is a finding.
+import { createServer, type Server } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { extname, join, normalize, resolve } from 'node:path';
+import { extname, join, normalize, resolve, sep } from 'node:path';
 import { AxeBuilder } from '@axe-core/playwright';
-import { chromium, firefox, webkit, type Page } from 'playwright';
-import { ROOT } from './lib.ts';
-
-const option = (name: string): string | undefined => { const i = process.argv.indexOf(name); return i < 0 ? undefined : process.argv[i + 1]; };
-const DIST = resolve(ROOT, option('--dist') ?? 'dist');
-const quick = process.argv.includes('--quick');
-const only = option('--only')?.split(',').filter(Boolean);
-if (!existsSync(join(DIST, 'index.html'))) { console.error('The site is not built; run `npm run build` first.'); process.exit(2); }
+import { chromium, firefox, webkit, type Browser, type BrowserContext, type Page } from 'playwright';
+import { DIST, ROOT } from './lib.ts';
 
 export const SIZES: [string, number, number][] = [
   ['small phone', 320, 568], ['phone', 360, 740], ['phone', 390, 844], ['large phone', 430, 932],
@@ -33,382 +29,320 @@ export const SIZES: [string, number, number][] = [
   ['large desktop', 2560, 1440], ['4K projector', 3840, 2160],
 ];
 
-const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript',
-  '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.xml': 'application/xml', '.txt': 'text/plain' };
-// The pictures are not in dist/ (they are in the bucket). Each page says how large its pictures are, so the server
-// remembers that and answers with an empty picture of the same shape: a page is measured with its pictures in place.
-const pictures = new Map<string, [string, string]>();
-let pictureWait = 0;
-const remember = (html: string): void => {
-  for (const [tag] of html.matchAll(/<img\b[^>]*>/g)) {
-    const [w, h] = [/\bwidth="(\d+)"/.exec(tag)?.[1], /\bheight="(\d+)"/.exec(tag)?.[1]];
-    if (w && h) for (const [url] of tag.matchAll(/\/media\/[^\s"]+/g)) if (!pictures.has(url)) pictures.set(url, [w, h]);
-  }
-};
-const server = createServer((req, res) => {
-  let path = decodeURIComponent((req.url ?? '/').split('?')[0]);
-  // No graph service stands behind this check: the address answers as the site Worker does when the service is away.
-  if (path.startsWith('/api/graph/')) { res.writeHead(503, { 'content-type': 'application/json' }); res.end('{"error":"the graph service is away"}'); return; }
-  if (path.endsWith('/')) path += 'index.html';
-  const file = join(DIST, normalize(path));
-  const size = pictures.get(path);
-  if (size && !existsSync(file)) {
-    // A real picture is large and comes after the words. In the part with the slow network this one waits too, so that a page
-    // without room for it is found.
-    setTimeout(() => {
-      res.writeHead(200, { 'content-type': 'image/svg+xml' });
-      res.end(`<svg xmlns="http://www.w3.org/2000/svg" width="${size[0]}" height="${size[1]}"><rect width="100%" height="100%" fill="#777"/></svg>`);
-    }, pictureWait);
-    return;
-  }
-  if (!file.startsWith(DIST) || !existsSync(file) || !statSync(file).isFile()) {
-    res.writeHead(404, { 'content-type': 'text/html; charset=utf-8' });
-    res.end(readFileSync(join(DIST, '404.html')));
-    return;
-  }
-  res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
-  const body = readFileSync(file);
-  if (extname(file) === '.html') remember(body.toString('utf8'));
-  res.end(body);
-});
-await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-const address = server.address();
-const base = `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}`;
+/** The services that a script asks, and the addresses that belong to each. */
+export const SERVICES: Record<string, RegExp> = { search: /^\/search\/.*\.json$/, texts: /^\/search\/text\/.*\.json$/, graph: /^\/api\/graph(?:\/|$)/ };
 
-/** The addresses of all pages of this build. */
-function sitemapUrls(): string[] {
-  const urls: string[] = [];
-  for (let i = 1; existsSync(join(DIST, 'sitemaps', `pages-${String(i).padStart(2, '0')}.xml`)); i++) {
-    for (const m of readFileSync(join(DIST, 'sitemaps', `pages-${String(i).padStart(2, '0')}.xml`), 'utf8').matchAll(/<loc>https?:\/\/[^/]+([^<]*)<\/loc>/g)) urls.push(m[1]);
+/** A page that a script fills. */
+export type Scripted = {
+  /** The address with a question that has an answer. */
+  page: string;
+  /** Which service the script asks: a key of `SERVICES`. */
+  service: string;
+  /** What is in the page when the script has finished, in every state (a CSS selector). */
+  ready: string;
+  /** The part of the page that the script fills: it must hold words in every state (a CSS selector). */
+  region: string;
+  /** The address with a question that has no answer. A service that is no file of the site is answered with `reply.empty`. */
+  empty?: string;
+  /** The answers that the check gives in the place of a service that does not run beside it: the body of the JSON. */
+  reply?: { answer?: unknown; empty?: unknown };
+};
+export type CheckPages = {
+  /** One address of every page family of the build (`page_families` of _meta/build.json). */
+  families: Record<string, string>;
+  scripted?: Scripted[];
+  /** Further addresses: long records, many scripts, a notice. */
+  also?: string[];
+  /** Pages whose script sends the visitor on, each with the form of the address of arrival (a regular expression). */
+  sends_on?: Record<string, string>;
+};
+
+/** What is wrong with the list of the museum: a family of the build without an address, an address that is no page, a scripted page that cannot be tested. */
+export function pageListFaults(list: CheckPages, built: readonly string[], urls: ReadonlySet<string>): string[] {
+  const out: string[] = [];
+  for (const f of built) if (!list.families[f]) out.push(`the build made pages of the family "${f}", and the list names no address of it`);
+  const path = (u: string) => u.split(/[?#]/)[0]!;
+  for (const [f, u] of Object.entries(list.families)) if (!urls.has(path(u))) out.push(`the address ${u} of the family "${f}" is no page of the build`);
+  for (const u of [...(list.also ?? []), ...Object.keys(list.sends_on ?? {})]) if (!urls.has(path(u))) out.push(`the address ${u} is no page of the build`);
+  for (const s of list.scripted ?? []) {
+    if (!urls.has(path(s.page))) out.push(`the scripted page ${s.page} is no page of the build`);
+    if (!SERVICES[s.service]) out.push(`${s.page}: "${s.service}" is no service; they are ${Object.keys(SERVICES).join(', ')}`);
+    if (!s.ready || !s.region) out.push(`${s.page}: "ready" and "region" must say how the check knows that the script has finished, and where`);
+    if (s.empty === undefined && s.reply?.empty === undefined) out.push(`${s.page}: the state without an answer needs "empty" (an address) or "reply.empty"`);
   }
+  // A script that fills a page and is not in the list would go untested.
+  if (built.includes('search') && !list.scripted?.some((s) => path(s.page) === path(list.families.search ?? ''))) out.push('the search page is filled by a script: name it under "scripted" with its three states');
+  return out;
+}
+
+export type State = 'answer' | 'empty' | 'away';
+export const STATES: State[] = ['answer', 'empty', 'away'];
+/** The address and the interception of one state: `reply` stands in the place of the service, `null` closes it, `undefined` lets it answer. */
+export function stateOf(s: Scripted, state: State): { url: string; reply: { body: unknown } | null | undefined } {
+  if (state === 'away') return { url: s.page, reply: null };
+  if (state === 'empty') return { url: s.empty ?? s.page, reply: s.reply?.empty === undefined ? undefined : { body: s.reply.empty } };
+  return { url: s.page, reply: s.reply?.answer === undefined ? undefined : { body: s.reply.answer } };
+}
+
+const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript',
+  '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.xml': 'application/xml', '.txt': 'text/plain', '.jpg': 'image/jpeg', '.png': 'image/png' };
+
+export type Site = { base: string; server: Server; /** How long a picture waits, in milliseconds. */ late: { pictures: number } };
+/**
+ * Serves a built site on a free local port. The pictures are not in it (they are in the bucket). Each page says how large
+ * its pictures are, so the server remembers that and answers with an empty picture of the same shape: a page is measured
+ * with its pictures in place.
+ */
+export async function serveSite(dist: string): Promise<Site> {
+  const pictures = new Map<string, [string, string]>();
+  const late = { pictures: 0 };
+  const remember = (html: string): void => {
+    for (const [tag] of html.matchAll(/<img\b[^>]*>/g)) {
+      const [w, h] = [/\bwidth="(\d+)"/.exec(tag)?.[1], /\bheight="(\d+)"/.exec(tag)?.[1]];
+      if (w && h) for (const [url] of tag.matchAll(/\/media\/[^\s"]+/g)) if (!pictures.has(url)) pictures.set(url, [w, h]);
+    }
+  };
+  const server = createServer((req, res) => {
+    let path = '/';
+    try { path = decodeURIComponent((req.url ?? '/').split('?')[0]!); } catch { /* A wrong address answers 404 below. */ }
+    // No service stands behind this check: its address answers as the site Worker does when the service is away.
+    if (path.startsWith('/api/')) { res.writeHead(503, { 'content-type': 'application/json' }); res.end('{"error":"the service is away"}'); return; }
+    if (path.endsWith('/')) path += 'index.html';
+    const file = join(dist, normalize(path));
+    const size = pictures.get(path);
+    if (size && !existsSync(file)) {
+      // A real picture is large and comes after the words, so a page without room for it is found.
+      setTimeout(() => {
+        res.writeHead(200, { 'content-type': 'image/svg+xml' });
+        res.end(`<svg xmlns="http://www.w3.org/2000/svg" width="${size[0]}" height="${size[1]}"><rect width="100%" height="100%" fill="#777"/></svg>`);
+      }, late.pictures);
+      return;
+    }
+    if (!file.startsWith(dist + sep) || !existsSync(file) || !statSync(file).isFile()) {
+      res.writeHead(404, { 'content-type': 'text/html; charset=utf-8' });
+      res.end(existsSync(join(dist, '404.html')) ? readFileSync(join(dist, '404.html')) : 'not found');
+      return;
+    }
+    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
+    const body = readFileSync(file);
+    if (extname(file) === '.html') remember(body.toString('utf8'));
+    res.end(body);
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const address = server.address();
+  return { base: `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}`, server, late };
+}
+
+/** The addresses of all pages of a build. */
+function sitemapUrls(dist: string): string[] {
+  const urls: string[] = [];
+  const map = (i: number) => join(dist, 'sitemaps', `pages-${String(i).padStart(2, '0')}.xml`);
+  for (let i = 1; existsSync(map(i)); i++) for (const m of readFileSync(map(i), 'utf8').matchAll(/<loc>https?:\/\/[^/]+([^<]*)<\/loc>/g)) urls.push(m[1]!);
   return urls;
 }
 
-/**
- * One page of each template. The first list holds pages that every build has: a page of it that does not answer is a
- * finding. The families below it come with the records, so each stands in the list when the sitemap has it. Record
- * pages: the first record of each class in the sitemap order.
- */
-function samplePages(): string[] {
-  const pages = ['/', '/time/', '/land/', '/doors/', '/people/', '/collection/', '/library/', '/stories/', '/search/', '/search/subjects/',
-    '/about/', '/about/method/', '/about/licences/', '/about/data/', '/about/privacy/', '/404.html', '/day/', '/day/07-30/',
-    // A chapter of deep time, a chapter with states, a land, the land that carries the standing note on Western Sahara,
-    // a door, and a land in a chapter.
-    '/period/first-people/', '/period/almohads/', '/land/rif/', '/land/sahara-oued-noun-to-oued-eddahab/', '/door/medina/', '/at/fez-meknes-sais/marinids/',
-    // The search page with results that the script wrote, a query that finds nothing, and the search for places
-    // only, as the form "Find your town" of the home page sends it.
-    '/search/?q=almohads', '/search/?q=zzzz+qqqq', '/search/?q=rif&in=place',
-    // The Connections explorer: the first view, and a question. The server of this check has no graph service, so
-    // the second page is measured as a visitor sees it when the service is away.
-    '/connections/', '/connections/?id=period/almohads'];
-  const urls = sitemapUrls();
-  const first = (re: RegExp) => { const u = urls.find((x) => re.test(x)); if (u && !pages.includes(u)) pages.push(u); };
-  for (const cls of ['person', 'place', 'monument', 'object', 'event', 'state', 'work', 'source', 'topic', 'group', 'holder', 'route', 'story']) {
-    first(new RegExp(`^/${cls}/[^/]+/$`));
-  }
-  // The slide show of a story: one slide to a screen, on a phone and on a television.
-  first(/^\/story\/[^/]+\/show\/$/);
-  // The calendar: the rulers in order, and the two pages whose script sends the visitor on (see SENDS_ON).
-  for (const u of ['/time/rulers/', '/time/today/', '/time/centuries/', '/time/states/', '/time/events/', '/surprise/']) first(new RegExp(`^${u}$`));
-  first(/^\/year\/[^/]+\/$/);
-  first(/^\/century\/[^/]+\/$/);
-  // The long lists: a list of a hall, its second page, a letter, a list of a door in a chapter and in a land, the
-  // Arabic index of the places with one of its letters, and the list of a name that many objects share.
-  for (const u of ['/people/all/', '/land/places/', '/doors/monuments/', '/collection/all/', '/library/sources/']) first(new RegExp(`^${u}$`));
-  first(/^\/[a-z]+\/[^/]+\/[a-z-]+\/2\/$/);
-  first(/^\/people\/all\/[a-z]\/$/);
-  first(/^\/door\/[^/]+\/in\/[^/]+\/$/);
-  first(/^\/door\/[^/]+\/land\/[^/]+\/$/);
-  first(/^\/land\/arabic\/$/);
-  first(/^\/land\/arabic\/\d+\/$/);
-  first(/^\/land\/arabic\/[a-z]+\/$/);
-  first(/^\/collection\/named\/[^/]+\/$/);
-  // Records chosen because they are long, hold much text in mixed scripts, or stand behind a notice. A later set adds
-  // its own pages here when it adds the records.
-  for (const u of PAGES_TO_KEEP) if (urls.includes(u) && !pages.includes(u)) pages.push(u);
-  return quick ? pages.slice(0, 6) : pages;
-}
-/** Pages of records that the check always looks at, once the museum has them. */
-const PAGES_TO_KEEP: string[] = [];
-
-/**
- * Pages whose script sends the visitor to another page, with the form of the address where the visitor must
- * arrive. With JavaScript the page that is measured is the page of arrival; without it, the page itself.
- */
-const SENDS_ON: Record<string, RegExp> = { '/time/today/': /^\/day\/\d\d-\d\d\/$/, '/surprise/': /^\/[a-z]+\/[^/]+\/$/ };
-
-type Finding = { page: string; where: string; message: string };
-const findings: Finding[] = [];
-
+export type Finding = { page: string; where: string; message: string };
 /** Layout problems of the page as it is now. The code that runs in the page is in in-page.js. */
 const IN_PAGE = readFileSync(join(import.meta.dirname, 'in-page.js'), 'utf8');
-async function layoutProblems(page: Page): Promise<string[]> {
-  return page.evaluate(IN_PAGE) as Promise<string[]>;
-}
+const layoutProblems = (page: Page): Promise<string[]> => page.evaluate(IN_PAGE) as Promise<string[]>;
 
-const ENGINES = { chromium, firefox, webkit };
-const engine = option('--engine') ?? 'chromium';
-if (!(engine in ENGINES)) { console.error(`--engine is one of ${Object.keys(ENGINES).join(', ')}, not "${engine}".`); process.exit(2); }
-const browser = await ENGINES[engine as keyof typeof ENGINES].launch();
-const pages = only ?? samplePages();
-console.log(`${engine} ${browser.version()}: ${pages.length} pages × ${SIZES.length} sizes, at ${base}${only ? ' (only the named pages, not the whole check)' : ''}`);
-
-/** Looks at one page, at every size, and writes down what is wrong. */
-async function look(page: Page, url: string, js: boolean): Promise<void> {
-  let name = url;
-  const add = (where: string, message: string) => { findings.push({ page: name, where, message }); };
-  // A new fragment on the same page is no new load: leave the page first.
-  if (url.includes('#')) await page.goto('about:blank');
-  const res = await page.goto(base + url, { waitUntil: 'load' });
-  if (!res || (res.status() !== 200 && url !== '/404.html')) return add('load', `the page answered ${res?.status()}`);
-  // A museum with no record to show (before the first ingest) says so on the page of chance, and sends nobody on.
-  // The launch check refuses that state.
-  if (js && SENDS_ON[url] && !(url === '/surprise/' && await page.locator('[data-surprise]').count() === 0)) {
-    const arrived = await page.waitForURL((u) => SENDS_ON[url].test(u.pathname) && u.pathname !== url, { timeout: 15_000, waitUntil: 'load' }).then(() => true, () => false);
-    const now = new URL(page.url()).pathname;
-    if (!arrived) return add('script', `the script did not send the visitor on in 15 s (the address is ${now})`);
-    // The page of arrival must be a page of the museum. It is another one each time, so a finding names it.
-    const there = await page.evaluate("fetch(location.pathname).then((r) => r.status)");
-    if (there !== 200) return add('script', `the script sent the visitor to ${now}, which answers ${there}`);
-    name = `${url} → ${now}`;
-  }
-  // A page that a script fills is measured when the script has finished. A script that does not finish is a finding.
-  if (js) {
-    const filled = url.startsWith('/search/?') ? '#results li, #results .find-note' : url.startsWith('/connections/') ? '#cx[data-ready]' : '';
-    if (filled) await page.waitForSelector(filled, { state: 'attached', timeout: 60_000 }).catch(() => add('script', `the script of the page did not finish in 60 s (no ${filled})`));
-  }
-  // A show fits its text 200 ms after a change of size (site/scripts/show.js); a measure before that sees the old text.
-  const settled = async () => {
-    if (!js || !url.endsWith('/show/')) return;
-    await page.waitForTimeout(400);
-    await page.waitForSelector('[data-fitting]', { state: 'detached', timeout: 30_000 }).catch(() => add('script', 'the slides of the show did not come to rest in 30 s'));
-  };
-  // Without JavaScript four sizes are enough: the layout is the same, less the two switches.
-  const sizes = js ? SIZES : SIZES.filter(([, w]) => w === 320 || w === 740 || w === 768 || w === 1920);
-  for (const [label, w, hgt] of sizes) {
-    await page.setViewportSize({ width: w, height: hgt });
-    await settled();
-    for (const message of await layoutProblems(page)) add(`${w}×${hgt} (${label})${js ? '' : ', no JavaScript'}`, message);
-    // On a low screen the header leaves room for the page: its heading begins in the upper half.
-    const top = hgt < 480 ? await page.evaluate("document.querySelector('h1')?.getBoundingClientRect().top + scrollY") as number : 0;
-    if (top > hgt / 2) add(`${w}×${hgt} (${label})`, `the heading of the page begins at ${Math.round(top)}px, below the middle of the screen`);
-  }
-  if (!js) return;
-  // Room mode, on a television and on a projector. The lists of the line "where and when" are opened here too:
-  // no part of an open list may be outside the screen (in-page.js).
-  for (const [w, hgt] of [[1920, 1080], [3840, 2160], [1280, 720]]) {
-    await page.setViewportSize({ width: w, height: hgt });
-    await page.evaluate("document.documentElement.setAttribute('data-room', '')");
-    await settled();
-    for (const message of await layoutProblems(page)) add(`${w}×${hgt}, Room mode`, message);
-    await page.evaluate("document.documentElement.removeAttribute('data-room')");
-  }
-  // Accessibility, on a phone and on a laptop, in both themes.
-  for (const scheme of ['dark', 'light'] as const) {
-    // With reduced motion the colours change at once; without it axe can read a colour in the middle of the
-    // 120 ms change from one theme to the other.
-    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
-    await page.waitForTimeout(150);
-    for (const [w, hgt] of [[390, 844], [1440, 900]]) {
-      await page.setViewportSize({ width: w, height: hgt });
-      // axe loses its place when a slide is divided while it reads.
-      await settled();
-      const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
-      for (const v of result.violations) {
-        add(`axe, ${scheme}, ${w}×${hgt}`, `${v.id}: ${v.help} (${v.nodes.length} element${v.nodes.length > 1 ? 's' : ''}; first: ${v.nodes[0]?.target.join(' ')})`);
-      }
-    }
-  }
-  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'no-preference' });
-}
-
-/**
- * A page that comes over a slow network: nothing that the visitor sees jumps while it loads, nor while the visitor scrolls
- * and the pictures arrive. The number is Chromium's layout shift (0 is still; 0.1 is the limit that web.dev calls good), so
- * the other two engines skip this part. The first live day showed it: every file on this machine comes at once, and hid it.
- */
-const STILL = 0.1;
-async function lookAtMovement(page: Page, url: string): Promise<void> {
-  for (const [w, hgt] of [[390, 844], [1440, 900]] as const) {
-    await page.setViewportSize({ width: w, height: hgt });
-    await page.goto('about:blank');
-    await page.goto(base + url, { waitUntil: 'load' });
-    await page.waitForTimeout(700);
-    await page.evaluate("(async () => { for (let i = 0; i < 5 && scrollY + innerHeight < document.documentElement.scrollHeight - 8; i++) { scrollBy({ top: innerHeight * .9, behavior: 'instant' }); await new Promise((r) => setTimeout(r, 260)); } })()");
-    await page.waitForTimeout(700);
-    const moves = await page.evaluate('window.__moves ?? []') as [number, string][];
-    const sum = moves.reduce((a, [v]) => a + v, 0);
-    if (sum > STILL) findings.push({ page: url, where: `${w}×${hgt}, a slow network`, message: `the page moves while it loads (${sum.toFixed(2)}, the limit is ${STILL}); most of all: ${moves.sort((a, b) => b[0] - a[0])[0]![1]}` });
-  }
-}
+/** The most that a page may move while it loads: Chromium's layout shift (0 is still; 0.1 is the limit that web.dev calls good). */
+export const STILL = 0.1;
+/** The slow network: 150 ms for each request, and every picture half a second late. */
+export const SLOW = { latency: 150, pictures: 500, down: 1_250_000, up: 500_000 };
 const WATCH = `window.__moves = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__moves.push([e.value, e.sources.slice(0, 3).map((s) => {
   const el = s.node?.nodeType === 1 ? s.node : s.node?.parentElement; return (el ? el.localName + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className ? '.' + el.className.split(' ')[0] : '') : '?') + ' from ' + Math.round(s.previousRect.y) + ' to ' + Math.round(s.currentRect.y); }).join(', ')]); }).observe({ type: 'layout-shift', buffered: true });`;
 
-/** A show in a classroom: on a screen that people sit in front of, no slide but the last is taller than the screen, and no word is small. */
-async function lookAtShow(page: Page, url: string): Promise<void> {
-  await page.goto(base + url, { waitUntil: 'load' });
-  await page.evaluate("for (const i of document.querySelectorAll('img')) i.loading = 'eager'");
-  for (const [w, hgt] of [[1920, 1080], [1280, 720], [1366, 768], [1024, 768]]) {
-    await page.setViewportSize({ width: w!, height: hgt! });
-    await page.waitForTimeout(400);
-    await page.waitForSelector('[data-fitting]', { state: 'detached', timeout: 30_000 }).catch(() => findings.push({ page: url, where: `${w}×${hgt}, the show`, message: 'the slides did not come to rest in 30 s' }));
-    const bad = await page.evaluate(`[...document.querySelectorAll('[data-slide]:not(.slide-end)')].flatMap((s, i) => {
-      const small = [...s.querySelectorAll('h1, h2, h3, h4, p, li, figcaption')].filter((e) => parseFloat(getComputedStyle(e).fontSize) < 12).length;
-      return [...(s.scrollHeight > innerHeight + 2 ? ['slide ' + (i + 1) + ' is ' + (s.scrollHeight - innerHeight) + ' pixels taller than the screen'] : []), ...(small ? ['slide ' + (i + 1) + ' has type under 12 pixels'] : [])];
-    })`) as string[];
-    for (const message of bad) findings.push({ page: url, where: `${w}×${hgt}, the show`, message });
-  }
+/** A page of a visitor with a slow network, that writes down every movement of the page. Chromium only. */
+async function slowPage(context: BrowserContext): Promise<Page> {
+  const page = await context.newPage();
+  await page.addInitScript(WATCH);
+  const wire = await context.newCDPSession(page);
+  await wire.send('Network.enable');
+  await wire.send('Network.emulateNetworkConditions', { offline: false, latency: SLOW.latency, downloadThroughput: SLOW.down, uploadThroughput: SLOW.up });
+  return page;
+}
+/** How much the page has moved, in words, when it is more than the limit. */
+async function movement(page: Page): Promise<string | undefined> {
+  const moves = await page.evaluate('window.__moves ?? []') as [number, string][];
+  const sum = moves.reduce((a, [v]) => a + v, 0);
+  return sum > STILL ? `the page moves while it loads (${sum.toFixed(2)}, the limit is ${STILL}); most of all: ${moves.sort((a, b) => b[0] - a[0])[0]![1]}` : undefined;
 }
 
-/** The museum with a remote control: from the home page into the chapters, to a door, along the chapters and back, with arrows and Enter only. */
-async function lookWithRemote(page: Page): Promise<void> {
-  await page.setViewportSize({ width: 1920, height: 1080 });
-  const at = () => new URL(page.url()).pathname;
-  const open = async (url: string) => { await page.goto(`${base}${url}?room=1`, { waitUntil: 'load' }); await page.waitForSelector('.room-keys', { timeout: 10_000 }); };
-  const press = async (key: string, want: RegExp | undefined, what: string) => {
-    const from = at();
-    await page.keyboard.press(key);
-    if (!want) return;
-    const there = await page.waitForURL((u) => want.test(u.pathname) && u.pathname !== from, { timeout: 5_000, waitUntil: 'load' }).then(() => true, () => false);
-    if (!there) findings.push({ page: from, where: 'remote control', message: `${what}: the key ${key} led to ${at()}` });
-  };
-  await open('/');
-  if (!(await page.textContent('.room-keys'))?.includes('Enter')) findings.push({ page: '/', where: 'remote control', message: 'no line names the keys' });
-  await press('ArrowRight', /^\/period\/[^/]+\/$/, 'the walk through the chapters');
-  await open('/');
-  for (const message of await layoutProblems(page)) findings.push({ page: '/', where: '1920×1080, with the line of the keys', message });
-  await press('ArrowDown', undefined, '');
-  await press('Enter', /^\/door\/[^/]+\/$/, 'a door of the rosette');
-  await open('/period/almohads/');
-  await press('ArrowRight', /^\/period\/marinids\/$/, 'later from the Almohads');
-  await page.waitForSelector('.room-keys');
-  await press('ArrowLeft', /^\/period\/almohads\/$/, 'and back again');
-  await open('/at/rif/almohads/');
-  await press('ArrowRight', /^\/at\/rif\/marinids\/$/, 'the same land in the next chapter');
-
-  // A record page. Every hall and the search are reached from it with the arrows, Enter and Back alone, the lists
-  // of the line "where and when" open on the screen, and the search box is typed in.
-  const record = sitemapUrls().find((u) => /^\/(?:person|place|monument|object|event|state|work|source|topic|group|holder|route)\/[^/]+\/$/.test(u));
-  if (!record) return;
-  const fail = (message: string) => { findings.push({ page: at(), where: 'remote control', message }); };
-  /** What the keyboard is on: a hall, the link "Search", a search box, a button of the line, a link of its open list. */
-  const on = () => page.evaluate(`(() => { const el = document.activeElement; return !el || el === document.body ? '' : el.closest('.halls') ? 'hall' : el.matches('.find-link') ? 'search' : el.matches('input') ? 'box' : el.matches('.ww summary') ? 'line' : el.closest('.ww-panel') ? 'list' : 'other'; })()`) as Promise<string>;
-  /** Presses a key until the keyboard is on the wanted part, at most `most` times. */
-  const until = async (key: string, want: string, most: number) => {
-    for (let i = 0; i < most && await on() !== want; i++) await page.keyboard.press(key);
-    return await on() === want;
-  };
-  await open(record);
-  for (const message of await layoutProblems(page)) findings.push({ page: record, where: '1920×1080, with the line of the keys', message });
-  // Enter chooses a link of the page; the arrow up leads to the line, and from the line to the halls.
-  await page.keyboard.press('Enter');
-  if (!await until('ArrowUp', 'line', 4)) fail('the arrow up does not lead from the page to the line "where and when"');
-  else {
-    // The list opens under its button with Enter, the arrows move in it, and Back closes it.
-    await page.keyboard.press('Enter');
-    const opened = await page.waitForSelector('.ww details[open]', { state: 'attached', timeout: 5_000 }).then(() => true, () => false);
-    if (!opened) fail('Enter on a button of the line "where and when" does not open its list');
-    else {
-      await page.keyboard.press('ArrowDown');
-      await page.keyboard.press('ArrowDown');
-      const seen = await page.evaluate(`(() => { const el = document.activeElement, bar = document.querySelector('.room-keys'); if (!el || !el.closest('.ww-panel')) return 'the arrow down does not lead into the open list'; const r = el.getBoundingClientRect(), p = el.closest('.ww-panel').getBoundingClientRect(); return r.top >= Math.max(0, p.top) - 1 && r.bottom <= Math.min(bar ? bar.getBoundingClientRect().top : innerHeight, p.bottom) + 1 ? '' : 'the chosen link of the open list is not on the screen'; })()`) as string;
-      if (seen) fail(seen);
-      await page.keyboard.press('Escape');
-      if (await page.locator('.ww details[open]').count() || await on() !== 'line') fail('Back does not close the open list and return to its button');
+/**
+ * One page that a script fills, in its three states, on a phone and on a laptop. In each state the script must finish, the
+ * part that it fills must hold words that can be seen, the page keeps its heading and its layout, no error is thrown, and
+ * (in Chromium, over a slow network) nothing jumps.
+ */
+export async function lookAtStates(browser: Browser, base: string, s: Scripted, slow = browser.browserType().name() === 'chromium', wait = 20_000): Promise<Finding[]> {
+  const findings: Finding[] = [];
+  for (const state of STATES) {
+    const { url, reply } = stateOf(s, state);
+    for (const [w, hgt] of [[390, 844], [1440, 900]] as const) {
+      const context = await browser.newContext({ colorScheme: 'dark', viewport: { width: w, height: hgt }, serviceWorkers: 'block' });
+      const add = (message: string) => findings.push({ page: url, where: `the service "${s.service}" ${{ answer: 'answers', empty: 'answers with nothing', away: 'is away' }[state]}, ${w}×${hgt}`, message });
+      try {
+        const page = slow ? await slowPage(context) : await context.newPage();
+        page.on('pageerror', (e) => add(`the script stops with an error: ${e.message.split('\n')[0]}`));
+        let asked = 0;
+        await page.route((u) => SERVICES[s.service]!.test(u.pathname), (route) => {
+          asked++;
+          if (reply === undefined) return route.continue();
+          return reply === null ? route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"away"}' }) : route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(reply.body) });
+        });
+        await page.goto(base + url, { waitUntil: 'load' });
+        const done = await page.waitForSelector(s.ready, { state: 'attached', timeout: wait }).then(() => true, () => false);
+        if (!done) add(`the script did not finish in ${wait / 1000} s (no ${s.ready})`);
+        await page.waitForTimeout(400);
+        if (!asked) add(`the script asked the service "${s.service}" for nothing, so this state was not tested`);
+        const region = await page.evaluate(`(() => { const e = document.querySelector(${JSON.stringify(s.region)}); if (!e) return null; const r = e.getBoundingClientRect(); return r.width && r.height ? e.innerText.trim() : ''; })()`) as string | null;
+        if (region === null) add(`the page has no part ${s.region}`);
+        else if (!region) add(`the part ${s.region} says nothing: a visitor does not learn what happened`);
+        if (!await page.locator('h1').first().isVisible().catch(() => false)) add('the heading of the page is gone');
+        for (const message of await layoutProblems(page)) add(message);
+        const moved = slow ? await movement(page) : undefined;
+        if (moved) add(moved);
+      } catch (e) { add(`the check could not finish: ${String(e).split('\n')[0]}`); }
+      await context.close();
     }
   }
-  if (!await until('ArrowUp', 'hall', 4)) fail('no hall is reached from a record page with Enter and the arrow up');
-  else await press('Enter', /^\/(?:time|land|doors|people|collection|library|stories)\/$/, 'a hall from a record page');
-  // The link "Search" stands in the first line of the header, above the halls.
-  await open(record);
-  await page.keyboard.press('Enter');
-  await until('ArrowUp', 'hall', 6);
-  await page.keyboard.press('ArrowUp');
-  if (!(await until('ArrowRight', 'search', 4) || await until('ArrowLeft', 'search', 6))) return fail('the link "Search" is not reached from a record page with Enter and the arrows');
-  await press('Enter', /^\/search\/$/, 'the search page from a record page');
-  await page.waitForSelector('.room-keys', { timeout: 10_000 });
-  // In the search box the keys type: left and right move in the text; down, and Escape or Back, leave the box.
-  await page.keyboard.press('Enter');
-  if (!await until('ArrowDown', 'box', 4)) return fail('the search box is not reached with Enter and the arrow down');
-  await page.keyboard.type('rif');
-  await page.keyboard.press('ArrowLeft');
-  const typedIn = await page.evaluate("(() => { const el = document.activeElement; return el && el.matches('input') ? el.value + '|' + el.selectionStart : ''; })()") as string;
-  if (typedIn !== 'rif|2') fail(`three letters and the arrow left in the search box give "${typedIn}", not the text "rif" with the caret after its second letter`);
-  const answered = await page.waitForSelector('#results li, #results .find-note', { state: 'attached', timeout: 30_000 }).then(() => true, () => false);
-  if (!answered) fail('the letters typed in the search box brought no answer in 30 s');
-  await page.keyboard.press('ArrowDown');
-  if (await on() === 'box') fail('the arrow down does not leave the search box');
-  if (!await until('ArrowUp', 'box', 6)) return fail('the arrow up does not lead back into the search box');
-  await page.keyboard.press('Escape');
-  if (await on() === 'box' || at() !== '/search/') fail('Escape does not leave the search box, or leaves the page');
+  return findings;
 }
 
-// Several visitors at a time, each with a browser context of its own, take the next page from one list. A page that
-// cannot be looked at (it does not load, the browser loses it) is a finding and does not end the check.
-const VISITORS = Math.max(1, Number(option('--visitors') ?? 4));
-try {
-  for (const js of [true, false]) {
-    let next = 0;
-    await Promise.all(Array.from({ length: Math.min(VISITORS, pages.length) }, async () => {
+/** Runs the whole check. Returns the exit code: 0 no problem, 1 problems, 2 it could not start. */
+export async function runBrowser(args: readonly string[] = [], print: (line: string) => void = console.log): Promise<number> {
+  const known = ['--dist', '--only', '--visitors', '--engine'];
+  const wrong = args.find((a, i) => a.startsWith('--') ? a !== '--quick' && !known.includes(a) : !known.includes(args[i - 1] ?? ''));
+  if (wrong) { print(`Unknown argument ${wrong}. Known: --quick ${known.join(' ')}`); return 2; }
+  const option = (name: string): string | undefined => { const i = args.indexOf(name); return i < 0 ? undefined : args[i + 1]; };
+  const dist = option('--dist') ? resolve(ROOT, option('--dist')!) : DIST;
+  const only = option('--only')?.split(',').filter(Boolean);
+  if (!existsSync(join(dist, 'index.html'))) { print('The site is not built; run `museum build` first.'); return 2; }
+  const file = join(ROOT, 'site', 'check-pages.json');
+  if (!existsSync(file)) { print('The museum has no site/check-pages.json: name one address of every page family, and the pages that a script fills.'); return 2; }
+  const list = JSON.parse(readFileSync(file, 'utf8')) as CheckPages;
+  const families = Object.keys((JSON.parse(readFileSync(join(dist, '_meta', 'build.json'), 'utf8')) as { page_families: Record<string, number> }).page_families).filter((k) => k.startsWith('page:')).map((k) => k.slice(5));
+  const sendsOn = new Map(Object.entries(list.sends_on ?? {}).map(([u, re]) => [u, new RegExp(re)]));
+  const engine = option('--engine') ?? 'chromium';
+  const ENGINES = { chromium, firefox, webkit };
+  if (!(engine in ENGINES)) { print(`--engine is one of ${Object.keys(ENGINES).join(', ')}, not "${engine}".`); return 2; }
+  const findings: Finding[] = pageListFaults(list, families, new Set(sitemapUrls(dist))).map((message) => ({ page: 'site/check-pages.json', where: 'the list', message }));
+  const scripted = (list.scripted ?? []).filter((s) => SERVICES[s.service] && (!only || only.includes(s.page) || only.includes(s.page.split('?')[0]!)));
+  const all = [...new Set([...Object.values(list.families), ...(list.also ?? []), ...sendsOn.keys(), '/404.html'])];
+  const pages = only ?? (args.includes('--quick') ? all.slice(0, 6) : all);
+
+  let browser: Browser;
+  try { browser = await ENGINES[engine as keyof typeof ENGINES].launch(); } catch (e) {
+    print(`${String(e).split('\n')[0]}\nInstall it with: PLAYWRIGHT_SKIP_BROWSER_GC=1 npx playwright install ${engine}`);
+    return 2;
+  }
+  const { base, server, late } = await serveSite(dist);
+  print(`${engine} ${browser.version()}: ${pages.length} pages × ${SIZES.length} sizes, ${scripted.length} scripted pages × ${STATES.length} states, at ${base}${only ? ' (only the named pages, not the whole check)' : ''}`);
+
+  /** Looks at one page, at every size, and writes down what is wrong. */
+  async function look(page: Page, url: string, js: boolean): Promise<void> {
+    let name = url;
+    const add = (where: string, message: string) => { findings.push({ page: name, where, message }); };
+    // A new fragment on the same page is no new load: leave the page first.
+    if (url.includes('#')) await page.goto('about:blank');
+    const res = await page.goto(base + url, { waitUntil: 'load' });
+    if (!res || (res.status() !== 200 && url !== '/404.html')) return add('load', `the page answered ${res?.status()}`);
+    const arrive = sendsOn.get(url);
+    if (js && arrive) {
+      const arrived = await page.waitForURL((u) => arrive.test(u.pathname) && u.pathname !== url, { timeout: 15_000, waitUntil: 'load' }).then(() => true, () => false);
+      const now = new URL(page.url()).pathname;
+      if (!arrived) return add('script', `the script did not send the visitor on in 15 s (the address is ${now})`);
+      // The page of arrival must be a page of the museum. It can be another one each time, so a finding names it.
+      const there = await page.evaluate("fetch(location.pathname).then((r) => r.status)");
+      if (there !== 200) return add('script', `the script sent the visitor to ${now}, which answers ${there}`);
+      name = `${url} → ${now}`;
+    }
+    // Without JavaScript four sizes are enough: the layout is the same, less the controls of the scripts.
+    const sizes = js ? SIZES : SIZES.filter(([, w]) => w === 320 || w === 740 || w === 768 || w === 1920);
+    for (const [label, w, hgt] of sizes) {
+      await page.setViewportSize({ width: w, height: hgt });
+      for (const message of await layoutProblems(page)) add(`${w}×${hgt} (${label})${js ? '' : ', no JavaScript'}`, message);
+      // On a low screen the header leaves room for the page: its heading begins in the upper half.
+      const top = hgt < 480 ? await page.evaluate("document.querySelector('h1')?.getBoundingClientRect().top + scrollY") as number : 0;
+      if (top > hgt / 2) add(`${w}×${hgt} (${label})`, `the heading of the page begins at ${Math.round(top)}px, below the middle of the screen`);
+    }
+    if (!js) return;
+    // Accessibility, on a phone and on a laptop, in both themes.
+    for (const scheme of ['dark', 'light'] as const) {
+      // With reduced motion the colours change at once; without it axe can read a colour in the middle of the
+      // 120 ms change from one theme to the other.
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+      await page.waitForTimeout(150);
+      for (const [w, hgt] of [[390, 844], [1440, 900]]) {
+        await page.setViewportSize({ width: w, height: hgt });
+        const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+        for (const v of result.violations) {
+          add(`axe, ${scheme}, ${w}×${hgt}`, `${v.id}: ${v.help} (${v.nodes.length} element${v.nodes.length > 1 ? 's' : ''}; first: ${v.nodes[0]?.target.join(' ')})`);
+        }
+      }
+    }
+    await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'no-preference' });
+  }
+
+  /** A page that comes over a slow network: nothing that the visitor sees jumps while it loads, nor while the visitor scrolls and the pictures arrive. */
+  async function lookAtMovement(page: Page, url: string): Promise<void> {
+    for (const [w, hgt] of [[390, 844], [844, 390], [1440, 900]] as const) {
+      await page.setViewportSize({ width: w, height: hgt });
+      await page.goto('about:blank');
+      await page.goto(base + url, { waitUntil: 'load' });
+      await page.waitForTimeout(700);
+      await page.evaluate("(async () => { for (let i = 0; i < 5 && scrollY + innerHeight < document.documentElement.scrollHeight - 8; i++) { scrollBy({ top: innerHeight * .9, behavior: 'instant' }); await new Promise((r) => setTimeout(r, 260)); } })()");
+      await page.waitForTimeout(700);
+      const moved = await movement(page);
+      if (moved) findings.push({ page: url, where: `${w}×${hgt}, a slow network`, message: moved });
+    }
+  }
+
+  // Several visitors at a time, each with a browser context of its own, take the next page from one list. A page that
+  // cannot be looked at (it does not load, the browser loses it) is a finding and does not end the check.
+  const visitors = Math.max(1, Number(option('--visitors') ?? 4) || 1);
+  const crowd = async <T>(work: readonly T[], visit: (next: () => T | undefined) => Promise<void>) => {
+    let at = 0;
+    await Promise.all(Array.from({ length: Math.min(visitors, work.length) }, () => visit(() => work[at++])));
+  };
+  const lost = (page: string, where: string, e: unknown) => { findings.push({ page, where, message: `the check could not finish: ${String(e).split('\n')[0]}` }); };
+  try {
+    for (const js of [true, false]) await crowd(pages, async (next) => {
       const context = await browser.newContext({ javaScriptEnabled: js, colorScheme: 'dark' });
       let page = await context.newPage();
-      while (next < pages.length) {
-        const url = pages[next++]!;
+      for (let url = next(); url !== undefined; url = next()) {
         try { await look(page, url, js); } catch (e) {
-          findings.push({ page: url, where: js ? 'browser' : 'browser, no JavaScript', message: `the check could not finish: ${String(e).split('\n')[0]}` });
+          lost(url, js ? 'browser' : 'browser, no JavaScript', e);
           await page.close().catch(() => {});
           page = await context.newPage();
         }
       }
       await context.close();
-    }));
-  }
-  // The pages over a slow network. The two pages that send the visitor on are measured as pages of their own kind.
-  if (engine === 'chromium') {
-    const list = pages.filter((u) => !SENDS_ON[u] && !u.endsWith('/show/') && u !== '/404.html');
-    let at = 0;
-    pictureWait = 500;
-    await Promise.all(Array.from({ length: Math.min(VISITORS, list.length) }, async () => {
+    });
+    late.pictures = SLOW.pictures;
+    // The pages that send the visitor on are measured as pages of their own kind.
+    if (engine === 'chromium') await crowd(pages.filter((u) => !sendsOn.has(u) && u !== '/404.html'), async (next) => {
       const context = await browser.newContext({ colorScheme: 'dark' });
-      const page = await context.newPage();
-      await page.addInitScript(WATCH);
-      const wire = await context.newCDPSession(page);
-      await wire.send('Network.enable');
-      await wire.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: 1_250_000, uploadThroughput: 500_000 });
-      while (at < list.length) {
-        const url = list[at++]!;
-        await lookAtMovement(page, url).catch((e) => { findings.push({ page: url, where: 'a slow network', message: `the check could not finish: ${String(e).split('\n')[0]}` }); });
-      }
+      const page = await slowPage(context);
+      for (let url = next(); url !== undefined; url = next()) await lookAtMovement(page, url).catch((e) => lost(url!, 'a slow network', e));
       await context.close();
-    }));
+    });
+    await crowd(scripted, async (next) => { for (let s = next(); s; s = next()) findings.push(...await lookAtStates(browser, base, s)); });
+  } finally {
+    await browser.close();
+    server.closeAllConnections();
+    server.close();
   }
-  pictureWait = 0;
-  // Every show, and the way through the museum with a remote control.
-  const shows = quick ? [] : (only ?? sitemapUrls()).filter((u) => /^\/story\/[^/]+\/show\/$/.test(u));
-  let next = 0;
-  await Promise.all(Array.from({ length: Math.min(VISITORS, shows.length) }, async () => {
-    const context = await browser.newContext({ colorScheme: 'dark', reducedMotion: 'reduce' });
-    const page = await context.newPage();
-    while (next < shows.length) await lookAtShow(page, shows[next++]!);
-    await context.close();
-  }));
-  if (!only || only.includes('/')) {
-    const context = await browser.newContext({ colorScheme: 'dark', reducedMotion: 'reduce' });
-    await lookWithRemote(await context.newPage()).catch((e) => { findings.push({ page: '/', where: 'remote control', message: `the check could not finish: ${String(e).split('\n')[0]}` }); });
-    await context.close();
+  const place = (f: Finding) => pages.indexOf(f.page.split(' ')[0]!);
+  findings.sort((x, y) => place(x) - place(y));
+  // The same problem on many sizes is reported once, with the number of places.
+  const grouped = new Map<string, { n: number; first: Finding }>();
+  for (const f of findings) {
+    const key = `${f.page}|${f.message.replace(/\d+px/g, 'px').replace(/\d+×\d+/g, '')}`;
+    const g = grouped.get(key);
+    if (g) g.n++; else grouped.set(key, { n: 1, first: f });
   }
-} finally {
-  await browser.close();
-  server.close();
+  for (const { n, first } of grouped.values()) print(`FAIL  ${first.page}  [${first.where}${n > 1 ? ` and ${n - 1} more` : ''}]  ${first.message}`);
+  print(findings.length ? `\n${grouped.size} problems (${findings.length} findings).` : '\nNo problem found.');
+  return findings.length ? 1 : 0;
 }
-findings.sort((x, y) => pages.indexOf(x.page.split(' ')[0]) - pages.indexOf(y.page.split(' ')[0]));
-// The same problem on many sizes is reported once, with the number of places.
-const grouped = new Map<string, { n: number; first: Finding }>();
-for (const f of findings) {
-  const key = `${f.page}|${f.message.replace(/\d+px/g, 'px').replace(/\d+×\d+/g, '')}`;
-  const g = grouped.get(key);
-  if (g) g.n++; else grouped.set(key, { n: 1, first: f });
-}
-for (const { n, first } of grouped.values()) console.log(`FAIL  ${first.page}  [${first.where}${n > 1 ? ` and ${n - 1} more` : ''}]  ${first.message}`);
-console.log(findings.length ? `\n${grouped.size} problems (${findings.length} findings).` : '\nNo problem found.');
-process.exit(findings.length ? 1 : 0);

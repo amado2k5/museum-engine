@@ -1,0 +1,19 @@
+{
+ "about": "What each colour token of the reference theme does.",
+ "background": [
+  "bg",
+  "panel"
+ ],
+ "text": [
+  "text",
+  "muted",
+  "link"
+ ],
+ "strong": [
+  "text"
+ ],
+ "graphic": [
+  "line"
+ ],
+ "none": []
+}

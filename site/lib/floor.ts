@@ -20,8 +20,9 @@ export const hasAccount = (r: Pick<R, 'cls' | 'slug' | 'x'>): boolean =>
 /** What a record holds that a visitor can read or see. */
 export function standingOf(store: Pick<Store, 'byId'>, r: R, account = hasAccount(r)): Standing {
   const others = new Set<string>();
-  for (const e of [...(r.rel ?? []), ...r.inb]) {
-    const x = store.byId.get(e[1]);
+  const stops = (r.stops ?? []).flatMap((s) => (s.id ? [s.id] : []));
+  for (const id of [...(r.rel ?? []).map((e) => e[1]), ...r.inb.map((e) => e[1]), ...stops]) {
+    const x = store.byId.get(id);
     if (x && x !== r && !['media', 'source', 'period', 'area'].includes(x.cls)) others.add(x.id);
   }
   return {

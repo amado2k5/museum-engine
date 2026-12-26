@@ -25,10 +25,13 @@ const picture = (n: string, label: string, lic: string, more: Partial<Rec> = {})
   src: [{ id: 'source/test-collection', loc: n, url: `https://collection.example/${n}` }], ...more,
 });
 
+/** A line of a unit for every chapter, as the check `places-complete` asks for it. */
+const lines = (where: string) => ({ 'period/test-chapter-one': `A made-up line on the ${where} in the first chapter.`, 'period/test-chapter-two': `A made-up line on the ${where} in the second chapter.` });
+
 // The places: one country, two provinces, two communes, and what lies in them.
 add('place/test-country', 'country', 'Testland', { imp: 1, geo: [5, 5], geop: 'centroid' });
-add('place/test-province-north', 'province', 'Test Province North', { imp: 1, geo: [7.5, 5], geop: 'centroid', x: { unit: 'tn' }, rel: [['located_in', 'place/test-country']] });
-add('place/test-province-south', 'province', 'Test Province South', { imp: 1, geo: [2.5, 5], geop: 'centroid', x: { unit: 'ts' }, rel: [['located_in', 'place/test-country']] });
+add('place/test-province-north', 'province', 'Test Province North', { imp: 1, geo: [7.5, 5], geop: 'centroid', names: [{ t: 'شمال الاختبار', lang: 'ar', s: 0 }], x: { unit: 'tn', chapter_lines: lines('north') }, rel: [['located_in', 'place/test-country']] });
+add('place/test-province-south', 'province', 'Test Province South', { imp: 1, geo: [2.5, 5], geop: 'centroid', names: [{ t: 'جنوب الاختبار', lang: 'ar', s: 0 }], x: { unit: 'ts', chapter_lines: lines('south') }, rel: [['located_in', 'place/test-country']] });
 add('place/test-commune-one', 'commune', 'Test Commune One', { geo: [7, 4], x: { unit: 'tn' }, rel: [['located_in', 'place/test-province-north']] });
 add('place/test-commune-two', 'commune', 'Test Commune Two', { geo: [3, 6], x: { unit: 'ts' }, rel: [['located_in', 'place/test-province-south']] });
 add('place/test-town-alpha', 'town', 'Test Town Alpha', { imp: 1, geo: [7.1, 4.1], geop: 'exact', desc: 'A made-up town in the north of the test museum',
@@ -101,6 +104,8 @@ The name is written حاكم الاختبار in Arabic letters {cite:test-datas
 `);
 write('period/test-chapter-one', '', `The first test chapter holds the made-up records of the years before 500 {cite:test-book p.1}.
 `);
+write('period/test-chapter-two', '', `The second test chapter holds the made-up records of the years from 500 to the present {cite:test-book p.2}.
+`);
 write('story/test-walk', 'title: A Test Walk\nkind: walk\nline: A made-up walk through two test towns.\n', `This story walks through two made-up towns {cite:test-book p.20}.
 
 ## The first town
@@ -139,10 +144,10 @@ const byId = new Map(recs.map((r) => [r.id, r]));
 const keys = [...recs.filter((r) => r.id.startsWith('media/')).flatMap(publishedKeys),
   ...[...recs, { id: 'story/test-walk', img: ['media/test-1'] } as unknown as Rec].flatMap((r) => (r.img?.length ? cardKey(r, byId.get(r.img[0]!)) ?? [] : []))];
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
-const lines = [...new Set(keys)].sort().map((k) => ({ k, h: sha(k), n: 1000 + k.length, p: `${familyOfKey(k).prefix}-0001.tar` }));
-const packs = [...new Set(lines.map((l) => l.p))].sort().map((name) => {
-  const own = lines.filter((l) => l.p === name);
+const index = [...new Set(keys)].sort().map((k) => ({ k, h: sha(k), n: 1000 + k.length, p: `${familyOfKey(k).prefix}-0001.tar` }));
+const packs = [...new Set(index.map((l) => l.p))].sort().map((name) => {
+  const own = index.filter((l) => l.p === name);
   return { name, sha256: sha(name), bytes: own.reduce((n, l) => n + l.n, 0), files: own.length };
 });
-writeIndex({ packs, lines });
-console.log(`${recs.length} records in ${classes.size} classes, ${lines.length} media files in ${packs.length} packs`);
+writeIndex({ packs, lines: index });
+console.log(`${recs.length} records in ${classes.size} classes, ${index.length} media files in ${packs.length} packs`);

@@ -1,131 +1,183 @@
-// The launch check: what must be true before the museum is published, and need not be true while it is built.
+// The launch checks: what must be true before a museum opens, and need not be true while it is built.
 //
-//   node tools/check/launch.ts            every open point, one to a line; exit 1 when there is one
-//   node tools/check/launch.ts --list     the points only, without the exit code (for the build journal)
+// `museum check` is green on a museum that is not full: its checks are rules ("no record without a source"), and a rule
+// holds for one record as for a million. These checks are about fullness. The deploy of the public host runs them and does
+// not publish when one fails.
 //
-// `npm run check` is green on a museum that is not full: its checks are rules ("no record without a source"), and a
-// rule holds for one record as for a million. This check is about fullness: an empty list, a note that a claim of
-// a page still has to be verified, a hall with no record. The deploy workflow of the public host runs it and does
-// not publish when it finds a point. The test host may show an unfinished museum; its workflow prints the points.
+// Every number is the museum's own (`floors` of museum.json, measured from its own build). The engine has no default for
+// any of them: a museum that does not state one is told which one is missing.
 //
-// The numbers are the museum's own floors. A change of a number is a decision with a reason (docs/engineering/decisions.md).
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+//   coverage          prose and pictures by class and by chapter, written to derived/coverage.json and held to the floors
+//   places-complete   every unit of the administrative list has a page, its names, a position and a line for every chapter
+//   verified          no text still holds a note "verify-at-launch"
+//   ready             the ways into the museum: stories, guides, the media index, the graph, the built home page
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { projectData } from '../graph/project.ts';
-import { ROOT, trackedFiles, type Problem } from './lib.ts';
+import { hasPage } from '../../site/lib/floor.ts';
+import { picturesOf } from '../../site/lib/labels.ts';
+import { scriptsIn } from '../../site/lib/scripts.ts';
+import { load, type R, type Store } from '../../site/lib/store.ts';
+import { config } from '../lib/config.mjs';
+import { floorNumber } from '../lib/floors.ts';
+import { ENGINE } from '../lib/paths.ts';
+import { museumSchema } from '../lib/schema.ts';
+import { DIST, ROOT, trackedFiles, type Check, type Problem } from './lib.ts';
 
-/** Classes that a hall or a page family of the museum shows. Each must have a record. */
-const CLASSES = ['period', 'land', 'door', 'place', 'person', 'state', 'event', 'monument', 'object', 'work', 'source',
-  'topic', 'group', 'holder', 'route', 'story'];
-/** The least number of stories, of subject guides of the search, of people to start with, and of typed queries that the search check asks. */
-const FLOORS = { stories: 20, guides: 50, people: 40, typed: 12 };
-
-/**
- * The list of the media packs. tools/media/pack.ts writes it with the index of the media. A deploy stops before it
- * publishes when the file is absent, because its smoke test asks for the media (tools/deploy/smoke-parts.mjs).
- */
-export const MEDIA_PACKS = 'derived/media/packs.json';
-
-/**
- * The sourced text of the standing note on Western Sahara, and the story that sets the three positions side by
- * side. While one of them is not written, the note on the pages says only the museum's rule, and the museum is not
- * ready for its public host (docs/engineering/decisions.md, D44).
- */
-export const TERRITORY_NOTE = 'content/en/note/western-sahara.md';
-export const TERRITORY_STORY = 'story/western-sahara-perspectives';
-
-const json = (file: string): any => JSON.parse(readFileSync(join(ROOT, file), 'utf8'));
-const shards = (cls: string): string[] => {
-  const dir = join(ROOT, 'data', cls);
-  return existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.jsonl')).map((f) => join(dir, f)) : [];
+export type Text = { words: number; citations: number };
+/** The words and the citations of an account: the front part, the markers and the Markdown signs are no words. */
+export function measure(text: string): Text {
+  const body = text.replace(/^---\n[\s\S]*?\n---\n/, '');
+  const plain = body.replace(/\{[a-z]+:[^{}]*\}/g, ' ').replace(/\]\([^)]*\)/g, ' ').replace(/^:: .*$/gm, ' ');
+  return { words: plain.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu)?.length ?? 0, citations: body.match(/\{cite:[^{}]*\}/g)?.length ?? 0 };
+}
+const accountOf = (r: Pick<R, 'id'>): Text | undefined => {
+  const file = join(ROOT, 'content', 'en', `${r.id}.md`);
+  return existsSync(file) ? measure(readFileSync(file, 'utf8')) : undefined;
 };
-/** True when a record with this id is in the files of its class. */
-export function hasRecord(id: string): boolean {
-  const mark = `"id":"${id}"`;
-  return shards(id.slice(0, id.indexOf('/'))).some((f) => readFileSync(f, 'utf8').split('\n').some((line) => line.includes(mark) && (JSON.parse(line) as { id?: string }).id === id));
-}
-/** The number of records of a class: the lines of its files that are not empty. */
-export function count(cls: string): number {
-  let n = 0;
-  for (const f of shards(cls)) for (const line of readFileSync(f, 'utf8').split('\n')) if (line.trim()) n++;
-  return n;
-}
 
-/**
- * Every point that keeps the museum from its launch. `dist` is the built site, or null to leave its points out.
- * `has` says whether a file of the repository is there; a test replaces it.
- */
-export function launchPoints(
-  dist: string | null = join(ROOT, 'dist'),
-  has: (file: string) => boolean = (file) => existsSync(join(ROOT, file)),
-  record: (id: string) => boolean = hasRecord,
-): Problem[] {
-  const out: Problem[] = [];
-  const say = (file: string, message: string, line?: number) => { out.push({ file, message, line }); };
-
-  // 1. A page says only what was verified. A writer who could not verify a sentence left a note beside it.
-  for (const file of trackedFiles().filter((f) => f.startsWith('content/') && f.endsWith('.md'))) {
-    readFileSync(join(ROOT, file), 'utf8').split('\n').forEach((line, i) => {
-      const note = /<!--\s*verify-at-launch:\s*(.*?)(?:-->|$)/.exec(line);
-      if (note) say(file, `a claim is not yet verified: ${note[1]!.trim().slice(0, 160)}`, i + 1);
-    });
-  }
-
-  // 2. Every hall has something in it.
-  for (const cls of CLASSES) if (count(cls) === 0) say(`data/${cls}/`, `the museum has no record of the class "${cls}"`);
-
-  // 3. The Turns: every chapter of history (deep time has no state) has its statements, each with its book and page.
-  const turns = new Map((json('schema/turns.json').turns as { chapter: string }[]).map((x) => [x.chapter, x]));
-  for (const c of json('schema/periods.json').chapters as { id: string; label: string; deep?: boolean }[]) {
-    if (!c.deep && !turns.has(c.id)) say('schema/turns.json', `the chapter "${c.label}" has no statement of where its power rose, sat and reached`);
-  }
-
-  // 4. The stories and the ways into the search.
-  const stories = count('story');
-  if (stories < FLOORS.stories) say('data/story/', `${stories} stories; the floor is ${FLOORS.stories}`);
-  const long = shards('story').flatMap((f) => readFileSync(f, 'utf8').split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l) as { kind?: string })).filter((s) => s.kind === 'long-view').length;
-  if (stories && !long) say('data/story/', 'no story is a long view (a story that walks through the chapters)');
-  const guides = json('schema/search-guides.json') as { guides: unknown[]; typed: unknown[]; start: { people: Record<string, unknown> | unknown[]; connections?: { one?: unknown[]; two?: unknown[] } } };
-  const people = Array.isArray(guides.start.people) ? guides.start.people.length : Object.keys(guides.start.people).length;
-  if (guides.guides.length < FLOORS.guides) say('schema/search-guides.json', `${guides.guides.length} subject guides; the floor is ${FLOORS.guides}`);
-  if (people < FLOORS.people) say('schema/search-guides.json', `${people} people to start with; the floor is ${FLOORS.people}`);
-  if (!guides.start.connections?.one?.length || !guides.start.connections?.two?.length) say('schema/search-guides.json', 'the Connections explorer has no record and no pair of records to start with');
-  if (guides.typed.length < FLOORS.typed) say('schema/search-guides.json', `${guides.typed.length} typed queries for the search check; the floor is ${FLOORS.typed}`);
-
-  // 5. What the museum says about itself is measured (targets T3 to T5 of the plan).
-  if (!existsSync(join(ROOT, 'derived', 'coverage.json'))) say('derived/coverage.json', 'the coverage of the classes and the chapters is not yet measured (targets T3 to T5)');
-
-  // 6. The graph: the sync workflow refuses a projection under its floor (a guard against a build that lost its
-  // records). The floor is set from the measured graph in the set that fills it.
-  const floor = Number(/MIN_NODES: '(\d+)'/.exec(readFileSync(join(ROOT, '.github', 'workflows', 'neo4j-sync.yml'), 'utf8'))?.[1]);
-  const nodes = projectData().nodes.length;
-  if (!(nodes >= floor)) say('.github/workflows/neo4j-sync.yml', `the graph of the records has ${nodes} nodes; the sync workflow refuses fewer than ${floor}`);
-
-  // 7. The media. Every deploy asks its host for the media, and it stops before it publishes while the index of
-  // the media packs is not in git.
-  if (!has(MEDIA_PACKS)) say(MEDIA_PACKS, 'the index of the media packs is not in git, so a deploy stops before it publishes; tools/media/pack.ts writes it');
-
-  // 8. Western Sahara. The standing note has its sourced text, and the story of the three positions is written.
-  if (!has(TERRITORY_NOTE)) say(TERRITORY_NOTE, 'the sourced text of the standing note on Western Sahara is not written: the pages say the rule of the museum only');
-  if (!record(TERRITORY_STORY)) say('data/story/', `the story "${TERRITORY_STORY}", which sets the three positions side by side with their dates and sources, is not written`);
-
-  // 9. The built site.
-  if (dist) {
-    if (!existsSync(join(dist, 'index.html'))) say('dist/', 'the site is not built; run `npm run build`');
-    else {
-      const chance = join(dist, 'surprise', 'index.html');
-      if (!existsSync(chance) || !readFileSync(chance, 'utf8').includes('data-surprise')) say('dist/surprise/', 'the page of chance has no record to send a visitor to');
-      const home = readFileSync(join(dist, 'index.html'), 'utf8');
-      if (!/<meta property="og:image" content="https:\/\/[^"]+\.jpg"/.test(home)) say('dist/index.html', 'the home page names no card for a link preview');
+export type Share = { records: number; pages: number; accounts: number; pictures: number };
+export type Coverage = {
+  about: string;
+  classes: Record<string, Share>;
+  /** By importance: 1 cornerstone, 2 major, 3 the rest. */
+  importance: Record<'1' | '2' | '3', Share>;
+  chapters: Record<string, Share & Text>;
+};
+/** What the museum holds, counted from its records and its texts. */
+export function coverageOf(store: Store, account: (r: R) => Text | undefined = accountOf): Coverage {
+  const empty = (): Share => ({ records: 0, pages: 0, accounts: 0, pictures: 0 });
+  const out: Coverage = { about: 'Written by "museum check:launch": how many records have a page, an account of their own and an open picture, by class, by importance and by chapter, with the length of the account of each chapter.',
+    classes: {}, importance: { 1: empty(), 2: empty(), 3: empty() }, chapters: {} };
+  for (const c of store.chapters) out.chapters[c.id] = { ...empty(), ...(account(store.byId.get(c.id) ?? { id: c.id } as R) ?? { words: 0, citations: 0 }) };
+  for (const [cls, list] of [...store.byClass].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    if (['media', 'source'].includes(cls)) continue;
+    const own = out.classes[cls] = empty();
+    for (const r of list) {
+      const has = { records: true, pages: hasPage(store, r), accounts: cls === 'story' || Boolean(account(r)), pictures: picturesOf(r).some((id) => Boolean(store.byId.get(id)?.file)) };
+      const groups: Share[] = [own];
+      if (!['period', 'area', 'story', 'holder'].includes(cls)) {
+        groups.push(out.importance[String(r.imp ?? 3) as '1' | '2' | '3']);
+        const chapter = r.chapter ? out.chapters[r.chapter] : undefined;
+        if (chapter) groups.push(chapter);
+      }
+      for (const g of groups) for (const k of ['records', 'pages', 'accounts', 'pictures'] as const) if (has[k]) g[k]++;
     }
   }
   return out;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const points = launchPoints();
-  for (const p of points) console.log(`${process.argv.includes('--list') ? '-' : 'OPEN'}  ${p.file}${p.line ? ':' + p.line : ''}: ${p.message}`);
-  console.log(points.length ? `\n${points.length} point${points.length > 1 ? 's' : ''} stand${points.length > 1 ? '' : 's'} between this museum and its launch.` : '\nNothing stands between this museum and its launch.');
-  process.exit(points.length && !process.argv.includes('--list') ? 1 : 0);
+/** Where the museum is under its own floors. */
+export function coverageFaults(c: Coverage, floors: Record<string, number> | undefined = config().floors, label: (id: string) => string = (id) => id): string[] {
+  const out: string[] = [];
+  const floor = (name: string, meaning: string): number | undefined => {
+    try { return floorNumber(name, meaning, floors); } catch (e) { out.push((e as Error).message); return undefined; }
+  };
+  const words = floor('chapter_words', 'the least number of words of the account of a chapter');
+  const citations = floor('chapter_citations', 'the least number of citations of the account of a chapter');
+  const pages = floor('chapter_pages', 'the least number of record pages of a chapter, so that no age stands empty beside a full one');
+  for (const [id, x] of Object.entries(c.chapters)) {
+    if (words !== undefined && x.words < words) out.push(`the account of ${label(id)} has ${x.words} words; the floor is ${words}`);
+    if (citations !== undefined && x.citations < citations) out.push(`the account of ${label(id)} has ${x.citations} citations; the floor is ${citations}`);
+    if (pages !== undefined && x.pages < pages) out.push(`${label(id)} has ${x.pages} record pages; the floor is ${pages}`);
+  }
+  for (const [name, imp, what] of [['cornerstone_accounts', '1', 'cornerstone records'], ['major_accounts', '2', 'major records']] as const) {
+    const least = floor(name, `the share of the ${what} with an account of the museum's own, from 0 to 1`);
+    const x = c.importance[imp];
+    if (least !== undefined && x.records && x.accounts / x.records < least) out.push(`${x.accounts} of ${x.records} ${what} have an account; the floor is ${Math.round(least * 100)}%`);
+  }
+  return out;
 }
+
+export const COVERAGE_FILE = 'derived/coverage.json';
+export const coverageCheck: Check = {
+  name: 'coverage',
+  about: 'prose and pictures by class and by chapter reach the floors that the museum states',
+  run() {
+    const store = load();
+    const c = coverageOf(store);
+    mkdirSync(join(ROOT, 'derived'), { recursive: true });
+    writeFileSync(join(ROOT, COVERAGE_FILE), `${JSON.stringify(c, null, 1)}\n`);
+    coverageCheck.note = `measured in ${COVERAGE_FILE}`;
+    return coverageFaults(c, config().floors, (id) => store.byId.get(id)?.label ?? id).map((message) => ({ file: COVERAGE_FILE, message }));
+  },
+};
+
+/** One unit of the administrative list: its key (the value of `unit_key`), its rank and its name in English. */
+export type Unit = { unit: string; kind: string; name: string };
+/** What a unit of the list still needs. `chapters` are the ids of all chapters; a place holds its lines in `x.chapter_lines`. */
+export function unitFaults(u: Unit, r: (Pick<R, 'label' | 'names' | 'geo' | 'x'> & { page: boolean }) | undefined, chapters: readonly string[]): string[] {
+  if (!r) return [`${u.name} (${u.kind} ${u.unit}) has no record`];
+  const out: string[] = [];
+  if (!r.page) out.push(`${u.name} has no page`);
+  if (!r.label?.trim()) out.push(`${u.name} has no English name`);
+  if (!r.names?.some((n) => scriptsIn(n.t).length)) out.push(`${u.name} has no name in a script of the country`);
+  if (!r.geo) out.push(`${u.name} has no position`);
+  const lines = (r.x?.chapter_lines ?? {}) as Record<string, string>;
+  const without = chapters.filter((c) => !lines[c]?.trim());
+  if (without.length) out.push(`${u.name} has no line for ${without.length} of ${chapters.length} chapters (${without.slice(0, 3).join(', ')}${without.length > 3 ? ', …' : ''})`);
+  return out;
+}
+
+export const placesCheck: Check = {
+  name: 'places-complete',
+  about: 'every unit of the administrative list has a page, its names, a position and a line for every chapter',
+  run() {
+    const file = 'schema/admin.json';
+    const admin = museumSchema<{ unit_key?: string; units?: Unit[] }>('admin', {});
+    if (!admin.unit_key || !admin.units?.length) return [{ file, message: 'the administrative list is not there: "units" must hold every unit of the country as { unit, kind, name }, and "unit_key" the key of `x` that names it on a place' }];
+    const store = load();
+    const by = new Map<string, R>();
+    for (const r of store.byClass.get('place') ?? []) { const u = r.x?.[admin.unit_key]; if (typeof u === 'string') by.set(`${r.kind} ${u}`, r); }
+    placesCheck.note = `${admin.units.length} units`;
+    return admin.units.flatMap((u) => { const r = by.get(`${u.kind} ${u.unit}`); return unitFaults(u, r && { ...r, page: hasPage(store, r) }, store.chapters.map((c) => c.id)); }).map((message) => ({ file, message }));
+  },
+};
+
+/** The notes of a writer who could not verify a sentence. */
+export function openNotes(text: string): { line: number; says: string }[] {
+  return text.split('\n').flatMap((line, i) => { const m = /<!--\s*verify-at-launch:\s*(.*?)(?:-->|$)/.exec(line); return m ? [{ line: i + 1, says: m[1]!.trim().slice(0, 160) }] : []; });
+}
+export const verifiedCheck: Check = {
+  name: 'verified',
+  about: 'no text holds a claim that still has to be verified',
+  run: () => trackedFiles().filter((f) => f.startsWith('content/') && f.endsWith('.md')).flatMap((file) =>
+    openNotes(readFileSync(join(ROOT, file), 'utf8')).map(({ line, says }) => ({ file, line, message: `a claim is not yet verified: ${says}` }))),
+};
+
+/** The index of the media packs: a deploy stops before it publishes while it is not in git (tools/media/pack.ts writes it). */
+export const MEDIA_PACKS = 'derived/media/packs.json';
+type Guides = { guides?: unknown[]; typed?: unknown[]; start?: { people?: Record<string, unknown> } };
+export type Ways = { stories: number; guides: number; start_people: number; typed_queries: number };
+/** The ways into the museum that are under the museum's own floors. */
+export function wayFaults(has: Ways, floors: Record<string, number> | undefined = config().floors): string[] {
+  const words: Record<keyof Ways, string> = { stories: 'stories', guides: 'subject guides of the search', start_people: 'people to start with', typed_queries: 'typed queries that the search check asks' };
+  return (Object.keys(words) as (keyof Ways)[]).flatMap((k) => {
+    try { const least = floorNumber(k, `the least number of ${words[k]}`, floors); return has[k] < least ? [`${has[k]} ${words[k]}; the floor is ${least}`] : []; } catch (e) { return [(e as Error).message]; }
+  });
+}
+export const readyCheck: Check = {
+  name: 'ready',
+  about: 'the stories, the guides, the media index, the graph and the home page are there',
+  async run() {
+    const out: Problem[] = [];
+    const store = load();
+    const g = museumSchema<Guides>('search-guides', {});
+    for (const message of wayFaults({ stories: store.stories.size, guides: g.guides?.length ?? 0, start_people: Object.keys(g.start?.people ?? {}).length, typed_queries: g.typed?.length ?? 0 })) out.push({ file: 'museum.json', message });
+    if (!existsSync(join(ROOT, MEDIA_PACKS))) out.push({ file: MEDIA_PACKS, message: 'the index of the media packs is not in git, so a deploy stops before it publishes; tools/media/pack.ts writes it' });
+    // The graph tools come in a set of their own. Where they are, the graph must not be smaller than the museum says.
+    const project = join(ENGINE, 'tools', 'graph', 'project.ts');
+    if (existsSync(project)) {
+      const { projectData } = await import(pathToFileURL(project).href) as { projectData(): { nodes: unknown[] } };
+      const least = floorNumber('min_nodes', 'the least number of nodes of the graph, a guard against a build that lost its records');
+      const n = projectData().nodes.length;
+      if (n < least) out.push({ file: 'museum.json', message: `the graph of the records has ${n} nodes; the floor is ${least}` });
+    } else readyCheck.note = 'the graph is not counted: this engine has no tools/graph/ yet';
+    const home = join(DIST, 'index.html');
+    if (!existsSync(home)) out.push({ file: 'dist/', message: 'the site is not built; run `museum build`' });
+    else if (!/<meta property="og:image" content="https:\/\/[^"]+\.jpg"/.test(readFileSync(home, 'utf8'))) out.push({ file: 'dist/index.html', message: 'the home page names no card for a link preview' });
+    return out;
+  },
+};
+
+export const LAUNCH: Check[] = [verifiedCheck, coverageCheck, placesCheck, readyCheck];

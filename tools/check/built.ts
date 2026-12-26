@@ -4,9 +4,13 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { isFileName } from '../../site/lib/pictext.ts';
-import { ROOT, type Check, type Problem } from './lib.ts';
+import { addressOf } from '../../site/lib/address.ts';
+import { ANY_SCRIPT } from '../../site/lib/scripts.ts';
+import { hosting } from '../lib/config.mjs';
+import { CLAIMS_CHECK } from './claims.ts';
+import { DIST, ROOT, type Check, type Problem } from './lib.ts';
+import { scriptFaults } from './scripts.ts';
 
-const DIST = join(ROOT, 'dist');
 /** Budgets in bytes (docs/engineering/03-design-system.md and 04-architecture.md). */
 export const LIMITS = { page: 200_000, css: 60_000, firstScripts: 35_000 };
 /** Folders of the site that this build does not make: media and tiles are in R2, /api/ is a Worker. */
@@ -25,7 +29,6 @@ function walk(dir: string, base: string, out: string[]): void {
 
 const count = (text: string, re: RegExp) => (text.match(re) ?? []).length;
 
-/** The problems of one page that do not need another file. */
 /**
  * The HTML without the elements that name their language, each taken out whole. An element can hold elements of
  * the same name (a name plate puts a span for each form of a name inside the span that carries
@@ -66,7 +69,7 @@ export function pageProblems(file: string, html: string, origin: string): string
   if (!desc || !desc[1].trim()) p.push('no description');
   // What a chat shows when somebody sends this address: a JPEG, because many of those programs show no AVIF (decision D36).
   const card = /<meta property="og:image" content="([^"]*)">/.exec(html)?.[1];
-  if (!card?.startsWith(`${origin}/`) || !/^\/(?:share|media\/share\/[\w./-]+)\.jpg$/.test(card.slice(origin.length))) p.push(`no preview card: og:image is "${card ?? ''}"`);
+  if (!card?.startsWith(`${origin}/`) || !/^\/(?:share|media\/cards\/[\w./-]+)\.jpg$/.test(card.slice(origin.length))) p.push(`no preview card: og:image is "${card ?? ''}"`);
   const h1 = count(html, /<h1[\s>]/g);
   if (h1 !== 1) p.push(`${h1} <h1> elements; a page has exactly one`);
   // Headings in order: a heading may be at most one level deeper than the heading before it.
@@ -82,7 +85,7 @@ export function pageProblems(file: string, html: string, origin: string): string
   }
   // A caption and an alt text say what the picture shows. The raw name of a file says nothing.
   const plain = (s: string) => s.replace(/<[^>]+>/g, '').replace(/&[#\w]+;/g, ' ').trim();
-  for (const m of html.matchAll(/<span class="cap">([\s\S]*?)<\/span> <span class="credit">|<img\b[^>]*\salt="([^"]+)"/g)) {
+  for (const m of html.matchAll(/<span class="m-cap">([\s\S]*?)<\/span> <span class="m-credit">|<img\b[^>]*\salt="([^"]+)"/g)) {
     const words = plain(m[1] ?? m[2] ?? '');
     if (m[1] !== undefined && !words) { p.push('a caption with no words'); break; }
     if (words && isFileName(words)) { p.push(`the raw name of a file as a caption or an alt text: "${words.slice(0, 80)}"`); break; }
@@ -123,19 +126,34 @@ export function pageProblems(file: string, html: string, origin: string): string
   // so a screen reader changes its voice and the browser chooses the right typeface.
   const body = html.slice(html.indexOf('<body'));
   const text = withoutLangElements(body.replace(/<script\b[\s\S]*?<\/script>/g, '')).replace(/<[^>]*>/g, ' ');
-  const stray = /[\u0370-\u03ff\u0590-\u05ff\u0600-\u06ff\u0750-\u077f\u2c80-\u2cff\u{13000}-\u{1345f}][^<]{0,30}/u.exec(text);
-  if (stray) p.push(`text in another script with no lang: "${stray[0].trim().slice(0, 30)}"`);
+  const stray = ANY_SCRIPT.exec(text);
+  if (stray) p.push(`text in another script with no lang: "${text.slice(stray.index, stray.index + 30).trim()}"`);
+  p.push(...scriptFaults(body));
   if (!/<main id="main"/.test(html)) p.push('no <main id="main">');
   if (!/<a class="skip" href="#main">/.test(html)) p.push('no "Skip to content" link');
   return p;
 }
 
-/** What the media records say about a picture that is not shown like the others, by the base of its files. */
+/**
+ * What the records say about a picture that is not shown like the others, by the base of its files. A record that never
+ * has a preview card stands here by the address of the card (`card:person/<slug>`), and a person who is never shown by
+ * the address of the page (`page:/person/<slug>/`).
+ */
 export type PictureRules = Map<string, 'hidden' | 'veiled'>;
 
 export function pictureRules(root = ROOT): PictureRules {
   const rules: PictureRules = new Map();
-  const dir = join(root, 'data', 'media');
+  const data = join(root, 'data');
+  if (!existsSync(data)) return rules;
+  for (const cls of readdirSync(data).filter((x) => x !== 'media' && !x.startsWith('.'))) for (const f of readdirSync(join(data, cls)).filter((x) => x.endsWith('.jsonl'))) {
+    for (const line of readFileSync(join(data, cls, f), 'utf8').split('\n')) {
+      if (!line.includes('"flags":[')) continue;
+      const r = JSON.parse(line) as { id: string; flags?: string[] };
+      if (r.flags?.some((x) => x === 'no-depiction' || x === 'prophet-depiction' || x === 'human-remains')) rules.set(`card:${r.id}`, 'hidden');
+      if (r.flags?.includes('no-depiction')) rules.set(`page:${addressOf(r.id)}`, 'hidden');
+    }
+  }
+  const dir = join(data, 'media');
   if (!existsSync(dir)) return rules;
   for (const f of readdirSync(dir).filter((x) => x.endsWith('.jsonl'))) {
     for (const line of readFileSync(join(dir, f), 'utf8').split('\n')) {
@@ -225,12 +243,14 @@ export function fragmentProblems(links: { file: string; path: string; fragment: 
  * The pictures of a page that break a rule: a picture of a prophet or a Companion stands on no page, in no form;
  * a picture of human remains stands only inside its notice, which the visitor opens. Its blurred preview can stand anywhere.
  */
-export function pictureProblems(html: string, rules: PictureRules): string[] {
+export function pictureProblems(html: string, rules: PictureRules, url = ''): string[] {
   if (!rules.size || !html.includes('/media/')) return [];
   const p = new Set<string>();
   // A preview card goes into chats, where no notice stands before it.
-  for (const m of html.matchAll(/\/media\/share\/([\w./-]+?)\.jpg/g)) if (rules.has(m[1])) p.add(`the preview card of ${m[1]} is on the page, and the picture is hidden or shows human remains`);
-  const open = html.replace(/<figure class="[^"]*\bveil\b[^"]*">[\s\S]*?<\/figure>/g, '');
+  for (const m of html.matchAll(/\/media\/cards\/([\w./-]+?)\.jpg/g)) if (rules.has(`card:${m[1]}`)) p.add(`the preview card of ${m[1]} is on the page, and the record is never shown in a picture or shows human remains`);
+  // The page of a person who is never shown leads with no picture: small pictures of other records may stand in its lists.
+  if (rules.has(`page:${url}`) && /<figure class="[^"]*\bm-fig\b/.test(html)) p.add('this is the page of a person who is never shown, and a picture stands on it');
+  const open = html.replace(/<figure class="[^"]*\bm-veil\b[^"]*">[\s\S]*?<\/figure>/g, '');
   for (const [text, inNotice] of [[html, true], [open, false]] as const) {
     for (const m of text.matchAll(/\/media\/([\w./-]+?)-(\d+|veil)\.[a-z0-9]+/g)) {
       const rule = rules.get(m[1]);
@@ -244,7 +264,7 @@ export function pictureProblems(html: string, rules: PictureRules): string[] {
 function scan(): Found {
   if (cache) return cache;
   const found: Found = { html: [], links: [], empty: [], images: [], weight: [], shell: [], sitemaps: [], manifest: [] };
-  if (!existsSync(join(DIST, 'index.html')) || !existsSync(join(DIST, '_meta', 'manifest.json'))) {
+  if (!existsSync(join(DIST, 'index.html'))) {
     const missing = [{ file: 'dist/', message: 'the site is not built; run `npm run build` first' }];
     cache = { html: missing, links: missing, empty: missing, images: missing, weight: missing, shell: missing, sitemaps: missing, manifest: missing };
     return cache;
@@ -253,10 +273,12 @@ function scan(): Found {
   walk(DIST, '', files);
   files.sort();
   const have = new Set(files);
-  const site = JSON.parse(readFileSync(join(ROOT, 'site', 'config', 'site.json'), 'utf8'));
-  const origin: string = site.origin;
+  const { origin } = hosting().environments.production;
   const redirects = JSON.parse(readFileSync(join(DIST, '_meta', 'redirects.json'), 'utf8')).map as Record<string, string>;
-  const manifest = JSON.parse(readFileSync(join(DIST, '_meta', 'manifest.json'), 'utf8')).files as Record<string, { h: string; n: number }>;
+  // The deploy tools write the manifest as the last step of a build (tools/deploy/manifest.mjs).
+  const listed = join(DIST, '_meta', 'manifest.json');
+  const manifest = existsSync(listed) ? JSON.parse(readFileSync(listed, 'utf8')).files as Record<string, { h: string; n: number }> : undefined;
+  if (!manifest) found.manifest.push({ file: 'dist/_meta/manifest.json', message: 'the build has no manifest, so nothing can be published from it' });
 
   const exists = (path: string): boolean => {
     if (NOT_BUILT.some((x) => path.startsWith(x))) return true;
@@ -277,7 +299,7 @@ function scan(): Found {
     const full = join(DIST, f);
     const buf = readFileSync(full);
     // The manifest lists every file except the build's own notes under _meta/ (tools/deploy/manifest.mjs).
-    if (!f.startsWith('_meta/')) {
+    if (manifest && !f.startsWith('_meta/')) {
       const m = manifest[f];
       if (!m) found.manifest.push({ file: `dist/${f}`, message: 'the file is not in the manifest' });
       else if (m.n !== buf.length || m.h !== createHash('sha256').update(buf).digest('hex')) {
@@ -294,7 +316,7 @@ function scan(): Found {
     const twin = titles.get(title);
     if (twin) found.html.push({ file, message: `the title "${title.slice(0, 120)}" is also the title of ${twin}` });
     else titles.set(title, file);
-    for (const message of pictureProblems(html, rules)) found.images.push({ file, message });
+    for (const message of pictureProblems(html, rules, `/${f.replace(/index\.html$/, '')}`)) found.images.push({ file, message });
     for (const message of emptyProblems(html)) found.empty.push({ file, message });
     for (const [path, fragment] of fragmentLinks(html)) fragments.push({ file, path: String(path), fragment: String(fragment) });
     if (buf.length > LIMITS.page) found.weight.push({ file, message: `the page is ${buf.length} bytes; the limit is ${LIMITS.page}` });
@@ -325,7 +347,7 @@ function scan(): Found {
     if (!idsOfPage.has(target)) idsOfPage.set(target, have.has(target) ? idsOf(readFileSync(join(DIST, target), 'utf8')) : undefined);
     return idsOfPage.get(target);
   }));
-  for (const f of Object.keys(manifest)) if (!have.has(f)) found.manifest.push({ file: `dist/${f}`, message: 'the manifest names a file that is not there' });
+  for (const f of Object.keys(manifest ?? {})) if (!have.has(f)) found.manifest.push({ file: `dist/${f}`, message: 'the manifest names a file that is not there' });
   for (const [from, to] of Object.entries(redirects)) {
     if (!exists(to)) found.links.push({ file: 'dist/_meta/redirects.json', message: `${from} redirects to ${to}, which the build did not make` });
     if (have.has(`${from.slice(1)}index.html`)) found.links.push({ file: 'dist/_meta/redirects.json', message: `${from} is both a page and a redirect` });
@@ -374,4 +396,4 @@ export const weightCheck: Check = { name: 'weight', about: 'pages, the styleshee
 export const shellCheck: Check = { name: 'shell', about: 'the header and the footer are the same on every page', run: () => scan().shell };
 export const sitemapsCheck: Check = { name: 'sitemaps', about: 'every page is in one sitemap and open to every crawler', run: () => scan().sitemaps };
 export const manifestCheck: Check = { name: 'manifest', about: 'the manifest names every built file with its size and hash', run: () => scan().manifest };
-export const BUILT: Check[] = [htmlCheck, linksCheck, emptyCheck, imagesCheck, weightCheck, shellCheck, sitemapsCheck, manifestCheck];
+export const BUILT: Check[] = [htmlCheck, linksCheck, emptyCheck, imagesCheck, weightCheck, shellCheck, sitemapsCheck, manifestCheck, CLAIMS_CHECK];

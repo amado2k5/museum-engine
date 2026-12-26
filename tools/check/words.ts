@@ -2,31 +2,13 @@
 // `values`: every occupation, office and title of a person stands on the list of values that were read (schema/values.json), and an
 // office that is a link leads to a record of an office. At the sister museum a nail disease was once the office of a king.
 // `rawtext`: no mark of a wiki, no word that a program writes for "nothing", no "BC" in a label, a description or a fact.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { plainFact, rawMarks } from '../ingest/lib/house-style.ts';
 import { VALUE_KINDS, valueProblems, valuesFile } from '../ingest/lib/values.ts';
 import type { Rec } from '../ingest/lib/types.ts';
-import { ROOT, type Check, type Problem } from './lib.ts';
+import { records, type Check, type Problem } from './lib.ts';
 
-const DATA = join(ROOT, 'data');
 /** The kinds of a topic that a person can hold. */
 const HELD = new Set(['office', 'title', 'term']);
-
-function* records(classes?: string[]): Generator<{ file: string; line: number; rec: Rec }> {
-  if (!existsSync(DATA)) return;
-  for (const cls of readdirSync(DATA).sort()) {
-    if (classes && !classes.includes(cls)) continue;
-    for (const f of readdirSync(join(DATA, cls)).sort()) {
-      if (!f.endsWith('.jsonl')) continue;
-      let line = 0;
-      for (const text of readFileSync(join(DATA, cls, f), 'utf8').split('\n')) {
-        line++;
-        if (text) yield { file: `data/${cls}/${f}`, line, rec: JSON.parse(text) as Rec };
-      }
-    }
-  }
-}
 
 export const valuesCheck: Check = {
   name: 'values',

@@ -3,7 +3,7 @@
 import { museumSchema } from '../../lib/schema.ts';
 
 const table = museumSchema<Record<string, string[] | string>>('first-rank', {});
-export const FIRST = new Map<string, Set<string>>(['person', 'event', 'monument'].map((c) => [c, new Set((table[c] ?? [] as string[]).map((slug) => `${c}/${slug}`))]));
+export const FIRST = new Map<string, Set<string>>(['person', 'event', 'monument'].map((c) => [c, new Set(((table[c] ?? []) as string[]).map((slug) => `${c}/${slug}`))]));
 
 /** Sets the rank of a record of the three classes, in place. */
 export function rankByHand(rec: Record<string, unknown>): void {

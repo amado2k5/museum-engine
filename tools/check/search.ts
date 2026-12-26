@@ -4,16 +4,17 @@
 // of them; every object is also found by the number that its museum gave to it, and by the short ways to write it.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { nameGroups, namesOf } from '../../site/lib/search.ts';
-import { museumNumber } from '../../site/templates/parts.ts';
+import { loadMuseum } from '../../site/build.ts';
+import { nameGroups, namesOf, type NameGroup } from '../../site/lib/search.ts';
+import { addressOf } from '../../site/lib/address.ts';
+import { museumNumber } from '../../site/lib/labels.ts';
 import { load as loadStore, type R } from '../../site/lib/store.ts';
 import { loadStories, storyRecord } from '../../site/lib/story.ts';
 import { answer, cut, ID_LISTS, idUrl, lookup, MIN, norm, type GuideFile, type Index, type IndexFile } from '../../site/scripts/search-keys.js';
 import { passageUrl, textLookup, wordsOf, type Passage, type PassageFile, type TextIndex, type WordFile } from '../../site/scripts/search-text.js';
-import { ROOT, type Check, type Problem } from './lib.ts';
-import { museumSchema, schema } from '../lib/schema.ts';
+import { DIST, ROOT, type Check, type Problem } from './lib.ts';
+import { museumSchema } from '../lib/schema.ts';
 
-const DIST = join(ROOT, 'dist');
 /** A record must be among this many first results for its own name. */
 const WITHIN = 200;
 /** The entry of a shared name must be among this many first results for that name. */
@@ -25,7 +26,8 @@ function listed(base: string): Set<string> {
   for (let p = 1; ; p++) {
     const f = join(DIST, base, p === 1 ? '' : String(p), 'index.html');
     if (!existsSync(f)) break;
-    for (const m of readFileSync(f, 'utf8').matchAll(/<li class="card">(?:<img[^>]*>)?<a href="([^"]+)"/g)) out.add(m[1]);
+    // The museum's own markup: every link of the page counts, whatever element holds it.
+    for (const m of readFileSync(f, 'utf8').matchAll(/<a\b[^>]*\shref="([^"#?]+)"/g)) out.add(m[1]!);
   }
   return out;
 }
@@ -87,7 +89,7 @@ export function typedForms(number: string): string[] {
  * What visitors type, and the page that must come first (schema/search-guides.json, `typed`). Such a query once found
  * nothing, or a namesake: an Arabic title before a name, and a famous name that a village or another person has too.
  */
-const TYPED = (museumSchema('search-guides') as { typed?: [query: string, first: string][] }).typed ?? [];
+const TYPED = (museumSchema<{ typed?: [query: string, first: string][] }>('search-guides', {})).typed ?? [];
 
 export async function searchProblems(): Promise<Problem[]> {
   const indexFile = join(DIST, 'search', 'index.json');
@@ -101,7 +103,6 @@ export async function searchProblems(): Promise<Problem[]> {
     }
     return files.get(url)!;
   };
-  const classes = schema('classes').classes as Record<string, { page: boolean }>;
   const problems: Problem[] = [];
   let records = 0;
   let names = 0;
@@ -114,7 +115,8 @@ export async function searchProblems(): Promise<Problem[]> {
       for (const line of readFileSync(join(objectDir, shard), 'utf8').split('\n')) if (line) objects.push(JSON.parse(line) as R);
     }
   }
-  const groups = nameGroups(objects);
+  const { sharedNames } = await loadMuseum();
+  const groups = sharedNames ? nameGroups(objects, sharedNames) : new Map<string, NameGroup>();
   const lists = new Map<string, Set<string>>();
   const store = loadStore();
   /**
@@ -123,7 +125,7 @@ export async function searchProblems(): Promise<Problem[]> {
    */
   const ask = async (r: R, cls: string, file: string, line?: number, shown: R = r): Promise<void> => {
     records++;
-    const url = r.url ?? `/${r.id}/`;
+    const url = shown.url ?? addressOf(r.id);
     const number = museumNumber(r);
     // The numbers of other lists: each must lead back to the record.
     for (const [list, id] of Object.entries(r.ext ?? {})) {
@@ -176,7 +178,7 @@ export async function searchProblems(): Promise<Problem[]> {
     }
   };
   for (const cls of readdirSync(join(ROOT, 'data')).sort()) {
-    if (classes[cls]?.page === false) continue;
+    if (cls.startsWith('.') || store.schema.classes[cls]?.page === false) continue;
     for (const shard of readdirSync(join(ROOT, 'data', cls)).filter((f) => f.endsWith('.jsonl')).sort()) {
       const file = `data/${cls}/${shard}`;
       const lines = readFileSync(join(ROOT, file), 'utf8').split('\n');

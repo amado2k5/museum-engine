@@ -12,6 +12,7 @@ import { familyOfKey, familyOfPack, type Family } from '../media/lib/pack-family
 import { readIndex } from '../media/lib/pack-index.ts';
 import { PACK_LIMIT } from '../media/lib/pack-plan.ts';
 import { baseOf, baseOfKey, cardKey, isHidden, PLAY_TYPES, publishedKeys } from '../media/lib/published.ts';
+import { loadStories, storyRecord } from '../../site/lib/story.ts';
 import { ROOT, type Check, type Problem } from './lib.ts';
 import { schema } from '../lib/schema.ts';
 
@@ -198,7 +199,8 @@ export const licences: Check = {
       added = readAdded();
       const none = readWithout();
       ofRefused.push(...staleEntries([...readLeads(), ...refused, ...added, ...none, ...readWaiting().chosen, ...readWaiting().look], (id) => linkable.has(id)));
-      const withPicture = new Set(links.map((l) => l.id));
+      // By a link of the picture linker, or by a picture that the record itself names.
+      const withPicture = new Set([...links.map((l) => l.id), ...pictures.filter((p) => p.img.length).map((p) => p.id)]);
       // Every person, event and monument of the first rank has a picture, or a reason why there is none.
       const waiting = new Set(readWaiting().chosen.map((e) => e.id));
       const first = [...FIRST.values()].flatMap((ids) => [...ids]).filter((id) => linkable.has(id));
@@ -206,6 +208,8 @@ export const licences: Check = {
     } catch (e) { ofRefused.push({ file: REFUSED_FILE, message: (e as Error).message }); }
     const ofLinks: Problem[] = [...ofRefused, ...linkProblems(links, (id) => linkable.get(id), (id) => flagsOfMedia.get(id), refused, added)];
     for (const l of links) pictures.push({ file: l.file, line: l.line, id: l.id, img: l.img, flags: linkable.get(l.id) ?? [] });
+    // A story is a file of content/ and shows the card of its first picture, as a record does.
+    for (const s of loadStories()) { const r = storyRecord(s, () => true) as unknown as Rec; if (r.img?.length) pictures.push({ file: s.file, line: 1, id: r.id, img: r.img, flags: [] }); }
     const classes = schema('licences').classes as Record<string, { copy?: boolean }>;
     return [...ofLinks, ...licenceProblems(media, pictures, readIndex(join(ROOT, 'derived', 'media')), classes)];
   },

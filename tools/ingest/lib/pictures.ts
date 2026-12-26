@@ -224,6 +224,7 @@ export function waitingProblems(v: unknown): string[] {
   return out;
 }
 export function readWaiting(file = join(ROOT, WAITING_FILE)): WaitingFile {
+  if (!existsSync(file)) return { about: '', stopped: '', chosen: [], look: [] };
   const v = JSON.parse(readFileSync(file, 'utf8')) as WaitingFile;
   const problems = waitingProblems(v);
   if (problems.length) throw new Error(`${WAITING_FILE}:\n  ${problems.join('\n  ')}`);

@@ -17,5 +17,17 @@
    "kind": "commune",
    "rank": 3
   }
+ ],
+ "units": [
+  {
+   "unit": "tn",
+   "kind": "province",
+   "name": "Test Province North"
+  },
+  {
+   "unit": "ts",
+   "kind": "province",
+   "name": "Test Province South"
+  }
  ]
 }

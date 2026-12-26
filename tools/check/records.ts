@@ -7,10 +7,14 @@ import { recordLine } from '../ingest/lib/jsonl.ts';
 import { isSlug } from '../ingest/lib/slug.ts';
 import { CLASSES, type Rec } from '../ingest/lib/types.ts';
 import { findBlocked } from '../safety/blocked.ts';
+import { ENGINE } from '../lib/paths.ts';
+import { schema } from '../lib/schema.ts';
 import { ROOT, trackedFiles, read, isText, type Check, type Problem } from './lib.ts';
 
 const DATA = join(ROOT, 'data');
-const schema = (name: string) => JSON.parse(readFileSync(join(ROOT, 'schema', name), 'utf8'));
+/** Who may own a record that several museums show: islam.museum (`im`) or a museum of the family. */
+const REGISTRY = JSON.parse(readFileSync(join(ENGINE, 'registry', 'countries.json'), 'utf8')) as { museums: { slug: string }[]; sisters: { slug: string }[]; test_museum: { slug: string } };
+export const OWNERS = new Set(['im', ...[...REGISTRY.museums, ...REGISTRY.sisters, REGISTRY.test_museum].map((m) => m.slug)]);
 
 /** Calls `fn` for every line of every shard, with the parsed record (or the parse error). */
 function eachLine(fn: (file: string, line: number, text: string, rec: Rec | null, cls: string) => void): void {
@@ -38,7 +42,7 @@ function eachLine(fn: (file: string, line: number, text: string, rec: Rec | null
   }
 }
 
-const PRECISIONS = new Set(['day', 'month', 'year', 'circa', 'decade', 'century', 'millennium']);
+const PRECISIONS = new Set(['day', 'month', 'year', 'circa', 'decade', 'century', 'millennium', 'ka']);
 function dateProblem(d: unknown, name: string): string | null {
   if (d === undefined) return null;
   if (!d || typeof d !== 'object') return `${name} is not a date object`;
@@ -115,16 +119,16 @@ export const schemaCheck: Check = {
   about: 'every record has the shape of the schema; kinds, predicates, licences and flags come from the lists; edges resolve',
   run() {
     const problems: Problem[] = [];
-    const kinds = schema('kinds.json').kinds as Record<string, Record<string, string[]>>;
-    const flags = schema('flags.json').flags as Record<string, { classes: string[] }>;
-    const listed = schema('no-depiction.json').records as Listed[];
+    const kinds = schema('kinds').kinds as Record<string, Record<string, string[]>>;
+    const flags = schema('flags').flags as Record<string, { classes: string[] }>;
+    const listed = schema('no-depiction').records as Listed[];
     const listedIds = new Set(listed.map((l) => l.id));
-    const entities = (schema('no-depiction.json').entities ?? []) as { wikidata: string; label: string }[];
+    const entities = (schema('no-depiction').entities ?? []) as { wikidata: string; label: string }[];
     const entityIds = new Set(entities.map((e) => e.wikidata));
     const ofEntities: { id: string; ext?: Record<string, string>; flags?: string[] }[] = [];
     const listedPeople = new Map<string, Pick<Rec, 'label' | 'ext' | 'flags'>>();
-    const predicates = schema('predicates.json').predicates as Record<string, unknown>;
-    const licences = schema('licences.json').classes as Record<string, { copy: boolean }>;
+    const predicates = schema('predicates').predicates as Record<string, unknown>;
+    const licences = schema('licences').classes as Record<string, { copy: boolean }>;
     const ids = new Set<string>();
     eachLine((_f, _n, _t, rec) => { if (rec?.id) ids.add(rec.id); });
     let prev = '';
@@ -169,7 +173,7 @@ export const schemaCheck: Check = {
         if (!rec.credit) bad(`${rec.id}: a media record needs a credit`);
         if (!rec.page || !/^https?:\/\//.test(rec.page)) bad(`${rec.id}: a media record needs the address of its original`);
       }
-      if (rec.own !== undefined && rec.own !== 'im') bad(`${rec.id}: own may only be "im"`);
+      if (rec.own !== undefined && !OWNERS.has(rec.own)) bad(`${rec.id}: own is "${rec.own}", which is neither "im" nor a museum of the family`);
       for (const message of flagProblems(rec, cls, flags)) bad(message);
       if (cls === 'person') { const holy = unflaggedProphet(rec); if (holy) bad(holy); }
       for (const tie of forbiddenTies(rec)) bad(`${rec.id} may be living and has the tie "${tie}" to a movement of schema/living.json`);

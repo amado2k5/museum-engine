@@ -4,9 +4,10 @@
 //
 // check:textlinks. Every link of a text to the page of a record leads to a record. The check `links` sees the same fault,
 // but only in the built site, a full build later.
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { allRecords } from '../ingest/lib/jsonl.ts';
+import { idOfAddress } from '../../site/lib/address.ts';
 import { ROOT, type Check, type Problem } from './lib.ts';
 
 /** The folders of content/en/ whose files are no accounts of a record: they have pages of their own. */
@@ -36,6 +37,7 @@ export const accounts: Check = {
     const heir = new Map<string, string>();
     for (const r of allRecords()) { ids.add(r.id); for (const a of r.aliases ?? []) heir.set(a, r.id); }
     const base = join('content', 'en');
+    if (!existsSync(join(ROOT, base))) return [];
     const files = readdirSync(join(ROOT, base), { withFileTypes: true }).filter((d) => d.isDirectory())
       .flatMap((d) => readdirSync(join(ROOT, base, d.name)).sort().map((f) => `content/en/${d.name}/${f}`));
     return accountsWithoutRecord(files, ids, heir);
@@ -46,9 +48,9 @@ export const accounts: Check = {
 export function linksToNoRecord(file: string, text: string, ids: Set<string>, heir: Map<string, string>, classes: Set<string>): Problem[] {
   const problems: Problem[] = [];
   text.split('\n').forEach((line, i) => {
-    for (const m of line.matchAll(/\]\(\/([a-z]+)\/([^)/#?]+)\/?(?:[#?][^)]*)?\)/g)) {
-      const id = `${m[1]}/${m[2]}`;
-      if (!classes.has(m[1]!) || ids.has(id)) continue;
+    for (const m of line.matchAll(/\]\((\/[^)#?\s]+)(?:[#?][^)]*)?\)/g)) {
+      const id = idOfAddress(m[1]!.endsWith('/') ? m[1]! : `${m[1]}/`);
+      if (!id || !classes.has(id.slice(0, id.indexOf('/'))) || ids.has(id)) continue;
       const to = heir.get(id);
       problems.push({ file, line: i + 1, message: to ? `a link to ${id}, which is ${to} now` : `a link to ${id}, and there is no such record` });
     }
@@ -65,6 +67,7 @@ export const textlinks: Check = {
     const classes = new Set<string>();
     for (const r of allRecords()) { ids.add(r.id); classes.add(r.id.split('/')[0]!); for (const a of r.aliases ?? []) heir.set(a, r.id); }
     const base = join('content', 'en');
+    if (!existsSync(join(ROOT, base))) return [];
     return (readdirSync(join(ROOT, base), { recursive: true }) as string[]).filter((f) => f.endsWith('.md')).sort()
       .flatMap((f) => linksToNoRecord(`content/en/${f}`, readFileSync(join(ROOT, base, f), 'utf8'), ids, heir, classes));
   },

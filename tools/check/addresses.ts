@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, type Check, type Problem } from './lib.ts';
+import { addressOf } from '../../site/lib/address.ts';
 import { schema } from '../lib/schema.ts';
 
 /** The published version: the main branch as GitHub has it. A workflow names another commit here. */
@@ -54,11 +55,11 @@ export function compare(base = BASE): { today: Set<string>; lost: { file: string
   }
   const lost: { file: string; id: string; line: string }[] = [];
   // Only the shards that differ from the published version can have lost an id.
-  const changed = git('diff', '--name-only', '--no-renames', '-z', base, '--', 'data').split('\0').filter((f) => f.endsWith('.jsonl') && classes[f.split('/')[1]]?.page !== false);
+  const changed = git('diff', '--relative', '--name-only', '--no-renames', '-z', base, '--', 'data').split('\0').filter((f) => f.endsWith('.jsonl') && classes[f.split('/')[1]]?.page !== false);
   for (const file of changed) {
     let old = '';
     // A shard that is new has no older version.
-    try { old = git('show', `${base}:${file}`); } catch { continue; }
+    try { old = git('show', `${base}:./${file}`); } catch { continue; }
     const { ids, aliases } = idsOf(old);
     const missing = new Set(lostIds([...ids, ...aliases], today, list));
     if (!missing.size) continue;
@@ -77,13 +78,13 @@ export function addressProblems(base = BASE): Problem[] {
   const problems: Problem[] = [];
   const got = compare(base);
   if (!got) return [{ file: 'data/', message: `the published version "${base}" is not in this clone; run: git fetch origin main:refs/remotes/origin/main` }];
-  for (const { file: f, id } of got.lost) problems.push({ file: f, message: `the address /${id}/ of the published version leads nowhere; run "node tools/ingest/former.ts", or write the reason in ${file}` });
+  for (const { file: f, id } of got.lost) problems.push({ file: f, message: `the address ${addressOf(id)} of the published version leads nowhere; run "node tools/ingest/former.ts", or write the reason in ${file}` });
   for (const [from, to] of Object.entries(list.former)) {
     if (got.today.has(from)) problems.push({ file, message: `${from} is a living id, and is also listed as a former one` });
     if (!got.today.has(to)) problems.push({ file, message: `${from} leads to ${to}, which is no record` });
   }
   // The address of a story is the name of its file.
-  for (const f of git('diff', '--name-only', '--no-renames', '--diff-filter=D', '-z', base, '--', 'content/en/story').split('\0').filter((x) => x.endsWith('.md'))) {
+  for (const f of git('diff', '--relative', '--name-only', '--no-renames', '--diff-filter=D', '-z', base, '--', 'content/en/story').split('\0').filter((x) => x.endsWith('.md'))) {
     const id = `story/${f.split('/').pop()!.replace(/\.md$/, '')}`;
     if (!list.gone[id]?.trim() && !list.former[id]) problems.push({ file: f, message: `the story ${id} of the published version is gone; write the reason in ${file}` });
   }

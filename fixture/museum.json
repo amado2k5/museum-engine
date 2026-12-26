@@ -54,6 +54,17 @@
   }
  },
  "floors": {
-  "connections": 2
+  "connections": 2,
+  "same_point": 1,
+  "chapter_words": 10,
+  "chapter_citations": 1,
+  "chapter_pages": 3,
+  "cornerstone_accounts": 0.1,
+  "major_accounts": 0,
+  "stories": 1,
+  "guides": 1,
+  "start_people": 1,
+  "typed_queries": 1,
+  "min_nodes": 40
  }
 }

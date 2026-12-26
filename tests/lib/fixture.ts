@@ -94,13 +94,14 @@ add('route/test-road', 'road', 'Test Road', { start: { y: 150 }, rel: [['related
 
 // The pictures: three open ones, two of human remains (one was reviewed, one waits), one that is never shown, a photograph of 1950 that a reader
 // has looked at, and a drawing that waits for its look. A photograph of 1900 or later, or without a date, is shown only after a look
-// (content/reviews/media.json, written below); the two pictures of human remains are photographs of 1890, so the rule of the modern dead does not ask.
+// (content/reviews/media.json, written below). The two pictures of human remains depict an object of the fourth century: the remains are old, whatever
+// the date of the picture. The first is a photograph of 2015 and stands behind its notice; the second has no date and waits for its mark.
 picture('1', 'Test view of Test Town Alpha', 'cc-by-sa', { facts: [{ k: 'licence', v: 'CC BY-SA 4.0' }], rel: [['depicts', 'place/test-town-alpha']] });
 picture('2', 'Test coin portrait', 'pd', { rel: [['depicts', 'person/test-ruler-one']] });
 picture('3', 'Test view of the temple', 'cc0', { rel: [['depicts', 'monument/test-temple']] });
-picture('4', 'Test picture of human remains', 'cc-by', { start: { y: 1890 }, flags: ['human-remains'], facts: [{ k: 'licence', v: 'CC BY 4.0' }], rel: [['depicts', 'object/test-remains']] });
+picture('4', 'Test picture of human remains', 'cc-by', { start: { y: 2015 }, flags: ['human-remains'], facts: [{ k: 'licence', v: 'CC BY 4.0' }], rel: [['depicts', 'object/test-remains']] });
 picture('5', 'Test miniature that is never shown', 'pd', { flags: ['prophet-depiction'], file: undefined, x: { set: 'test', base: 'test/5' }, rel: [['depicts', 'object/test-manuscript']] });
-picture('6', 'Test second picture of human remains', 'cc-by', { start: { y: 1890 }, flags: ['human-remains'], facts: [{ k: 'licence', v: 'CC BY 4.0' }], rel: [['depicts', 'object/test-remains']] });
+picture('6', 'Test second picture of human remains', 'cc-by', { flags: ['human-remains'], facts: [{ k: 'licence', v: 'CC BY 4.0' }], rel: [['depicts', 'object/test-remains']] });
 picture('7', 'Test view of the market of Test Town Beta in 1950', 'cc0', { start: { y: 1950 }, rel: [['depicts', 'place/test-town-beta']] });
 // A work of art whose title holds a name of the engine's lists: the wide net. Nobody has looked, so it waits: no file of it is in the index, and no page shows it.
 add('media/test-8', 'drawing', 'Test drawing of Mehmed Ali Pasha', { file: file('test/8'), lic: 'pd', credit: 'Test Maker', page: 'https://collection.example/8', x: { set: 'test' },

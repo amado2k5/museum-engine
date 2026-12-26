@@ -87,6 +87,12 @@ In a museum of this engine:
   leader named as its leader, and no number of fighters from its own claims.
 - A source whose title or address names a listed organisation cannot be cited. The writer finds another source for
   the fact, or leaves the fact out.
+- **A document of the United Nations or of a court whose title names a listed organisation** is the one case with
+  another way, because the founder asks for UN sources on these subjects. It is cited by the body, the date and the
+  document number, at an address that does not carry the name, and the title is not given. The citation says so:
+  "Human Rights Council, document A/HRC/…, 15 June 2016 (the title is not given here, because it names the group)."
+  A UN body whose own name holds such a name is described by what it does and by the resolution that set it up.
+  Nothing is quoted from the document that carries the name.
 - Where a listed organisation governs a place, the page says "the authorities in <city>".
 - A person whose biography islam.museum removed under this rule is not named in any museum.
 - **The naming test.** islam.museum's list holds organisations linked to Islam. Other armed organisations of modern
@@ -102,9 +108,10 @@ In a museum of this engine:
 - **A name that is published cannot be taken back; a name left out can be added in one line** (decision E9). Where a
   museum's frames ask the founder whether a name may be used, the name stays out until he answers.
 - **Words that only look like a listed name stay free.** The check matches whole words and keeps islam.museum's list
-  of non-matches. Each museum adds its own with a test: "Muhamasheen" in Yemen, "crisis", the plain word for
-  "students" in Urdu, Pashto and Persian, "an Islamic state" as a common noun, the name of the Ottoman fiscal
-  calendar after its years.
+  of non-matches, and the engine holds, each with a test, the look-alikes that these eight museums meet:
+  "Muhamasheen" in Yemen, "crisis", the plain word for "students" in Urdu, Pashto and Persian, "an Islamic state" as
+  a common noun, the name of the Ottoman fiscal calendar after its years. A museum cannot add one in its own files. A new look-alike is a change of the engine with a test,
+  and the founder is told of it.
 - `check hard-block` reads every record, page, caption, source title and address in every language of the list. It
   prints the file and the line, never the matched name. A hit is repaired by rewriting or leaving out. Nobody adds an
   exception or weakens a pattern: that is the founder's decision alone.

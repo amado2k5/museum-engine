@@ -1,6 +1,7 @@
 // A very small HTML builder. `h` is a tagged template: every value put into it is escaped, unless it is a `Raw`
 // (the result of another `h`, or of `raw()`). Arrays are joined. null, undefined and false give nothing.
 // A string that lands in the text of an element also gets its words in other scripts marked (see markScripts).
+import { t } from './strings.ts';
 import { ANY_SCRIPT, langOf, latinLetters, RTL_CLASS, runsOf, type Script } from './scripts.ts';
 
 export class Raw {
@@ -116,9 +117,9 @@ export function join(parts: unknown[], sep: Raw | string): Raw {
   return new Raw(kept.join(sep instanceof Raw ? sep.s : esc(sep)));
 }
 
-/** A number with thin grouping: 22,639. */
+/** A number with its groups of three: 22,639. The sign between the groups and the sign before a fraction are the museum's strings. */
 export function num(n: number): string {
-  return n.toLocaleString('en-US');
+  return n.toLocaleString('en-US').replace(/[,.]/g, (c) => t(c === ',' ? 'number.group' : 'number.decimal'));
 }
 
 /** "1 object", "3 objects". */

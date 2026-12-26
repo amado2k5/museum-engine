@@ -42,7 +42,7 @@ export class Notes {
 
   mark(s: Src): Raw {
     const n = this.add(s);
-    return raw(`<sup class="m-cite"><a href="#src-${n}" aria-label="Source ${n}">${n}</a></sup>`);
+    return raw(`<sup class="m-cite"><a href="#src-${n}" aria-label="${esc(t('src.number', n))}">${n}</a></sup>`);
   }
 }
 
@@ -84,7 +84,7 @@ export function leavesOf(stored: string | null): Leaves {
 export function locWords(loc: string): string {
   const m = /^(?:v\.(\S+))?\s*(?:p\.(\d+))?$/.exec(loc.trim());
   if (!m || (!m[1] && !m[2])) return loc;
-  return [m[1] ? `volume ${m[1]}` : '', m[2] ? `page ${m[2]} of the scan` : ''].filter(Boolean).join(', ');
+  return m[1] && m[2] ? t('src.volumePage', m[1], m[2]) : m[1] ? t('src.volume', m[1]) : t('src.page', m[2]!);
 }
 
 type Suras = { reader: string; suras: { n: number; name: string; verses: number }[] };
@@ -105,7 +105,7 @@ export function quranRef(locator: string): { loc: string; url: string } {
   if (!sura) throw new Error(`The Qur'an has no sura ${m[1]} (in "{cite:quran ${locator}}")`);
   if (from < 1 || to < from || to > sura.verses) throw new Error(`Sura ${sura.n} of the Qur'an has ${sura.verses} verses (in "{cite:quran ${locator}}")`);
   return {
-    loc: `sura ${sura.n} (${sura.name}), ${to === from ? `verse ${from}` : `verses ${from} to ${to}`}`,
+    loc: to === from ? t('src.verse', sura.n, sura.name, from) : t('src.verses', sura.n, sura.name, from, to),
     url: suras.reader.replace('{sura}', String(sura.n)).replace('{verse}', String(from)),
   };
 }

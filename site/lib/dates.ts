@@ -1,26 +1,36 @@
 // How dates are written on the pages. Years: negative is BCE as historians count it; there is no year 0.
 import type { DateV } from '../../tools/ingest/lib/types.ts';
+import { num } from './html.ts';
+import { t } from './strings.ts';
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
-  'November', 'December'];
+// Every word here is a string of the interface (`date.…` in site/strings/en.json), and so is the place of the word beside
+// the year: a museum can say "MÖ 30" for "30 BCE" and "15. yüzyıl" for "15th century".
+
+/** The name of a month, from 1 to 12. */
+export const monthName = (m: number): string => t(`date.month.${m}`);
 
 /** The digits of a year without its era: "2686", and "700,000" with a comma, because five digits are hard to read. */
 function digits(y: number): string {
   const n = Math.abs(y);
-  return n >= 10000 ? n.toLocaleString('en-US') : String(n);
+  return n >= 10000 ? num(n) : String(n);
 }
 
-/** "2686 BCE", "30 BCE", "641", "about 700,000 years ago" for the deep past. */
+const bce = (text: string): string => t('date.bce', text);
+const ce = (text: string): string => t('date.ce', text);
+/** The era beside a text whose year is `y`: none from the year 1000 on. */
+const withEra = (text: string, y: number): string => (y < 0 ? bce(text) : y < 1000 ? ce(text) : text);
+const range = (a: string | number, b: string | number): string => t('date.range', a, b);
+
+/** "2686 BCE", "30 BCE", "641 CE", "700,000 years ago" for the deep past. */
 export function year(y: number): string {
-  if (y <= -20000) return `${Math.round(-y / 1000).toLocaleString('en-US')},000 years ago`;
-  if (y < 0) return `${digits(y)} BCE`;
-  return y < 1000 ? `${y} CE` : String(y);
+  return y <= -20000 ? t('date.ago', num(Math.round(-y / 1000) * 1000)) : withEra(digits(y), y);
 }
 
+/** "1st", "2nd", "3rd", "4th", "11th". A language with one form for all gives the four strings one value. */
 function ordinal(n: number): string {
   const s = n % 100;
-  if (s >= 11 && s <= 13) return `${n}th`;
-  return `${n}${['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
+  const form = s >= 11 && s <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th';
+  return t(`date.ordinal.${form}`, n);
 }
 
 /** The century of a year: 1 for 1–100 CE, -1 for 100–1 BCE. */
@@ -29,59 +39,65 @@ export function centuryOf(y: number): number {
 }
 
 export function centuryName(c: number): string {
-  return c > 0 ? `${ordinal(c)} century` : `${ordinal(-c)} century BCE`;
+  const name = t('date.century', ordinal(Math.abs(c)));
+  return c > 0 ? name : bce(name);
 }
 
 /** One date in words, with its precision said in words where it is not exact. */
 export function date(d: DateV): string {
-  const era = d.y < 0 ? ' BCE' : d.y < 1000 ? ' CE' : '';
   const y = digits(d.y);
   switch (d.p) {
-    case 'day': return d.m && d.d ? `${d.d} ${MONTHS[d.m - 1]} ${y}${era}` : `${y}${era}`;
-    case 'month': return d.m ? `${MONTHS[d.m - 1]} ${y}${era}` : `${y}${era}`;
-    case 'circa': return `about ${year(d.y)}`;
-    case 'decade': return `the ${Math.floor(Math.abs(d.y) / 10) * 10}s${era}`;
-    case 'century': return `the ${centuryName(centuryOf(d.y))}`;
-    case 'millennium': {
-      const m = d.y > 0 ? Math.ceil(d.y / 1000) : Math.ceil(-d.y / 1000);
-      return d.y <= -20000 ? `about ${year(d.y)}` : `the ${ordinal(m)} millennium${d.y < 0 ? ' BCE' : ''}`;
-    }
-    case 'ka': return `about ${ago(d.y)}`;
-    default: return `${y}${era}`;
+    case 'day': return withEra(d.m && d.d ? t('date.day', d.d, monthName(d.m), y) : y, d.y);
+    case 'month': return withEra(d.m ? t('date.monthYear', monthName(d.m), y) : y, d.y);
+    case 'circa': return t('date.about', year(d.y));
+    case 'decade': return withEra(t('date.decade', Math.floor(Math.abs(d.y) / 10) * 10), d.y);
+    case 'century': return t('date.the', centuryName(centuryOf(d.y)));
+    case 'millennium': return d.y <= -20000 ? t('date.about', year(d.y)) : t('date.the', coarse(d)!.text);
+    case 'ka': return t('date.about', ago(d.y));
+    default: return withEra(y, d.y);
   }
 }
 
 /** A date of deep time (`ka`): the year -300000 stands for "300,000 years ago". It is no year of an era. */
-const ago = (y: number): string => `${Math.abs(y).toLocaleString('en-US')} years ago`;
+const ago = (y: number): string => t('date.ago', num(Math.abs(y)));
 
+/** The words of a source that make a date a bound, and the string for each. */
+const BOUNDS: Record<string, string> = { after: 'date.after', before: 'date.before', 'or later': 'date.orLater', 'or earlier': 'date.orEarlier' };
 /**
  * A date that is only a bound, in the words of its source: "after 600 CE", "about 10 CE or earlier". Without such
  * a word the date is given back as it is.
  */
 export function bounded(text: string, note?: string): string {
-  if (note === 'after' || note === 'before') return `${note} ${text}`;
-  return note === 'or later' || note === 'or earlier' ? `${text} ${note}` : text;
+  return note !== undefined && Object.hasOwn(BOUNDS, note) ? t(BOUNDS[note]!, text) : text;
 }
-const BOUNDS = new Set(['after', 'before', 'or later', 'or earlier']);
 /** True when only this side of a time is known and the source says that it is a bound. */
-export const isBound = (d?: DateV): boolean => !!d?.note && BOUNDS.has(d.note);
+export const isBound = (d?: DateV): boolean => d?.note !== undefined && Object.hasOwn(BOUNDS, d.note);
 
+/** A date that has no year of its own. `n` is the part that two dates of one kind and era can share a word for. */
+type Coarse = { kind: 'ago' | 'century' | 'millennium'; n: string; bce: boolean; text: string };
 /**
  * The words of a date that is known only to its century or its millennium ("11th century", "3rd millennium BCE"),
  * or nothing. The sources write such a date as one year (1050, 1100), and that year must never stand on a page.
  * Before 3000 BCE a century has no name that people use: "75th century BCE" stays "c. 7500".
  */
-function coarse(d: DateV | undefined): string | undefined {
-  if (d?.p === 'ka') return ago(d.y);
-  if (d?.p === 'century' && d.y > -3000) return centuryName(centuryOf(d.y));
-  if (d?.p === 'millennium' && d.y > -20000) return date(d).slice('the '.length);
+function coarse(d: DateV | undefined): Coarse | undefined {
+  if (d?.p === 'ka') return { kind: 'ago', n: num(Math.abs(d.y)), bce: false, text: ago(d.y) };
+  if (d?.p === 'century' && d.y > -3000) {
+    const c = centuryOf(d.y);
+    return { kind: 'century', n: ordinal(Math.abs(c)), bce: c < 0, text: centuryName(c) };
+  }
+  if (d?.p === 'millennium' && d.y > -20000) {
+    const n = ordinal(Math.ceil(Math.abs(d.y) / 1000));
+    const name = t('date.millennium', n);
+    return { kind: 'millennium', n, bce: d.y < 0, text: d.y < 0 ? bce(name) : name };
+  }
   return undefined;
 }
 
 /** A day written as 2026-12-24 in words: "24 December 2026". Another form comes back as it is. */
 export function dayWords(iso: string): string {
   const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(iso);
-  return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}` : iso;
+  return m ? t('date.day', Number(m[3]), monthName(Number(m[2])), m[1]!) : iso;
 }
 
 /** The year in the middle of the time that a date can mean: 1950 for "the 20th century". Only for an order. */
@@ -92,44 +108,50 @@ export function middle(d: DateV): number {
   return d.y;
 }
 
+/** The words that can stand before one date: a string `date.<word>` each. '' is no word. */
+export type SpanWord = 'born' | 'died' | 'from' | 'until' | '';
+
 /**
  * A span of years, short: "1507–1458 BCE", "30 BCE–14 CE", "1911–2006", "born 1957", "died 705 CE", "11th century",
  * "9th century – 929 CE", "born in the 5th century".
  */
-export function span(start?: DateV, end?: DateV, words: { from?: string; until?: string } = {}): string {
+export function span(start?: DateV, end?: DateV, words: { from?: SpanWord; until?: SpanWord } = {}): string {
   const from = coarse(start);
   const to = coarse(end);
   if (start && end) {
     if (from && to) {
-      if (from === to) return from;
+      if (from.text === to.text) return from.text;
       // "5th–6th century", "4th–1st century BCE", "1st century BCE – 2nd century CE"
-      const [a, b] = [from.split(' '), to.split(' ')];
-      if (a.slice(1).join(' ') === b.slice(1).join(' ')) return `${a[0]}–${to}`;
-      return `${from} – ${to}${start.y < 0 && end.y > 0 ? ' CE' : ''}`;
+      if (from.kind === to.kind && from.bce === to.bce) {
+        const both = t(`date.${from.kind}`, range(from.n, to.n));
+        return from.bce ? bce(both) : both;
+      }
+      return t('date.range.wide', from.text, start.y < 0 && end.y > 0 ? ce(to.text) : to.text);
     }
-    if (from || to) return `${from ?? approx(start) + year(start.y)} – ${to ?? approx(end) + year(end.y)}`;
-    if (start.y === end.y) return `${start.p === 'circa' || start.p === 'decade' ? approx(start) : ''}${year(start.y)}`;
-    if (start.y < 0 && end.y < 0) return `${approx(start)}${digits(start.y)}–${approx(end)}${digits(end.y)} BCE`;
-    if (start.y < 0) return `${approx(start)}${digits(start.y)} BCE–${approx(end)}${end.y} CE`;
-    return `${approx(start)}${start.y}–${approx(end)}${end.y}${end.y < 1000 ? ' CE' : ''}`;
+    if (from || to) return t('date.range.wide', from?.text ?? approx(start, year(start.y)), to?.text ?? approx(end, year(end.y)));
+    if (start.y === end.y) return start.p === 'circa' || start.p === 'decade' ? approx(start, year(start.y)) : year(start.y);
+    const [a, b] = [approx(start, digits(start.y)), approx(end, digits(end.y))];
+    if (start.y < 0) return end.y < 0 ? bce(range(a, b)) : range(bce(a), ce(b));
+    return withEra(range(a, b), end.y);
   }
   const only = start ?? end;
-  if (only && isBound(only)) return bounded(from ?? to ?? `${approx(only)}${year(only.y)}`, only.note);
+  if (only && isBound(only)) return bounded((from ?? to)?.text ?? approx(only, year(only.y)), only.note);
   if (start) return one(words.from ?? 'from', from, start);
   if (end) return one(words.until ?? 'until', to, end);
   return '';
 }
 
 /** A word and one date: "born 1957", "from c. 700 CE", "born in the 5th century", "until the 4th century". */
-function one(word: string, words: string | undefined, d: DateV): string {
-  if (!words) return `${word} ${approx(d)}${year(d.y)}`;
-  if (!word) return words;
-  if (words.endsWith(' ago')) return `${word} about ${words}`;
-  return `${word}${word === 'born' || word === 'died' ? ' in' : ''} the ${words}`;
+function one(word: SpanWord, known: Coarse | undefined, d: DateV): string {
+  const text = known?.text ?? approx(d, year(d.y));
+  if (!word) return text;
+  if (!known) return t(`date.${word}`, text);
+  if (known.kind === 'ago') return t(`date.${word}`, t('date.about', text));
+  return t(word === 'born' || word === 'died' ? `date.${word}.in` : `date.${word}`, t('date.the', text));
 }
 
-function approx(d: DateV): string {
-  return d.p === 'circa' || d.p === 'decade' || d.p === 'century' || d.p === 'millennium' ? 'c. ' : '';
+function approx(d: DateV, text: string): string {
+  return d.p === 'circa' || d.p === 'decade' || d.p === 'century' || d.p === 'millennium' ? t('date.circa', text) : text;
 }
 
 // The tabular Islamic calendar (civil epoch, 16 July 622 Julian), for the Hijri year beside a year of the
@@ -165,7 +187,7 @@ export function commonEraYears(ah: number): { y: number; text: string } {
   while (newYear(a + 1) <= start) a++;
   if (newYear(a + 1) > end) return { y: a, text: year(a) };
   const more = newYear(a + 1) - start >= end + 1 - newYear(a + 1);
-  return { y: more ? a : a + 1, text: `${a}–${a + 1}${a + 1 < 1000 ? ' CE' : ''}` };
+  return { y: more ? a : a + 1, text: withEra(range(a, a + 1), a + 1) };
 }
 
 /**
@@ -183,5 +205,5 @@ export function hijriYears(y: number, m?: number, day?: number): string | null {
   const a = hijriYearOfJulianDay(first);
   const b = hijriYearOfJulianDay(last);
   if (b < 1) return null;
-  return a === b || a < 1 ? String(b) : `${a}–${b}`;
+  return a === b || a < 1 ? String(b) : range(a, b);
 }

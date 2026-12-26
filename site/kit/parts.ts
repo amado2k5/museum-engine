@@ -25,13 +25,13 @@ export function name(text: string, lang?: string): Raw {
 /** The numbers of the notes that prove a statement, each a link to its row in the list of sources of the page. */
 export function cites(...notes: (number | undefined)[]): Raw | '' {
   const list = [...new Set(notes.filter((n): n is number => n !== undefined))];
-  return list.length ? h`${list.map((n) => h`<sup class="m-cite"><a href="#src-${n}" aria-label="Source ${n}">${n}</a></sup>`)}` : '';
+  return list.length ? h`${list.map((n) => h`<sup class="m-cite"><a href="#src-${n}" aria-label="${t('src.number', n)}">${n}</a></sup>`)}` : '';
 }
 
 /** One row of the list of sources: the name, the place in it, the way to the scanned page or the entry, and the day on which it was read. */
 export function sourceLine(s: SourceRow): Raw {
   return h`<li id="src-${s.n}" class="m-source">${s.url ? h`<a href="${s.url}">${s.label}</a>` : s.label}${s.loc ? h`, <span class="m-loc">${s.loc}</span>` : ''}${s.note ? h`. ${s.note}` : ''}${
-    s.href ? h`. <a href="${s.href}" rel="external">See it at the source</a>` : ''}${s.read ? h` <span class="m-derived">(${s.read})</span>` : ''}</li>`;
+    s.href ? h`. <a href="${s.href}" rel="external">${t('src.see')}</a>` : ''}${s.read ? h` <span class="m-derived">(${s.read})</span>` : ''}</li>`;
 }
 
 /** Text of a page with its honorifics: the sign after the first mention of the Prophet Muhammad, the formula after that of each Companion. `state` belongs to the page. */

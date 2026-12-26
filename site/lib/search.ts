@@ -7,6 +7,7 @@ import { readySearch, searchRules, unitLevels, type UnitLevel } from './search-r
 import { num } from './html.ts';
 import type { Out } from './out.ts';
 import type { R, Store } from './store.ts';
+import { t } from './strings.ts';
 
 /** A file with more entries than this is split by one more letter. */
 export const SPLIT_ABOVE = 1500;
@@ -266,7 +267,7 @@ export function emitSearch(store: Store, out: Out, groups: Map<string, NameGroup
   for (const g of groups.values()) {
     // The entry of a group stands in the index as a record of the first rank: it is the answer to its name.
     const rec = { id: `named/${g.sq}`, cls: 'object', kind: 'object', label: g.name, url: g.url, imp: 1 } as unknown as R;
-    OWN_HINT.set(rec, `${num(g.ids.length)} objects have this name: see the list`);
+    OWN_HINT.set(rec, t('search.named', num(g.ids.length)));
     for (const key of keysOf(g.name)) strict.push({ key, rec, name: g.name });
     for (const key of skeletonsOf(g.name)) loose.push({ key, rec, name: g.name });
   }

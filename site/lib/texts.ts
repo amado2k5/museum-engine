@@ -49,7 +49,7 @@ export function partsOf(html: string, top = ''): TextPage['parts'] {
 }
 
 /** What a formula of honour adds is on the page, but a visitor who looks for "pleased" does not look for it. */
-const HONOUR = new RegExp([/\uFDFA/.source, ...Object.values(FORMULA).map((f) => f.replace(/[()]/g, '\\$&'))].join('|'), 'g');
+const HONOUR = new RegExp([/\uFDFA/.source, ...Object.values(FORMULA).map((f) => f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))].join('|'), 'g');
 
 /** Writes the index. Returns counts for the build report. */
 export function emitTexts(store: Store, out: Out): { pages: number; passages: number; words: number; files: number; bytes: number } {

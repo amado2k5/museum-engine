@@ -3,6 +3,7 @@
 // says that every object names its holder.
 import { h, num, type Raw } from './html.ts';
 import { byName, type R, type Store } from './store.ts';
+import { t } from './strings.ts';
 
 export type Holdings = {
   /** All objects of the collection. */
@@ -35,8 +36,7 @@ export function holdings(store: Store): Holdings {
 /** "77,637 objects, 77,400 of them in 72 museums, libraries and collections". */
 export function holdingsLine(store: Store): string {
   const s = holdings(store);
-  const of = s.inHolders === s.objects ? '' : `, ${num(s.inHolders)} of them`;
-  return `${num(s.objects)} objects${of} in ${num(s.holders)} museums, libraries and collections`;
+  return s.inHolders === s.objects ? t('holdings.all', num(s.objects), num(s.holders)) : t('holdings.some', num(s.objects), num(s.inHolders), num(s.holders));
 }
 
 /**
@@ -48,7 +48,9 @@ export function keepersLine(store: Store): Raw {
   const others = s.keepers.filter((k) => k.x.cls !== 'holder').map((k) => k.x);
   const rest = s.named - s.inHolders;
   const unnamed = s.objects - s.named;
-  return h`${num(s.inHolders)} of the ${num(s.objects)} objects are in ${num(s.holders)} museums, libraries and collections.${
-    rest ? h` Another ${num(rest)} ${rest === 1 ? 'is' : 'are'} in ${others.length === 1 ? h`<a href="${others[0].url}">${others[0].label}</a>` : 'other places'}.` : ''}${
-    unnamed ? h` For ${num(unnamed)} the sources of this museum name no keeper.` : ''}`;
+  // The name of the one other keeper is a link, so its sentence is cut where the name stands.
+  const [before = '', after = ''] = t(rest === 1 ? 'holdings.rest.one.at' : 'holdings.rest.many.at', num(rest), '\u0000').split('\u0000');
+  return h`${t('holdings.keepers', num(s.inHolders), num(s.objects), num(s.holders))}${
+    !rest ? '' : others.length === 1 ? h` ${before}<a href="${others[0].url}">${others[0].label}</a>${after}` : h` ${t(rest === 1 ? 'holdings.rest.one' : 'holdings.rest.many', num(rest))}`}${
+    unnamed ? h` ${t('holdings.unnamed', num(unnamed))}` : ''}`;
 }

@@ -10,7 +10,7 @@ import { IM_VERSIONS } from '../../tools/ingest/lib/im-version.ts';
 import type { DateV, Src } from '../../tools/ingest/lib/types.ts';
 import { officeWords } from '../lib/calendar.ts';
 import { cardOf } from '../lib/cards.ts';
-import { bounded, date, dayWords, hijriYears, isBound, span } from '../lib/dates.ts';
+import { bounded, date, dayWords, hijriYears, isBound, span, year } from '../lib/dates.ts';
 import { hasPage } from '../lib/floor.ts';
 import { num, type Raw } from '../lib/html.ts';
 import { capital, hasThumb, keptBy, kindLabel, latinTag, markOf, museumNumber, picturesOf, saysNothing, years, langName } from '../lib/labels.ts';
@@ -39,7 +39,7 @@ export type DateRow = {
   key: 'born' | 'died' | 'from' | 'until' | 'dated'; label: string; text: string;
   /** The Hijri year or years beside a date from 622 CE on, by the tabular calendar: a computed value. */
   hijri?: string;
-  /** The calendar in which the source gives the day, when it is not the common one. */
+  /** The name of the calendar in which the source gives the day, when it is not the common one ("Julian calendar"). */
   calendar?: string;
   /** What the source says of the date in its own words: a regnal year, "traditional". */
   remark?: string;
@@ -107,9 +107,9 @@ export type RecordView = {
 export function chapterYears(c: Pick<Chapter, 'start' | 'end' | 'shown_start' | 'deep'>): string {
   const at = (y: number): DateV => ({ y, p: chapterPrecision(y) });
   // Deep time is counted in years before today, and a first chapter may have no first year that means anything.
-  const ago = (y: number) => `about ${(Math.round((2000 - y) / 1000) * 1000).toLocaleString('en-US')} years ago`;
-  if (c.deep && c.end !== null) return c.shown_start ? `to ${ago(c.end)}` : `${ago(c.start)} to ${ago(c.end)}`;
-  if (c.end === null) return `${c.start} to the present`;
+  const ago = (y: number) => t('date.about', t('date.ago', num(Math.round((2000 - y) / 1000) * 1000)));
+  if (c.deep && c.end !== null) return c.shown_start ? t('chapter.upTo', ago(c.end)) : t('date.to', ago(c.start), ago(c.end));
+  if (c.end === null) return t('chapter.toPresent', year(c.start));
   return span(at(c.start), at(c.end));
 }
 
@@ -194,7 +194,7 @@ function dateRows(r: R, noteOf: (s?: number) => number | undefined): DateRow[] {
     const note = noteOf(d.s ?? 0);
     return {
       key, label: t(`rec.${key}`), text: bounded(date(d), d.note), ...(hijri ? { hijri } : {}),
-      ...(d.cal && d.cal !== 'gregorian' && d.p === 'day' ? { calendar: d.cal } : {}), ...(d.note && !isBound(d) ? { remark: d.note } : {}), ...(note ? { note } : {}),
+      ...(d.cal && d.cal !== 'gregorian' && d.p === 'day' ? { calendar: hasString(`date.calendar.${d.cal}`) ? t(`date.calendar.${d.cal}`) : d.cal } : {}), ...(d.note && !isBound(d) ? { remark: d.note } : {}), ...(note ? { note } : {}),
     };
   };
   const { start, end } = r;
@@ -204,18 +204,28 @@ function dateRows(r: R, noteOf: (s?: number) => number | undefined): DateRow[] {
   return end ? [row(isBound(end) ? 'dated' : 'until', end)] : [];
 }
 
+/** The years of a fact: "1849/1854" is a range, "1400/" has no end and "/1517" no beginning. Another form comes back as it is. */
+function atWords(at: string): string {
+  const [, from, to] = /^(-?\d+)?\/(-?\d+)?$/.exec(at) ?? [];
+  if (from && to) return t('date.range', from, to);
+  return from ? t('date.from', from) : to ? t('date.until', to) : at;
+}
+
+/** The name of a fact: the string `rec.fact.<key>` of the museum, else the word of the record itself. */
+const factLabel = (key: string): string => (hasString(`rec.fact.${key}`) ? t(`rec.fact.${key}`) : capital(key));
+
 function factRows(store: Store, r: R, noteOf: (s?: number) => number | undefined): FactRow[] {
   const rows: FactRow[] = [];
   const noted = (p: Part, s?: number): Part => { const note = noteOf(s); return note ? { ...p, note } : p; };
   const byKey = new Map<string, Part[]>();
   for (const f of r.facts ?? []) {
     if (f.k === 'website' || f.k === 'note') continue;
-    const at = f.at ? ` (${f.at.replace(/^(-?\d+)\/(-?\d+)$/, '$1–$2').replace(/^(-?\d+)\/$/, 'from $1').replace(/^\/(-?\d+)$/, 'until $1')})` : '';
+    const at = f.at ? ` (${atWords(f.at)})` : '';
     const p = noted({ text: `${typeof f.v === 'number' ? num(f.v) : f.v}${f.u ? ` ${f.u}` : ''}${at}` }, f.s ?? 0);
     const l = byKey.get(f.k);
     if (l) l.push(p); else byKey.set(f.k, [p]);
   }
-  for (const [key, parts] of byKey) rows.push({ key, label: capital(key), parts });
+  for (const [key, parts] of byKey) rows.push({ key, label: factLabel(key), parts });
   // The offices that the record gives with a date, each with the source of the statement.
   const offices = (r.rel ?? []).filter((e) => e[0] === 'held_office' && store.byId.has(e[1]) && officeWords(e[2]));
   if (offices.length) {
@@ -227,7 +237,7 @@ function factRows(store: Store, r: R, noteOf: (s?: number) => number | undefined
   for (const f of r.facts ?? []) {
     if (f.k === 'note') rows.push({ key: 'note', label: t('rec.note'), parts: [noted({ text: String(f.v) }, f.s)] });
     if (f.k === 'website' && /^https?:\/\//.test(String(f.v))) {
-      rows.push({ key: 'website', label: 'Website', parts: [noted({ text: String(f.v).replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''), href: String(f.v), external: true }, f.s)] });
+      rows.push({ key: 'website', label: t('rec.website'), parts: [noted({ text: String(f.v).replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''), href: String(f.v), external: true }, f.s)] });
     }
   }
   if (r.cls === 'source' && (r.kind === 'dataset' || r.kind === 'museum-collection')) {
@@ -259,6 +269,9 @@ function plateOf(rows: NameRow[]): NameRow[] {
   }
   return [...out.values()];
 }
+
+/** The degrees of a position without their sign: "31.2000". */
+const degrees = (x: number): string => Math.abs(x).toFixed(4).replace('.', t('number.decimal'));
 
 const RAD = Math.PI / 180;
 /** The distance between two points in kilometres, along the surface. */
@@ -328,16 +341,16 @@ function identifiers(r: R): RecordView['ids'] {
   const wiki = (s: string) => encodeURIComponent(s.replace(/ /g, '_'));
   const rows: RecordView['ids'] = [];
   const add = (label: string, text: string | undefined, href: (v: string) => string, lang?: string) => { if (text) rows.push({ label, text, href: href(text), ...(lang ? { lang } : {}) }); };
-  add('Wikidata', e.wikidata, (v) => `https://www.wikidata.org/wiki/${v}`);
+  add(t('rec.id.wikidata'), e.wikidata, (v) => `https://www.wikidata.org/wiki/${v}`);
   // "enwiki", "arwiki", "trwiki": the language stands in the key.
   for (const key of Object.keys(e).filter((k) => /^[a-z]{2,3}wiki$/.test(k)).sort((a, b) => Number(b === 'enwiki') - Number(a === 'enwiki') || (a < b ? -1 : 1))) {
     const lang = key.slice(0, -4);
-    add(`Wikipedia (${langName(lang)})`, e[key], (v) => `https://${lang}.wikipedia.org/wiki/${wiki(v)}`, lang);
+    add(t('rec.id.wikipedia', langName(lang)), e[key], (v) => `https://${lang}.wikipedia.org/wiki/${wiki(v)}`, lang);
   }
-  add('Pleiades', e.pleiades, (v) => `https://pleiades.stoa.org/places/${v}`);
-  add('GeoNames', e.geonames, (v) => `https://www.geonames.org/${v}`);
-  add('VIAF', e.viaf, (v) => `https://viaf.org/viaf/${v}`);
-  add('UNESCO World Heritage', e.whs, (v) => `https://whc.unesco.org/en/list/${v}`);
+  add(t('rec.id.pleiades'), e.pleiades, (v) => `https://pleiades.stoa.org/places/${v}`);
+  add(t('rec.id.geonames'), e.geonames, (v) => `https://www.geonames.org/${v}`);
+  add(t('rec.id.viaf'), e.viaf, (v) => `https://viaf.org/viaf/${v}`);
+  add(t('rec.id.whs'), e.whs, (v) => `https://whc.unesco.org/en/list/${v}`);
   if (r.own !== 'im') add(t('rec.also'), e.im, (v) => `${family().parent.url}en/${v}/`);
   return rows;
 }
@@ -348,9 +361,10 @@ export function homeOf(r: Pick<R, 'id' | 'own' | 'ext'>): RecordView['home'] {
   const { parent, sisters } = family();
   if (r.own === 'im') return { name: parent.name, url: `${parent.url}en/${r.ext?.im ?? r.id}/`, parent: true };
   const sister = sisters.find((s) => s.slug === r.own);
-  const name = sister?.name ?? MUSEUMS[r.own]?.name;
+  const own = `family.${r.own}`;
+  const name = hasString(own) ? t(own) : sister?.name ?? MUSEUMS[r.own]?.name;
   if (!name) throw new Error(`${r.id}: own is "${r.own}", which is no museum of registry/countries.json`);
-  return { name: `the museum of ${name}`, ...(sister ? { url: `${sister.url}${r.id}/` } : {}), parent: false };
+  return { name: t('rec.home.museum', name), ...(sister ? { url: `${sister.url}${r.id}/` } : {}), parent: false };
 }
 
 const LD_TYPE: Record<string, string> = {
@@ -416,7 +430,7 @@ export function recordView(store: Store, r: R, o: RecordOpts = {}): RecordView {
     const [lat, lon] = r.geo;
     const doubt = r.flags?.includes('doubtful-position') ? t('rec.geo.doubt') : r.flags?.includes('rough-position') ? t('rec.geo.rough') : r.geop === 'centroid' ? t('rec.geo.centroid') : '';
     const note = noteOf(typeof r.x?.gs === 'number' ? r.x.gs : undefined);
-    position = { lat, lon, text: `${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(4)}° ${lon >= 0 ? 'E' : 'W'}`, ...(doubt ? { doubt } : {}), ...(note ? { note } : {}) };
+    position = { lat, lon, text: t('geo.position', t(lat >= 0 ? 'geo.north' : 'geo.south', degrees(lat)), t(lon >= 0 ? 'geo.east' : 'geo.west', degrees(lon))), ...(doubt ? { doubt } : {}), ...(note ? { note } : {}) };
   }
   // A description that is the text of a source (`x.ds` is its index) is credited under the licence of the source.
   const credits: RecordView['credits'] = [];
@@ -435,7 +449,7 @@ export function recordView(store: Store, r: R, o: RecordOpts = {}): RecordView {
   // A search engine shows this line under the title. An object says where it was found and who keeps it.
   const foundId = r.cls === 'object' ? r.rel?.find((e) => e[0] === 'found_at')?.[1] : undefined;
   const found = foundId ? store.byId.get(foundId)?.label : undefined;
-  const plainLine = `${kind}${found ? `, found at ${found}` : ''}${when ? `, ${when}` : ''}.`;
+  const plainLine = `${[kind, found ? t('rec.foundAt', found) : '', when].filter(Boolean).join(', ')}.`;
   const description = `${desc ? `${desc}${/[.!?…]$/.test(desc) ? '' : '.'}` : plainLine}${kept ? ` ${kept}.` : fullTitle !== r.label ? ` ${fullTitle}.` : ''}`;
   // Every source of the record is listed, used by a number or not.
   for (const s of r.src) notes.add(s);

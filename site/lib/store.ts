@@ -11,7 +11,7 @@ import { applyFloor } from './floor.ts';
 import { LINK_CLASSES, readLinks, type Link } from '../../tools/ingest/lib/pictures.ts';
 import type { Rec } from '../../tools/ingest/lib/types.ts';
 import { loadStories, storyRecord, type Story } from './story.ts';
-import { t } from './strings.ts';
+import { hasString, t } from './strings.ts';
 import { rulerRules, succession } from './succession.ts';
 import type { TextPage } from './texts.ts';
 
@@ -76,6 +76,24 @@ export type Store = {
 };
 
 const DATA = join(ROOT, 'data');
+
+/**
+ * The lists of the schema with the words of the museum. A museum changes no row of a base list, because a record means
+ * the same thing in every museum. What a row is called is the museum's: the strings `kind.<class>.<kind>` and
+ * `kind.<class>.<kind>.plural`, `relation.<predicate>` and `relation.<predicate>.in` (the words from the other side), and
+ * `licence.<class>` stand in for the words of the schema. The words of a class are in schema/classes.json of the museum.
+ */
+export function schemaWords(): Store['schema'] {
+  const say = (key: string, word: string): string => (hasString(key) ? t(key) : word);
+  const each = <V>(rows: Record<string, V>, f: (id: string, v: V) => V): Record<string, V> => Object.fromEntries(Object.entries(rows).map(([id, v]) => [id, f(id, v)]));
+  const kinds = schema('kinds').kinds as Store['schema']['kinds'];
+  return {
+    classes: schema('classes').classes,
+    kinds: each(kinds, (cls, rows) => each(rows, (kind, [one, many]) => [say(`kind.${cls}.${kind}`, one), say(`kind.${cls}.${kind}.plural`, many)])),
+    predicates: each(schema('predicates').predicates as Store['schema']['predicates'], (id, p) => ({ ...p, out: say(`relation.${id}`, p.out), in: say(`relation.${id}.in`, p.in) })),
+    licences: each(schema('licences').classes as Store['schema']['licences'], (id, l) => ({ ...l, label: say(`licence.${id}`, l.label) })),
+  };
+}
 
 export function sortKey(label: string): string {
   return label.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -223,12 +241,7 @@ export function load(): Store {
     byId, byClass, chapters: CHAPTERS, areas: museumSchema<{ areas: Area[] }>('areas', { areas: [] }).areas.slice().sort((a, b) => a.order - b.order),
     admin: museumSchema<Admin>('admin', { levels: [] }),
     inChapter: new Map(), inArea: new Map(), inCrossing: new Map(), stories, texts: [], library: loadLibrary(byId),
-    schema: {
-      classes: schema('classes').classes,
-      kinds: schema('kinds').kinds,
-      predicates: schema('predicates').predicates,
-      licences: schema('licences').classes,
-    },
+    schema: schemaWords(),
   };
   derive(store);
   applyFloor(store);

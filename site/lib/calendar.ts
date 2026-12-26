@@ -1,8 +1,9 @@
 // The calendar: which records belong to a century, a year and a day; the rulers in order; and
 // the list for "Surprise me". These are pure functions: they read records and return lists; a museum makes the pages.
 import type { DateV, Fact, Rel } from '../../tools/ingest/lib/types.ts';
-import { centuryOf, date, year } from './dates.ts';
+import { centuryOf, date, monthName, year } from './dates.ts';
 import { editionYear } from './edition.ts';
+import { t } from './strings.ts';
 
 /** The fields of a record that the calendar reads. A record of the build (`R`) has all of them. */
 export type Item = {
@@ -39,11 +40,9 @@ export function eraNumber(slug: string): number | undefined {
   return m[2] ? -Number(m[1]) : Number(m[1]);
 }
 
-export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September',
-  'October', 'November', 'December'];
 /** The days of each month. February has 29, so that the calendar has all 366 days. */
 export const DAYS_IN = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-export const dayName = (m: number, d: number): string => `${d} ${MONTHS[m - 1]}`;
+export const dayName = (m: number, d: number): string => t('date.dayMonth', d, monthName(m));
 
 /** All 366 days in the order of the calendar, as [month, day]. */
 export function allDays(): [number, number][] {
@@ -196,20 +195,20 @@ export function chaptersIn<C extends YearSpan>(chapters: C[], a: number, b: numb
 
 /** One date in words, with its precision, and with the calendar where the source gives a Julian day. */
 export function dateWords(d: DateV): string {
-  return `${date(d)}${d.cal === 'julian' && d.p === 'day' ? ' (Julian calendar)' : ''}`;
+  return d.cal === 'julian' && d.p === 'day' ? t('date.julian', date(d)) : date(d);
 }
 
 /** The dates of a record in words, as its own page gives them: "born 1250, died about 1310", "664 BCE to 525 BCE". */
 export function whenWords(r: Item): string {
   const { start: s, end: e } = r;
-  if (r.cls === 'person') return [s ? `born ${dateWords(s)}` : '', e ? `died ${dateWords(e)}` : ''].filter(Boolean).join(', ');
+  if (r.cls === 'person') return [s ? t('date.born', dateWords(s)) : '', e ? t('date.died', dateWords(e)) : ''].filter(Boolean).join(', ');
   if (s && e) {
     const a = dateWords(s);
     const b = dateWords(e);
-    return a === b ? a : `${a} to ${b}`;
+    return a === b ? a : t('date.to', a, b);
   }
   if (s) return dateWords(s);
-  return e ? `until ${dateWords(e)}` : '';
+  return e ? t('date.until', dateWords(e)) : '';
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -457,17 +456,17 @@ export function reignsIn(reigns: Reign[], a: number, b: number): Reign[] {
  * the source gives no year. Empty when the record gives no date of rule.
  */
 export function reignWords(x: Reign): string {
-  const about = x.circa ? 'about ' : '';
-  const span = (a: string, b: string) => (a === b ? a : `${a} to ${b}`);
+  const at = (y: number) => (x.circa ? t('date.about', year(y)) : year(y));
+  const span = (a: string, b: string) => (a === b ? a : t('date.to', a, b));
   if (x.from !== undefined && x.to !== undefined) {
     const [a, b] = x.from <= x.to ? [x.from, x.to] : [x.to, x.from];
-    return span(`${about}${year(a)}`, `${about}${year(b)}`);
+    return span(at(a), at(b));
   }
-  if (x.from !== undefined) return x.tod ? `${about}${year(x.from)} to ${date(x.tod)}` : `from ${about}${year(x.from)}`;
-  if (x.to !== undefined) return x.fromd ? `${date(x.fromd)} to ${about}${year(x.to)}` : `until ${about}${year(x.to)}`;
+  if (x.from !== undefined) return x.tod ? t('date.to', at(x.from), date(x.tod)) : t('date.from', at(x.from));
+  if (x.to !== undefined) return x.fromd ? t('date.to', date(x.fromd), at(x.to)) : t('date.until', at(x.to));
   if (x.fromd && x.tod) return span(date(x.fromd), date(x.tod));
-  if (x.fromd) return `from ${date(x.fromd)}`;
-  return x.tod ? `until ${date(x.tod)}` : '';
+  if (x.fromd) return t('date.from', date(x.fromd));
+  return x.tod ? t('date.until', date(x.tod)) : '';
 }
 
 /** The dates of a relation "held office" in words, from its qualifiers. Empty when the relation has no date. */
@@ -520,7 +519,7 @@ export function gapsIn(own: [number, number][], reigns: Reign[]): [number, numbe
 
 /** A span of years in words: "1258", "30 BCE to 54 CE". */
 export function yearsWords(a: number, b: number): string {
-  return a === b ? year(a) : `${year(a)} to ${year(b)}`;
+  return a === b ? year(a) : t('date.to', year(a), year(b));
 }
 
 export type RulerRow = { reign: Reign; gap?: undefined } | {

@@ -6,6 +6,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from '../../tools/lib/paths.ts';
+import { t } from './strings.ts';
 
 /** What one page has shown already: every prose part of a page shares one state. */
 export type HonState = { prophet: boolean; companions: Set<string> };
@@ -29,7 +30,8 @@ export type HonNames = {
 // the same as before.
 export const SIGN_WORDS = '\uFDFA'.normalize('NFKD');
 export const SIGN = `<bdi class="m-hon" lang="ar" role="img" aria-label="${SIGN_WORDS}">\uFDFA</bdi>&lrm;`;
-export const FORMULA = { m: '(may God be pleased with him)', f: '(may God be pleased with her)' };
+/** The formula after the name of a Companion, in the words of the museum. */
+export const FORMULA = { m: t('hon.companion.m'), f: t('hon.companion.f') };
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // The text of a page is escaped HTML: an apostrophe can be the character or its entity.

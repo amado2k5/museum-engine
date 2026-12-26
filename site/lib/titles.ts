@@ -4,6 +4,7 @@
 import type { R, Store } from './store.ts';
 import { date } from './dates.ts';
 import { kindLabel, museumNumber, years } from './labels.ts';
+import { t } from './strings.ts';
 import { museumSchema } from '../../tools/lib/schema.ts';
 
 /** The short names of the holders, for a title (`short` of schema/holders.json). A holder without one gives its own name, without "The". */
@@ -34,7 +35,7 @@ function partsOf(store: Store, r: R): string[] {
     case 'person': return [when, line, kind];
     case 'place': case 'monument': case 'holder': return [units[0] ?? '', units[units.length - 1] ?? '', kind, when, line];
     case 'event': return [when, units[0] ?? '', r.start ? date(r.start) : '', kind, line];
-    case 'source': return [...(r.kind === 'web-page' ? [short(fact('publisher')), short(fact('author'))] : [short(fact('author')), short(fact('publisher'))]), r.start ? String(r.start.y) : '', fact('pages') ? `${fact('pages')} pages` : '', kind];
+    case 'source': return [...(r.kind === 'web-page' ? [short(fact('publisher')), short(fact('author'))] : [short(fact('author')), short(fact('publisher'))]), r.start ? String(r.start.y) : '', fact('pages') ? t('title.pages', fact('pages')) : '', kind];
     case 'work': return [kind, r.start ? String(r.start.y) : '', when, line];
     default: return [kind, when, line];
   }

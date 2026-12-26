@@ -4,6 +4,7 @@
 // source changes the statement on the day its records arrive.
 import { config } from '../../tools/lib/config.mjs';
 import type { R, Store } from './store.ts';
+import { t } from './strings.ts';
 
 /** The licence of the museum's own texts and of its own data, as museum.json states them. */
 export const textLicence = (): string => config().text_licence ?? 'CC BY-SA 4.0';
@@ -120,7 +121,7 @@ export function dataTermsLine(store: Store): string {
 
 function termsLine(store: Store): string {
   const files = dataFiles(store);
-  const has = (t: Terms) => files.some((f) => f.terms === t);
-  if (!has('by') && !has('odbl')) return 'Data: CC0.';
-  return `Data: CC0${has('by') ? '; records from sources that ask for credit are CC BY' : ''}${has('odbl') ? '; records from OpenStreetMap are ODbL' : ''}.`;
+  const has = (terms: Terms) => files.some((f) => f.terms === terms);
+  if (!has('by') && !has('odbl')) return t('data.terms.cc0');
+  return t(has('by') && has('odbl') ? 'data.terms.by-odbl' : has('by') ? 'data.terms.by' : 'data.terms.odbl');
 }

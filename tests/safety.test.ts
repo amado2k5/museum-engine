@@ -15,7 +15,7 @@ const entries = (text: string) => findBlocked(text).map((h) => h.entry);
 test('the lists are present, and an entry keeps its number', () => {
   assert.equal(BLOCKED.length, 82);
   // Nobody adds a non-match but the founder. Each one has a test below, in both directions.
-  assert.equal(NON_MATCHES.length, 19);
+  assert.equal(NON_MATCHES.length, 20);
   assert.equal(new Set(BLOCKED.map((b) => b.label)).size, BLOCKED.length);
   assert.deepEqual(['ISIL', 'Taliban', 'al-Manar TV'].map(number), [1, 23, 82]);
 });
@@ -286,6 +286,7 @@ const BOTH_WAYS: [phrase: string, other: string, entry: number][] = [
   ['TEMPLE OF ISIS', 'ISIS', 1], ['STATUETTE OF THE GODDESS ISIS', 'ISIS', 1], ['ISIS NURSING HORUS', 'ISIS', 1], ['ISIS AND OSIRIS', 'ISIS', 1], ['ISIS-APHRODITE', 'ISIS', 1], ['THE GODDESS ISIS', 'ISIS', 1],
   ['temple-of-isis', 'isis-attack', 1], ['deity/isis', 'isis-attack', 1], ['isis-nursing-horus', 'isis-attack', 1], ['the-cult-of-isis', 'isis-attack', 1], ['isis-temple', 'isis-attack', 1],
   ['the town of Rumiyah', 'Rumiyah magazine', 72], ['the city of al-Rumiyah', 'Rumiyah', 72], ['Rumiyah near Ctesiphon', 'Rumiyah', 72], ["Rumiyat al-Mada'in", 'Rumiyah', 72],
+  ['1325-1333 Rūmīyah', 'Rumiyah', 72], ['1333 Rumiyah', 'Rumiyah', 72], ['١٣٢٥-١٣٣٣ Rūmīyah', 'Rumiyah', 72],
   ['the Sepahsalar Mosque', 'Sepah', 66], ['Masjed-e Sepah Salar', 'Sepah', 66], ['Bank Sepah', 'Sepah', 66], ['Sepah Bank', 'Sepah', 66], ['EMPEROR GIA LONG', 'GIA', 9], ['gia-long', 'gia-algeria', 9],
 ];
 test('every non-match, both ways: the phrase is free, and the organisation in the same sentence is caught', () => {
@@ -300,6 +301,26 @@ test('every non-match, both ways: the phrase is free, and the organisation in th
     const n = readings(phrase)[0]!;
     return (['text', 'cased', 'exact', 'slug'] as const).some((k) => { const re = nm[k]; return re !== undefined && new RegExp(re.source, 'u').test(n[k]); });
   }), `non-match ${i + 1}`));
+});
+
+test('entry 72: the fiscal calendar is free directly after its years, and nowhere else', () => {
+  // The title of a book of Arabic Collections Online, as it was harvested (aub_aco003813).
+  const title = 'Miftāḥ al-muqarrarāt al-tamyīzīyah al-ḥuqūqīyah : kitāb yaḥtawī ʻalá khulāṣāt al-muqarrarāt al-ḥuqūqīyah allatī aṣdarathā Maḥkamat al-Tamyīz al-ʻUlyā fī al-Asitānah mā bayna sanaty 1325-1333 Rūmīyah, ';
+  assert.deepEqual(entries(title), []);
+  assert.deepEqual(findBlockedTitle(title), []);
+  assert.deepEqual(blockedIn('data/source/a.jsonl', JSON.stringify({ id: 'source/x', label: title })), []);
+  const w = 'Rūmīyah';
+  for (const free of [`1200 ${w}`, `1345 ${w}`, `1299 ${w}`, `1300 ${w}`, `1325–1333 ${w}`, `1325 - 1333  ${w}`, `١٢٠٠ ${w}`, `۱۳۴۵ ${w}`, `in 1320, 1325 ${w}.`]) assert.deepEqual(entries(free), [], free);
+  // Each of these is caught as entry 72.
+  const stays = [w, `the ${w}`, `2016 ${w}`, `2016-2017 ${w}`, `٢٠١٦ ${w}`, `1199 ${w}`, `1346 ${w}`, `1350 ${w}`, `1400 ${w}`, `1437 ${w}`, `1325-2016 ${w}`, `2016-1333 ${w}`, `2016 - 1333 ${w}`, `1325-1330-1333 ${w}`, `11333 ${w}`, `no1333 ${w}`, `133 ${w}`, `25-33 ${w}`,
+    `1333, ${w}`, `1333-${w}`, `1333_${w}`, `1333/${w}`, `1333. ${w}`, `1333 (${w})`, `1333 al-${w}`, `1333 the ${w}`, `1333\n${w}`, `1333%20${w}`, `${w} 1333`, `1325/1333 ${w}`, `1333 ${w} magazine`, `1333 ${w}, issue 3`, `1333 ${w} 13`, `1333 ${w} and ${w}`];
+  stays.forEach((text, i) => assert.ok(entries(text).includes(72), `entry 72, form ${i + 1}`));
+});
+
+test('entry 33: the acronym stays caught as a segment of an address, and before a number', () => {
+  const a = ['j', 'm', 'b'].join('');
+  [a.toUpperCase(), `${a}/10230/7897`, `https://journal.example/${a}/article/download/10230/7897`, `articles/x/${a}-10230-7897.pdf`, `${a.toUpperCase()}-12`, `${a.toUpperCase()} 12`, `https://${a}.example/`, `files/${a}.mp4`]
+    .forEach((text, i) => assert.ok(entries(text).includes(33), `entry 33, form ${i + 1}`));
 });
 
 test('what stays caught, although it can be another thing: the writer uses other words', () => {

@@ -54,12 +54,19 @@ const token = (s: string) => `(?:(?<=[/_=&?@.])(?:${s})(?!\\p{L})|(?<!\\p{L})(?:
 /** A whole segment of an address or an id (the sign before it follows a Latin letter or a digit), then perhaps a qualifier. */
 const segment = (s: string) => `(?<=[\\p{Script=Latin}\\p{N}][/=])(?:${foldArabic(s).replaceAll(' ', '[_ ]')})(?:_\\p{L}+){0,4}(?![\\p{L}\\p{N}]|_[\\p{L}\\p{N}])`;
 
-type NonMatch = Partial<Record<Kind, RegExp>>;
+/** `as` is asked of the source itself, from the first character of the match: the normal form has one space for every kind of gap. */
+type NonMatch = Partial<Record<Kind, RegExp>> & { as?: RegExp };
 const both = (l: string, a: string): NonMatch => ({ text: new RegExp([l && whole(l), a && arabic(a)].filter(Boolean).join('|'), 'gu') });
 /** The words after a name that say that armed people are meant. */
 const FIGHTERS = 'fighters?|militants?|jihadis?t?s?|gunm[ae]n|terror\\p{L}*|commanders?|affiliates?|caliphate';
 /** The words that make a phrase on the early state into a phrase on the organisation. */
 const NOT_THE_BOOK = '(?![ _](?:in|of|group|militants?|fighters?|iraq|syria|isis|isil|terror\\w*)(?!\\p{L}))';
+
+/** A year in which the fiscal calendar of the Ottoman state was in use (1200 to 1345), in Latin, Arabic or Persian digits. */
+const FISCAL_YEAR = (() => {
+  const year = (zero: number) => { const d = (n: number) => String.fromCodePoint(zero + n); const any = `[${d(0)}-${d(9)}]`; return `${d(1)}(?:${d(2)}${any}{2}|${d(3)}(?:[${d(0)}-${d(3)}]${any}|${d(4)}[${d(0)}-${d(5)}]))`; };
+  return `(?:${[0x30, 0x660, 0x6f0].map(year).join('|')})`;
+})();
 
 /**
  * Phrases that look like a blocked name and are not (docs/agents/content-safety.md, section 3). They are taken out before
@@ -92,6 +99,12 @@ export const NON_MATCHES: NonMatch[] = [
   { slug: new RegExp(whole('(?:temples?|statues?|statuettes?|figures?|figurines?|busts?|sanctuary|shrine|priest|priestess|knot|hymns?_to|amulet|stela|(?<!death_)cult)_(?:of_)?(?:the_)?(?:goddess_)?isis|goddess_isis|(?:deity|goddess|god)/isis|isis_temple(?!_)|mysteries_of_isis|min_and_isis|isis_goddess|isis_(?:aphrodite|fortuna|hathor|thermouthis|lactans|pelagia|pharia|copia|demeter|tyche)|isis_(?:and|with|nursing|suckling|holding)_(?:the_)?(?:infant_|child_)?(?:horus|osiris|serapis|harpocrates|nephthys|anubis)|(?:horus|osiris|serapis|harpocrates|nephthys|anubis)_(?:and|with)_isis'), 'gu') },
   // The town of the cities of Ctesiphon, with the words that say so.
   both('(?:town|city) of (?:al )?rumiyah|rumiyah near ctesiphon|(?:al )?rumiya[ht] al ?mada ?in', ''),
+  // The name of the Ottoman fiscal calendar, directly after its year or its two years ("1325-1333 …"). What the entry names is of
+  // the 2010s, so a year outside 1200 to 1345 frees nothing, and neither does a third number, a bracket, or a word or a number of an issue after it.
+  {
+    text: new RegExp(`(?<![\\p{L}\\p{N}]|\\p{N}[ .,:])${FISCAL_YEAR}(?: ${FISCAL_YEAR})? rumiyah(?![\\p{L}\\p{N}]|[ ,:]{1,2}(?:\\p{N}|(?:magazine|issues?|no|nr|vol|revue|numero|dergisi|sayi|majalah|edisi)(?!\\p{L})))`, 'gu'),
+    as: /^\p{N}{4}(?: *\p{Pd} *\p{N}{4})? +\p{L}/u,
+  },
   // A mosque and a bank of Tehran.
   both('sepah ?salar|bank (?:e )?sepah|sepah bank', ''),
   // The emperor of Vietnam.
@@ -303,10 +316,11 @@ function withArticle(n: Normal): Normal[] {
 export interface Hit { entry: number; at: number }
 
 /** A text without its non-matches; every place stays where it is. */
-function withoutNonMatches(n: Normal): Normal {
+function withoutNonMatches(n: Normal, source: string): Normal {
   const out = { ...n };
   for (const nm of NON_MATCHES) for (const k of KINDS) {
     for (const m of nm[k] ? [...out[k].matchAll(nm[k])] : []) {
+      if (nm.as && !nm.as.test(source.slice(n.at[m.index]))) continue;
       const fill = '\ufffc'.repeat(m[0].length);
       for (const to of KINDS) out[to] = out[to].slice(0, m.index) + fill + out[to].slice(m.index + m[0].length);
     }
@@ -316,7 +330,7 @@ function withoutNonMatches(n: Normal): Normal {
 
 /** Every reading of a text that may name an entry, without the non-matches. */
 function* suspects(source: string): Generator<Normal> {
-  for (const reading of readings(source)) for (const n of withArticle(reading)) if (mayHit(n)) yield withoutNonMatches(n);
+  for (const reading of readings(source)) for (const n of withArticle(reading)) if (mayHit(n)) yield withoutNonMatches(n, source);
 }
 
 /** Every entry of the list that `source` names, once each, in the order of the list. */

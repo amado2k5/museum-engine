@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CLASS_TABLE, classOfLine, closes, mayCopy } from '../tools/ingest/lib/licence-class.ts';
+import { CLASS_TABLE, classOfLine, closes, linkOnly, mayCopy } from '../tools/ingest/lib/licence-class.ts';
 import type { Licence } from '../tools/ingest/lib/licence.ts';
 import { schema } from '../tools/lib/schema.ts';
 
@@ -111,5 +111,39 @@ test('a negation refuses, and an address or a number is no reason', () => {
     const v = of('pd', s);
     assert.equal(v.copied, 'no', s);
     assert.ok(v.look, s);
+  }
+});
+
+// The founder's decision of 26 December 2026: some bodies of the United Nations use non-commercial licences, so "CC BY-IGO" names no licence.
+const BARE_IGO = ['CC BY-IGO', 'CC-BY-IGO', 'CC BY IGO', 'cc-by-igo', 'IGO licence', 'IGO license', 'CC BY-SA IGO', 'Creative Commons Attribution IGO',
+  'Creative Commons Attribution for Intergovernmental Organisations (CC BY-IGO) (cc-by-igo); HDX dataset cod-ab-tst, source: a test office',
+  'CC BY-IGO; HDX dataset of 3.0 million rows', 'CC BY-IGO, table version 4.0', 'CC BY-IGO; background map CC BY 4.0', 'CC BY-IGO; pictures CC BY-SA 3.0 IGO'];
+
+test('"CC BY-IGO" without a version gives facts and a link, under a reason of its own', () => {
+  for (const s of BARE_IGO) for (const cls of ['cc-by', 'cc-by-sa', 'unknown']) {
+    const v = of(cls, s);
+    assert.deepEqual([v.cls, v.copied, v.version, v.sort, v.look], ['link-only', 'no', undefined, 'IGO licence without a version', undefined], `${cls}: ${s}`);
+    assert.ok(linkOnly({ license_class: cls }, v), s);
+    for (const use of ['picture', 'text', 'data', 'font'] as const) assert.ok(!mayCopy(v, use), s);
+  }
+  // Any other class says something else than its statement: a person looks.
+  assert.match(of('cc0', 'CC BY-IGO').look!, /reads "unknown"/);
+  assert.ok(!linkOnly({ license_class: 'cc-by' }, of('cc-by', 'CC BY')), 'another line of the class cc-by is not link-only');
+});
+
+test('a licence for intergovernmental organisations that is named in full is open, and one with NC or ND never', () => {
+  for (const [s, version] of [['CC BY 3.0 IGO', '3.0'], ['CC-BY-3.0-IGO', '3.0'], ['Creative Commons Attribution 3.0 IGO', '3.0'], ['CC BY 4.0 IGO', '4.0'], ['Creative Commons Attribution 4.0 IGO', '4.0'],
+    ['Creative Commons Attribution 3.0 Intergovernmental Organisations', '3.0'], ['CC BY-IGO, https://creativecommons.org/licenses/by/3.0/igo/', '3.0'], ['https://creativecommons.org/licenses/by/3.0/igo/legalcode', '3.0'],
+    ['Table version 1.2, CC BY 3.0 IGO', '3.0'], ['Photo Igo Test, CC BY 4.0', '4.0']] as const) {
+    const v = of('cc-by', s);
+    assert.deepEqual([v.cls, v.copied, v.version, v.look], ['cc-by', 'yes', version, undefined], s);
+  }
+  assert.deepEqual([of('cc-by-sa', 'CC BY-SA 3.0 IGO').copied, of('cc-by-sa', 'CC BY-SA 3.0 igo').version], ['yes', '3.0']);
+  for (const s of ['CC BY-NC-SA 3.0 IGO', 'CC BY-NC 3.0 IGO', 'CC BY-ND 3.0 IGO', 'CC BY-NC-IGO', 'CC BY-NC-ND 3.0 IGO', 'CC BY-IGO, non-commercial use only', 'https://creativecommons.org/licenses/by-nc-sa/3.0/igo/']) {
+    const v = of('cc-by', s);
+    assert.equal(v.copied, 'no', s);
+    assert.ok(v.look, s);
+    assert.notEqual(v.sort, 'IGO licence without a version', s);
+    assert.ok(!linkOnly({ license_class: 'cc-by' }, v), s);
   }
 });

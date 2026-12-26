@@ -253,13 +253,15 @@ corners. The engine compares the eight files pair by pair (work order E-07, buil
 
 - no two museums have the same typeface in the same role;
 - no two have the same header words or the same words for moving;
-- no two have link colours closer than a stated distance on the same kind of ground;
+- no two have first grounds or second grounds closer than 4 units of colour distance (CIE76) in the same theme, the first
+  compared with the first and the second with the second;
+- no two have link colours closer than 12 units in the same theme, except by a ruling;
 - no two have the same type numbers, corners, movements, layout, captions or list, graph and field words;
 - none uses a typeface of Egypt or Morocco from section 6, or a header word or an address from the list in section 1.
 
 A museum changes its design in two places: its own `site/design.json`, and the engine's copy, by
-`MUSEUM_ENGINE_DEV=1 node .engine/bin/museum.ts design:copy` and a pull request in the engine. The second grounds, the footer
-words and the faces of the other scripts are not compared.
+`MUSEUM_ENGINE_DEV=1 node .engine/bin/museum.ts design:copy` and a pull request in the engine. The footer words and the
+faces of the other scripts are not compared.
 
 Before phase A is reported done, the eight home pages and one record page of each are also laid side by side at the
 same sizes, and any museum that has drifted towards another is changed (`08-eight-designs-compared.md`).

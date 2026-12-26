@@ -100,7 +100,7 @@
         },
         {
           "name": "ground2",
-          "ground": "#ECE4D0",
+          "ground": "#DEE3C0",
           "text": [
             "#1B2550",
             "#46507A",
@@ -125,7 +125,7 @@
       ],
       "tokens": {
         "ground": "#F8EFD6",
-        "ground2": "#ECE4D0",
+        "ground2": "#DEE3C0",
         "ink": "#1B2550",
         "ink2": "#46507A",
         "rule": "#767C9C",

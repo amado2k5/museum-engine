@@ -9,7 +9,7 @@
 // - the numbers of the type, the corners and a movement are compared as a set: one line height that two museums have in common says
 //   nothing, and the same size, scale, measure and line height together is the same page;
 // - two colours are near by their distance in CIELAB (CIE76): below 4 for the grounds, below 12 for the links. Light is
-//   compared with light and dark with dark, and of the grounds the first one of each theme.
+//   compared with light and dark with dark, the first ground with the first and the second (`tokens.ground2`) with the second.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -23,7 +23,7 @@ const RELEASE = /^v\d+\.\d+\.\d+$/;
 const DESIGN = 'site/design.json';
 export const DESIGNS = join(ENGINE, 'registry', 'designs');
 /** Two colours that are closer than this are near: units of CIE76. */
-export const NEAR = { ground: 4, link: 12 } as const;
+export const NEAR = { ground: 4, 'second ground': 4, link: 12 } as const;
 
 type ThemeOf = { ground: string; link: string; tokens?: Record<string, string> };
 /** The part of site/design.json that this check reads. */
@@ -101,7 +101,7 @@ export function designFaults(d: unknown, slug: string): string[] {
   ask('type.steps', (v) => filled(v, number), 'the size at each width');
   for (const k of ['control', 'panel', 'figure']) ask(`radius.${k}`, (v) => number(v) || words(v), 'a radius');
   ask('motion', (v) => filled(v, (m) => number((m as { ms?: unknown } | null)?.ms) && words((m as { easing?: unknown }).easing)), 'the movements, each { "ms", "easing" }');
-  for (const theme of ['light', 'dark']) for (const k of ['ground', 'link', 'tokens.focus_on_accent']) ask(`themes.${theme}.${k}`, colour, 'a six-digit colour');
+  for (const theme of ['light', 'dark']) for (const k of ['ground', 'link', 'tokens.ground2', 'tokens.focus_on_accent']) ask(`themes.${theme}.${k}`, colour, 'a six-digit colour');
   return out;
 }
 
@@ -126,8 +126,9 @@ export function sharedValues(a: DesignFile, b: DesignFile): Shared[] {
     const seen = new Set<string>();
     for (const value of mine[kind]!) if (taken.has(fold(value)) && !seen.has(fold(value))) { seen.add(fold(value)); out.push({ kind, value }); }
   }
-  for (const part of ['ground', 'link'] as const) for (const theme of ['light', 'dark'] as const) {
-    const [value, other] = [a.themes[theme][part], b.themes[theme][part]];
+  for (const part of ['ground', 'second ground', 'link'] as const) for (const theme of ['light', 'dark'] as const) {
+    const of = (d: DesignFile) => (part === 'second ground' ? d.themes[theme].tokens!.ground2! : d.themes[theme][part]);
+    const [value, other] = [of(a), of(b)];
     const d = distance(value, other);
     if (d < NEAR[part]) out.push({ kind: `${theme} ${part}`, value, other, distance: d });
   }
@@ -141,7 +142,7 @@ export function rulingFor(s: Shared, a: string, b: string, rulings: readonly Rul
       : r.values !== undefined && fold(r.values[a] ?? '') === fold(s.value) && fold(r.values[b] ?? '') === fold(s.other)));
 }
 
-const COLOURS = new Set(['light ground', 'dark ground', 'light link', 'dark link']);
+const COLOURS = new Set(['light', 'dark'].flatMap((theme) => Object.keys(NEAR).map((part) => `${theme} ${part}`)));
 /** What is wrong with the list of rulings: a row that would allow more than was ruled, or that gives no reason. */
 export function rulingFaults(file: unknown, slugs: ReadonlySet<string>): string[] {
   const rows = (file as { rulings?: unknown } | null)?.rulings;
@@ -183,7 +184,7 @@ export function fingerprintFaults(slug: string, own: DesignFile, others: Readonl
     for (const s of sharedValues(own, design)) {
       if (rulingFor(s, slug, other, rulings)) { ruled++; continue; }
       faults.push(s.other === undefined ? `${s.kind}: "${s.value}" is also in the design of ${other}, and no ruling allows it`
-        : `${s.kind}: ${s.value} is too near to ${s.other} of ${other}: the distance is ${s.distance!.toFixed(1)}, and it must be ${NEAR[s.kind.endsWith('ground') ? 'ground' : 'link']} or more`);
+        : `${s.kind}: ${s.value} is too near to ${s.other} of ${other}: the distance is ${s.distance!.toFixed(1)}, and it must be ${NEAR[s.kind.replace(/^(?:light|dark) /, '') as keyof typeof NEAR]} or more`);
     }
   }
   return { faults, ruled };

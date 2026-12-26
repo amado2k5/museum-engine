@@ -15,7 +15,7 @@ const made = (): DesignFile => ({
   museum: 'testland', header: ['Alpha'], moves: ['Beta'], own: ['/gamma/<slug>/'], lists: '/delta/', graph: '/epsilon/', field: 'Zeta', words: { kept: 'Eta <holder>' },
   faces: { reading: 'Theta Serif', interface: 'Iota Sans', arabic: ['Kappa Arabic'] }, type: { base: 11, scale: 1.1, measure: 51, leading: 1.1, steps: { 1600: 12 } },
   radius: { control: 77, panel: 78, figure: 79 }, layout: { kind: 'lambda' }, motion: { mu: { ms: 777, easing: 'linear' } },
-  themes: { light: { ground: '#00FF00', link: '#FF00FF', tokens: { focus_on_accent: '#010203' } }, dark: { ground: '#0000FF', link: '#FFFF00', tokens: { focus_on_accent: '#040506' } } },
+  themes: { light: { ground: '#00FF00', link: '#FF00FF', tokens: { ground2: '#00FFFF', focus_on_accent: '#010203' } }, dark: { ground: '#0000FF', link: '#FFFF00', tokens: { ground2: '#FF0000', focus_on_accent: '#040506' } } },
 });
 const against = (change: (d: DesignFile) => void, allowed: readonly Ruling[] = rulings) => { const d = made(); change(d); return fingerprintFaults('testland', d, designs, allowed).faults; };
 
@@ -44,6 +44,14 @@ test('fingerprint: a twin ground is found, and a link is held to a wider distanc
   assert.deepEqual(against((d) => { d.themes.light.ground = designs.turkey!.themes.dark.ground; }), []);
   assert.ok(Math.abs(distance('#2A211A', '#1F1B16') - 4.6) < 0.05);
   assert.ok(Math.abs(distance('#000000', '#FFFFFF') - 100) < 0.1);
+});
+
+test('fingerprint: a twin second ground is found, in both themes and against second grounds only', () => {
+  for (const theme of ['light', 'dark'] as const) {
+    const twin = designs.yemen!.themes[theme].tokens!.ground2!;
+    assert.deepEqual(against((d) => { d.themes[theme].tokens!.ground2 = twin; }), [`${theme} second ground: ${twin} is too near to ${twin} of yemen: the distance is 0.0, and it must be 4 or more`]);
+    assert.deepEqual(against((d) => { d.themes[theme].tokens!.ground2 = designs.turkey!.themes[theme].ground; }).filter((x) => x.includes('turkey')), []);
+  }
 });
 
 test('fingerprint: a shared header word fails without a ruling and passes with one', () => {
@@ -88,7 +96,7 @@ test('fingerprint: a stale copy fails on a release of the engine, and the messag
 
 test('fingerprint: a design with a hole and a ruling without a reason are refused', () => {
   assert.deepEqual(designFaults(made(), 'testland'), []);
-  assert.deepEqual(designFaults({ ...made(), moves: [], themes: { light: made().themes.light } }, 'testland'), ['"moves" must be a list of words', '"themes.dark.ground" must be a six-digit colour', '"themes.dark.link" must be a six-digit colour', '"themes.dark.tokens.focus_on_accent" must be a six-digit colour']);
+  assert.deepEqual(designFaults({ ...made(), moves: [], themes: { light: made().themes.light } }, 'testland'), ['"moves" must be a list of words', '"themes.dark.ground" must be a six-digit colour', '"themes.dark.link" must be a six-digit colour', '"themes.dark.tokens.ground2" must be a six-digit colour', '"themes.dark.tokens.focus_on_accent" must be a six-digit colour']);
   const slugs = new Set(['iraq', 'algeria']);
   assert.match(rulingFaults({ rulings: [{ kind: 'header word', value: 'X' }] }, slugs).join(), /no reason/);
   assert.match(rulingFaults({ rulings: [{ kind: 'dark ground', value: '#000000', why: 'x' }] }, slugs).join(), /between named museums/);

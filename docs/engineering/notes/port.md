@@ -696,11 +696,10 @@ number in `tools/safety/blocked.ts`.
 26 December 2026. Work orders E-07 and E-08 of `07-eight-designs.md`.
 
 - **`fingerprint`** measures as the script of the comparison did (`fingerprint-draft.mjs`): the same kinds of value, CIE76, below 4 for
-  the first ground and below 12 for the link. The eight copies share 32 values, and seven rulings allow them, all from section 7 of
+  the grounds and below 12 for the link. The eight copies share 32 values, and seven rulings allow them, all from section 7 of
   `09-eight-designs-compared.md`. A ruling on two near colours holds for those two colours only.
-- **Not compared: the second grounds.** Six pairs are closer than 4 units (light: Algeria and Indonesia 1.6, Indonesia and Yemen 2.6,
-  Algeria and Yemen 3.7; dark: Iraq and Yemen 2.5, Algeria and Sudan 2.7, Iraq and Pakistan 3.6). The comparison did not look at them,
-  so no ruling exists. Whoever wants them compared rules on these first.
+- **The second grounds are compared too**, which the script did not do. Six pairs were closer than 4 units. The lead ruled that no pair may
+  be near and changed the second grounds of Indonesia, Yemen, Algeria and Pakistan; no ruling was added.
 - **The rulings on the footer words and on the faces of the ancient scripts** have no row: the check compares neither.
 - **A stale copy** fails when `engine.ref` is a version such as `v1.2.3`, also with `MUSEUM_ENGINE_DEV=1`: `museum design:copy` then mends it.
 - **`fonts:subset` reads the built pages**, not the records: only a page shows the language of a text and the words of the templates.

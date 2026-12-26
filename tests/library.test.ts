@@ -10,7 +10,7 @@ const CLASSES = { pd: {}, 'read-only': {}, official: {}, nc: {}, unknown: {} };
 
 test('catalogue titles and authors are cleaned', () => {
   assert.equal(cleanTitle('The Nile &amp; its banks :'), 'The Nile & its banks');
-  assert.equal(cleanTitle('[A history of Egypt]'), 'A history of Egypt');
+  assert.equal(cleanTitle('[A history of Testland]'), 'A history of Testland');
   assert.equal(cleanTitle('086901_النجوم_الزاهرة'), 'النجوم الزاهرة');
   assert.equal(cleanTitle('Cleopatra [from old catalog]'), 'Cleopatra');
   assert.equal(cleanTitle(undefined), '');
@@ -30,9 +30,9 @@ test('the index title of a book of the islam.museum harvest', () => {
 });
 
 test('keys for titles and authors', () => {
-  assert.equal(mainTitle('Ancient records of Egypt : historical documents'), 'Ancient records of Egypt');
-  assert.equal(titleKey('The Manners and Customs of the Ancient Egyptians'), titleKey('Manners and customs of the ancient Egyptians.'));
-  assert.equal(titleKey("L'archéologie égyptienne"), 'archeologie egyptienne');
+  assert.equal(mainTitle('Ancient records of Testland : historical documents'), 'Ancient records of Testland');
+  assert.equal(titleKey('The Manners and Customs of the Ancient Testlanders'), titleKey('Manners and customs of the ancient Testlanders.'));
+  assert.equal(titleKey("L'archéologie testlandaise"), 'archeologie testlandaise');
   assert.equal(creatorKey('Carter, Howard, 1874-1939'), 'carter');
   assert.equal(creatorKey('Wilkinson, John Gardner, Sir; Birch, Samuel'), 'wilkinson');
   assert.equal(creatorKey(undefined), '');
@@ -56,21 +56,21 @@ test('volume labels', () => {
   assert.equal(parseVolume('2, Plates'), '2-plates');
   assert.equal(parseVolume('copy 2'), undefined);
   assert.equal(parseVolume('new series'), undefined);
-  assert.deepEqual(volumeInTitle('Ancient Records of Egypt - Volume 2'), { title: 'Ancient Records of Egypt', volume: '2' });
-  assert.deepEqual(volumeInTitle('Ancient Egypt'), { title: 'Ancient Egypt' });
+  assert.deepEqual(volumeInTitle('Ancient Records of Testland - Volume 2'), { title: 'Ancient Records of Testland', volume: '2' });
+  assert.deepEqual(volumeInTitle('Ancient Testland'), { title: 'Ancient Testland' });
   assert.deepEqual(['10', '2', '1-plates', '1', 'atlas'].sort(compareVolumes), ['1', '1-plates', '2', '10', 'atlas']);
 });
 
 test('the label of a harvest list gives title, volume, year, map and note', () => {
-  assert.deepEqual(splitListLabel('Butler, The Ancient Coptic Churches of Egypt, vol. 1 (1884) [English]'),
-    { title: 'Butler, The Ancient Coptic Churches of Egypt', volume: '1', year: 1884 });
-  assert.deepEqual(splitListLabel('Lane-Poole, A History of Egypt in the Middle Ages (1901) [English]'),
-    { title: 'Lane-Poole, A History of Egypt in the Middle Ages', year: 1901 });
+  assert.deepEqual(splitListLabel('Butler, The Ancient Coptic Churches of Testland, vol. 1 (1884) [English]'),
+    { title: 'Butler, The Ancient Coptic Churches of Testland', volume: '1', year: 1884 });
+  assert.deepEqual(splitListLabel('Lane-Poole, A History of Testland in the Middle Ages (1901) [English]'),
+    { title: 'Lane-Poole, A History of Testland in the Middle Ages', year: 1901 });
   assert.deepEqual(splitListLabel('al-Manar, vol. 35 n4-6'), { title: 'al-Manar', volume: '35-n4-6' });
-  assert.equal(splitListLabel('[map, 1:25,000] Survey of Egypt, Cairo sheet (1930)').map, true);
-  assert.equal(splitListLabel('[map, 1:25,000] Survey of Egypt, Cairo sheet (1930)').year, 1930);
-  const withNote = splitListLabel('Ali Mubarak, al-Khitat al-Tawfiqiyya; public domain in Egypt');
-  assert.deepEqual(withNote, { title: 'Ali Mubarak, al-Khitat al-Tawfiqiyya', note: 'public domain in Egypt' });
+  assert.equal(splitListLabel('[map, 1:25,000] Survey of Testland, Cairo sheet (1930)').map, true);
+  assert.equal(splitListLabel('[map, 1:25,000] Survey of Testland, Cairo sheet (1930)').year, 1930);
+  const withNote = splitListLabel('Ali Mubarak, al-Khitat al-Tawfiqiyya; public domain in Testland');
+  assert.deepEqual(withNote, { title: 'Ali Mubarak, al-Khitat al-Tawfiqiyya', note: 'public domain in Testland' });
   assert.equal(splitListLabel('al-Rafii, Asr Ismail (1932; author d. 1966)').year, 1932);
   assert.equal(splitListLabel('A book of no year').year, undefined);
 });
@@ -78,7 +78,7 @@ test('the label of a harvest list gives title, volume, year, map and note', () =
 test('periodicals and languages', () => {
   assert.ok(isPeriodical('Annales du Service des antiquités de l\'Égypte'));
   assert.ok(isPeriodical('al-Manar'));
-  assert.ok(!isPeriodical('A history of Egypt'));
+  assert.ok(!isPeriodical('A history of Testland'));
   assert.deepEqual(langCodes('eng'), ['en']);
   assert.deepEqual(langCodes('ger; grc'), ['de', 'grc']);
   assert.deepEqual(langCodes('Arabic, French'), ['ar', 'fr']);
@@ -123,7 +123,7 @@ test('an item with several files in the index is one book with a volume for each
     book: 'RMZ', ia: 'RMZ', indexed: true, files: 3, folder: `books/RMZ/${name}`, pdf: `${name}.pdf`, pages: text + 5,
     text_pages: text, list: { label, lic: 'read-only', lang: 'ar', list: 'l' },
   });
-  const label = 'Muhammad Ramzi (d. 1945), al-Qamus al-Jughrafi, 5 parts (GEBO 1994 reprint): every village of Egypt; author dead 50+ years';
+  const label = 'Muhammad Ramzi (d. 1945), al-Qamus al-Jughrafi, 5 parts (GEBO 1994 reprint): every village of Testland; author dead 50+ years';
   const scans = [part('03 third', label), part('01 first', label), part('02 second', label)];
   const [book] = groupScans(scans);
   assert.deepEqual(book.vols.map((v) => [v.v, v.scan.folder]),
@@ -135,7 +135,7 @@ test('an item with several files in the index is one book with a volume for each
     new Map([['folder:books/RMZ/01 first', '1'], ['folder:books/RMZ/02 second', '2'], ['folder:books/RMZ/03 third', '3']]))[0];
   assert.deepEqual(later.vols.map((v) => [v.v, v.scan.folder!.slice('books/RMZ/'.length)]), [['1', '01 first'], ['2', '02 second'], ['3', '03 third'], ['4', '00 index']]);
   // A label that names a volume: the files are one volume with loose inserts. The file with the most text is cited.
-  const census = 'The Census of Egypt taken in 1917, vol. 2 (Cairo 1920-21)';
+  const census = 'The Census of Testland taken in 1917, vol. 2 (Cairo 1920-21)';
   const [one] = groupScans([part('insert_1', census, 2), part('vol2', census, 450), part('insert_2', census, 1)]);
   assert.deepEqual(one.vols.map((v) => [v.v, v.scan.folder]), [['2', 'books/RMZ/vol2']]);
   assert.deepEqual(one.alt.map((s) => s.folder), ['books/RMZ/insert_1', 'books/RMZ/insert_2']);
@@ -149,11 +149,11 @@ const eg = (ia: string, title: string, extra: Partial<Scan> & { volume?: string;
 
 test('scans with one title, author and year are the volumes of one book', () => {
   const groups = groupScans([
-    eg('mc03', 'Manners and customs of the ancient Egyptians', { volume: 'v.3' }),
-    eg('mc01', 'Manners and customs of the ancient Egyptians', { volume: 'v.1' }),
-    eg('mc02', 'The manners and customs of the ancient Egyptians.', { volume: 'v.2' }),
+    eg('mc03', 'Manners and customs of the ancient Testlanders', { volume: 'v.3' }),
+    eg('mc01', 'Manners and customs of the ancient Testlanders', { volume: 'v.1' }),
+    eg('mc02', 'The manners and customs of the ancient Testlanders.', { volume: 'v.2' }),
     eg('other', 'Topography of Thebes', { date: '1835' }),
-    eg('mc1837', 'Manners and customs of the ancient Egyptians', { volume: 'v.1', date: '1837' }),
+    eg('mc1837', 'Manners and customs of the ancient Testlanders', { volume: 'v.1', date: '1837' }),
   ]);
   assert.equal(groups.length, 3, 'another year is another edition');
   const book = groups.find((g) => g.vols.length === 3)!;
@@ -163,8 +163,8 @@ test('scans with one title, author and year are the volumes of one book', () => 
 
 test('of two scans of one volume one is cited, and an earlier choice is kept', () => {
   const scans = [
-    eg('scan-a', 'A history of Egypt', { volume: 'v.1', text_pages: 50 }),
-    eg('scan-b', 'A history of Egypt', { volume: 'v.1', text_pages: 300 }),
+    eg('scan-a', 'A history of Testland', { volume: 'v.1', text_pages: 50 }),
+    eg('scan-b', 'A history of Testland', { volume: 'v.1', text_pages: 300 }),
   ];
   const fresh = groupScans(scans)[0];
   assert.equal(fresh.vols[0].scan.ia, 'scan-b', 'the scan with more text');
@@ -176,11 +176,11 @@ test('of two scans of one volume one is cited, and an earlier choice is kept', (
 test('list items: the label decides, and a label without a volume stands alone', () => {
   const item = (ia: string, label: string): Scan => ({ indexed: false, ia, list: { label, lic: 'pd', lang: 'en', list: 'l' } });
   const groups = groupScans([
-    item('b2', 'Butler, The Ancient Coptic Churches of Egypt, vol. 2 (1884) [English]'),
-    item('b1', 'Butler, The Ancient Coptic Churches of Egypt, vol. 1 (1884) [English]'),
+    item('b2', 'Butler, The Ancient Coptic Churches of Testland, vol. 2 (1884) [English]'),
+    item('b1', 'Butler, The Ancient Coptic Churches of Testland, vol. 1 (1884) [English]'),
     item('k1', 'Ali Mubarak, al-Khitat al-Tawfiqiyya [Arabic]'),
     item('k2', 'Ali Mubarak, al-Khitat al-Tawfiqiyya [Arabic]'),
-    item('m1', '[map, 1:50,000] Survey of Egypt, Giza (1912)'),
+    item('m1', '[map, 1:50,000] Survey of Testland, Giza (1912)'),
     item('j1', 'al-Manar, vol. 35 n4-6'),
     item('j2', 'al-Manar, vol. 35 n7-10'),
   ]);

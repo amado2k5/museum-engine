@@ -13,7 +13,7 @@ test('a file with exactly the five keys and well-formed entries has no problem',
   assert.deepEqual(reviewShapeProblems('test.json', file({
     flag: [{ id: 'media/test-1', flag: 'prophet-depiction', why: 'two men with a staff before a king' }],
     clear: [{ id: 'object/test-2', flag: 'human-remains', why: 'a closed jar' }],
-    drop: [{ id: 'object/test-3', why: 'not of Egypt: Cairo, Illinois' }],
+    drop: [{ id: 'object/test-3', why: 'not of Testland: Cairo, Illinois' }],
   })), []);
 });
 
@@ -109,11 +109,11 @@ test('a veil on a picture is also on its object; a cleared veil of one picture l
 test('a dropped record is named with its reason, and the list knows which entries no run has met', () => {
   const r = new MediaReview({ 'a.json': file({
     flag: [{ id: 'media/test-9', flag: 'human-remains', why: 'a skull' }],
-    drop: [{ id: 'object/test-3', why: 'not of Egypt: Cairo, Illinois' }, { id: 'object/other-1', why: 'a tarot pack' }],
+    drop: [{ id: 'object/test-3', why: 'not of Testland: Cairo, Illinois' }, { id: 'object/other-1', why: 'a tarot pack' }],
   }) });
   assert.equal(r.dropped('object/test-4'), undefined);
   assert.deepEqual(r.unused('test').map((e) => `${e.list} ${e.id}`), ['flag media/test-9', 'drop object/test-3']);
-  assert.equal(r.dropped('object/test-3'), 'not of Egypt: Cairo, Illinois');
+  assert.equal(r.dropped('object/test-3'), 'not of Testland: Cairo, Illinois');
   r.flagsOf('object/test-8', [], ['media/test-9']);
   assert.deepEqual(r.unused('test'), []);
   assert.deepEqual(r.unused('other').map((e) => e.id), ['object/other-1']);

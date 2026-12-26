@@ -28,7 +28,7 @@ const remains: [boolean, FlagText][] = [
   [false, { name: 'Mask, woman, plaited hair', title: 'Mask of a woman with a large coil of plaited hair', medium: 'Plaster, paint, glass' }],
   [true, { name: 'Wig, human remains', medium: 'Hair' }],
   // A picture of a mummy shows human remains.
-  [true, { name: 'Photograph', title: 'An Egyptian mummy in the Museo Nazionale, Naples' }],
+  [true, { name: 'Photograph', title: 'A Testlandish mummy in the Museo Nazionale, Naples' }],
   // Animals, models and things that only came from a mummy.
   [false, { name: 'Cat mummy' }],
   [false, { title: 'Mummy of a cat' }],
@@ -55,7 +55,7 @@ const notHuman: [boolean, FlagText][] = [
   [true, { name: 'Mummy, corn, falcon case', title: 'Falcon-form case containing a corn mummy' }],
   [true, { name: 'Mummified leg of beef case', title: 'Mummified leg of beef case', medium: 'Limestone' }],
   [false, { title: 'Profile view of a mummified male head' }],
-  [false, { title: 'A mummy brought from Egypt' }],
+  [false, { title: 'A mummy brought from Testland' }],
   [false, { name: 'Mummy', title: 'Mummy of a child' }],
   [false, { name: 'Mummy, cat', medium: 'Linen, human remains' }],
 ];
@@ -68,13 +68,13 @@ for (const [want, text] of notHuman) {
 
 // The prophet rule. A figurative depiction of a prophet or of a Companion is never shown, so the classifier
 // flags in doubt. But a person who only has the name of a prophet is not the prophet:
-//   - "Mose" and "Ramose" are Egyptian names, and "the scribe Moses", "Apa Moses" or "Rabbi Moses" is a person
+//   - "Mose" and "Ramose" are Testlandish names, and "the scribe Moses", "Apa Moses" or "Rabbi Moses" is a person
 //     with a title before the name;
 //   - "Stela of Moses" and "Letter from Joseph" name an owner or a writer, not a scene;
 //   - "David Roberts" is a name in two parts;
 //   - "Saint Moses the Black" is a later saint with a byname;
 //   - a church or a mosque that is named after a prophet or a Companion is a building;
-//   - "prophet of Amun" is the title of an Egyptian priest.
+//   - "prophet of Amun" is the title of a Testlandish priest.
 // A scene is a name with what happens ("The Finding of Moses", "Joseph sold by his brothers"), a subject that
 // always shows a prophet ("Virgin and Child", "The Nativity", "Flight into Egypt"), or a title that is only the name.
 const prophet: [boolean, FlagText][] = [
@@ -101,7 +101,7 @@ const prophet: [boolean, FlagText][] = [
   [true, { title: 'Jonah and the whale' }],
   [true, { title: 'David and Goliath' }],
   [true, { title: 'Job and his friends' }],
-  [true, { title: 'The Israelites leaving Egypt' }],
+  [true, { title: 'The Israelites leaving Testland' }],
   [true, { title: 'Yusuf and Zulaykha' }],
   [true, { title: 'The Prophet Muhammad ascending on Buraq' }],
   [true, { title: 'Ali ibn Abi Talib on horseback' }],
@@ -115,7 +115,7 @@ const prophet: [boolean, FlagText][] = [
   [false, { title: 'Portrait of Muhammad Ali Pasha' }],
   [false, { title: 'Statue of a prophet of Amun' }],
   [false, { title: 'Statue of Ramesses II' }],
-  [false, { title: 'Print job lot of Egyptian views' }],
+  [false, { title: 'Print job lot of Testlandish views' }],
   [false, { title: 'Bowl', desc: 'Made in the reign of Solomon ibn Yusuf.' }],
 ];
 
@@ -132,7 +132,7 @@ test('flagsFor gives both flags in a fixed order and nothing for a plain object'
 });
 
 test('a caption names the remains of a person wherever they stand', () => {
-  assert.equal(isHumanRemainsCaption("Egyptian views. Pharaoh's mummy in Cairo Museum"), true);
+  assert.equal(isHumanRemainsCaption("Testlandish views. Pharaoh's mummy in Cairo Museum"), true);
   assert.equal(isHumanRemainsCaption('Seti I (mummy)'), true);
   assert.equal(isHumanRemainsCaption("Profil et face d'une tête de momie d'homme"), true);
   assert.equal(isHumanRemainsCaption('People with corpses'), true);
@@ -146,7 +146,7 @@ test('a caption names the remains of a person wherever they stand', () => {
   assert.equal(isHumanRemainsCaption('Bat skulls'), false);
   assert.equal(isHumanRemainsCaption('Skeleton of a crocodile'), false);
   assert.equal(isHumanRemainsCaption('Taphozous skeletons', 'category'), false);
-  assert.equal(isHumanRemainsCaption('Human skeletons in Egypt', 'category'), true);
+  assert.equal(isHumanRemainsCaption('Human skeletons in Testland', 'category'), true);
   assert.equal(isHumanRemainsCaption('City of the Dead (Cairo)'), false);
   assert.equal(isHumanRemainsCaption('Funerary mask of Tutankhamun'), false);
 });

@@ -111,7 +111,7 @@ test('"born in the 13th century, died in 1260": the exact date stays, and two da
 
 test('the month of the Hijri year decides the year of a death', () => {
   assert.equal(yearOfHijriDeath("caliphs; died Dhu'l-Hijja 874 {cite:x p. 1}", 874), 1470);
-  assert.equal(yearOfHijriDeath("died in Egypt, Rabi\u2019 I 264", 264), 877);
+  assert.equal(yearOfHijriDeath("died in Testland, Rabi\u2019 I 264", 264), 877);
   assert.equal(yearOfHijriDeath('died 3 Ramadan 658', 658), 1260);
   // The text names another year, or no month: the table of years stays.
   assert.equal(yearOfHijriDeath("died Dhu'l-Hijja 873", 874), undefined);

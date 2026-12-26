@@ -1,5 +1,5 @@
 // The line under a name, and the names that stand large on a page: no years of a life beside a date of the record, no line
-// of numbers only, no title of an article for a name, no Latin spelling for Egyptian (chronology.ts, jsonl.ts, values.ts).
+// of numbers only, no title of an article for a name, no Latin spelling for Testlandish (chronology.ts, jsonl.ts, values.ts).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { addNote, longLife, otherYearInDescription, withoutLifeYears } from '../tools/ingest/lib/chronology.ts';
@@ -10,22 +10,22 @@ const y = (n: number, p?: string) => ({ y: n, ...(p ? { p } : {}) }) as Paramete
 
 test('the years of a life go from the line of a person who has a date; the years of a reign stay', () => {
   const cut = (d: string, s?: number, e?: number) => withoutLifeYears(d, s === undefined ? undefined : y(s), e === undefined ? undefined : y(e));
-  assert.equal(cut('Egyptian actress (1901–1983)', 1903, 1983), 'Egyptian actress');
-  assert.equal(cut('Egyptian actor (born 1940)', 1945), 'Egyptian actor');
+  assert.equal(cut('Testlandish actress (1901–1983)', 1903, 1983), 'Testlandish actress');
+  assert.equal(cut('Testlandish actor (born 1940)', 1945), 'Testlandish actor');
   assert.equal(cut('Roman general (106–48 BCE)', -106, -48), 'Roman general');
   assert.equal(cut('King of the Ptolemaic dynasty (209–179 B.C.)', -210, -180), 'King of the Ptolemaic dynasty');
-  assert.equal(cut('1868-1919, Egyptian politician', 1868, 1919), 'Egyptian politician');
+  assert.equal(cut('1868-1919, Testlandish politician', 1868, 1919), 'Testlandish politician');
   assert.equal(cut('Palestinian historian, 1944-2004', 1944, 2004), 'Palestinian historian');
-  assert.equal(cut('Egyptian pharaoh (1000–0874)', -1000, -874), 'Egyptian pharaoh');
+  assert.equal(cut('Testlandish pharaoh (1000–0874)', -1000, -874), 'Testlandish pharaoh');
   // An office, a span that is far from the life, and a record without a date keep their years.
   assert.equal(cut('Roman emperor (69–79)', 9, 79), 'Roman emperor (69–79)');
   assert.equal(cut('Minister of finance (1951–1952)', 1899, 1970), 'Minister of finance (1951–1952)');
-  assert.equal(cut('Egyptian actress (1901–1983)'), 'Egyptian actress (1901–1983)');
+  assert.equal(cut('Testlandish actress (1901–1983)'), 'Testlandish actress (1901–1983)');
 });
 
 test('the year in the line of the source that differs from its statement is found; a reign is no life', () => {
-  assert.deepEqual(otherYearInDescription('Egyptian actress (1901–1983)', y(1903), y(1983)), { at: 'start', year: 1901 });
-  assert.deepEqual(otherYearInDescription('Egyptian actress (1901–1983)', y(1901), y(1985)), { at: 'end', year: 1983 });
+  assert.deepEqual(otherYearInDescription('Testlandish actress (1901–1983)', y(1903), y(1983)), { at: 'start', year: 1901 });
+  assert.deepEqual(otherYearInDescription('Testlandish actress (1901–1983)', y(1901), y(1985)), { at: 'end', year: 1983 });
   assert.equal(otherYearInDescription('Founder of an empire (1370–1405)', y(1336), y(1405)), undefined);
   assert.equal(longLife(y(348), y(466)), 'the two dates of the source make a life of 118 years');
   assert.equal(longLife(y(348), y(420)), undefined);

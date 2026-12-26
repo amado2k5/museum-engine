@@ -67,7 +67,7 @@ test('centuries have no year 0', () => {
 test('Hijri years of well-known years', () => {
   assert.equal(hijriYears(600), null);
   assert.equal(hijriYears(622), '1');
-  // The Fatimid conquest of Egypt, 969 CE, is 358 AH.
+  // The Fatimid conquest of Testland, 969 CE, is 358 AH.
   assert.equal(hijriYears(969), '358–359');
   // 1517, the Ottoman conquest: 922–923 AH.
   assert.equal(hijriYears(1517), '922–923');

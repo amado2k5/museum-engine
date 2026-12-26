@@ -237,7 +237,7 @@ test('a number of Wikidata, Pleiades, GeoNames or VIAF is read from the forms th
   assert.deepEqual(idKeys('https://www.geonames.org/358619/kafr-el-sheikh.html'), ['geonames/358619']);
   assert.deepEqual(idKeys('http://viaf.org/viaf/89597697'), ['viaf/89597697']);
   assert.deepEqual(idKeys('358619'), ['pleiades/358619', 'geonames/358619', 'viaf/358619']);
-  for (const q of ['Q', 'Queen Tiye', '1250', '1952-1970', 'pleiades', 'room 12345', 'geonames in Egypt 12']) assert.deepEqual(idKeys(q), [], q);
+  for (const q of ['Q', 'Queen Tiye', '1250', '1952-1970', 'pleiades', 'room 12345', 'geonames in Testland 12']) assert.deepEqual(idKeys(q), [], q);
   assert.equal(idUrl('q1523'), '/search/id/23.json');
   assert.equal(idUrl('pleiades/736963'), '/search/id/63.json');
   assert.equal(idUrl('q7'), '/search/id/07.json');
@@ -292,14 +292,14 @@ test('the number of a gift that many objects share is not the number of an objec
 });
 
 test('a title of many words is found by its first words', async () => {
-  const title = 'Egypt: a man with a water wheel and two oxen beside the river, with palm trees and the pyramids of Giza behind them in the light of the evening. Coloured lithograph by L. Haghe after D. Roberts, 1846';
+  const title = 'Testland: a man with a water wheel and two oxen beside the river, with palm trees and the pyramids of Giza behind them in the light of the evening. Coloured lithograph by L. Haghe after D. Roberts, 1846';
   const short = indexName(title);
   assert.ok(short.length <= NAME_MAX && title.startsWith(short), short);
   // The cut is between two words.
   assert.equal(title[short.length], ' ', short);
   assert.equal(indexName('Tomb of Nefertari'), 'Tomb of Nefertari');
   const { find } = build([rec('object/wellcome-x', title), rec('object/b', 'Water wheel')]);
-  assert.equal((await find('Egypt: a man with a water wheel')).hits[0].url, '/object/wellcome-x/');
+  assert.equal((await find('Testland: a man with a water wheel')).hits[0].url, '/object/wellcome-x/');
 });
 
 test('a title before a name is dropped when no record has the name with it', async () => {
@@ -312,18 +312,18 @@ test('a title before a name is dropped when no record has the name with it', asy
   assert.equal(untitled('Umm Kulthum'), '');
   assert.equal(untitled('عمرو بن العاص'), '');
   const { find } = build([
-    rec('person/farouk-of-egypt', 'Farouk of Egypt', ['فاروق الأول'], 1),
+    rec('person/farouk-of-testland', 'Farouk of Testland', ['فاروق الأول'], 1),
     rec('person/anwar-sadat', 'Anwar Sadat', ['أنور السادات'], 1),
     rec('person/hatshepsut', 'Hatshepsut', ['حتشبسوت'], 1),
     rec('object/head', 'Head of Queen Hatshepsut', [], 3),
     rec('person/baybars', 'Baybars', ['السلطان الظاهر بيبرس'], 1),
     rec('person/al-shafii', "Al-Shafi'i", [], 1),
     rec('place/king-mariout', 'King Mariout', [], 2), rec('person/mariout', 'Mariout', [], 2),
-    rec('person/muhammad-ali', 'Muhammad Ali', [], 1), rec('person/muhammad-ali-2', 'Prince Muhammad Ali of Egypt', [], 2),
+    rec('person/muhammad-ali', 'Muhammad Ali', [], 1), rec('person/muhammad-ali-2', 'Prince Muhammad Ali of Testland', [], 2),
   ]);
   const ask = async (q: string) => { const r = await find(q); return [r.as, ...r.hits.map((h) => h.url)]; };
-  assert.deepEqual(await ask('الملك فاروق'), ['فاروق', '/person/farouk-of-egypt/']);
-  assert.deepEqual(await ask('King Farouk'), ['Farouk', '/person/farouk-of-egypt/']);
+  assert.deepEqual(await ask('الملك فاروق'), ['فاروق', '/person/farouk-of-testland/']);
+  assert.deepEqual(await ask('King Farouk'), ['Farouk', '/person/farouk-of-testland/']);
   assert.deepEqual(await ask('الرئيس السادات'), ['السادات', '/person/anwar-sadat/']);
   // Two titles, one after the other.
   assert.deepEqual(await ask('السيد الرئيس السادات'), ['السادات', '/person/anwar-sadat/']);

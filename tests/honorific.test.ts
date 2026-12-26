@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { FORMULA, SIGN, SIGN_WORDS, honNames, honorify, newHonState } from '../site/lib/honorific.ts';
 import { Notes, plain, prose } from '../site/lib/prose.ts';
-import { ENGINE } from '../tools/lib/paths.ts';
+import { ENGINE, ROOT } from '../tools/lib/paths.ts';
 
 const names = honNames({
   companions: [
@@ -35,7 +35,7 @@ test('the sign has a name that a screen reader can say, and looks as it did', ()
 
 test('the Prophet takes the sign once on a page, at the first mention', () => {
   const state = newHonState();
-  assert.equal(run('<p>A letter of the Prophet Muhammad reached Egypt.</p>', state), `<p>A letter of the Prophet Muhammad ${SIGN} reached Egypt.</p>`);
+  assert.equal(run('<p>A letter of the Prophet Muhammad reached Testland.</p>', state), `<p>A letter of the Prophet Muhammad ${SIGN} reached Testland.</p>`);
   assert.equal(run('<p>The Prophet sent it in 628.</p>', state), '<p>The Prophet sent it in 628.</p>', 'the second part of the same page');
   assert.equal(run('<p>The Prophet sent it.</p>'), `<p>The Prophet ${SIGN} sent it.</p>`);
   assert.equal(run('<p>They heard the Messenger of God.</p>'), `<p>They heard the Messenger of God ${SIGN}.</p>`);
@@ -50,9 +50,9 @@ test('a name that goes on is another name, and takes no formula', () => {
 
 test('the sign belongs to Muhammad alone: another prophet named beside the title takes none', () => {
   assert.equal(run('<p>The tomb of the Prophet Daniel stands in Alexandria.</p>'), '<p>The tomb of the Prophet Daniel stands in Alexandria.</p>');
-  assert.equal(run('<p>Sura 12 tells of Joseph, the Prophet, in Egypt.</p>'), '<p>Sura 12 tells of Joseph, the Prophet, in Egypt.</p>');
+  assert.equal(run('<p>Sura 12 tells of Joseph, the Prophet, in Testland.</p>'), '<p>Sura 12 tells of Joseph, the Prophet, in Testland.</p>');
   assert.equal(run('<p>the Prophet <a href="/person/x/">Moses</a> left.</p>'), '<p>the Prophet <a href="/person/x/">Moses</a> left.</p>', 'the name stands in a link');
-  assert.equal(run('<p>A statue of the Prophet of Atum Pa-iry-kap.</p>'), '<p>A statue of the Prophet of Atum Pa-iry-kap.</p>', 'the title of an Egyptian priest');
+  assert.equal(run('<p>A statue of the Prophet of Atum Pa-iry-kap.</p>'), '<p>A statue of the Prophet of Atum Pa-iry-kap.</p>', 'the title of a Testlandish priest');
   assert.equal(run('<p>They followed the Prophet of Islam.</p>'), `<p>They followed the Prophet ${SIGN} of Islam.</p>`);
   assert.equal(run('<p>The Prophet Daniel is one; the Prophet came later.</p>'), `<p>The Prophet Daniel is one; the Prophet ${SIGN} came later.</p>`);
 });
@@ -65,8 +65,8 @@ test('a possessive keeps its letter: the sign stands after it', () => {
 test('a Companion takes the formula once on a page; a woman takes hers', () => {
   const state = newHonState();
   assert.equal(run('<p>Amr ibn al-As led the army. Amr ibn al-As built a mosque.</p>', state), `<p>Amr ibn al-As ${FORMULA.m} led the army. Amr ibn al-As built a mosque.</p>`);
-  assert.equal(run('<p>Amr ibn al-As died in Egypt.</p>', state), '<p>Amr ibn al-As died in Egypt.</p>');
-  assert.equal(run('<p>Maria al-Qibtiyya came from Egypt.</p>'), `<p>Maria al-Qibtiyya ${FORMULA.f} came from Egypt.</p>`);
+  assert.equal(run('<p>Amr ibn al-As died in Testland.</p>', state), '<p>Amr ibn al-As died in Testland.</p>');
+  assert.equal(run('<p>Maria al-Qibtiyya came from Testland.</p>'), `<p>Maria al-Qibtiyya ${FORMULA.f} came from Testland.</p>`);
 });
 
 test('a name inside a link takes the formula after the link, and a link to the record is enough', () => {
@@ -99,9 +99,9 @@ test('headings, tables and the numbers of notes are left alone', () => {
 });
 
 // The names come from the records that islam.museum keeps (derived/names/honorifics.json). The test waits for that file.
-test('prose and plain text of one page share the state of the page', { skip: !existsSync(join(import.meta.dirname, '..', 'derived', 'names', 'honorifics.json')) && 'the list of names is not made yet' }, () => {
+test('prose and plain text of one page share the state of the page', { skip: !existsSync(join(ROOT, 'derived', 'names', 'honorifics.json')) && 'the list of names is not made yet' }, () => {
   const notes = new Notes();
-  const a = prose('Amr ibn al-As led the army {cite:butler-the-arab-conquest-of-egypt-1902 p.200}.', notes).s;
+  const a = prose('Amr ibn al-As led the army {cite:butler-the-arab-conquest-of-testland-1902 p.200}.', notes).s;
   assert.match(a, /Amr ibn al-As \(may God be pleased with him\) led the army<sup class="m-cite">/);
   const b = plain('Amr ibn al-As founded Fustat.', notes).s;
   assert.doesNotMatch(b, /may God be pleased/);

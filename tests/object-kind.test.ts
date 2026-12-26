@@ -112,8 +112,8 @@ const cases: [string, KindText][] = [
   ['inscription', { name: 'Epitaph' }],
   // Paper money: "Note" in a collection of coins and paper money is a banknote.
   ['banknote', { name: 'Legal Tender Note', title: '10 Dirhams', classification: 'Legal Tender Note' }],
-  ['banknote', { name: 'note', title: '20 Dirhams, Morocco', classification: 'note', collection: 'Work and Industry: National Numismatic Collection' }],
-  ['banknote', { name: 'Specimen note', title: 'Moroccan 100 Dirhams' }],
+  ['banknote', { name: 'note', title: '20 Dirhams, Testland', classification: 'note', collection: 'Work and Industry: National Numismatic Collection' }],
+  ['banknote', { name: 'Specimen note', title: 'Testlandish 100 Dirhams' }],
   ['coin', { name: 'Coin', title: '10 Dirhams', collection: 'Work and Industry: National Numismatic Collection' }],
   ['artefact', { name: 'Note', title: 'note' }],
   // Pipes for smoke and pipes for music.

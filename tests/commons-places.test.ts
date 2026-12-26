@@ -7,15 +7,15 @@ import { waitFor } from './lib/records.ts';
 import { museumSchema } from '../tools/lib/schema.ts';
 
 // The lists of these tests are fixtures: a few words for one country and a few for places abroad.
-const places: Places = { home: ['morocc*', 'maroc*', 'tangier', 'ksar el kebir', 'draa'], elsewhere: ['jerusalem', 'holy land', 'palestin*', "souvenirs d'orient, 1878"] };
+const places: Places = { home: ['testland*', 'maroc*', 'tangier', 'ksar el kebir', 'draa'], elsewhere: ['jerusalem', 'holy land', 'palestin*', "souvenirs d'orient, 1878"] };
 const where = placeReader(places);
 const real = (): Places => museumSchema('commons-places') as Places;
 
 test('a place word is matched whole, without regard to capitals; * stands for further letters', () => {
-  const re = wordPattern(['tangier', 'morocc*', 'draa']);
+  const re = wordPattern(['tangier', 'testland*', 'draa']);
   assert.ok(re.test('A street in TANGIER'));
-  assert.ok(re.test('Moroccan women'));
-  assert.ok(re.test('(Morocco.)'));
+  assert.ok(re.test('Testlandish women'));
+  assert.ok(re.test('(Testland.)'));
   assert.ok(!re.test('Tangiers'));
   assert.ok(!re.test('Draaisma'));
   assert.ok(!re.test('Quadraat'));
@@ -36,9 +36,9 @@ test('a list with no word finds nothing', () => {
 });
 
 test('a picture is of the country, of elsewhere, of both, or of neither by the words of its title and categories', () => {
-  assert.deepEqual(where(['A gate', 'Photographs of Morocco in the 1880s']), { cls: 'home', home: 'Morocco' });
+  assert.deepEqual(where(['A gate', 'Photographs of Testland in the 1880s']), { cls: 'home', home: 'Testland' });
   assert.deepEqual(where(['Mosque of Omar', 'Jerusalem in the 1880s']), { cls: 'elsewhere', elsewhere: 'Jerusalem' });
-  assert.equal(where(['A convent', 'Jerusalem', 'Photographs of Morocco and Palestine']).cls, 'both');
+  assert.equal(where(['A convent', 'Jerusalem', 'Photographs of Testland and Palestine']).cls, 'both');
   assert.equal(where(['Arabpipe', 'Félix Bonfils']).cls, 'neither');
   assert.equal(where(["Souvenirs d'Orient, 1878 by Félix Bonfils 0042"]).cls, 'elsewhere');
 });

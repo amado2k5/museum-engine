@@ -170,9 +170,9 @@ test('a person who is described as a prophet or a Companion and lost the flag is
   assert.match(p('A name', 'Companion of the Prophet')!, /does not carry the flag/);
   assert.match(p('A name', 'Biblical figure')!, /does not carry the flag/);
   assert.equal(p('Joseph in Islam', 'Prophet and son of Jacob in Islam', ['no-depiction']), undefined);
-  assert.equal(p('Anen', 'Ancient Egyptian priest, Second Prophet of Amun'), undefined);
-  assert.equal(p('Mentuemhat', 'Ancient Egyptian prophet'), undefined);
-  assert.equal(p('Zeno the Prophet', 'Egyptian monk and a Desert Father'), undefined);
+  assert.equal(p('Anen', 'Ancient Testlandish priest, Second Prophet of Amun'), undefined);
+  assert.equal(p('Mentuemhat', 'Ancient Testlandish prophet'), undefined);
+  assert.equal(p('Zeno the Prophet', 'Testlandish monk and a Desert Father'), undefined);
   assert.equal(p('Alaa Hamed', "Preacher known for courses on the Prophet's biography"), undefined);
 });
 

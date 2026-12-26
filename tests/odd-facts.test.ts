@@ -37,27 +37,27 @@ test('nobody spoke the language of today before the year that the museum states'
 });
 
 test('a queen consort is no queen regnant, and a queen who ruled keeps the word', () => {
-  assert.match(oddFact('person', { k: 'occupation', v: 'queen regnant' }, -1700, 'ancient Egyptian queen consort')!, /consort/);
-  assert.match(oddFact('person', { k: 'office', v: 'queen regnant' }, undefined, 'Ancient Egyptian queen consort')!, /consort/);
-  assert.equal(oddFact('person', { k: 'title', v: 'queen consort' }, -1700, 'ancient Egyptian queen consort'), undefined);
-  assert.match(oddFact('person', { k: 'title', v: 'king' }, undefined, 'Ancient Egyptian queen consort')!, /consort/);
-  assert.equal(oddFact('person', { k: 'title', v: 'king' }, 1951, 'King of Egypt'), undefined);
-  assert.equal(oddFact('person', { k: 'occupation', v: 'queen regnant' }, -1760, 'Egyptian queen regnant'), undefined);
-  assert.equal(oddFact('person', { k: 'occupation', v: 'queen regnant' }, -115, 'Queen of Egypt from 116–115 BC'), undefined);
+  assert.match(oddFact('person', { k: 'occupation', v: 'queen regnant' }, -1700, 'ancient Testlandish queen consort')!, /consort/);
+  assert.match(oddFact('person', { k: 'office', v: 'queen regnant' }, undefined, 'Ancient Testlandish queen consort')!, /consort/);
+  assert.equal(oddFact('person', { k: 'title', v: 'queen consort' }, -1700, 'ancient Testlandish queen consort'), undefined);
+  assert.match(oddFact('person', { k: 'title', v: 'king' }, undefined, 'Ancient Testlandish queen consort')!, /consort/);
+  assert.equal(oddFact('person', { k: 'title', v: 'king' }, 1951, 'King of Testland'), undefined);
+  assert.equal(oddFact('person', { k: 'occupation', v: 'queen regnant' }, -1760, 'Testlandish queen regnant'), undefined);
+  assert.equal(oddFact('person', { k: 'occupation', v: 'queen regnant' }, -115, 'Queen of Testland from 116–115 BC'), undefined);
   assert.equal(oddFact('person', { k: 'occupation', v: 'queen regnant' }, -115), undefined);
 });
 
 test('a princess who was a priestess was no sovereign', () => {
-  const wife = 'ancient Egyptian princess and priestess, God\'s Wife of Amun';
+  const wife = 'ancient Testlandish princess and priestess, God\'s Wife of Amun';
   assert.match(oddFact('person', { k: 'occupation', v: 'sovereign' }, -586, wife)!, /priestess/);
-  assert.match(oddFact('person', { k: 'occupation', v: 'sovereign' }, -600, '6th century BC Egyptian princess, High Priest of Amun')!, /priestess/);
+  assert.match(oddFact('person', { k: 'occupation', v: 'sovereign' }, -600, '6th century BC Testlandish princess, High Priest of Amun')!, /priestess/);
   assert.equal(oddFact('person', { k: 'office', v: 'God\'s Wife of Amun' }, -586, wife), undefined);
-  assert.equal(oddFact('person', { k: 'occupation', v: 'sovereign' }, -30, 'Queen of Ptolemaic Kingdom of Egypt from 51 to 30 BCE'), undefined);
-  assert.equal(oddFact('person', { k: 'occupation', v: 'sovereign' }, -1186, 'Egyptian pharaoh of the 20th dynasty'), undefined);
+  assert.equal(oddFact('person', { k: 'occupation', v: 'sovereign' }, -30, 'Queen of Ptolemaic Kingdom of Testland from 51 to 30 BCE'), undefined);
+  assert.equal(oddFact('person', { k: 'occupation', v: 'sovereign' }, -1186, 'Testlandish pharaoh of the 20th dynasty'), undefined);
 });
 
 test('no king, queen or vizier before that year is a politician, unless the source describes a public life', () => {
-  assert.match(oddFact('person', { k: 'occupation', v: 'politician' }, -2566, 'Fourth Dynasty ancient Egyptian pharaoh')!, YEAR);
+  assert.match(oddFact('person', { k: 'occupation', v: 'politician' }, -2566, 'Fourth Dynasty ancient Testlandish pharaoh')!, YEAR);
   assert.match(oddFact('person', { k: 'occupation', v: 'statesperson' }, 217, 'Roman emperor from 211 to 217')!, YEAR);
   assert.match(oddFact('person', { k: 'occupation', v: 'politician' }, -2200)!, YEAR);
   // A person without years: the description says that the person is of antiquity.
@@ -70,11 +70,11 @@ test('no king, queen or vizier before that year is a politician, unless the sour
   assert.equal(oddFact('person', { k: 'occupation', v: 'politician' }, FROM, 'king'), undefined);
   assert.equal(oddFact('person', { k: 'occupation', v: 'politician' }, -48, 'Ancient Roman politician, consul in 49 BCE'), undefined);
   assert.equal(oddFact('person', { k: 'occupation', v: 'statesperson' }, -44, 'Roman general and dictator'), undefined);
-  assert.equal(oddFact('person', { k: 'occupation', v: 'politician' }, 682, 'Governor of Egypt'), undefined);
-  assert.equal(oddFact('person', { k: 'occupation', v: 'politician' }, undefined, 'Egyptian politician'), undefined);
+  assert.equal(oddFact('person', { k: 'occupation', v: 'politician' }, 682, 'Governor of Testland'), undefined);
+  assert.equal(oddFact('person', { k: 'occupation', v: 'politician' }, undefined, 'Testlandish politician'), undefined);
   assert.equal(oddFact('person', { k: 'occupation', v: 'politician' }, undefined, 'Prince of the Muhammad Ali dynasty'), undefined);
   assert.equal(oddFact('person', { k: 'occupation', v: 'politician' }), undefined);
-  assert.equal(oddFact('person', { k: 'occupation', v: 'vizier' }, -1449, 'ancient Egyptian vizier'), undefined);
+  assert.equal(oddFact('person', { k: 'occupation', v: 'vizier' }, -1449, 'ancient Testlandish vizier'), undefined);
 });
 
 test('an office outside a life belongs to a namesake, and a marriage loses its impossible year only', () => {
@@ -82,13 +82,13 @@ test('an office outside a life belongs to a namesake, and a marriage loses its i
   assert.equal(outsideLife(['held_office', 'topic/minister-of-public-works', { from: 1949, to: 1950 }], ...life), 'statement');
   assert.equal(outsideLife(['member_of', 'group/zamalek-sc', { from: 1920 }], { y: 1995, p: 'day' }), 'statement');
   assert.equal(outsideLife(['spouse_of', 'person/wahid-al-naqash', { from: 1937 }], { y: 1941, p: 'day' }), 'year');
-  assert.equal(outsideLife(['held_office', 'topic/prime-minister-of-egypt', { from: 1891, to: 1893 }], ...life), undefined);
+  assert.equal(outsideLife(['held_office', 'topic/prime-minister-of-testland', { from: 1891, to: 1893 }], ...life), undefined);
   assert.equal(outsideLife(['held_office', 'topic/pharaoh', { from: 1915 }], ...life), undefined, 'two sources count one year in two ways');
   assert.equal(outsideLife(['held_office', 'topic/pharaoh', { from: 1500 }], { y: 1600, p: 'century' }), undefined, 'a century is no year');
   assert.equal(outsideLife(['held_office', 'topic/pharaoh', { from: -1349, to: -1332 }], { y: -1370, p: 'year' }, { y: -1335, p: 'year' }), undefined, 'two chronologies');
-  assert.equal(outsideLife(['member_of', 'holder/institut-degypte', { from: 1898, to: 1941 }], ...life), 'end');
+  assert.equal(outsideLife(['member_of', 'holder/institut-dtestlande', { from: 1898, to: 1941 }], ...life), 'end');
   assert.equal(outsideLife(['held_office', 'topic/pasha', {}], ...life), undefined);
   assert.equal(outsideLife(['spouse_of', 'person/mohamed-ali-fattouh', { from: 1935, to: 1950 }], { y: 1926, p: 'day' }), 'year', 'a wedding at nine years');
-  assert.equal(outsideLife(['held_office', 'topic/sultan-of-egypt', { from: 1421 }], { y: 1419, p: 'year' }), undefined, 'a sultan of two years');
+  assert.equal(outsideLife(['held_office', 'topic/sultan-of-testland', { from: 1421 }], { y: 1419, p: 'year' }), undefined, 'a sultan of two years');
   assert.equal(outsideLife(['died_in', 'place/cairo', { from: 1950 }], ...life), undefined);
 });

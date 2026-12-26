@@ -65,7 +65,7 @@ test('a document that is not in the index yet is a record without a folder', () 
 
 test('a document without a public address or a label gets no record', () => {
   assert.equal(documentRecord({ ...report, url: undefined }, 'source/x', classes, 'ingest/library'), undefined);
-  assert.equal(documentRecord({ ...report, url: '/Volumes/LaCie/morocco-museum-raw/modern/reports/r0001-20110128.pdf' }, 'source/x', classes, 'ingest/library'), undefined);
+  assert.equal(documentRecord({ ...report, url: '/Volumes/LaCie/testland-museum-raw/modern/reports/r0001-20110128.pdf' }, 'source/x', classes, 'ingest/library'), undefined);
   assert.equal(documentRecord({ ...report, label: '' }, 'source/x', classes, 'ingest/library'), undefined);
 });
 

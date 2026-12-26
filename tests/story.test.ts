@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { loadStories, longViewFaults, PART_WORDS, VIEW_WORDS, parseStory, recordsOf, storyRecord, wordCount, type Story } from '../site/lib/story.ts';
 import { Notes, prose, quranRef } from '../site/lib/prose.ts';
+import { ROOT } from '../tools/lib/paths.ts';
 
 const FILE = resolve(import.meta.dirname, 'fixtures/story/trial-walk.txt');
 const text = readFileSync(FILE, 'utf8');
@@ -99,7 +100,7 @@ test('a verse of the Qur\'an is cited by its numbers, linked to the reader, and 
   assert.throws(() => quranRef(''), /<sura>:<verse>/);
   // In prose the marker becomes a numbered note; the note carries the words and the address.
   const notes = new Notes();
-  const html = prose('The sura tells that he was sold in Egypt. {cite:quran 12:21}', notes).s;
+  const html = prose('The sura tells that he was sold in Testland. {cite:quran 12:21}', notes).s;
   assert.match(html, /<sup class="m-cite">/);
   assert.equal(notes.list.length, 1);
   assert.equal(notes.list[0].id, 'source/quran');
@@ -136,7 +137,7 @@ test('a long view follows the order of time, names many chapters and gives no ch
 // The build stops at the first fault; here a writer sees it in a second. An empty list would prove nothing, so the
 // test waits for the first story. The number of stories that the museum must have at launch is a target of the plan,
 // and the check of the targets counts it.
-const STORY_DIR = join(import.meta.dirname, '..', 'content', 'en', 'story');
+const STORY_DIR = join(ROOT, 'content', 'en', 'story');
 const STORY_FILES = existsSync(STORY_DIR) ? readdirSync(STORY_DIR).filter((f) => f.endsWith('.md')) : [];
 test('every story of the museum can be read by the build', { skip: STORY_FILES.length === 0 && 'the museum has no stories yet' }, () => {
   assert.equal(loadStories().length, STORY_FILES.length);

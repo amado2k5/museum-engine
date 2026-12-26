@@ -57,7 +57,7 @@ test('each heading of an account has an anchor, and the text is cut there', () =
 test('a query finds the passages that hold all its words, the best first', async () => {
   const { find, counts, index } = build([
     page('/story/fields/', 'The fields', ['', '', '<p>A story of farming.</p>'], ['s-1', 'Clover and cotton', '<p>Farmers cut the clover before the cotton was sown.</p>'], ['s-2', 'Tax', '<p>The tax on the canals was paid in wheat.</p>']),
-    page('/period/ottoman/', 'Ottoman Egypt', ['h-account', '', '<p>A canal and its clover, and a long list of other things: soldiers, ships, coffee, sugar, linen, paper, courts, judges.</p>']),
+    page('/period/ottoman/', 'Ottoman Testland', ['h-account', '', '<p>A canal and its clover, and a long list of other things: soldiers, ships, coffee, sugar, linen, paper, courts, judges.</p>']),
   ]);
   assert.equal(counts.passages, 4);
   assert.equal(index.pages, 2);

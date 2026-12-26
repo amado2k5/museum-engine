@@ -53,7 +53,7 @@ test('the picture of the image statement leads; the others follow, the largest f
 test('a map or a plan comes after the views, and the rest of a long series after the pictures of others', () => {
   const at = 'Kom Ombo';
   const pictures = [
-    pic(1, { titles: ['File:Kom Ombo (NYPL 1534467).tif'], categories: [at, '1800s maps of Egypt'], pixels: 9000 }),
+    pic(1, { titles: ['File:Kom Ombo (NYPL 1534467).tif'], categories: [at, '1800s maps of Testland'], pixels: 9000 }),
     ...[2, 3, 4, 5, 6].map((n) => pic(n, { titles: [`File:Feast at the temple ${n} (big).jpg`], categories: [at], pixels: 8000 - n })),
     pic(7, { titles: ['File:The temple, by Frith.jpg'], categories: [at], pixels: 10 }),
   ];
@@ -70,9 +70,9 @@ test('a map or a plan comes after the views, and the rest of a long series after
 });
 
 test('a category that names a class of things links nothing', () => {
-  const pictures = [pic(1, { categories: ['Mosques in Egypt', 'Al-Hakim Mosque'] })];
+  const pictures = [pic(1, { categories: ['Mosques in Testland', 'Al-Hakim Mosque'] })];
   const { links, stats } = linkPictures(pictures, [
-    target('monument/sidi-arif-mosque', { commonscat: 'Mosques in Egypt' }), target('monument/al-hakim-mosque', { commonscat: 'Al-Hakim Mosque' })]);
+    target('monument/sidi-arif-mosque', { commonscat: 'Mosques in Testland' }), target('monument/al-hakim-mosque', { commonscat: 'Al-Hakim Mosque' })]);
   assert.deepEqual(links.map((l) => l.id), ['monument/al-hakim-mosque']);
   assert.equal(stats['record whose Commons category names a class of things: no link by category'], 1);
   // A name with a place in it that is one thing stays.
@@ -197,7 +197,7 @@ test('the fingerprint of a picture and the distance of two fingerprints', () => 
 
 test('the back of a card is never linked', () => {
   const { links, stats } = linkPictures(
-    [pic(1, { categories: ['Temple of Dakka', 'Reverses'] }), pic(2, { categories: ['Temple of Dakka', 'Stereo cards of Egypt'] })],
+    [pic(1, { categories: ['Temple of Dakka', 'Reverses'] }), pic(2, { categories: ['Temple of Dakka', 'Stereo cards of Testland'] })],
     [target('monument/temple-of-dakka', { commonscat: 'Temple of Dakka' })],
   );
   assert.deepEqual(links[0].img, ['media/commons-2']);
@@ -217,7 +217,7 @@ test('a hieroglyphic sign gets no pictures, and a god, a subject, a group and an
 });
 
 test('the link files are read back as they were written', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'egypt-links-'));
+  const dir = mkdtempSync(join(tmpdir(), 'testland-links-'));
   try {
     const a = { id: 'monument/karnak', img: ['media/commons-1', 'media/commons-2'], by: ['p18', 'category'] as ('p18' | 'category')[] };
     const b = { id: 'monument/philae', img: ['media/commons-3'], by: ['category'] as ('p18' | 'category')[] };

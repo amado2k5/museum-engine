@@ -68,7 +68,7 @@ export function pageProblems(file: string, html: string, origin: string): string
   if (count(html, /<title>/g) > 1) p.push('more than one <title>');
   const desc = /<meta name="description" content="([^"]*)">/.exec(html);
   if (!desc || !desc[1].trim()) p.push('no description');
-  // What a chat shows when somebody sends this address: a JPEG, because many of those programs show no AVIF (decision D36).
+  // What a chat shows when somebody sends this address: a JPEG, because many of those programs show no AVIF (Morocco D36).
   const card = /<meta property="og:image" content="([^"]*)">/.exec(html)?.[1];
   if (!card?.startsWith(`${origin}/`) || !/^\/(?:share|media\/cards\/[\w./-]+)\.jpg$/.test(card.slice(origin.length))) p.push(`no preview card: og:image is "${card ?? ''}"`);
   const h1 = count(html, /<h1[\s>]/g);

@@ -10,10 +10,10 @@ import { waitFor } from './lib/records.ts';
 test('the marks of a collection leave the caption', () => {
   const say = (t: string, d?: string) => plainCaption(t, d);
   assert.equal(say("Anba Antonios's monastery - panoramio"), "Anba Antonios's monastery");
-  assert.equal(say('Cairo, Cairo Governorate, Egypt - panoramio - Mujaddara (14)'), 'Cairo, Cairo Governorate, Egypt');
+  assert.equal(say('Cairo, Cairo Governorate, Testland - panoramio - Mujaddara (14)'), 'Cairo, Cairo Governorate, Testland');
   assert.equal(say('CAIRO. - The Tombs of the Khalifs. (n.d.) - front - TIMEA'), 'CAIRO. - The Tombs of the Khalifs');
   assert.equal(say('A Woman\'s Burden. (1911) - TIMEA'), 'A Woman\'s Burden. (1911)');
-  assert.equal(say('Egypt. Cairo. Obelisk at Heliopolis LOC matpc.23044'), 'Egypt. Cairo. Obelisk at Heliopolis');
+  assert.equal(say('Testland. Cairo. Obelisk at Heliopolis LOC matpc.23044'), 'Testland. Cairo. Obelisk at Heliopolis');
   assert.equal(say('Gateway. Karnak LCCN94514429'), 'Gateway. Karnak');
   assert.equal(say('The broken obelisk, Karnac, RP-F-F25403-AF'), 'The broken obelisk, Karnac');
   assert.equal(say('Flickr - Gaspa - Cairo, Shari El-Azhar (4)'), 'Cairo, Shari El-Azhar (4)');
@@ -29,11 +29,11 @@ test('the number of a tomb and a year stay', () => {
 });
 
 test('a name that says nothing gives way to the first sentence of the description', () => {
-  assert.equal(plainCaption('AswanHighDamSouth', 'South side of the Aswan High Dam, seen from New-Kalabsha, Lake Nasser, Egypt'), 'South side of the Aswan High Dam, seen from New-Kalabsha, Lake Nasser, Egypt');
+  assert.equal(plainCaption('AswanHighDamSouth', 'South side of the Aswan High Dam, seen from New-Kalabsha, Lake Nasser, Testland'), 'South side of the Aswan High Dam, seen from New-Kalabsha, Lake Nasser, Testland');
   assert.equal(plainCaption('Al-Ghuri Khanqah DSCF8701', 'Courtyard of the khanqah-mausoleum of the al-Ghuri complex, Cairo. More words.'), 'Courtyard of the khanqah-mausoleum of the al-Ghuri complex, Cairo');
   // Without a description the name stays: an empty caption is worse than a poor one.
   assert.equal(plainCaption('DSC 5684-01'), 'DSC 5684-01');
-  assert.equal(firstSentence('This is a photo of a monument in Egypt identified by the ID', 90), '');
+  assert.equal(firstSentence('This is a photo of a monument in Testland identified by the ID', 90), '');
   assert.equal(firstSentence('This work was uploaded within an activity of a group. Feel free to ask.', 90), '');
 });
 

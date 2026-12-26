@@ -22,6 +22,6 @@ test('a long sentence is cut after a clause or a word and says so', () => {
 });
 
 test('a short text stays whole', () => {
-  assert.equal(firstSentence('Egyptian author'), 'Egyptian author');
+  assert.equal(firstSentence('Testlandish author'), 'Testlandish author');
   assert.equal(firstSentence('  A   sura . '), 'A sura .');
 });

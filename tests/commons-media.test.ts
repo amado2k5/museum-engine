@@ -10,7 +10,7 @@ const side = {
   file_url: 'https://upload.wikimedia.org/wikipedia/commons/d/de/Karnak.jpg?utm_source=commons.wikimedia.org',
   description_url: 'https://commons.wikimedia.org/wiki/File:Karnak.jpg', license: 'Public domain', license_url: '',
   artist: 'Félix Bonfils', credit: 'Library of Congress', date: '1867', description: 'Karnak, the third pylon.',
-  categories: 'PD-old-100-expired|Karnak|Images from the Library of Congress|1867 in Egypt', set: 'bonfils',
+  categories: 'PD-old-100-expired|Karnak|Images from the Library of Congress|1867 in Testland', set: 'bonfils',
 };
 
 test('the title of a Commons file loses "File:" and the ending', () => {
@@ -46,7 +46,7 @@ test('the credit names the author, the licence and Wikimedia Commons', () => {
 });
 
 test('housekeeping categories of Commons are dropped', () => {
-  assert.deepEqual(categoriesOf(side), ['Karnak', '1867 in Egypt']);
+  assert.deepEqual(categoriesOf(side), ['Karnak', '1867 in Testland']);
   assert.deepEqual(categoriesOf({ categories: 'Self-published work|Islamic Cairo|CC-PD-Mark|Taken with Sony DSC-S90' }), ['Islamic Cairo']);
 });
 
@@ -70,7 +70,7 @@ test('a Commons record has the licence class, the credit, the file page and the 
   ]);
   assert.equal(r.flags, undefined);
   assert.equal(r.rel, undefined);
-  assert.deepEqual((r.x as { categories: string[] }).categories, ['Karnak', '1867 in Egypt']);
+  assert.deepEqual((r.x as { categories: string[] }).categories, ['Karnak', '1867 in Testland']);
 });
 
 test('the character references that the Commons API leaves in its text are read', () => {
@@ -80,11 +80,11 @@ test('the character references that the Commons API leaves in its text are read'
 });
 
 test('the dump of a catalogue card gives its title, or nothing', () => {
-  assert.equal(captionOf('IdentificatieTitel(s): Tempel in Nubië (Zuid-Egypte). Nubie Temple de Kerdusch (Egypte) (titel op object)Objecttype: foto Objectnummer: RP-F-F00992-BZ'),
-    'Tempel in Nubië (Zuid-Egypte). Nubie Temple de Kerdusch (Egypte)');
-  assert.equal(captionOf('IdentificatieTitel(s): Poort van de citadel, Caïro, EgypteObjecttype: stereofoto Objectnummer: RP-F-1999-103'), 'Poort van de citadel, Caïro, Egypte');
-  assert.equal(captionOf('Title: Temple at Qirṭāsī, Egypt Abstract/medium: 1 photographic print : albumen.'), 'Temple at Qirṭāsī, Egypt');
-  assert.equal(captionOf('Digital ID: 81485. Beato, Antonio -- Photographer. [186-188-] Source: [Collection of photographs of Egypt and Nubia.]'), undefined);
+  assert.equal(captionOf('IdentificatieTitel(s): Tempel in Nubië (Zuid-Testlande). Nubie Temple de Kerdusch (Testlande) (titel op object)Objecttype: foto Objectnummer: RP-F-F00992-BZ'),
+    'Tempel in Nubië (Zuid-Testlande). Nubie Temple de Kerdusch (Testlande)');
+  assert.equal(captionOf('IdentificatieTitel(s): Poort van de citadel, Caïro, TestlandeObjecttype: stereofoto Objectnummer: RP-F-1999-103'), 'Poort van de citadel, Caïro, Testlande');
+  assert.equal(captionOf('Title: Temple at Qirṭāsī, Testland Abstract/medium: 1 photographic print : albumen.'), 'Temple at Qirṭāsī, Testland');
+  assert.equal(captionOf('Digital ID: 81485. Beato, Antonio -- Photographer. [186-188-] Source: [Collection of photographs of Testland and Nubia.]'), undefined);
   assert.equal(captionOf('Photograph; Photographs'), undefined);
   assert.equal(captionOf('Sujet : Photographie -- 19e siècle Palestine -- photographie Égypte'), undefined);
   assert.equal(captionOf('Karnak, the third pylon.'), 'Karnak, the third pylon.');
@@ -108,13 +108,13 @@ test('a file that was asked for under another name keeps that name for the linke
 
 test('a title that says nothing of the picture gives way to the description', () => {
   const made = commonsMediaRecord({
-    ...side, title: 'File:Egyptian illustration from the public domain, digitally enhanced by rawpixel-com 92.jpg',
+    ...side, title: 'File:Testlandish illustration from the public domain, digitally enhanced by rawpixel-com 92.jpg',
     description: "Types &amp; Portraits (Ladies of various eras) from Histoire de l'art égyptien (1878) by Émile Prisse d'Avennes (1807-1879). Digitally enhanced by rawpixel.",
   }, picture);
   assert.ok('rec' in made);
   assert.equal(made.rec.label, "Types & Portraits (Ladies of various eras) from Histoire de l'art égyptien (1878) by…");
   // The source still names the file.
-  assert.equal(made.rec.src![0].loc, 'File:Egyptian illustration from the public domain, digitally enhanced by rawpixel-com 92.jpg');
+  assert.equal(made.rec.src![0].loc, 'File:Testlandish illustration from the public domain, digitally enhanced by rawpixel-com 92.jpg');
   // Without a description the title stays.
   const bare = commonsMediaRecord({ ...side, title: 'File:Illustration by David Roberts, digitally enhanced by rawpixel-com 91.jpg', description: '' }, picture);
   assert.ok('rec' in bare);
@@ -149,7 +149,7 @@ test('the licences of Commons map to licence classes', () => {
 test('the flags of a Commons picture come from its title, its categories and its description', () => {
   assert.deepEqual(commonsFlags(side), []);
   assert.deepEqual(commonsFlags({ ...side, title: 'File:Mummy of Ramesses II.jpg' }), ['human-remains']);
-  assert.deepEqual(commonsFlags({ ...side, categories: 'Karnak|Mummies in the Egyptian Museum' }), ['human-remains']);
+  assert.deepEqual(commonsFlags({ ...side, categories: 'Karnak|Mummies in the Testlandish Museum' }), ['human-remains']);
   assert.deepEqual(commonsFlags({ ...side, title: 'File:Flight into Egypt - David Roberts.jpg' }), ['prophet-depiction']);
   assert.deepEqual(commonsFlags({ ...side, description: 'Coptic icon of the Virgin and Child.' }), ['prophet-depiction']);
   assert.deepEqual(commonsFlags({ ...side, title: 'File:Mummy mask.jpg', categories: 'Mummy masks' }), []);
@@ -157,13 +157,13 @@ test('the flags of a Commons picture come from its title, its categories and its
 
 test('a caption names what the picture shows: a mummy counts wherever it is named', () => {
   const flags = (title: string, categories = '') => commonsFlags({ title: `File:${title}.jpg`, categories });
-  assert.deepEqual(flags("Egyptian views. Cairo (Masr). Pharoah's mummy in Cairo Museum LOC matpc.00097"), ['human-remains']);
+  assert.deepEqual(flags("Testlandish views. Cairo (Masr). Pharoah's mummy in Cairo Museum LOC matpc.00097"), ['human-remains']);
   assert.deepEqual(flags('Musée égyptien - Intérieur d\'une salle - momie de d\'Aménophis Ier - Le Caire'), ['human-remains']);
-  assert.deepEqual(flags('Cairo Museum 12', 'Merenre Nemtyemsaf I (mummy)|Egyptian Museum (Cairo)'), ['human-remains']);
+  assert.deepEqual(flags('Cairo Museum 12', 'Merenre Nemtyemsaf I (mummy)|Testlandish Museum (Cairo)'), ['human-remains']);
   assert.deepEqual(flags('Félix Bonfils - Mumienhändler'), ['human-remains']);
   assert.deepEqual(flags('Le Caïre - Exécution capitale'), ['human-remains']);
   // Things made for a mummy, and animals.
-  assert.deepEqual(flags('Egypt, mummy coffins in Cairo Museum LOC matpc.09547'), []);
+  assert.deepEqual(flags('Testland, mummy coffins in Cairo Museum LOC matpc.09547'), []);
   assert.deepEqual(flags("Thèbes. Hypogées. Momies d'oiseaux", 'Mummified animals'), []);
   assert.deepEqual(flags("Thèbes. Hypogées. Peintures d'enveloppes de momies, et divers fragmens en bois peint"), []);
   assert.deepEqual(flags('Zoologie. Mammifères. Chauve-souris', 'Bat skulls|Taphozous skeletons'), []);
@@ -188,7 +188,7 @@ test('the name of a person or of a place in a caption is not a depiction of a pr
   assert.deepEqual(flags('Gezicht weg op de Ecce Homo-boog Palestine - 167.- Arc de l\'Ecce Homo'), []);
   assert.deepEqual(flags('Matara22', 'Grotto of Jeremiah|Buildings in Jerusalem'), []);
   // A scene stays a scene.
-  assert.deepEqual(flags('David Roberts-IsraelitesLeavingEgypt 1828', 'Departure of the Israelites|1830 paintings'), ['prophet-depiction']);
+  assert.deepEqual(flags('David Roberts-IsraelitesLeavingTestland 1828', 'Departure of the Israelites|1830 paintings'), ['prophet-depiction']);
   assert.deepEqual(flags('Joseph vendu par ses frères'), ['prophet-depiction']);
   assert.deepEqual(flags('Plate 12', 'Moses in art'), ['prophet-depiction']);
   assert.deepEqual(flags('Plate 12', 'Moses'), ['prophet-depiction']);
@@ -219,7 +219,7 @@ test('a full stop that ends a sentence leaves the author; the stop of an initial
 
 test('when Commons names no author and the licence asks for a credit, the line names whom the file credits', () => {
   assert.ok(authorUnknown('Unknown author') && authorUnknown('Unknown artist') && authorUnknown('Anonymous'));
-  assert.ok(!authorUnknown('Unknown Egyptian Studio') && !authorUnknown('Félix Bonfils'));
+  assert.ok(!authorUnknown('Unknown Testlandish Studio') && !authorUnknown('Félix Bonfils'));
   // A photograph of an ancient relief: the artist is unknown, the photographer holds the licence.
   assert.equal(creditLine({ artist: 'Unknown artistUnknown artist', credit: 'Mbzt 2011', license: 'CC BY 3.0' }),
     'Unknown artist; credit: Mbzt 2011, CC BY 3.0, via Wikimedia Commons');

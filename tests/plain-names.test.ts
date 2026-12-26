@@ -43,7 +43,7 @@ test('an ayn typed as an apostrophe goes at the start of a word; a phrase in quo
   for (const [a, b] of [["'Abd Allah al-Fakihi, the grammarian", 'Abd Allah al-Fakihi, the grammarian'], ["'Ala' al-Din al-Baji", 'Ala al-Din al-Baji'], ["Abu'l-'Abbas al-Nashi'", "Abu'l-Abbas al-Nashi"], ["Mosque of Sidi Abu'l- 'Abbas al-Mursi", "Mosque of Sidi Abu'l- Abbas al-Mursi"]]) {
     assert.equal(isScholarly('person', a!), true, a); assert.equal(plainLetters(a!), b);
   }
-  for (const n of ["Al-Suyuti named 'supreme qadi' by the caliph", "Al-Mutanabbi's ode 'O festival, in what state have you returned?'", "Izz al-Din, 'Qadi of the Realms'", "Shi'ism in Egypt", "Pharaoh's Island"]) assert.equal(isScholarly('event', n), false, n);
+  for (const n of ["Al-Suyuti named 'supreme qadi' by the caliph", "Al-Mutanabbi's ode 'O festival, in what state have you returned?'", "Izz al-Din, 'Qadi of the Realms'", "Shi'ism in Testland", "Pharaoh's Island"]) assert.equal(isScholarly('event', n), false, n);
 });
 test('the order of a library catalogue is turned round, a title stays', () => {
   assert.equal(inOrder('Hayb, Aḥmad Fawzī'), 'Aḥmad Fawzī Hayb');

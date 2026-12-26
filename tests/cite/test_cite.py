@@ -142,7 +142,7 @@ def build_fixture(folder: Path) -> Path:
     books = [
         # book id, category, folder, pages of the scan, {page: text}
         ('petrie', 'egyptology', 'egyptology/petrie/petrie', 5, {
-            1: 'A HISTORY OF EGYPT during the XVIIth and XVIIIth dynasties',
+            1: 'A HISTORY OF TESTLAND during the XVIIth and XVIIIth dynasties',
             # Page 2 is a plate: the index holds no row for a page without text.
             3: 'The next most important works of the great queen are the obelisks at Karnak. The greater one '
                'was erected on the Sed festival in her sixteenth year. The scenes show Hat-\nshepsut and '
@@ -185,7 +185,7 @@ def build_fixture(folder: Path) -> Path:
             {'v': '2', 'ia': 'records-vol-2', 'f': 'egyptology/records-2/Records Vol-2', 'n': 1},
             {'v': '3', 'ia': 'records-vol-3'}]),
         book('source/champollion-lettres', [{'v': '1', 'pg': '10764', 'f': 'egyptology/gutenberg-1/pg1', 'n': 2}]),
-        book('source/lane-modern-egyptians', [{'v': '1', 'ia': 'b29287145_0001'}, {'v': '2', 'ia': 'b29287145_0002'}],
+        book('source/lane-modern-testlandishs', [{'v': '1', 'ia': 'b29287145_0001'}, {'v': '2', 'ia': 'b29287145_0002'}],
              indexed=False),
         {'id': 'source/wikidata', 'kind': 'dataset', 'label': 'Wikidata', 'page': 'https://www.wikidata.org/'},
         {'id': 'source/khitat-maqrizi', 'kind': 'book', 'label': 'Khitat'},
@@ -281,11 +281,11 @@ class WithIndex(unittest.TestCase):
                          ('unverifiable-by-index', 'https://archive.org/details/records-vol-3/page/n11'))
 
     def test_a_source_without_a_record(self):
-        entry, _ = self.check('Hatshepsut ruled Egypt. {cite:a-book-that-is-not-there p.5}')
+        entry, _ = self.check('Hatshepsut ruled Testland. {cite:a-book-that-is-not-there p.5}')
         self.assertEqual(entry['status'], 'source-missing')
 
     def test_a_source_that_is_not_in_the_index(self):
-        entry, _ = self.check('Lane lived in Cairo. {cite:lane-modern-egyptians v.1 p.75}')
+        entry, _ = self.check('Lane lived in Cairo. {cite:lane-modern-testlandishs v.1 p.75}')
         self.assertEqual((entry['status'], entry['leaf']),
                          ('unverifiable-by-index', 'https://archive.org/details/b29287145_0001/page/n74'))
         entry, _ = self.check('The statue is in New York. {cite:wikidata Q129234}')

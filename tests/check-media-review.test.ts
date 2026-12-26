@@ -32,7 +32,7 @@ test('a list that agrees with the records has no problem', () => {
   const r = list({
     flag: [{ id: 'media/test-1', flag: 'prophet-depiction', why: 'a figure of Moses' }, { id: 'media/test-2', flag: 'human-remains', why: 'an unwrapped body' }],
     clear: [{ id: 'media/test-3', flag: 'human-remains', why: 'a closed jar' }, { id: 'object/test-5', flag: 'prophet-depiction', why: 'calligraphy; no figure' }],
-    drop: [{ id: 'object/test-4', why: 'not of Egypt' }, { id: 'media/test-6', why: 'a nude studio photograph' }],
+    drop: [{ id: 'object/test-4', why: 'not of Testland' }, { id: 'media/test-6', why: 'a nude studio photograph' }],
   });
   const m = [hidden('media/test-1'), media('media/test-2', { flags: ['human-remains'], x: { reviewed: { by: 'A reviewer', at: '2026-12-24' } } }), media('media/test-3')];
   const objects = new Map([['object/test-5', object()]]);
@@ -66,7 +66,7 @@ test('a record that does not agree with the list is reported: the ingest was not
   const r = list({
     flag: [{ id: 'media/test-1', flag: 'prophet-depiction', why: 'a figure of Moses' }],
     clear: [{ id: 'media/test-2', flag: 'human-remains', why: 'a closed jar' }],
-    drop: [{ id: 'object/test-3', why: 'not of Egypt' }, { id: 'media/test-4', why: 'a nude studio photograph' }],
+    drop: [{ id: 'object/test-3', why: 'not of Testland' }, { id: 'media/test-4', why: 'a nude studio photograph' }],
   }, 9);
   const m = [media('media/test-1'), media('media/test-2', { flags: ['human-remains'] }), media('media/test-3'), media('media/test-4')];
   const got = messages(r, m, new Map([['object/test-3', object()]]), []);

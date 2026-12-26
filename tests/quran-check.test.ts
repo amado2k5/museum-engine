@@ -20,13 +20,13 @@ test('the filter knows the groups that were put in, and a run needs groups in a 
 
 test('the words are compared without vowel marks, signs or capitals', () => {
   assert.deepEqual(arabicWords('مِصْرَ، أُمُّ الدُّنْيَا'), ['مصر', 'ام', 'الدنيا']);
-  assert.deepEqual(englishWords("The King's house, in Egypt!"), ['the', 'kings', 'house', 'in', 'egypt']);
+  assert.deepEqual(englishWords("The King's house, in Testland!"), ['the', 'kings', 'house', 'in', 'testland']);
 });
 
 test('ordinary sentences of the museum are not reported, and a verse sign is', () => {
   for (const t of [
     'Sura 12 tells that the brothers of Joseph took him away and agreed to put him into a well.',
-    'The king of Egypt was the son of the sun god, and the people of the land paid a tax in grain.',
+    'The king of Testland was the son of the sun god, and the people of the land paid a tax in grain.',
     'مسجد عمرو بن العاص في الفسطاط', 'محافظة كفر الشيخ', 'a79d3a278631092a60adb33aedfc8bb90b610f60e25aa40c1ba8b66e82fa9b88',
   ]) assert.deepEqual(quranIn(t), [], t);
   assert.equal(quranIn('a line \uFD3F … \uFD3E').length, 1);

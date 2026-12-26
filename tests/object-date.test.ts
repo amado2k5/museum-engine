@@ -180,9 +180,9 @@ test('"completed by 10 CE" is a bound; the ruler after "by" is not', () => {
 });
 
 test('the description of an object of the Museo Egizio tells the period and the years', () => {
-  assert.deepEqual(timeInDescription('Wooden comb of the Egyptian Middle Kingdom, 1980–1700 BCE, in the collection of Museo Egizio'),
-    { words: 'Egyptian Middle Kingdom', span: spanFromSource('1980–1700 BCE') });
-  assert.equal(timeInDescription('Jar of the Egyptian Late Period, in the collection of Museo Egizio')?.words, 'Egyptian Late Period');
+  assert.deepEqual(timeInDescription('Wooden comb of the Testlandish Middle Kingdom, 1980–1700 BCE, in the collection of Museo Egizio'),
+    { words: 'Testlandish Middle Kingdom', span: spanFromSource('1980–1700 BCE') });
+  assert.equal(timeInDescription('Jar of the Testlandish Late Period, in the collection of Museo Egizio')?.words, 'Testlandish Late Period');
   assert.equal(timeInDescription('Painting of the Nile, in the collection of the museum'), undefined);
   assert.equal(timeInDescription(undefined), undefined);
 });

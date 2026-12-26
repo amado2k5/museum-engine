@@ -41,7 +41,7 @@ test('works by what they are, and by the year where they are of one kind', () =>
 });
 
 test('buildings by the title of the article, the description or the place; places by the title only', () => {
-  const recs = [rec('monument/a', 'Temple of Khnum', { desc: 'Temple of Elephantine, Egypt' }), rec('monument/b', 'Temple of Khnum', { rel: [['located_in', 'place/esna', { s: 0 }]] })];
+  const recs = [rec('monument/a', 'Temple of Khnum', { desc: 'Temple of Elephantine, Testland' }), rec('monument/b', 'Temple of Khnum', { rel: [['located_in', 'place/esna', { s: 0 }]] })];
   tellApart('monument', recs, label({ 'place/esna': 'Esna' }));
   assert.deepEqual(recs.map((r) => r.label), ['Temple of Khnum (Elephantine)', 'Temple of Khnum (Esna)']);
   const places = [rec('place/a', 'Heliopolis', { ext: { enwiki: 'Heliopolis, Cairo' } }), rec('place/b', 'Heliopolis', { rel: [['located_in', 'place/cairo', { s: 0 }]] })];
@@ -57,13 +57,13 @@ test('a label that another tool has already given is taken', () => {
 
 test('the word of a title and the place of a description', () => {
   assert.equal(wordOfTitle('Al-Fath Mosque', 'Al-Fath Mosque (Zagazig)'), 'Zagazig');
-  assert.equal(wordOfTitle('Heliopolis', 'Heliopolis (ancient Egypt)'), 'ancient Egypt');
+  assert.equal(wordOfTitle('Heliopolis', 'Heliopolis (ancient Testland)'), 'ancient Testland');
   assert.equal(wordOfTitle('Azrou', 'Azrou, Testland'), undefined);
-  assert.equal(placeInDescription('Mosque in Zagazig, Egypt'), 'Zagazig');
+  assert.equal(placeInDescription('Mosque in Zagazig, Testland'), 'Zagazig');
   assert.equal(placeInDescription('Mosque in Testland'), undefined);
   assert.equal(placeInDescription('Mosque in Meknes, Testland'), 'Meknes');
   assert.equal(placeInDescription('Fortress in Azilal Province'), 'Azilal');
-  assert.equal(placeInDescription('Monastery located west of Qamula, Egypt'), 'west of Qamula');
+  assert.equal(placeInDescription('Monastery located west of Qamula, Testland'), 'west of Qamula');
 });
 
 test('the inhabitants of the district are not those of the town', () => {

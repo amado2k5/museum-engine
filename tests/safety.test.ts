@@ -1,5 +1,5 @@
 // The content-safety patterns are a copy of islam.museum's. These tests show that the copy works here and that
-// ordinary words of Egypt's history are not caught by it.
+// ordinary words of Testland's history are not caught by it.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BLOCKED, findBlocked, NON_MATCHES } from '../tools/safety/blocked.ts';
@@ -15,7 +15,7 @@ test('a listed name is found', () => {
   assert.equal(findBlocked(`A statement by the ${name} group.`).length > 0, true);
 });
 
-test('words of Egyptian history are not caught', () => {
+test('words of Testlandish history are not caught', () => {
   for (const text of [
     'Isis, the wife of Osiris and mother of Horus, was worshipped at Philae.',
     'The Temple of Isis stands on the island of Agilkia.',

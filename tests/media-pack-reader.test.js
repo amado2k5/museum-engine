@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { ROOT } from '../tools/lib/paths.ts';
 import { PACK_LIMIT } from '../tools/media/lib/pack-plan.ts';
 import { tarBytes } from '../tools/media/lib/pack-plan.ts';
 import { TAR_END, tarHeader, tarPadding } from '../tools/media/lib/tar-write.ts';
@@ -45,7 +46,7 @@ test('the publisher reads every member of a pack that the pack writer made', { s
   }
 });
 
-const INDEX = join(import.meta.dirname, '..', 'derived', 'media');
+const INDEX = join(ROOT, 'derived', 'media');
 
 test('the publisher reads the pack index in git', { skip: skip || (existsSync(join(INDEX, 'packs.json')) ? false : 'derived/media/packs.json is not in git yet: the media set writes the index of the packs') }, async () => {
   // loadMediaIndex refuses a key that is not a plain key under egypt/media/, a pack that packs.json does not
@@ -54,7 +55,7 @@ test('the publisher reads the pack index in git', { skip: skip || (existsSync(jo
   assert.ok(index.files.size > 0);
   const count = new Map();
   for (const [k, entry] of index.files) {
-    assert.equal(mediaKey(k), `morocco/media/${k}`);
+    assert.equal(mediaKey(k, 'turkey'), `turkey/media/${k}`);
     count.set(entry.p, (count.get(entry.p) ?? 0) + 1);
   }
   for (const [name, pack] of index.packs) {

@@ -92,7 +92,7 @@ test('the check fails when the results are missing, old or bad', () => {
   assert.match(messages(stored(GOOD), 'No citation is left.\n')[0], /holds 2 result\(s\)/);
   // A marker of Wikidata that names no entity says nothing; one of them stood in a text of set 38.
   for (const empty of ['{cite:wikidata }', '{cite:wikidata}', '{cite:wikidata P106}']) {
-    assert.match(messages(stored(GOOD), `A philosopher of Egypt. ${empty}\n`)[0], /names one entity/);
+    assert.match(messages(stored(GOOD), `A philosopher of Testland. ${empty}\n`)[0], /names one entity/);
   }
 });
 

@@ -14,7 +14,7 @@ import { readIndex, type PackIndex } from '../../media/lib/pack-index.ts';
 import { indexNames, loadNames } from '../never-shown/names.ts';
 import { lineFaults, listFaults, sawOf, type ReviewLine } from '../never-shown/review-line.ts';
 import { onEngineList, type Lists } from './closed.ts';
-import { isAuthor, lookFaults, lookOf, oneReader, refusalOf, type Look } from './lines.ts';
+import { isAuthor, lookFaults, lookOf, oneReader, refusalOf, unreadableLine, type Look } from './lines.ts';
 import { clearLines } from './sound-lines.ts';
 import type { Seen } from './word-flags.ts';
 import { pictureRule, type Context, type One, type PictureRule } from './rule.ts';
@@ -22,29 +22,44 @@ import { pictureRule, type Context, type One, type PictureRule } from './rule.ts
 /** The museum's list of the pictures that a reader looked at. */
 export const REVIEWS = 'content/reviews/media.json';
 
+/** What the list holds. `unreadable`: what nobody can read, and so may be a refusal (`mustRead`). `problems` holds these too, for the check. */
+export type Looks = { looks: Look[]; entries: Look[]; problems: string[]; unreadable: string[] };
 /** Reads the list: the lines that have the right shape, and one sentence for each mistake. A line with a mistake opens nothing; one that refuses still closes (`closesOnly`). Pure. */
-export function parseLooks(text: string | undefined): { looks: Look[]; entries: Look[]; problems: string[] } {
-  if (text === undefined) return { looks: [], entries: [], problems: [] };
+export function parseLooks(text: string | undefined): Looks {
+  if (text === undefined) return { looks: [], entries: [], problems: [], unreadable: [] };
   let value: unknown;
-  try { value = JSON.parse(text); } catch { return { looks: [], entries: [], problems: ['the file is not JSON'] }; }
+  try { value = JSON.parse(text); } catch { return { looks: [], entries: [], problems: ['the file is not JSON'], unreadable: ['the file is not JSON'] }; }
   const list = (value as { v?: unknown; reviewed?: unknown } | null)?.reviewed;
   const looks: Look[] = [];
   const problems: string[] = [];
+  const unreadable: string[] = [];
   /** A line with a fault: nothing, or the refusal that is left of it. */
   const closes = (e: Record<string, unknown>) => { const no = refusalOf(e); if (no) looks.push(no); };
   if ((value as { v?: unknown } | null)?.v !== 1 || !Array.isArray(list)) {
     if (Array.isArray(list)) for (const e of list as (Record<string, unknown> | null)[]) if (typeof e?.id === 'string') closes(e);
-    return { looks, entries: looks, problems: ['the file is not { "v": 1, "reviewed": [{ "id", "reader", "date", "answer", "saw", "reason", "second": { "reader", "date" } }] }'] };
+    const shape = 'the file is not { "v": 1, "reviewed": [{ "id", "reader", "date", "answer", "saw", "reason", "second": { "reader", "date" } }] }';
+    return { looks, entries: looks, problems: [shape], unreadable: [shape] };
   }
   const seen = new Set<string>();
   list.forEach((e: Record<string, unknown> | null, i) => {
+    const dark = unreadableLine(e);
+    if (dark) unreadable.push(`entry ${i + 1}: ${dark}`);
     if (typeof e?.id !== 'string' || !e.id.startsWith('media/')) { problems.push(`entry ${i + 1}: "id" must be the id of a media record`); return; }
     if (seen.has(e.id)) { problems.push(`entry ${i + 1}: ${e.id} is there twice`); closes(e); return; }
     seen.add(e.id);
     const faults = lookFaults(e);
-    if (faults.length) { problems.push(...faults.map((f) => `entry ${i + 1}: ${e.id}: ${f}`)); closes(e); } else looks.push(lookOf(e));
+    if (dark && !faults.some((f) => f.startsWith('"answer"'))) problems.push(`entry ${i + 1}: ${dark}`);
+    if (faults.length) { problems.push(...faults.map((f) => `entry ${i + 1}: ${e.id}: ${f}`)); closes(e); } else if (!dark) looks.push(lookOf(e));
   });
-  return { looks, entries: looks, problems };
+  return { looks, entries: looks, problems, unreadable };
+}
+/**
+ * Stops a tool that lets pictures out where the list cannot be read. A refusal may stand in what nobody can read, so such a list is never "no looks". The
+ * checks do not stop: they report the same sentences, and the rule lets every picture wait (`unreadable` of its context). Returns what it was given.
+ */
+export function mustRead<T extends { unreadable?: readonly string[] }>(read: T): T {
+  if (!read.unreadable?.length) return read;
+  throw new Error(`${REVIEWS} cannot be read: ${read.unreadable.slice(0, 5).join('; ')}${read.unreadable.length > 5 ? `; and ${read.unreadable.length - 5} more` : ''}. A reader may have refused a picture there, so nothing is built, packed or uploaded until the list is right (node bin/museum.ts check depiction shows every fault)`);
 }
 export const readLooks = () => parseLooks(existsSync(join(ROOT, REVIEWS)) ? readFileSync(join(ROOT, REVIEWS), 'utf8') : undefined);
 
@@ -125,7 +140,7 @@ export function readContext(recs: readonly One[] = readRecords(), index: Pick<Pa
   const lists: Lists = { marks, names: indexNames(loadNames()) };
   const hashes = hashesOf(index);
   const problems: { file: string; message: string }[] = [];
-  const { looks, problems: shape } = readLooks();
+  const { looks, problems: shape, unreadable } = readLooks();
   for (const message of shape) problems.push({ file: REVIEWS, message });
   // The hash of a person is the hash of its line in data/, without the picture links.
   const lines = new Map<string, string>();
@@ -139,13 +154,14 @@ export function readContext(recs: readonly One[] = readRecords(), index: Pick<Pa
     clearedFlags = got.sound;
     seen = got.seen;
   }
-  return { looks, hashes, lists, clearedPeople: people.sound, clearedFlags, seen, humanRemains: humanRemainsSetting(), problems };
+  return { looks, unreadable, hashes, lists, clearedPeople: people.sound, clearedFlags, seen, humanRemains: humanRemainsSetting(), problems };
 }
 
-let museum: { rule: PictureRule; recs: One[] } | undefined;
+export type Museum = { rule: PictureRule; recs: One[]; unreadable: readonly string[] };
+let museum: Museum | undefined;
 /** The rule over the museum of MUSEUM_ROOT, as its files stand when it is first asked for: one reading for one run of a tool. */
-export function museumRule(): { rule: PictureRule; recs: One[] } {
-  if (!museum) { const recs = readRecords(); museum = { rule: pictureRule(recs, readContext(recs)), recs }; }
+export function museumRule(): Museum {
+  if (!museum) { const recs = readRecords(); const ctx = readContext(recs); museum = { rule: pictureRule(recs, ctx), recs, unreadable: ctx.unreadable ?? [] }; }
   return museum;
 }
 

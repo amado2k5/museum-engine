@@ -22,7 +22,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { records, ROOT, type Check, type Problem } from '../../check/lib.ts';
 import { PROTECTIVE_FLAGS } from './closed.ts';
-import { flagLineFaults, isAuthor, oneReader, type FlagLine } from './lines.ts';
+import { flagLineFaults, isAuthor, isTool, oneReader, type FlagLine } from './lines.ts';
 
 export const FLAGS_LOCK = 'schema/flags.lock.json';
 export const FLAG_REVIEWS = 'content/reviews/flags.json';
@@ -78,9 +78,6 @@ export function parseFlagLines(text: string | undefined): { lines: FlagLine[]; p
 }
 
 const isTwo = (readers: readonly string[]): boolean => readers.length === 2 && !oneReader(readers[0]!, readers[1]!);
-/** True for the name of a tool, as `prov.by` writes it: "ingest/objects-met", "tools/ingest/wikidata.ts". */
-const isTool = (reader: string): boolean => /^[\w.-]+\/[\w./-]+$/.test(reader.trim());
-
 /**
  * What the check `flags` finds. `lock` is undefined where the museum has none. Pure.
  * - a flag of the lock is gone, from its record or together with it, and no sound line lets it go;

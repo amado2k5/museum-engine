@@ -9,7 +9,9 @@
 //     such a figure whatever they are called, and the named scenes of the sira that are painted ("The Farewell Sermon", "Splitting of the Moon");
 //   - the names of the engine's list (schema/never-shown-names.json) of two words or more, where they are whole;
 //   - "<a Companion of the engine's list, by the given name> at, in or before <a place or a battle>" (`companionAt`): "Khalid at Yarmuk";
-//   - the names of what the picture illustrates, where that record's name speaks of what a picture shows (an object, a work, an event, a topic, a group);
+//   - the same names in the other spellings of Turkish, Indonesian, Urdu, Persian and older books ("Halid bin Velid", "Ebu Zer": never-shown/spellings.ts);
+//   - the names of what the picture illustrates, where that record's name speaks of what a picture shows (an object, a work, an event, a topic, a group),
+//     and of everything that an object or a work behind the picture shows in its turn, at every step of the chain (closed.ts);
 //   - the kind of the picture: an icon, a miniature, a wall painting, a mosaic, a devotional print, a wayang figure needs a look whatever its title says.
 //
 // THE WIDE NET (`wideNet`). A hit means: this picture waits. It is withheld on every path, and no check fails, until one reader who is not its importer
@@ -19,6 +21,7 @@
 // or shows one, and needs no word that says so. It catches those whose title, description, categories or file name hold
 //   - the name of any prophet of the engine's list (PROPHETS of depiction-words.ts), in any of its forms and scripts, also where it is a part of a longer name;
 //   - any name of any person of the engine's list of the Companions and the household, a single word too, and the given name of each ("Khalid", "Bilal");
+//   - such a name in another spelling ("Zubair", "Sümeyye"), and the names of all that the objects and works behind the picture show;
 //   - the names that are a first name of anybody too, and so stand in no narrow net: al-Mustafa, al-Khidr, Luth (`ALSO_NAMES`).
 // Common given names make this net catch much that is harmless. That is accepted: waiting costs a look, a miss costs the rule. No list of a museum makes
 // the net smaller: it reads the engine's lists only, and the only way out is a look at the picture.
@@ -28,6 +31,7 @@ import { BUILDING, FIGURATIVE_KINDS, figurativeWord, holyWords, KHIDR, PROPHETS,
 import type { Rec } from '../../ingest/lib/types.ts';
 import { normalise } from '../normalise.ts';
 import { listedIn, nameKey, wordsOfName, type NameIndex } from '../never-shown/names.ts';
+import { respelledGiven, respelledIn } from '../never-shown/spellings.ts';
 import { MODERN_FROM, unknownKind, yearsOf } from './years.ts';
 
 export type Worded = Pick<Rec, 'id' | 'kind' | 'label'> & Partial<Pick<Rec, 'desc' | 'names' | 'facts' | 'x' | 'tie' | 'src' | 'rel' | 'start' | 'end'>>;
@@ -99,11 +103,14 @@ export function companionAt(text: string, index: NameIndex): string | undefined 
 /** The classes whose names speak of what the picture shows. A mosque or a street bears a name and shows nobody. */
 export const SPEAKS = /^(?:object|work|event|topic|group)\//;
 
+/** A record that an object or a work behind a picture shows, at any step of the chain, and the id of the record that shows it (closed.ts, `chainOf`). */
+export type Behind = { r: Worded; by: string };
+
 /**
  * The narrow net: why a picture is one of a prophet, a Companion or the household by its words, by the names of what it illustrates or by its kind; or
- * nothing. `of` holds the records that the picture depicts or that name it. Pure.
+ * nothing. `of` holds the records that the picture depicts or that name it, `chain` what those show in their turn. Pure.
  */
-export function narrowNet(m: Worded, of: readonly Worded[], index: NameIndex): string | undefined {
+export function narrowNet(m: Worded, of: readonly Worded[], index: NameIndex, chain: readonly Behind[] = []): string | undefined {
   const texts = textsOf(m);
   const drawn = [m, ...of.filter((x) => SPEAKS.test(x.id))].find((x) => FIGURATIVE_KINDS.has(x.kind))?.kind ?? texts.map((t) => figurativeWord(t.text)).find(Boolean);
   const known: Known = { building: !drawn };
@@ -114,6 +121,8 @@ export function narrowNet(m: Worded, of: readonly Worded[], index: NameIndex): s
       const rest = known.building ? withoutBuildings(text) : text;
       const listed = listedIn(rest, index, standsAlone(rest));
       if (listed) return `"${listed}" stands in its ${field}, a name of ${index.byName.get(listed)![0]!.im}`;
+      const other = respelledIn(rest, index, standsAlone(rest));
+      if (other) return `"${other}" stands in its ${field} in another spelling, a name of the engine's list`;
       const at = companionAt(rest, index);
       if (at) return `"${at}" stands in its ${field}: a Companion of the engine's list in a scene`;
     }
@@ -123,6 +132,12 @@ export function narrowNet(m: Worded, of: readonly Worded[], index: NameIndex): s
   for (const x of why ? [] : of) {
     const hit = SPEAKS.test(x.id) || drawn ? find(textsOf(x).filter((t) => t.name)) : undefined;
     if (hit) { why = `${hit}, the name of ${x.id}, which it illustrates`; break; }
+  }
+  // An event, an object, a topic that a painting or a film shows is what its picture shows. The names of a person and of a place are left to the wide net:
+  // "Ibrahim" may be a sultan, and "Mosque of Ali" is a building.
+  for (const { r, by } of why ? [] : chain) {
+    const hit = SPEAKS.test(r.id) || drawn ? find(textsOf(r).filter((t) => t.name)) : undefined;
+    if (hit) { why = `${hit}, the name of ${r.id}, which ${by} shows`; break; }
   }
   return why ?? (drawn ? `it is or shows a picture of a figurative kind ("${drawn}"), and no title says for certain whom such a picture shows` : undefined);
 }
@@ -164,9 +179,10 @@ const HOUSEHOLD_ANY = 'ali|umar|omar|omer|uthman|othman|osman|usman|ebu ?bekir|a
 const HOUSEHOLD_ANY_ARABIC = 'علي|عمر|عثمان|أبو ?بكر|أبي بكر|الحسن|حسن|الحسين|حسين|فاطمة|خديجة|عائشة|بلال|حمزة|حفصة|زينب|مريم|آسية|حواء|هاجر|سارة';
 /**
  * Names of the Prophet and of figures of the Qur'an that anybody may bear, or that mean something else too ("luth" is a lute, "سوق الخضر" a market of
- * vegetables): here they wait for a look. With a title of honour, and al-Khidr as the whole of a title, they are read by depiction-words.ts.
+ * vegetables): here they wait for a look. With a title of honour, and Khidr in Latin letters as the whole of a title, they are read by depiction-words.ts;
+ * "الخضر" alone is also a market and a village.
  */
-const ALSO_NAMES = `mustafa|mostafa|mustapha|moustapha|moustafa|musthafa|luth|(?:al )?(?:${KHIDR.latin})`;
+const ALSO_NAMES = `mustafa|mostafa|mustapha|moustapha|moustafa|musthafa|chosen one|luth|(?:al )?(?:${KHIDR.latin})`;
 const ALSO_NAMES_ARABIC = `مصطفى|مصطفی|${KHIDR.arab}`;
 /** Every form of the name of a prophet of the engine's list and of the household, wherever it stands in a text: no rule of "alone" or of "a common name". */
 const ANY_NAME = new RegExp([
@@ -195,7 +211,7 @@ export function anyListedName(text: string, index: NameIndex): string | undefine
     const key = words.slice(i, i + k).map((x) => x.w).join(' ');
     if ((index.byName.has(key) || (k <= 2 && given.has(key))) && (k > 1 || named(whole.cased, words[i]!.from))) return key;
   }
-  return undefined;
+  return respelledIn(text, index) ?? respelledGiven(text, given, (from) => named(whole.cased, from));
 }
 
 /**
@@ -208,16 +224,22 @@ export function olderThanPhotographs(m: Worded): boolean {
 }
 
 /**
- * The wide net: why a picture waits for a look, or nothing. It is a picture of a work of art by a word, by its kind or by its years, and its words hold the name of a prophet or of a person of
- * the engine's list. Pure.
+ * The wide net: why a picture waits for a look, or nothing. It is a picture of a work of art by a word, by its kind or by its years, and its words
+ * hold the name of a prophet or of a person of the engine's list. The names of what an object or a work behind it shows (`chain`) need no such word: an
+ * object that shows something is a picture. Pure.
  */
-export function wideNet(m: Worded, of: readonly Worded[], index: NameIndex): string | undefined {
+export function wideNet(m: Worded, of: readonly Worded[], index: NameIndex, chain: readonly Behind[] = []): string | undefined {
   const art = artWord(m, of);
-  if (!art && !olderThanPhotographs(m)) return undefined;
-  const what = art ? `it is a picture of a work of art ("${art}")` : `it is a picture of before ${MODERN_FROM} whose kind says nothing, so a work of art or a picture of one`;
-  for (const { field, text } of textsOf(m).filter((t) => !TOOL_KEYS.has(t.field))) {
+  if (art || olderThanPhotographs(m)) {
+    const what = art ? `it is a picture of a work of art ("${art}")` : `it is a picture of before ${MODERN_FROM} whose kind says nothing, so a work of art or a picture of one`;
+    for (const { field, text } of textsOf(m).filter((t) => !TOOL_KEYS.has(t.field))) {
+      const name = anyListedName(text, index);
+      if (name) return `${what}, and "${name}" stands in its ${field}, a name of a prophet or of a person of the engine's list`;
+    }
+  }
+  for (const { r, by } of chain) for (const { text } of textsOf(r).filter((t) => t.name)) {
     const name = anyListedName(text, index);
-    if (name) return `${what}, and "${name}" stands in its ${field}, a name of a prophet or of a person of the engine's list`;
+    if (name) return `"${name}" stands in its name, the name of ${r.id}, which ${by} shows, a name of a prophet or of a person of the engine's list`;
   }
   return undefined;
 }

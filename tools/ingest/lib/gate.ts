@@ -22,6 +22,7 @@ import { entriesOf } from '../../check/hard-block.ts';
 import { RAW, ROOT } from '../../lib/paths.ts';
 import { schema } from '../../lib/schema.ts';
 import { clearedBefore, onEngineList, personClosed } from '../../safety/pictures/closed.ts';
+import { mustRead } from '../../safety/pictures/read.ts';
 import { engineLists, heldMessage, pictureRule } from '../../safety/pictures/rule.ts';
 import { flagsFor, isHumanRemainsCaption, type FlagText } from './flags.ts';
 import { Harvest, LEDGER, REPORTS } from './harvest.ts';
@@ -565,14 +566,16 @@ export class Gate {
     const cleared = clearedBefore(loadMarks().cleared, get, lists);
     // The records of this step, with what they show, are about or belong to, to the end of the chain: a record of the museum closes a new picture as much as
     // a new record does, and so does the Companion whom the painting of a new picture shows.
+    // An object or a work is also what it is a part, a copy or another record of; and an event and an object say who took part (tools/safety/pictures/closed.ts).
+    const follows = (id: string, edge: string) => /^(?:depicts|features|about|member_of|had_participant|same_as)$/.test(edge) || (/^(?:object|work)\//.test(id) && /^(?:part_of|example_of)$/.test(edge));
     const pool = new Map<string, Rec>([...this.#pending.values()].map((p) => [p.rec.id, p.rec]));
     for (let from = [...pool.values()]; from.length;) {
       const more: Rec[] = [];
-      for (const r of from) for (const e of r.rel ?? []) if (/^(?:depicts|features|about|member_of)$/.test(e[0]) && !pool.has(e[1])) { const known = get(e[1]); if (known) { pool.set(known.id, known); more.push(known); } }
+      for (const r of from) for (const e of r.rel ?? []) if (follows(r.id, e[0]) && !pool.has(e[1])) { const known = get(e[1]); if (known) { pool.set(known.id, known); more.push(known); } }
       from = more;
     }
     // A line with a fault lets nothing through. The hash of the file is compared by the check `depiction`: a new picture is derived after the import.
-    const rule = pictureRule(pool.values(), { lists, looks: readReviews().looks, clearedPeople: cleared });
+    const rule = pictureRule(pool.values(), { lists, looks: mustRead(readReviews()).looks, clearedPeople: cleared });
     const hide = (rec: Rec) => { if (rec.file) rec.x = { ...rec.x, base: rec.file.base }; delete rec.file; delete rec.play; };
     for (const [id, { rec, opts }] of [...this.#pending]) {
       if (!id.startsWith('media/')) continue;

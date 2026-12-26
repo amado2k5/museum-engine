@@ -100,9 +100,11 @@ const HOUSEHOLD_CHAIN = '(?:,? \\(?(?:(?:al |as |el )?(?:siddiq|siddique|faruq|f
 const HONOUR = '(?:prophet|prophete|nabi|nebi|hazrat|hazreti|hadrat|hz|sayyidina|sayyiduna|sayy?idah?|seyyide|sitti|siti|sidna|saint|st|imam|patriarch|king)';
 /** A title of honour in front of the name of a prophet, or the salutation behind it. */
 const HONOURED = new RegExp(`${latin(`(?:hazrat|hazreti|hadrat|hz\\.?|nebi|nabi|sayyidina|sayyiduna|sayyidatuna|sidna|nabiyullah) (?:i )?(?:${ALL.latin}|luth?|lot|${KHIDR.latin}|${HOUSEHOLD.latin})`)}|${latin(`(?:${ALL.latin}|luth?|${KHIDR.latin}) (?:alayhi ?s ?salam|aleyhisselam|alaihis ?salam|a\\. ?s\\.|pbuh|\\(as\\)|\\(a\\. ?s\\.\\)|saw)`)}|${arabic(`(?:حضرت|سيدنا|سيدتنا|نبي الله) (?:${ALL.arab}|${KHIDR.arab}|${HOUSEHOLD.arab})`)}|${arabic(`(?:الإمام|السيدة) (?:علي|الحسن|الحسين|فاطمة|زينب|خديجة|عائشة|مريم)(?= *(?:$|[^\\p{L} ]))`)}|${arabic(`(?:${HOUSEHOLD.arab}) (?:(?:عليه|عليها) السلام|علیہ السلام|رضي الله|رضی اللہ)`)}|${arabic(`(?:${ALL.arab}|${KHIDR.arab}) (?:عليه|علیہ|صلى الله)`)}`, 'u');
-/** The whole of a name is that of a prophet, with nothing beside it but what tells which one. */
+/** The whole of a name is that of a prophet, with nothing beside it but what tells which one. "الخضر" alone is a market, a village or a man too: the wide net reads it. */
 const WHOLE = new RegExp(`^(?:${HONOUR}\\.? )*(?:${ALL.latin}|lut|lot|job|(?:al )?(?:${KHIDR.latin}))(?:,? \\(?(?:in islam|(?:the |le |der )?(?:prophet|prophete|patriarch|baptist)|peygamber|(?:al |el )?khalil(?: ?ullah| allah)?|al masih|christ|(?:ibn|bin|b\\.|son of) (?:maryam|mary|imran|amram|ishaq|isaac|yaqub|jacob|ibrahim|abraham|dawud|david|zakariyya|zakariya|matta|amittai|abd ?allah|abdullah)|of nazareth|biblical figure)\\)?)*$`, 'u');
-const WHOLE_ARABIC = new RegExp(`^(?:(?:النبي|نبي الله|حضرت|سيدنا|پیامبر|پیغمبر) )*(?:${ALL.arab}|${KHIDR.arab})(?: (?:عليه السلام|علیہ السلام|الخليل|خليل الله|المسيح|(?:بن|ابن) (?:مريم|عمران|إسحاق|يعقوب|إبراهيم|داود|زكريا|متى|عبد ?الله)))*$`.replace(/[\u0600-\u06ff]+/g, fold), 'u');
+const BEFORE_ARABIC = '(?:النبي|نبي الله|حضرت|سيدنا|پیامبر|پیغمبر) ';
+const BEHIND_ARABIC = ' (?:عليه السلام|علیہ السلام|الخليل|خليل الله|المسيح|(?:بن|ابن) (?:مريم|عمران|إسحاق|يعقوب|إبراهيم|داود|زكريا|متى|عبد ?الله))';
+const WHOLE_ARABIC = new RegExp(`^(?:(?:${BEFORE_ARABIC})*(?:${ALL.arab})(?:${BEHIND_ARABIC})*|(?:${BEFORE_ARABIC})+(?:${KHIDR.arab})(?:${BEHIND_ARABIC})*|(?:${KHIDR.arab})(?:${BEHIND_ARABIC})+)$`.replace(/[\u0600-\u06ff]+/g, fold), 'u');
 
 const WHOLE_HOUSEHOLD = new RegExp(`^(?:${HONOUR}\\.? )*(?:${HOUSEHOLD.latin})${HOUSEHOLD_CHAIN}$`, 'u');
 const WHOLE_HOUSEHOLD_ARABIC = new RegExp(`^(?:(?:الإمام|السيدة|حضرت|سيدنا|القديسة) )*(?:${HOUSEHOLD.arab})$`.replace(/[\u0600-\u06ff]+/g, fold), 'u');

@@ -61,12 +61,13 @@ import { modernDeadWord } from '../../check/depiction-modern.ts';
 import { loadMarks } from '../../ingest/lib/no-depiction.ts';
 import type { Rec } from '../../ingest/lib/types.ts';
 import { indexNames, loadNames, type NameIndex } from '../never-shown/names.ts';
-import { normalise } from '../normalise.ts';
-import { closedRecords, NEVER_FLAGS, showsClosed, showsWords, type Closed, type Lists } from './closed.ts';
-import { isAuthor, twoReaders, type Answer, type Look } from './lines.ts';
-import { narrowNet, textsOf, wideNet } from './nets.ts';
+import { chainOf, closedRecords, NEVER_FLAGS, showsClosed, type Closed, type Lists } from './closed.ts';
+import { isAuthor, isTool, twoReaders, type Answer, type Look } from './lines.ts';
+import { narrowNet, textsOf, wideNet, type Behind } from './nets.ts';
+import { mayBeAPhotograph, OBJECTS_IMPORTER } from './own-object.ts';
 import { missingFlags } from './word-flags.ts';
 import { MODERN_FROM, yearsOf } from './years.ts';
+export { mayBeAPhotograph, OBJECTS_IMPORTER, PHOTOGRAPHIC_OBJECT_KINDS, PHOTOGRAPHIC_WORDS } from './own-object.ts';
 export { MODERN_FROM, yearsOf } from './years.ts';
 
 export type One = Pick<Rec, 'id'> & Partial<Pick<Rec, 'kind' | 'label' | 'desc' | 'names' | 'facts' | 'flags' | 'rel' | 'img' | 'ext' | 'x' | 'tie' | 'src' | 'start' | 'end' | 'file' | 'play' | 'page' | 'lic' | 'prov'>>;
@@ -88,6 +89,8 @@ export type Verdict = {
 export type Context = {
   /** The lines of content/reviews/media.json that have the right shape. */
   looks?: readonly Look[];
+  /** What cannot be read in content/reviews/media.json (read.ts). Where anything stands here, nobody knows what the readers refused: every picture waits. */
+  unreadable?: readonly string[];
   /** The hashes of the files of the pictures in derived/media/, by base and by key, without the blurred previews. Undefined: nothing is compared. */
   hashes?: ReadonlyMap<string, readonly string[]>;
   lists?: Lists;
@@ -155,40 +158,6 @@ export function isModern(m: Pick<One, 'start' | 'end' | 'facts'>): boolean {
   return own === undefined || (latest ?? own) >= MODERN_FROM;
 }
 
-/**
- * The importer of the holders' objects (tools/ingest/objects.ts, contracts/objects.md): it opens one gate for each holder, so `prov.by` is
- * `ingest/objects-<source>`, and no other step writes a name of this form.
- */
-export const OBJECTS_IMPORTER = /^ingest\/objects-[a-z0-9]+(?:-[a-z0-9]+)*$/;
-/**
- * The kinds of an object that are photographs themselves: a holder's picture of such an object shows what the photograph shows. schema/kinds.json has
- * `photograph` and `postcard` for the class `object`; `negative`, `film` and `album` stand here for the day a museum's own schema/kinds.json adds them.
- */
-export const PHOTOGRAPHIC_OBJECT_KINDS: readonly string[] = ['photograph', 'postcard', 'negative', 'film', 'album'];
-/** The facts by which a holder says what an object is (contracts/objects.md, section 3). Without any of them nobody has said that it is no photograph. */
-const SAYS_WHAT = /^(?:medium|classification|object name)$/i;
-/** `technique` says it too, for the holders that write it there; it does not stand in for the three. */
-const SAYS_MORE = /^(?:medium|classification|object name|technique)$/i;
-/**
- * The words by which a holder calls an object a photograph, a negative, a print from a negative, a postcard, a film, a tintype, a cabinet card or an album:
- * in English, Dutch and German, the languages of the holders of contracts/objects.md, and in French. The kind of an object does not say it: `objectKind()`
- * reads the title first, and "Portrait of a man" of the class "Photographs" is a `painting`. Dutch and German write such words together
- * ("glasnegatief"), so a long word counts inside another one too. Read in the normal form of tools/safety/normalise.ts.
- */
-export const PHOTOGRAPHIC_WORDS = new RegExp([
-  'photo|fotogra|negati[ve]|album|daguerr?eotyp|ambrotyp|tintyp|ferrotyp|calotyp|kalotyp|talbotyp|cyanotyp|platinotyp|collotyp|autochrom|woodburytyp|heliogra|stereogra|stereoscop|stereo ?(?:view|kaart|kart|card|foto)|salzpapier|zoutpapier|lichtdruck|lichtdruk|heliotyp',
-  'post ?card|postkart|ansichts?kart|ansichts? ?kaart|briefkaart|cartes? postales?|cabinet ?(?:cards?|kaart|photo)|kabinett?(?:kart|foto|kaart)|cartes? (?:de visite|cabinet)|visitkart|visitekaart|lobby card',
-  '(?<![\\p{L}])(?:silver|platinum|palladium|salt|salted paper|carbon|chromogenic|contact|pigment|c|dye transfer|bromide|collodion|van dyke|color|colour) prints?(?![\\p{L}])|[\\p{L}]*abzuge?(?![\\p{L}])',
-  '(?:zilver|silber|platina?|zout|salz|kool|kohle|pigment|brom[\\p{L}]*) ?dru[ck]k?(?![\\p{L}])',
-  'gelatin|collodi[ou]|kollodi|albumin|tirages? (?:argentiques?|d epoque|moderne)|epreuves? (?:argentiques?|albuminees?|sur papier (?:albumine|sale))|plaques? (?:de|sur) verre|halftone|half tone|snapshot|contactafdruk|kleinbild',
-  '(?<![\\p{L}])(?:[\\p{L}]*fotos?|dias?|diaposit\\p{L}*|(?:lantern ?)?slides?|[\\p{L}]*transparenc(?:y|ies)|[\\p{L}]*films?|filmstre?i[fp]\\p{L}*|filmstill\\p{L}*|motion pictures?|pellicules?|cliches?)(?![\\p{L}])',
-].join('|'), 'u');
-/** True when an object is a photograph by its kind or by the words of its holder, and when no fact says what it is. */
-export function mayBeAPhotograph(o: Pick<One, 'kind' | 'facts'>): boolean {
-  const said = (o.facts ?? []).filter((f) => String(f.v ?? '').trim());
-  if (PHOTOGRAPHIC_OBJECT_KINDS.includes(o.kind ?? '') || !said.some((f) => SAYS_WHAT.test(f.k.trim()))) return true;
-  return said.some((f) => SAYS_MORE.test(f.k.trim()) && PHOTOGRAPHIC_WORDS.test(normalise(String(f.v), { join: true }).text));
-}
 /** The flags that end the exemption of a holder's picture of its own object, on the picture or on an object, carried or owed. */
 const NOT_EXEMPT: readonly string[] = ['human-remains', 'prophet-depiction', 'no-depiction', 'modern-dead', 'image-withheld'];
 /** The longest life: a person without a year of death is dead before 1900 only when born more than this many years before. */
@@ -213,6 +182,9 @@ export const underCaution = (rec: Pick<One, 'flags' | 'x'>): boolean => Boolean(
 const baseOf = (m: Pick<One, 'file' | 'x'>): string | undefined => m.file?.base ?? (typeof (m.x as { base?: unknown } | undefined)?.base === 'string' ? (m.x as { base: string }).base : undefined);
 const marked = (r: Pick<One, 'x'>): boolean => { const k = (r.x as { reviewed?: { by?: string; at?: string } } | undefined)?.reviewed; return Boolean(k?.by && k.at); };
 
+/** The part of a message that tells how a word is cleared (word-flags.ts): the check says it, a verdict does not. */
+const HOW = /\. Where the word means something else here, .*$/su;
+
 let engine: Lists | undefined;
 /** The lists of the engine: who is never shown. */
 export const engineLists = (): Lists => (engine ??= { marks: loadMarks(), names: indexNames(loadNames()) });
@@ -228,13 +200,17 @@ export function pictureRule(records: Iterable<One>, ctx: Context = {}): PictureR
 
   /** What a picture illustrates: what it depicts, and every record that names it. What those show in their turn is `shows`, below. */
   const shownBy = new Map<string, Set<One>>();
-  /** What each record shows of a closed one, by its own edges `depicts`, `features` and `about` (closed.ts). */
+  /** What each record shows of a closed one, by its own edges, to the end of the chain (closed.ts). */
   const shows = showsClosed(all as Rec[], closed);
+  /** What the objects and works behind a picture show: the nets read the names of all of it. */
+  const behind = chainOf(all as Rec[]);
   /** A record of the museum, and a group of the Companions that the museum has no record of: its id says enough. */
   const known = (id: string): One | undefined => byId.get(id) ?? (closed.has(id) ? { id } : undefined);
   const illustrates = (media: string, r: One | undefined) => { if (r) shownBy.set(media, (shownBy.get(media) ?? new Set()).add(r)); };
   for (const r of all) if (r.id.startsWith('media/')) { for (const e of r.rel ?? []) if (e[0] === 'depicts') illustrates(r.id, known(e[1])); } else for (const m of r.img ?? []) illustrates(m, r);
 
+  /** True when a record says who wrote it. Without that nobody can see that a reader is another than the author, so one reader is not enough. */
+  const authored = (m: One): boolean => Boolean(m.prov?.by?.trim());
   const looks = new Map<string, Look>();
   /** The pictures that a reader refused. A fault takes from a line the power to open, and never the power to close: a refusal counts here before any fault of its line is looked for. */
   const refused = new Map<string, Look>();
@@ -247,6 +223,9 @@ export function pictureRule(records: Iterable<One>, ctx: Context = {}): PictureR
     if (l.closesOnly) continue;
     const own = [l.reader, ...(l.second ? [l.second.reader] : [])].find((who) => isAuthor(who, m));
     if (own) { faults.push({ id: l.id, from: 'line', file: 'content/reviews/media.json', message: `${l.id}: the reader "${own}" is the importer of the record (${m.prov?.by}): the side that wrote a record does not answer for its picture` }); continue; }
+    // Where the record does not say who wrote it, a tool may have, so no tool answers for it (flags-lock.ts asks the same).
+    const tool = authored(m) ? undefined : [l.reader, ...(l.second ? [l.second.reader] : [])].find(isTool);
+    if (tool) { faults.push({ id: l.id, from: 'line', file: 'content/reviews/media.json', message: `${l.id}: the reader "${tool}" is a tool, and the record does not say who wrote it (prov): a tool does not answer for such a picture` }); continue; }
     // One reason for two pictures that show different things is no look at either.
     const key = l.reason?.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
     // A story that names two pictures does not make them one subject: so the verdicts are the same with the stories (the build) and without them (the checks of the records).
@@ -275,6 +254,7 @@ export function pictureRule(records: Iterable<One>, ctx: Context = {}): PictureR
   /** True when the review mark of a picture of human remains stands: the record holds it, and a line of two readers is behind it. */
   const seen = (m: One, open: boolean): boolean => marked(m) && (!ctx.seen || [m, ...(shownBy.get(m.id) ?? [])].some((r) => { const line = ctx.seen!.get(r.id); return line === 'yes' || (open && line === 'open'); }));
 
+  const unreadable = ctx.unreadable?.length ? `content/reviews/media.json cannot be read (${ctx.unreadable[0]}), so nobody knows what the readers refused` : undefined;
   /** The verdict of one picture. `open` counts a line whose file is not made yet as standing: that is the question whether the file may be made. */
   const judge = (m: One, open: boolean): Omit<Verdict, 'make'> => {
     const flags = m.flags ?? [];
@@ -285,8 +265,8 @@ export function pictureRule(records: Iterable<One>, ctx: Context = {}): PictureR
     const stand = look ? stands(m, look.saw) : 'no';
     const ok = stand === 'yes' || (open && stand === 'open');
     /** True when the line answers one of these, and stands; `two` asks for two readers and a reason. */
-    const answers = (wanted: readonly Answer[], two: boolean): boolean => Boolean(look && ok && (!two || twoReaders(look)) && look.answer.some((a) => wanted.includes(a)));
-    const late = look && stand === 'open' && !open ? '; a line answers for it, and its file is not made yet, so the hash is not compared' : '';
+    const answers = (wanted: readonly Answer[], two: boolean): boolean => Boolean(look && ok && (!(two || !authored(m)) || twoReaders(look)) && look.answer.some((a) => wanted.includes(a)));
+    const late = look && stand === 'open' && !open ? '; a line answers for it, and its file is not made yet, so the hash is not compared' : look && !authored(m) && !twoReaders(look) ? '; its record does not say who wrote it (prov), so two readers are asked, with a reason' : '';
     const words = owed.get(m.id) ?? [];
     const owesRemains = words.find((w) => w.flag === 'human-remains');
     const remains = flags.includes('human-remains') || Boolean(owesRemains);
@@ -294,10 +274,11 @@ export function pictureRule(records: Iterable<One>, ctx: Context = {}): PictureR
 
     const person = of.find((r) => closed.has(r.id));
     // A picture of a painting is a picture of what the painting shows, to the end of the chain (closed.ts); so are the edges of the picture itself.
-    const showing = person ? undefined : [...of, m].map((r) => ({ r, way: shows.get(r.id)?.never })).find((x) => x.way);
-    const shown = showing && (showing.r === m ? (showing.way!.length > 1 ? showsWords(showing.way![0]!, showing.way!.slice(1), closed) : `${showing.way![0]}, ${closed.get(showing.way![0]!)!.says}`) : showsWords(showing.r.id, showing.way!, closed));
-    const net = person || shown ? undefined : narrowNet(m as Rec, of as Rec[], index);
-    const candidate = person || shown || net ? undefined : words.find((w) => w.flag === 'prophet-depiction')?.message.replace(/^\S+ should carry the flag prophet-depiction: /, '');
+    const showing = person ? undefined : [...of, m].map((r) => ({ r, by: shows.get(r.id)?.never })).find((x) => x.by);
+    const shown = showing && (showing.r === m ? showing.by!.to : showing.by!.says);
+    const chain = behind(m as Rec, of as Rec[]) as Behind[];
+    const net = person || shown ? undefined : narrowNet(m as Rec, of as Rec[], index, chain);
+    const candidate = person || shown || net ? undefined : words.find((w) => w.flag === 'prophet-depiction')?.message.replace(/^\S+ should carry the flag prophet-depiction: /, '').replace(HOW, '');
     const figure = person ? `it is a picture of ${person.id}, ${closed.get(person.id)!.says}` : shown ? `it is a picture of ${shown}` : net ?? candidate;
     const no = refused.get(m.id);
     if (no) return { state: 'never', why: 'look', says: `the reader ${no.reader} refused it on ${no.date}`, owes: figure || !photograph ? 'prophet-depiction' : 'modern-dead' };
@@ -318,27 +299,27 @@ export function pictureRule(records: Iterable<One>, ctx: Context = {}): PictureR
     const dead = isModern(m) && !old ? textsOf(m as Rec).map((t) => modernDeadWord(t.text)).find(Boolean) : undefined;
     if (dead && !answers(['no-people', 'people-alive-and-free'], true)) return { state: 'never', why: 'words', says: `"${dead}" stands in its words, and it is dated 1900 or later, or not at all: no photograph of the dead, the wounded or the detained of the modern period is shown${late}`, owes: 'modern-dead' };
 
+    if (unreadable) return { state: 'waiting', why: 'look', says: unreadable };
     if (remains && ctx.humanRemains === 'none') return { state: 'none', why: 'flag', says: 'it shows human remains, and this museum shows none (pictures.human_remains in museum.json)', ...(owesRemains ? { owes: 'human-remains' } : {}) };
-    if (owesRemains) return { state: 'waiting', why: 'flag', says: owesRemains.message.replace(/^\S+ should carry the flag human-remains: /, ''), owes: 'human-remains' };
+    if (owesRemains) return { state: 'waiting', why: 'flag', says: owesRemains.message.replace(/^\S+ should carry the flag human-remains: /, '').replace(HOW, ''), owes: 'human-remains' };
     if (undated && !dated) return { state: 'waiting', why: 'photograph', says: `it shows human remains, it is a photograph of 1900 or later or without a date, and no object or person that it depicts says that the remains are older than 1900: it waits for a look of two readers (remains-before-1900, with a reason that names the source of the date)${late}` };
     // The look of two readers for the date stands where the review mark stands for the other pictures of human remains.
     const waits = [...(dated ? [] : ['human-remains']), 'image-withheld'].find((f) => flags.includes(f));
     if (waits && !seen(m, open)) return { state: 'waiting', why: 'flag', says: `the picture carries the flag ${waits} and no review mark` };
     const shut = of.find((r) => r.flags?.includes('image-withheld') && !marked(r));
     if (shut) return { state: 'waiting', why: 'person', says: `it is a picture of ${shut.id}, whose pictures wait for a review mark` };
-    // A page of a book about a Companion is mostly text: one reader says whether it shows a figure.
-    const about = [...of, m].map((r) => ({ r, about: shows.get(r.id)?.about })).find((x) => x.about);
-    if (about && !answers(['no-figure'], false)) {
-      const { id, of: by } = about.about!;
-      const what = about.r === m ? (by === m.id ? 'it' : `it shows ${by}, which`) : `it is a picture of ${about.r.id}, ${by === about.r.id ? 'which' : `which shows ${by}, which`}`;
-      return { state: 'waiting', why: 'person', says: `${what} is about ${id}, ${closed.get(id)!.says}: it waits for a look (no-figure or refuse)${late}` };
+    // A page of a book about a Companion is mostly text, and a cup that shows a battle may show nobody: one reader says whether a figure is there.
+    const may = [...of, m].map((r) => ({ r, by: shows.get(r.id)?.waits })).find((x) => x.by);
+    if (may && !answers(['no-figure'], false)) {
+      const what = may.r === m ? may.by!.says.replace(`${m.id}, which `, 'it ') : `it is a picture of ${may.by!.says}`;
+      return { state: 'waiting', why: 'person', says: `${what}: it waits for a look (no-figure or refuse)${late}` };
     }
-    const wide = wideNet(m as Rec, of as Rec[], index);
+    const wide = wideNet(m as Rec, of as Rec[], index, chain);
     if (wide && !answers(['no-figure'], false)) return { state: 'waiting', why: 'net', says: `${wide}: it waits for a look${late}` };
     // The last wait. Not for old human remains, which stand behind their veil, and not for a holder's picture of its own object.
     const objects = [...new Set([...depicts, ...of.filter((r) => !r.id.startsWith('story/')).map((r) => r.id)])].map((id) => (id.startsWith('object/') ? byId.get(id) : undefined));
     const carriesOrOwes = (r: One): boolean => NOT_EXEMPT.some((f) => r.flags?.includes(f) || (owed.get(r.id) ?? []).some((w) => w.flag === f));
-    const ownObject = OBJECTS_IMPORTER.test(m.prov?.by ?? '') && depicts.size > 0 && objects.every((o) => o !== undefined && !mayBeAPhotograph(o) && !carriesOrOwes(o)) && !carriesOrOwes(m);
+    const ownObject = OBJECTS_IMPORTER.test(m.prov?.by ?? '') && depicts.size > 0 && objects.every((o) => o !== undefined && !mayBeAPhotograph(o as Rec, m.label, (id) => byId.get(id) as Rec | undefined) && !carriesOrOwes(o)) && !carriesOrOwes(m);
     if (photograph && isModern(m) && !oldRemains && !dated && !ownObject && !answers(['no-people', 'people-alive-and-free'], false)) return { state: 'waiting', why: 'photograph', says: `it is a photograph of 1900 or later, or without a date: it waits for a look (no-people, people-alive-and-free or refuse)${late}` };
     return remains ? { state: 'veiled', why: 'flag', says: 'it shows human remains and stands behind its notice' } : { state: 'shown', says: '' };
   };

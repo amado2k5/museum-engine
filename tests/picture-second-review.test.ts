@@ -186,13 +186,15 @@ test('5: a picture of the kind `image` that is dated before 1900 is a work of ar
     assert.equal(state([image(title)], { looks: [look('no-figure')] }), 'shown', title);
   }
   // The forms of honour name one person only.
-  for (const title of ['Siti Khadijah', 'Siti Fatimah', 'Siti Aisyah', 'Sayyidah Fatimah', 'Khidr', 'Al-Khidr', 'الخضر', 'Hızır', 'Nabi Khidir', 'Hazrat Khizr', 'Nabi Luth', 'الخضر في المركب']) assert.equal(state([image(title)]), 'never', title);
+  for (const title of ['Siti Khadijah', 'Siti Fatimah', 'Siti Aisyah', 'Sayyidah Fatimah', 'Khidr', 'Al-Khidr', 'النبي الخضر', 'Hızır', 'Nabi Khidir', 'Hazrat Khizr', 'Nabi Luth', 'الخضر في المركب']) assert.equal(state([image(title)]), 'never', title);
   // The date in a fact counts; a view without a name of the lists is shown as before; a photograph of 1890 says no word of art.
   assert.equal(state([image('Khalid', { start: undefined, facts: [fact('date', '1550')] } as Partial<Rec>)]), 'waiting');
   for (const title of ['View of the harbour', 'Test bridge', 'The old gate']) assert.equal(state([image(title)]), 'shown', title);
   assert.equal(state([image('Khalid', { kind: 'photograph', start: { y: 1890 } })]), 'shown');
   // The narrow net stays narrow: these are first names, a lute and a market of vegetables.
-  for (const title of ['Mustafa', 'Khalid', 'Zayd', 'Portrait of Mustafa Pasha', 'Joueur de luth', 'Luth', 'سوق الخضر', 'Mosque of Sayyida Zaynab', 'Masjid Siti Khadijah', 'Khidr Bey']) assert.equal(narrowNet(image(title) as Rec, [], engineLists().names), undefined, title);
+  // The word alone is a market, a village and vegetables too, so it waits for one look.
+  assert.equal(state([image('الخضر')]), 'waiting');
+  for (const title of ['الخضر', 'Mustafa', 'Khalid', 'Zayd', 'Portrait of Mustafa Pasha', 'Joueur de luth', 'Luth', 'سوق الخضر', 'Mosque of Sayyida Zaynab', 'Masjid Siti Khadijah', 'Khidr Bey']) assert.equal(narrowNet(image(title) as Rec, [], engineLists().names), undefined, title);
 });
 
 // ── 6. The kinds that can hold a photograph ────────────────────────────────────────────────────────────────────────────

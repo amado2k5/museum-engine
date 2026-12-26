@@ -29,7 +29,7 @@ import { SOURCES } from './lib/originals.ts';
 import { familyNamed, familyOfKey, type Family } from './lib/pack-family.ts';
 import { FAILED_FILE, loadProbe, MEDIA_WORK, usablePictures } from './lib/probe.ts';
 import { originalOf } from './lib/published.ts';
-import { museumRule } from '../safety/pictures/read.ts';
+import { museumRule, mustRead } from '../safety/pictures/read.ts';
 import { openMedia } from './lib/unread.ts';
 import { fileKey, VEIL_WIDTH, widthsFor } from './lib/widths.ts';
 import { schema } from '../lib/schema.ts';
@@ -83,7 +83,7 @@ function jobs(): Job[] {
   const probe = loadProbe();
   const imported = ledgerOriginals();
   const licences = schema('licences').classes;
-  const { rule } = museumRule();
+  const { rule } = mustRead(museumRule());
   for (const rec of openMedia()) {
     // The rule of the pictures says which files may be made: a picture that is never shown has none, and a picture that waits for a look is not made yet.
     if (!rec.file || rec.file.fmt !== FORMAT || !rule.of(rec.id).make) continue;

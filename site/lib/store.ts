@@ -1,5 +1,5 @@
 // The museum in memory: every record, the edges in both directions, and what the build derives from them.
-import { readContext } from '../../tools/safety/pictures/read.ts';
+import { mustRead, readContext } from '../../tools/safety/pictures/read.ts';
 import { pictureRule } from '../../tools/safety/pictures/rule.ts';
 import { setRule } from './rule.ts';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -232,7 +232,7 @@ export function load(): Store {
   const linked = new Map<string, string[]>();
   for (const l of [...readLinks(), ...storyPictures(all)]) linked.set(l.id, [...(linked.get(l.id) ?? []), ...l.img]);
   const ruled = [...byId.values()].map((r) => (linked.has(r.id) ? { ...r, img: [...new Set([...(r.img ?? []), ...linked.get(r.id)!])] } : { ...r }));
-  const rule = pictureRule(ruled, readContext(ruled));
+  const rule = pictureRule(ruled, mustRead(readContext(ruled)));
   // A framed page that nobody has read leaves the museum here, before anything is derived: no later step knows of it.
   const unread = leaveOutUnread(byId, () => [...readLinks(), ...storyPictures(all)]);
   for (const r of unread.values()) {

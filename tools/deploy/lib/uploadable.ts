@@ -5,7 +5,7 @@ import { loadStories, storyPictures, storyRecord } from '../../../site/lib/story
 import { schema } from '../../lib/schema.ts';
 import { unreadRecords } from '../../media/lib/unread.ts';
 import { uploadRule } from '../../media/lib/withheld.ts';
-import { readContext, readRecords } from '../../safety/pictures/read.ts';
+import { mustRead, readContext, readRecords } from '../../safety/pictures/read.ts';
 import type { One } from '../../safety/pictures/rule.ts';
 
 /** Returns the reason why a key of the media index may not be uploaded, or nothing. */
@@ -15,5 +15,5 @@ export function readUploadRule(): (key: string) => string | undefined {
   const named = new Map(storyPictures(stories).map((l) => [l.id, l.img]));
   // The first picture of a story leads its card; the rule also knows every other picture that the story names.
   for (const s of stories) { const r = storyRecord(s, () => true) as unknown as One; all.push({ ...r, img: [...new Set([...(r.img ?? []), ...(named.get(r.id) ?? [])])] }); }
-  return uploadRule(all, schema('licences').classes as Record<string, { copy?: boolean }>, readContext(all), unreadRecords());
+  return uploadRule(all, schema('licences').classes as Record<string, { copy?: boolean }>, mustRead(readContext(all)), unreadRecords());
 }

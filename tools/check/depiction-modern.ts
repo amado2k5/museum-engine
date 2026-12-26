@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { Rec } from '../ingest/lib/types.ts';
 import { ENGINE } from '../lib/config.mjs';
 import { normalise } from '../safety/normalise.ts';
+import { isNaash, ofTheDead } from '../safety/pictures/short-words.ts';
 
 type Words = { from: number; words: Record<string, string[]>; harmless: string[] };
 const DATA = JSON.parse(readFileSync(join(ENGINE, 'schema', 'modern-dead.json'), 'utf8')) as Words;
@@ -17,15 +18,18 @@ const pattern = (list: string[], arabic: boolean) => {
 const isArabic = (w: string) => /\p{Script=Arabic}/u.test(w);
 const ALL = Object.values(DATA.words).flat();
 const WORDS = new RegExp(`${pattern(ALL.filter((w) => !isArabic(w)), false)}|${pattern(ALL.filter(isArabic), true)}`, 'u');
+/** The phrases that are taken out first, in Latin and in Arabic letters, each as it is written: no prefix is read before them. */
 const HARMLESS = new RegExp(pattern(DATA.harmless, false), 'gu');
 
 /** The first word of such a list in a text, or nothing. Pure. */
 export function modernDeadWord(text: string): string | undefined {
-  for (const n of [normalise(text, { join: true }), normalise(text)]) {
-    const m = WORDS.exec(n.text.replace(HARMLESS, ' '));
+  if (isNaash(text)) return 'naaş';
+  const readings = [normalise(text, { join: true }), normalise(text)].map((n) => n.text.replace(HARMLESS, ' '));
+  for (const t of readings) {
+    const m = WORDS.exec(t);
     if (m) return m[0].trim();
   }
-  return undefined;
+  return readings.map(ofTheDead).find(Boolean);
 }
 
 type Dated = Pick<Rec, 'id' | 'kind' | 'flags'> & Partial<Pick<Rec, 'start' | 'end'>>;

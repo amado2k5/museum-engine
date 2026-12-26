@@ -17,7 +17,7 @@ import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { MediaReview } from '../ingest/lib/media-review.ts';
 import { WORK } from '../lib/paths.ts';
-import { museumRule } from '../safety/pictures/read.ts';
+import { museumRule, mustRead } from '../safety/pictures/read.ts';
 import { isNeverFlag, type One, type PictureRule } from '../safety/pictures/rule.ts';
 import { baseOf, baseOfKey } from './lib/published.ts';
 
@@ -49,7 +49,7 @@ function onDisk(bases: ReadonlySet<string>, root: string): string[] {
 
 function main(): void {
   const remove = process.argv.includes('--remove');
-  const { rule, recs } = museumRule();
+  const { rule, recs } = mustRead(museumRule());
   const { never, waiting } = filesToList(recs, rule, MediaReview.load().entries);
   const root = join(WORK, 'media');
   const files = onDisk(never, root);

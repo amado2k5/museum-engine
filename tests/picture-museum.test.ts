@@ -74,6 +74,9 @@ picture('b4', 'Test leaf, number 4', { rel: [['depicts', 'person/test-abu-test']
 picture('s1', 'Test leaf, number 1', { rel: [['depicts', 'object/test-scene']], start: { y: 1550 } });
 // The page of a book that is about the Companion: it waits.
 picture('s2', 'Test leaf, number 2', { rel: [['depicts', 'object/test-page']], start: { y: 1550 } });
+// The painting of a battle in which the Companion fought, and a holder's own picture of a sheet of 1948 that is a photograph by its title.
+picture('y1', 'Test leaf, number 8', { rel: [['depicts', 'object/test-wells']], start: { y: 1550 } });
+picture('y2', 'Test sheet, 1948', { kind: 'photograph', prov: { by: 'ingest/objects-met', v: 1 }, rel: [['depicts', 'object/test-sheet']] });
 // 5. A person of the engine's list, "cleared" by the museum.
 picture('b6', 'Test leaf, number 6', { rel: [['depicts', 'person/test-listed']] });
 // 6. The dead, the wounded and the detained of the modern period; photographs.
@@ -114,7 +117,14 @@ edit('data/object/test-00.jsonl', (recs) => { byId(recs, 'object/test-manuscript
   recs.push({ id: 'object/test-scene', kind: 'painting', label: 'Test Garden Scene', start: { y: 1550 }, rel: [['depicts', 'person/test-abu-test'], ['found_at', 'place/test-town-beta']], img: ['media/test-s1'], src: src('test-scene'), prov });
   recs.push({ id: 'object/test-page', kind: 'manuscript', label: 'Test Page of a Book', start: { y: 1550 }, rel: [['about', 'person/test-abu-test'], ['found_at', 'place/test-town-beta']], img: ['media/test-s2'], src: src('test-page'), prov });
 });
-edit('data/event/test-00.jsonl', (recs) => { byId(recs, 'event/test-battle').flags = ['no-depiction']; });
+edit('data/object/test-00.jsonl', (recs) => {
+  recs.push({ id: 'object/test-wells', kind: 'painting', label: 'Test Leaf of an Album', start: { y: 1550 }, rel: [['depicts', 'event/test-wells'], ['found_at', 'place/test-town-beta']], img: ['media/test-y1'], src: src('test-wells'), prov });
+  recs.push({ id: 'object/test-sheet', kind: 'print', label: 'Photograph of the gate, 1948', start: { y: 1948 }, facts: [{ k: 'medium', v: 'Paper', s: 0 }], rel: [['found_at', 'place/test-town-beta']], img: ['media/test-y2'], src: src('test-sheet'), prov });
+});
+edit('data/event/test-00.jsonl', (recs) => {
+  byId(recs, 'event/test-battle').flags = ['no-depiction'];
+  recs.push({ id: 'event/test-wells', kind: 'battle', label: 'Test Battle of the Wells', start: { y: 624 }, rel: [['occurred_at', 'place/test-town-beta'], ['had_participant', 'person/test-abu-test']], src: src('test-wells-battle'), prov });
+});
 edit('data/topic/test-00.jsonl', (recs) => { byId(recs, 'topic/test-craft').flags = ['no-depiction']; });
 edit('data/monument/test-00.jsonl', (recs) => { byId(recs, 'monument/test-temple').flags = ['contested']; });
 edit('data/place/test-00.jsonl', (recs) => {
@@ -256,6 +266,18 @@ test('second review: the picture of a painting that shows a Companion is never s
   assert.match(images.out, /FAIL {2}images[\s\S]*the picture test\/s1 is never shown by the rule of the pictures/);
 });
 
+test('third review: the picture of a painting of a battle in which a Companion fought is never shown; the picture of a photograph of 1948 waits', () => {
+  const why = /it is a picture of object\/test-wells, which shows event\/test-wells, in which person\/test-abu-test took part, who is never shown/;
+  assert.ok(depiction.some((l) => /media\/test-y1 should carry the flag prophet-depiction/.test(l) && why.test(l)), said('media/test-y1').join('\n'));
+  nowhere('y1', why);
+  for (const id of ['object/test-wells', 'object/test-sheet']) {
+    assert.deepEqual(where(`cards/${id}`), [], id);
+    assert.match(upload([`cards/${id}.jpg`])[`cards/${id}.jpg`] ?? '', /has no preview card/);
+  }
+  assert.deepEqual(said('media/test-y2').filter((l) => /should carry|Withhold/.test(l)), []);
+  nowhere('y2', /it is a photograph of 1900 or later, or without a date: it waits for a look/);
+});
+
 test('second review: the open data line of a picture behind its notice gives no address of its files, and says why', () => {
   const line = files.get('data/media.jsonl.gz')!.split('\n').find((l) => l.includes('"media/test-r8"'))!;
   assert.doesNotMatch(line, /test\/r8|"file"|"base"/);
@@ -315,6 +337,31 @@ test('finding 7: the texts file leaves out the directive of a withheld picture, 
   assert.deepEqual(where('collection.example/w1"'), []);
   // Human remains keep the link inside their notice.
   assert.match(files.get('object/test-remains/index.html')!, /m-veil[\s\S]*The original at its holder/);
+});
+
+test('third review: a list of the readers that cannot be read stops the build, the pack, the list of hidden files and the upload, and the check says why', () => {
+  const file = join(museum, 'content/reviews/media.json');
+  const before = readFileSync(file, 'utf8');
+  const tool = (rel: string): { code: number; out: string } => { try { return { code: 0, out: execFileSync(process.execPath, [join(ENGINE, rel)], { env: { ...process.env, MUSEUM_ROOT: museum }, encoding: 'utf8', stdio: 'pipe' }) }; } catch (e) { const x = e as { status: number; stdout: string; stderr: string }; return { code: x.status, out: x.stdout + x.stderr }; } };
+  const list = JSON.parse(before) as Json;
+  const { answer, ...without } = { ...(list.reviewed as Json[]).find((l) => l.answer === 'refuse')!, id: 'media/test-h1' } as Json;
+  assert.equal(answer, 'refuse');
+  try {
+    for (const [name, text, says] of [
+      ['a comma too many', before.replace(/\]\s*\}\s*$/, ',]}'), /the file is not JSON/],
+      ['a line without an answer', JSON.stringify({ ...list, reviewed: [...list.reviewed, without] }), /media\/test-h1: it has no answer/],
+      ['an answer under another key', JSON.stringify({ ...list, reviewed: [...list.reviewed, { ...without, answers: 'refuse' }] }), /"answers" is no key of a line/],
+    ] as const) {
+      writeFileSync(file, text);
+      const stops = /content\/reviews\/media\.json cannot be read: [\s\S]*nothing is built, packed or uploaded/;
+      for (const got of [run('build'), tool('tools/media/pack.ts'), tool('tools/media/hidden-files.ts')]) { assert.notEqual(got.code, 0, name); assert.match(got.out, stops, name); assert.match(got.out, says, name); }
+      assert.throws(() => upload(['test/h1-960.avif']), stops, name);
+      const got = run('check', 'depiction');
+      assert.equal(got.code, 1, name);
+      assert.match(got.out, says, name);
+    }
+  } finally { writeFileSync(file, before); }
+  assert.equal(upload(['test/h1-960.avif'])['test/h1-960.avif'], null, 'the list is right again');
 });
 
 test('finding 7: a museum that shows no human remains (pictures.human_remains: "none")', () => {

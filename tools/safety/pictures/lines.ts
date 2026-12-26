@@ -16,9 +16,11 @@
 //   content/reviews/flags.json   { "v": 1, "removed": [ { "id", "flag", "readers": [two], "date", "reason" (40 characters or more) } ] }
 //
 // A fault in a line takes away its power to open, and never its power to close: a line that refuses closes the picture whatever its fault is, and the fault
-// is still reported (`refusalOf`).
+// is still reported (`refusalOf`). Every answer that begins with "refus" refuses, in any case and with any sign behind it. A list that is no JSON, and a line
+// that has no readable answer or names no picture, may hold a refusal that nobody can see: it stops the build, the pack and the upload (`unreadableLine`).
 //
-// A reader is never the tool or the model that wrote the record (`prov.by`), and two readers are two only when neither name holds the other.
+// A reader is never the tool or the model that wrote the record (`prov.by`), and two readers are two only when neither name holds the other. Where a record
+// does not say who wrote it, no single reader is enough for any answer, and no tool is a reader: the rule asks for two readers and a reason.
 import { isDay, isReader, isReason, lineFaults, sameReader, sawOf, type Second } from '../never-shown/review-line.ts';
 
 export const ANSWERS = ['no-figure', 'no-people', 'people-alive-and-free', 'remains-before-1900', 'refuse'] as const;
@@ -33,7 +35,9 @@ export const foldName = (s: string): string => s.normalize('NFKC').toLowerCase()
 /** True when two names are one reader: after folding, one holds the other. "Test Agent" and "Test Agent, second pass" are one. */
 export const oneReader = sameReader;
 /** True when a reader is the author or the importer of a record (`prov.by`): the side that would gain does not answer for it. */
-export const isAuthor = (reader: string, rec: { prov?: { by?: string } }): boolean => Boolean(rec.prov?.by) && oneReader(reader, rec.prov!.by!);
+export const isAuthor = (reader: string, rec: { prov?: { by?: string } }): boolean => Boolean(rec.prov?.by?.trim()) && oneReader(reader, rec.prov!.by!);
+/** True for a name in the form of a tool of the engine ("ingest/commons", "tools/safety/pictures"). */
+export const isTool = (reader: string): boolean => /^[\w.-]+\/[\w./-]+$/.test(reader.trim());
 
 const SHA = /^[0-9a-f]{64}$/;
 /**
@@ -70,8 +74,29 @@ export const lookOf = (line: Record<string, unknown>): Look => ({
   id: String(line.id), reader: String(line.reader), date: String(line.date), answer: answersOf(line) as Answer[], saw: sawOf(line.saw),
   ...(typeof line.reason === 'string' ? { reason: line.reason } : {}), ...(line.second ? { second: line.second as Second } : {}),
 });
-/** True when a line refuses its picture, however it is written: `refuse` alone, among other answers, or with a capital. */
-const refuses = (line: Record<string, unknown>): boolean => (Array.isArray(line.answer) ? line.answer : [line.answer]).some((a) => typeof a === 'string' && a.trim().toLowerCase() === 'refuse');
+/** The word of an answer: without the signs, the capitals and the accents around it. */
+const wordOf = (a: unknown): string => (typeof a === 'string' ? a.normalize('NFKD').replace(/\p{M}/gu, '').replace(/^[^\p{L}]+/u, '').toLowerCase() : '');
+const given = (line: Record<string, unknown>): unknown[] => (Array.isArray(line.answer) ? line.answer : [line.answer]);
+/** True when a line refuses its picture, however it is written: every answer that begins with "refus" ("Refused.", "REFUSE - figure"), alone or among others. */
+const refuses = (line: Record<string, unknown>): boolean => given(line).some((a) => wordOf(a).startsWith('refus'));
+/** The id of a media record. */
+const MEDIA_ID = /^media\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
+/**
+ * Why nobody can tell what a line of content/reviews/media.json says: it is no line, it names no picture, or it has no readable answer. Such a line may be
+ * a refusal, so it stops the build, the pack and the upload (read.ts, `mustRead`). A line with any other fault opens nothing and stops nothing. Pure.
+ */
+export function unreadableLine(line: unknown): string | undefined {
+  if (!line || typeof line !== 'object' || Array.isArray(line)) return 'it is no line of the list';
+  const l = line as Record<string, unknown>;
+  if (typeof l.id !== 'string' || !MEDIA_ID.test(l.id)) return `"id" must be the id of a media record, and is ${JSON.stringify(l.id) ?? 'not there'}`;
+  if (refuses(l)) return undefined;
+  const other = Object.keys(l).find((k) => k !== 'answer' && /answ/i.test(k));
+  if (other) return `${l.id}: "${other}" is no key of a line; the answer stands under "answer"`;
+  // The older form has two readers, a reason and no answer.
+  if (l.answer === undefined) return l.second && l.reason ? undefined : `${l.id}: it has no answer`;
+  const all = given(l);
+  return all.length && all.every((a) => (ANSWERS as readonly unknown[]).includes(a)) ? undefined : `${l.id}: its answer ${JSON.stringify(l.answer)} is none of ${ANSWERS.join(', ')}`;
+}
 /**
  * What is left of a line with a fault: a fault takes away its power to open, never its power to close. So a line that refuses still closes its picture;
  * any other line with a fault is nothing.

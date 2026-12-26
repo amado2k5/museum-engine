@@ -76,8 +76,8 @@ test('the review list: who looked, the day, the file, the reason and a second re
   const read = (value: unknown) => parseReviews(JSON.stringify(value));
   // A line of the older form, with two readers, a reason and no answer, says that the picture shows no figure.
   const LOOK = { ...LINE, answer: ['no-figure'], saw: [SHA] };
-  assert.deepEqual(read({ v: 1, reviewed: [LINE] }), { looks: [LOOK], entries: [LOOK], problems: [] });
-  assert.deepEqual(parseReviews(undefined), { looks: [], entries: [], problems: [] });
+  assert.deepEqual(read({ v: 1, reviewed: [LINE] }), { looks: [LOOK], entries: [LOOK], problems: [], unreadable: [] });
+  assert.deepEqual(parseReviews(undefined), { looks: [], entries: [], problems: [], unreadable: [] });
   const cases: [object, RegExp][] = [
     [{ id: 'person/a' }, /id of a media record/],
     [{ reader: ' ' }, /who looked/], [{ reader: 'x' }, /who looked/], [{ reader: 'xxxx' }, /who looked/], [{ reader: 'Xx' }, /who looked/], [{ reader: undefined }, /who looked/],

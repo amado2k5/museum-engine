@@ -70,12 +70,15 @@ const FISCAL_YEAR = (() => {
 
 /**
  * Phrases that look like a blocked name and are not (docs/agents/content-safety.md, section 3). They are taken out before
- * the patterns are tried. Nobody adds one but the founder.
+ * the patterns are tried. Nobody adds one but the founder: each is a narrow exception with its own test, for one case that the founder decided.
  *
  * Each one is a complete phrase that cannot be the organisation: the title of a book, a place, a person of the Middle Ages, a
  * goddess, a common noun in its own script. None has an open end: a phrase that the organisation can stand in ("the … in the
  * city of") is no non-match. A writer who means the state of the early Muslims writes other words.
  */
+/** No letter, digit or joining sign before: the word that follows is whole, and no longer name ends in it. */
+const NO_WORD = '(?<![\\p{L}\\p{N}_])';
+const JOURNAL = 'jmb';
 export const NON_MATCHES: NonMatch[] = [
   both('marj dabiq', 'مرج دابق'),
   both('tafsir al manar', 'تفسير المنار'),
@@ -104,6 +107,15 @@ export const NON_MATCHES: NonMatch[] = [
   {
     text: new RegExp(`(?<![\\p{L}\\p{N}]|\\p{N}[ .,:])${FISCAL_YEAR}(?: ${FISCAL_YEAR})? rumiyah(?![\\p{L}\\p{N}]|[ ,:]{1,2}(?:\\p{N}|(?:magazine|issues?|no|nr|vol|revue|numero|dergisi|sayi|majalah|edisi)(?!\\p{L})))`, 'gu'),
     as: /^\p{N}{4}(?: *\p{Pd} *\p{N}{4})? +\p{L}/u,
+  },
+  // The code of one journal of Indonesia's research agency has the letters of entry 33. The founder freed it on 26 December 2026, on that
+  // host only, in the three shapes that a line of the harvest gives it: the first part of an address on the host, the name of the file in
+  // the harvest's folder of that source, and the identifier of a manifest line whose source is that one. Small letters only: in capitals, in
+  // prose, on any other host and in any other folder it stays caught.
+  {
+    slug: new RegExp(`(?:(?<=${NO_WORD}ejournal_brin_go_id/)${JOURNAL}(?=/article/)|(?<=${NO_WORD}brin/)${JOURNAL}(?=_\\d+_\\d+[._]pdf(?![\\p{L}\\p{N}]))|(?<=${NO_WORD}brin["\\s,:]{1,8}source_id["\\s,:]{1,8})${JOURNAL}(?=/\\d+/\\d+(?![\\p{L}\\p{N}/_])))`, 'gu'),
+    // The normal form has small letters only: the source says whether the code is written so.
+    as: new RegExp(`^${JOURNAL}`),
   },
   // A mosque and a bank of Tehran.
   both('sepah ?salar|bank (?:e )?sepah|sepah bank', ''),

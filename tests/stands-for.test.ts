@@ -9,6 +9,7 @@ import { build, loadMuseum } from '../site/build.ts';
 import { addressOf, classAddress, idOfAddress, placeOwn, useStandsFor } from '../site/lib/address.ts';
 import { Notes, prose } from '../site/lib/prose.ts';
 import { load } from '../site/lib/store.ts';
+import { neverShownOf, neverShownProblems } from '../tools/check/never-shown.ts';
 import { classOf, useRules, type Index } from '../site/scripts/search-keys.js';
 
 const dist = mkdtempSync(join(tmpdir(), 'stands-for-'));
@@ -83,13 +84,25 @@ test('an address leads to the record from both sides, and a text that names the 
   assert.match(prose('The [north](/area/test-north/#h-chapters) and [a town](/place/test-town-alpha/).', new Notes()).s, /href="\/shire\/test-north\/#h-chapters".*href="\/place\/test-town-alpha\/"/);
 });
 
+test('a record that is never shown can stand at an own address, and the check of its page follows it there', () => {
+  const r = { id: 'topic/a', cls: 'topic', url: '/topic/a/', flags: ['no-depiction'] };
+  useStandsFor({ topic: () => '/figure/a/' });
+  placeOwn([r]);
+  assert.equal(r.url, '/figure/a/');
+  const store = { byId: new Map([[r.id, r]]), stories: new Map() } as unknown as Parameters<typeof neverShownOf>[0];
+  const rules = neverShownOf(store, [{ id: 'topic/a', img: ['media/x'] }]);
+  assert.deepEqual([...rules.pages], [['/figure/a/', 'topic/a']]);
+  const page = '<main id="main"><div class="plate"><img src="/plate.jpg" alt="x"></div></main>';
+  assert.equal(neverShownProblems(page, '/figure/a/', rules, 'https://x.example').length, 1);
+  assert.deepEqual(neverShownProblems(page, '/topic/a/', rules, 'https://x.example'), []);
+});
+
 test('an own address that cannot be one stops the build', () => {
   const rec = (slug: string, more: object = {}) => ({ id: `area/${slug}`, cls: 'area', url: `/area/${slug}/`, ...more });
   const place = (url: string, ...recs: ReturnType<typeof rec>[]) => () => { useStandsFor({ area: () => url }); placeOwn(recs); };
   assert.throws(place('/Shire/a', rec('a')), /lower-case words/);
   assert.throws(place('/shire/a/', rec('a'), rec('b')), /already the address of area\/a/);
   assert.throws(place('/place/a/', rec('a')), /word of a class/);
-  assert.throws(place('/shire/a/', rec('a', { flags: ['no-depiction'] })), /never shown in a picture/);
   assert.throws(() => useStandsFor({ media: () => '/x/' }), /has no pages/);
   // A record below the floor has no page: its address stays, and leads to its row.
   const low = rec('a', { low: true });

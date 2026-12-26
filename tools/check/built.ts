@@ -5,7 +5,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { loadMuseum } from '../../site/build.ts';
 import { isFileName } from '../../site/lib/pictext.ts';
-import { addressOf, classAddress } from '../../site/lib/address.ts';
+import { classAddress } from '../../site/lib/address.ts';
 import { loadStories } from '../../site/lib/story.ts';
 import { ANY_SCRIPT } from '../../site/lib/scripts.ts';
 import { config, hosting } from '../lib/config.mjs';
@@ -14,11 +14,12 @@ import { schema } from '../lib/schema.ts';
 import { readIndex } from '../media/lib/pack-index.ts';
 import { LOCK, lockFaults, lockLines, ownAddresses, readLock } from './addresses.ts';
 import { CHECK_PAGES, fillsFaults, fillsOf, pathOfUrl, readCheckPages, saysWhoBuilt } from './check-pages.ts';
-import { CLAIMS_CHECK } from './claims.ts';
+import { builtStore, CLAIMS_CHECK } from './claims.ts';
 import { cardFault, cardsOf, headProblems, kitOrder } from './head.ts';
 import { underCaution, waitsForReview } from '../media/lib/published.ts';
 import { DIST, records, ROOT, type Check, type Problem } from './lib.ts';
 import { classAddressFaults } from './museum.ts';
+import { neverShownOf, neverShownProblems } from './never-shown.ts';
 import { scriptFaults } from './scripts.ts';
 
 /** Budgets in bytes (docs/engineering/03-design-system.md and 04-architecture.md). The budget of the scripts of one page is the museum's own: `budgets.scripts` of museum.json. */
@@ -147,8 +148,8 @@ export function pageProblems(file: string, html: string, origin: string): string
 
 /**
  * What the records say about a picture that is not shown like the others, by the base of its files. A record that never
- * has a preview card stands here by the address of the card (`card:person/<slug>`), and a person who is never shown by
- * the address of the page (`page:/person/<slug>/`).
+ * has a preview card stands here by the address of the card (`card:person/<slug>`). The pages of the persons who are never shown
+ * are in never-shown.ts.
  */
 export type PictureRules = Map<string, 'hidden' | 'veiled' | 'waits'>;
 
@@ -161,7 +162,6 @@ export function pictureRules(root = ROOT): PictureRules {
       if (!line.includes('"flags":[') && !line.includes('"frame"')) continue;
       const r = JSON.parse(line) as { id: string; flags?: string[]; x?: Record<string, unknown> };
       if (underCaution(r)) rules.set(`card:${r.id}`, 'hidden');
-      if (r.flags?.includes('no-depiction') || (r.flags?.includes('image-withheld') && waitsForReview(r))) rules.set(`page:${addressOf(r.id)}`, 'hidden');
     }
   }
   const dir = join(data, 'media');
@@ -255,13 +255,11 @@ export function fragmentProblems(links: { file: string; path: string; fragment: 
  * The pictures of a page that break a rule: a picture of a prophet or a Companion stands on no page, in no form;
  * a picture of human remains stands only inside its notice, which the visitor opens. Its blurred preview can stand anywhere.
  */
-export function pictureProblems(html: string, rules: PictureRules, url = ''): string[] {
+export function pictureProblems(html: string, rules: PictureRules): string[] {
   if (!rules.size || !html.includes('/media/')) return [];
   const p = new Set<string>();
   // A preview card goes into chats, where no notice stands before it.
   for (const m of html.matchAll(/\/media\/cards\/([\w./-]+?)\.jpg/g)) if (rules.has(`card:${m[1]}`)) p.add(`the preview card of ${m[1]} is on the page, and the record is never shown in a picture or shows human remains`);
-  // The page of a person who is never shown leads with no picture: small pictures of other records may stand in its lists.
-  if (rules.has(`page:${url}`) && /<figure class="[^"]*\bm-fig\b/.test(html)) p.add('this is the page of a record whose pictures are never shown, or wait for a review, and a picture stands on it');
   const open = html.replace(/<figure class="[^"]*\bm-veil\b[^"]*">[\s\S]*?<\/figure>/g, '');
   for (const [text, inNotice] of [[html, true], [open, false]] as const) {
     for (const m of text.matchAll(/\/media\/([\w./-]+?)-(\d+|veil)\.[a-z0-9]+/g)) {
@@ -326,6 +324,8 @@ async function readBuild(): Promise<Found> {
   // The pages of the records that no preview card shows: at the address of the class, or where its redirect leads.
   const cardless = new Set([...rules.keys()].filter((k) => k.startsWith('card:')).map((k) => classAddress(k.slice(5))).map((url) => (have.has(`${url.slice(1)}index.html`) ? url : redirects[url] ?? url)));
   const orderOf = kitOrder(await loadMuseum());
+  // The records as the kit places them: a page can stand at an address of the museum's own (`standsFor`).
+  const neverShown = neverShownOf(await builtStore());
   // Each preview card is read once, and a fault of it is reported with the first page that names it. The cards of the records are in the bucket: the media index names them, and their bytes are read where the machine has them.
   const cards = new Set<string>();
   const packed = new Set(readIndex().lines.map((l) => l.k));
@@ -393,7 +393,8 @@ async function readBuild(): Promise<Found> {
     const twin = titles.get(title);
     if (twin) found.html.push({ file, message: `the title "${title.slice(0, 120)}" is also the title of ${twin}` });
     else titles.set(title, file);
-    for (const message of pictureProblems(html, rules, `/${f.replace(/index\.html$/, '')}`)) found.images.push({ file, message });
+    for (const message of pictureProblems(html, rules)) found.images.push({ file, message });
+    for (const message of neverShownProblems(html, address, neverShown, origin)) found.images.push({ file, message });
     for (const message of emptyProblems(html)) found.empty.push({ file, message });
     for (const [path, fragment] of fragmentLinks(html)) fragments.push({ file, path: String(path), fragment: String(fragment) });
     if (buf.length > LIMITS.page) found.weight.push({ file, message: `the page is ${buf.length} bytes; the limit is ${LIMITS.page}` });
@@ -491,7 +492,7 @@ export const htmlCheck: Check = { name: 'html', about: 'every built page is well
 export const headCheck: Check = { name: 'head', about: 'the head of every page has the elements of the head of the kit in their order; <html> has lang and dir; every preview card is a JPEG of 1200 × 630', run: part('head') };
 export const linksCheck: Check = { name: 'links', about: 'every link inside the site leads to a page that the build made, and to a place that the page has', run: part('links') };
 export const emptyCheck: Check = { name: 'empty', about: 'no built page holds an empty landmark or list: a nav without a link, a list without an item', run: part('empty') };
-export const imagesCheck: Check = { name: 'images', about: 'no picture of a prophet or a Companion is shown; human remains stand behind their notice', run: part('images') };
+export const imagesCheck: Check = { name: 'images', about: 'no picture of a prophet or a Companion is shown, and none of a person who is never shown, whatever the markup; human remains stand behind their notice', run: part('images') };
 export const weightCheck: Check = { name: 'weight', about: 'pages, the stylesheets and all scripts that a page loads are inside their budgets', run: part('weight') };
 export const shellCheck: Check = { name: 'shell', about: 'the header and the footer are the same on every page', run: part('shell') };
 export const sitemapsCheck: Check = { name: 'sitemaps', about: 'every page is in one sitemap and open to every crawler', run: part('sitemaps') };

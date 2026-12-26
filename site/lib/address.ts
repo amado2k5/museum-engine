@@ -37,7 +37,7 @@ export function classAddress(id: string): string {
 
 // A museum can show a class through a structure of its own (decision E16): its areas as islands at `/island/java/`. The
 // record then has its one page there, and the address under the class leads to it (`standsFor` in site/kit/museum.ts).
-type Placed = { id: string; cls: string; low?: boolean; flags?: string[]; url: string };
+type Placed = { id: string; cls: string; low?: boolean; url: string };
 type StandsFor = Readonly<Record<string, (r: never) => string | null | undefined>>;
 let standsFor: StandsFor = {};
 let own = new Map<string, string>();
@@ -63,8 +63,6 @@ export function placeOwn(recs: Iterable<Placed>): void {
     if (typeof url !== 'string' || !/^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*\/)+$/.test(url)) stop('which is not lower-case words with hyphens between slashes');
     if (owner.has(url)) stop(`which is already the address of ${owner.get(url)}`);
     if (url !== classAddress(r.id) && classOfPath(url.split('/')[1]!)) stop('which begins with the word of a class: such an address belongs to a record of that class');
-    // The check of the built pages knows the page of a person who is never shown by the address of the class.
-    if (r.flags?.some((f) => f === 'no-depiction' || f === 'image-withheld')) stop('and the record is never shown in a picture: the check that proves it reads the address of the class');
     if (url === classAddress(r.id)) continue;
     own.set(r.id, url); owner.set(url, r.id);
     r.url = url;

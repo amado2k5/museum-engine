@@ -107,6 +107,8 @@ function theStore(): NonNullable<typeof held> {
   if (!held) throw new Error('the records are not loaded');
   return held;
 }
+/** The records of the museum as the build has them, for the other checks of the built site too: they are read once. */
+export async function builtStore(): Promise<Store> { await prepare(); return theStore().store; }
 async function prepare(): Promise<void> {
   if (held) return;
   // The museum says first which records have an address of its own (`standsFor`): they are pages of records too.

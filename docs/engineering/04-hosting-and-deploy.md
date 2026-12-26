@@ -282,7 +282,7 @@ museum, reads the pin of `museum.json`, checks that version of the engine out in
 | `deploy-uat.yml` | owner or admin, any branch | `plan_only`, `max_writes`, `allow_deletes` |
 | `media.yml` | owner or admin; production from `main` | `environment`, `plan_only`, `max_writes` |
 | `neo4j-sync.yml` | owner or admin; a run that writes from `main` of the museum's own repository | `dry_run` (true: the plan alone, no database is asked), `allow_large_delete`, `min_nodes` (empty: `floors.min_nodes`) |
-| `deploy-countries.yml` | owner or admin, from `main` of the engine | `countries`, `environment`, `media`, and those of a deploy |
+| `deploy-countries.yml` | owner or admin, from `main` of the engine | `countries`, `environment`, `media`, `graph`, and those of a deploy |
 | `engine-ci.yml` | every pull request and push to `main` of the engine | none |
 
 `cloudflare-check.yml`, `neo4j-check.yml` and `keep-awake.yml` only read. Their callers are written by
@@ -312,6 +312,17 @@ yes outside a terminal, puts up an empty Worker of that name and sets the secret
 connection of a graph database is a secret of the museum's own repository and of no other. So the graph Worker is left
 as it is, and the first deploy of a museum is started in its own repository: a site Worker cannot be bound to a graph
 Worker that does not exist.
+
+**The graph sync, started from the list** (decision E26). The sync runs in the museum's repository, with the museum's
+own secrets. With the input `graph`, a production run of `deploy-countries.yml` starts `neo4j-sync.yml` on `main` of
+each museum of the list, and waits for its end; a plan-only run starts a dry run. The job `graph` runs when every
+deploy of the list has succeeded: the deploys are one matrix job, and a later job reads only the result of the whole
+matrix. A UAT run starts no sync: a museum has one graph database, not one for each environment. The start needs the
+secret `MUSEUMS_ACTIONS_TOKEN`, a token of the founder for the Actions of the eight museum repositories and for
+nothing else. Without the secret the job says so and fails. The rules of the job, held by the same tests: the token
+is in the environment of the two steps that need it and is never printed, written to a file or given as an argument;
+no expression stands inside a script; the repository is `amado2k5/<slug>-museum`, made from a slug of the registry
+after a check of its form; the workflow file, the branch and the one field `dry_run` are fixed.
 
 **Two queues.** A queue of GitHub is one repository wide. A run in the museum's repository and one in the engine's do
 not wait for each other. Never start both for one museum.

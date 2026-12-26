@@ -196,6 +196,7 @@ museum's own repository.
 | | | `media` | off |
 | | | `plan_only` | on, then off |
 | | | `max_writes` | empty (`floors.max_writes` of each museum) |
+| | | `graph` | off; on for a production run that also starts the graph sync of each museum |
 
 ## R2 writes are shared
 
@@ -288,6 +289,9 @@ The table of each museum's real numbers is kept here, filled from its plan-only 
 | `the database could not be reached`, `did not answer in time`, `after 4 tries` | it may be paused: resume it in the Aura console, then start the same workflow again; it goes on where it stopped |
 | `The graph database could not be asked` | a `NEO4J_` secret is missing or misspelled, or the user name or the password is wrong |
 | `museum.json holds graph.instance` | remove the field from `museum.json` |
+| `The secret MUSEUMS_ACTIONS_TOKEN is not set. The graph sync of … was not started` | the deploys are done. The founder sets the secret ("The token for the graph step"); until then, start **Neo4j sync** in the museum's repository |
+| `did not answer about neo4j-sync.yml`, `refused the start of neo4j-sync.yml` | the token has expired, or it does not reach that museum. The founder makes a new one; until then, start **Neo4j sync** in the museum's repository |
+| `graph` was on in a production run, and the jobs **Graph sync** were skipped | one deploy of the list failed, and then no sync is started. Start **Neo4j sync** in the repositories of the other museums, or start the list again without that museum |
 | `is not on the list SEPARATE` | stop: the clean-up of the main site would delete this museum. The founder adds the folder there first |
 | `it is not known whether the folder … is safe` | GitHub did not give the script, or its form has changed: start again later, then tell the engineer |
 | `are in the bucket with other bytes` | a picture or a tile archive changed under an old name: give it a new name in its list and where it is used |
@@ -328,10 +332,11 @@ Two run at a time, and one that fails does not stop the others. It is for museum
 - `media` uploads the missing media of each museum first. If one upload fails, no museum is deployed; start again without
   that museum.
 
-**The graph workflows of a museum are started in the museum's repository.** That is the rule today. To start them from
-the engine needs a fine-grained token with `actions: write` on the eight repositories. The founder decided on
-26 December 2026 to create one, so that one run can deploy a list of museums with their graphs. Until the token is a
-secret of this repository, nothing changes: the list deploy leaves the graph as it is, and says so.
+**The graph workflows of a museum run in the museum's repository.** With the field `graph` on, a production run of
+**Deploy countries** starts **Neo4j sync** on `main` of each museum of the list when every deploy of the list has
+succeeded, and waits for its end (decision E26). It needs the secret `MUSEUMS_ACTIONS_TOKEN`, below. Without the
+secret the job says that it is not set, starts no sync and fails. A plan-only run starts a dry run of the sync, and a
+UAT run starts no sync. The first deploy of a museum is still started in the museum's own repository.
 
 ### The token for the graph step (the founder's own steps)
 

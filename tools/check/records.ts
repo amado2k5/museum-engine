@@ -43,8 +43,14 @@ function eachLine(fn: (file: string, line: number, text: string, rec: Rec | null
   }
 }
 
+/**
+ * The calendars that a date may name, the one list. Every year of a record is a year of the common era: a day is counted by the Gregorian
+ * calendar (also when the date names none) or by the Julian one, and the page says which. The engine computes the Hijri
+ * year beside it (site/lib/dates.ts), so no date is stored in that calendar or in another.
+ */
+export const CALENDARS: readonly string[] = ['gregorian', 'julian'];
 const PRECISIONS = new Set(['day', 'month', 'year', 'circa', 'decade', 'century', 'millennium', 'ka']);
-function dateProblem(d: unknown, name: string): string | null {
+export function dateProblem(d: unknown, name: string): string | null {
   if (d === undefined) return null;
   if (!d || typeof d !== 'object') return `${name} is not a date object`;
   const v = d as Record<string, unknown>;
@@ -53,6 +59,7 @@ function dateProblem(d: unknown, name: string): string | null {
   if (v.d !== undefined && (!Number.isInteger(v.d) || (v.d as number) < 1 || (v.d as number) > 31)) return `${name}.d is not a day`;
   if (v.d !== undefined && v.m === undefined) return `${name} has a day and no month`;
   if (v.p !== undefined && !PRECISIONS.has(v.p as string)) return `${name}.p "${v.p}" is not a precision`;
+  if (v.cal !== undefined && !CALENDARS.includes(v.cal as string)) return `${name}.cal "${v.cal}" is no calendar that the engine can show; they are ${CALENDARS.join(', ')}`;
   return null;
 }
 
@@ -103,6 +110,22 @@ export function entityProblems(entities: { wikidata: string; label: string }[], 
   return out;
 }
 
+/** What a museum adds to the licence class `official` in its own schema/licences.json: the law that takes such a text out of copyright, and where to read it. */
+export type OfficialClass = { law?: unknown; law_source?: unknown };
+/**
+ * What is missing when a museum copies material as `official`. Whether an official text is free is a question of the law of
+ * one country, so the engine cannot answer it for eight. `sources` are the ids of the records of sources. Pure.
+ */
+export function officialFaults(used: readonly string[], cls: OfficialClass, sources: ReadonlySet<string>): string[] {
+  if (!used.length) return [];
+  const who = `${used.length} record${used.length > 1 ? 's have' : ' has'} the licence class "official" (first: ${used[0]})`;
+  const out: string[] = [];
+  if (typeof cls.law !== 'string' || !cls.law.trim()) out.push(`${who}, and the museum names no law: write classes.official.law in its own schema/licences.json (the law and its article)`);
+  const from = cls.law_source;
+  if (typeof from !== 'string' || !(/^https:\/\/[^\s/]+\.[^\s]+$/.test(from) || sources.has(from))) out.push(`${who}, and classes.official.law_source of the museum's schema/licences.json is neither an https address nor a record of a source`);
+  return out;
+}
+
 export const schemaCheck: Check = {
   name: 'schema',
   about: 'every record has the shape of the schema; kinds, predicates, licences and flags come from the lists; edges resolve',
@@ -120,7 +143,8 @@ export const schemaCheck: Check = {
     const predicates = schema('predicates').predicates as Record<string, unknown>;
     const licences = schema('licences').classes as Record<string, { copy: boolean }>;
     const ids = new Set<string>();
-    eachLine((_f, _n, _t, rec) => { if (rec?.id) ids.add(rec.id); });
+    const official: string[] = [];
+    eachLine((_f, _n, _t, rec) => { if (rec?.id) ids.add(rec.id); if (rec?.lic === 'official') official.push(rec.id); });
     let prev = '';
     let prevFile = '';
     eachLine((file, line, text, rec, cls) => {
@@ -170,6 +194,7 @@ export const schemaCheck: Check = {
       if (listedIds.has(rec.id)) listedPeople.set(rec.id, { label: rec.label, ext: rec.ext, flags: rec.flags });
       if (rec.ext?.wikidata && entityIds.has(rec.ext.wikidata)) ofEntities.push({ id: rec.id, ext: rec.ext, flags: rec.flags });
     });
+    for (const message of officialFaults(official, (licences.official ?? {}) as OfficialClass, new Set([...ids].filter((id) => id.startsWith('source/'))))) problems.push({ file: 'schema/licences.json', message });
     for (const message of listedProblems(listed, listedPeople)) problems.push({ file: 'schema/no-depiction.json', message });
     for (const message of entityProblems(entities, ofEntities)) problems.push({ file: 'schema/no-depiction.json', message });
     return problems;
@@ -205,27 +230,37 @@ export const idsCheck: Check = {
   },
 };
 
+/**
+ * The statements of one record that do not say where they come from. A name, a fact, an edge, a stop and a date may leave out
+ * the number of its source only when the record has exactly one: with two or more, a page would credit the first one
+ * for a statement that nobody traced. Pure.
+ */
+export function sourceFaults(rec: Rec, known: ReadonlySet<string>): string[] {
+  if (!Array.isArray(rec.src) || rec.src.length === 0) return [`${rec.id}: no source`];
+  const out = rec.src.filter((s) => !known.has(s.id)).map((s) => `${rec.id}: the source ${s.id} does not exist`);
+  const n = rec.src.length;
+  const look = (s: unknown, what: string) => {
+    if (s === undefined) { if (n > 1) out.push(`${rec.id}: ${what} names no source, and the record has ${n}: say which one (s)`); return; }
+    if (!Number.isInteger(s) || (s as number) < 0 || (s as number) >= n) out.push(`${rec.id}: ${what} points to source ${s}, and the record has ${n}`);
+  };
+  for (const x of rec.names ?? []) look(x.s, `the name "${x.t}"`);
+  for (const x of rec.facts ?? []) look(x.s, `the fact "${x.k}"`);
+  for (const x of rec.rel ?? []) look(x[2]?.s, `the edge ${x[0]} to ${x[1]}`);
+  for (const x of rec.stops ?? []) look(x.s, `the stop "${x.id ?? x.t}"`);
+  if (rec.start) look(rec.start.s, 'the date "start"');
+  if (rec.end) look(rec.end.s, 'the date "end"');
+  return out;
+}
+
 export const sourcesCheck: Check = {
   name: 'sources',
-  about: 'every record has a source that exists; every name, fact and edge points to one of the record\'s sources',
+  about: 'every record has a source that exists; with two sources or more, every name, fact, edge, stop and date says which one it comes from',
   run() {
     const problems: Problem[] = [];
     const sources = new Set<string>();
     eachLine((_f, _n, _t, rec, cls) => { if (cls === 'source' && rec?.id) sources.add(rec.id); });
     eachLine((file, line, _t, rec) => {
-      if (!rec?.id) return;
-      const bad = (message: string) => problems.push({ file, line, message });
-      if (!Array.isArray(rec.src) || rec.src.length === 0) return bad(`${rec.id}: no source`);
-      for (const s of rec.src) if (!sources.has(s.id)) bad(`${rec.id}: the source ${s.id} does not exist`);
-      const n = rec.src.length;
-      const idx = (s: unknown, what: string) => {
-        if (s === undefined) return;
-        if (!Number.isInteger(s) || (s as number) < 0 || (s as number) >= n) bad(`${rec.id}: ${what} points to source ${s}, and the record has ${n}`);
-      };
-      for (const x of rec.names ?? []) idx(x.s, 'a name');
-      for (const x of rec.facts ?? []) idx(x.s, `the fact "${x.k}"`);
-      for (const x of rec.rel ?? []) idx(x[2]?.s, `the edge ${x[0]}`);
-      for (const x of rec.stops ?? []) idx(x.s, 'a stop of the route');
+      if (rec?.id) for (const message of sourceFaults(rec, sources)) problems.push({ file, line, message });
     });
     return problems;
   },

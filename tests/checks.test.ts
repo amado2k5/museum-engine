@@ -7,6 +7,8 @@ import { candidates, missingFlags } from '../tools/check/depiction.ts';
 import { belowFloor, rawLede } from '../tools/check/floor.ts';
 import { classPathFaults, pinFaults, registryFaults, takenFromReference, workflowFaults } from '../tools/check/museum.ts';
 import { heaps, knownFaults, positionFault, type Placed } from '../tools/check/positions.ts';
+import { CALENDARS, dateProblem, officialFaults, sourceFaults } from '../tools/check/records.ts';
+import type { Rec } from '../tools/ingest/lib/types.ts';
 import { mergeSchema, schema } from '../tools/lib/schema.ts';
 import { standsAbove } from '../site/lib/floor.ts';
 
@@ -146,4 +148,42 @@ test('depiction: a picture takes after its object, and after a person who is nev
   assert.deepEqual(missingFlags([object, media({})], NO_MARKS).map((x) => x.id), ['media/x']);
   const person = { id: 'person/p', kind: 'person', label: 'A', flags: ['no-depiction'] } as Parameters<typeof missingFlags>[0][number];
   assert.match(missingFlags([person, media({ rel: [['depicts', 'person/p']] })], NO_MARKS)[0]!.message, /prophet-depiction: it is a picture of person\/p/);
+});
+
+test('sources: a statement leaves out its source only when the record has exactly one', () => {
+  const known = new Set(['source/a', 'source/b']);
+  const rec = (src: string[], s?: number): Rec => {
+    const at = s === undefined ? {} : { s };
+    return { id: 'place/x', kind: 'town', label: 'X', names: [{ t: 'Eks', lang: 'fr', ...at }], facts: [{ k: 'height', v: 1, ...at }], rel: [['near', 'place/y', { ...at }]],
+      stops: [{ t: 'A stop', ...at }], start: { y: 1, ...at }, end: { y: 2, ...at }, src: src.map((id) => ({ id })), prov: { by: 'test', v: 1 } };
+  };
+  assert.deepEqual(sourceFaults(rec(['source/a']), known), []);
+  assert.deepEqual(sourceFaults(rec(['source/a', 'source/b'], 1), known), []);
+  // Each of the six kinds of statement is asked, and each fault names its statement.
+  const open = sourceFaults(rec(['source/a', 'source/b']), known);
+  assert.deepEqual(open.map((m) => /: the (name|fact|edge|stop|date "start"|date "end")/.exec(m)?.[1]), ['name', 'fact', 'edge', 'stop', 'date "start"', 'date "end"']);
+  assert.ok(open.every((m) => /names no source, and the record has 2/.test(m)));
+  // A number that is there is held to the list, also with one source.
+  assert.equal(sourceFaults(rec(['source/a'], 1), known).length, 6);
+  assert.equal(sourceFaults(rec(['source/a', 'source/b'], 2), known).length, 6);
+  assert.match(sourceFaults(rec(['source/a', 'source/c'], 0), known).join(), /source\/c does not exist/);
+  assert.match(sourceFaults(rec([]), known).join(), /no source/);
+});
+
+test('schema: a date names only a calendar that the engine can show', () => {
+  for (const cal of [undefined, ...CALENDARS]) assert.equal(dateProblem({ y: 1500, m: 1, d: 2, p: 'day', ...(cal ? { cal } : {}) }, 'start'), null);
+  for (const cal of ['hijri', 'Julian', 'rumi', '']) assert.match(dateProblem({ y: 1500, cal }, 'start')!, /is no calendar that the engine can show/, cal);
+});
+
+test('schema: a museum that copies official texts names the law and its source', () => {
+  const law = { law: 'Test Law 1, article 2', law_source: 'https://law.example/1' };
+  assert.deepEqual(officialFaults([], {}, new Set()), []);
+  assert.equal(officialFaults(['work/x'], schema<{ classes: Record<string, object> }>('licences').classes.official!, new Set()).length, 2, 'the base list of the engine names no law');
+  assert.deepEqual(officialFaults(['work/x'], law, new Set()), []);
+  assert.deepEqual(officialFaults(['work/x'], { ...law, law_source: 'source/law' }, new Set(['source/law'])), []);
+  assert.match(officialFaults(['work/x'], { ...law, law: ' ' }, new Set()).join(), /names no law/);
+  assert.match(officialFaults(['work/x'], { ...law, law_source: 'source/law' }, new Set()).join(), /neither an https address nor a record/);
+  // The museum adds the two keys to the base class; it does not write the class again.
+  const own = mergeSchema<{ classes: Record<string, object> }>('licences', schema('licences'), { classes: { official: law } });
+  assert.deepEqual(officialFaults(['work/x'], own.classes.official!, new Set()), []);
 });

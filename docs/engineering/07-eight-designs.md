@@ -217,13 +217,15 @@ Rules that go with the table:
   the reading face, also inside the header and the lists. The interface face sets only the museum's own words and
   figures. Plus Jakarta Sans lacks four letters used in transliteration (ʿ, ʾ, ʻ, ʼ), so this rule matters most for
   Indonesia.
-- **`check fonts` reads the built pages.** For every piece of text it compares the characters with the character
-  map of the first family of its font stack, and fails where a character would fall to a fallback face. The lab
-  measured the files; this check proves the pages (work order E-08).
+- **`check fonts` reads the built pages.** It compares every character with the character maps of the served faces that
+  set its script, and fails where a character would fall to a face of the device. It also fails for a font stack that
+  names no museum face for a character shown in its script: the interface face of Indonesia must have the reading face
+  after it. The lab measured the files; this check proves the pages (work order E-08, built: `tools/check/fonts.ts`). It
+  does not know which rule sets which word, so "the reading face sets every name" is still seen by eye.
 - **Weight on the wire.** Fonts are repository files, split by Unicode range, so a page fetches only the ranges it
   uses. The first two files of the reading face are preloaded; nothing else is. Charis SIL and Harmattan are the
-  heaviest (113 KB and 133 KB at regular weight); the build cuts each museum's font files down to the characters its
-  records use (work order E-08), and the page-weight check counts them.
+  heaviest (113 KB and 133 KB at regular weight); `museum fonts:subset` cuts each museum's font files down to the characters its
+  pages show (work order E-08, built: `tools/fonts/subset.ts`), and the check `weight` counts them against `budgets.fonts`.
 - **Not yet proved.** The lab read character maps. It rendered nothing, so the placing of combining marks, the
   joining of Arabic, Nastaliq layout and the conjuncts of the Indic and Indonesian scripts are tested in each thin
   slice, in a browser, with a picture per script kept in `docs/engineering/notes/`.
@@ -246,12 +248,18 @@ the script uses that face. These faces are specimens, not a museum's voice, so t
 
 Each museum states its design in one small file, `site/design.json`: its name, its title pattern, its header words,
 its words for moving, its typefaces by role, its two grounds and its link colour in each theme, and the radius of its
-corners. The engine compares the eight files pair by pair (`tools/check/fingerprint.mjs`, work order E-07):
+corners. The engine compares the eight files pair by pair (work order E-07, built:
+`tools/check/fingerprint.ts`, with the copies and the rulings in `registry/designs/`):
 
 - no two museums have the same typeface in the same role;
 - no two have the same header words or the same words for moving;
 - no two have link colours closer than a stated distance on the same kind of ground;
-- none uses a name, a word or an address from the list in section 1.
+- no two have the same type numbers, corners, movements, layout, captions or list, graph and field words;
+- none uses a typeface of Egypt or Morocco from section 6, or a header word or an address from the list in section 1.
+
+A museum changes its design in two places: its own `site/design.json`, and the engine's copy, by
+`MUSEUM_ENGINE_DEV=1 node .engine/bin/museum.ts design:copy` and a pull request in the engine. The second grounds, the footer
+words and the faces of the other scripts are not compared.
 
 Before phase A is reported done, the eight home pages and one record page of each are also laid side by side at the
 same sizes, and any museum that has drifted towards another is changed (`08-eight-designs-compared.md`).

@@ -4,6 +4,8 @@
 # A museum whose .gitignore begins with "/*" ignores everything that it does not list. This file must be listed.
 !/museum.json
 node_modules/
+# The Python of `museum fonts:subset`.
+/.venv/
 /dist/
 .wrangler/
 ._*

@@ -15,6 +15,7 @@ import { readIndex } from '../media/lib/pack-index.ts';
 import { LOCK, lockFaults, lockLines, ownAddresses, readLock } from './addresses.ts';
 import { CHECK_PAGES, fillsFaults, fillsOf, pathOfUrl, readCheckPages, saysWhoBuilt } from './check-pages.ts';
 import { builtStore, CLAIMS_CHECK } from './claims.ts';
+import { fontWeight } from './fonts.ts';
 import { cardFault, cardsOf, headProblems, kitOrder } from './head.ts';
 import { baseOf, underCaution, waitsForReview } from '../media/lib/published.ts';
 import { namer, withheldOf } from '../media/lib/withheld.ts';
@@ -25,7 +26,7 @@ import { classAddressFaults } from './museum.ts';
 import { neverShownOf, neverShownProblems } from './never-shown.ts';
 import { scriptFaults } from './scripts.ts';
 
-/** Budgets in bytes of one page and of one stylesheet. The budget of the scripts of one page is the museum's own: `budgets.scripts` of museum.json. */
+/** Budgets in bytes of one page and of one stylesheet. The budget of the scripts of one page is the museum's own: `budgets.scripts` of museum.json; that of its typefaces is `budgets.fonts` (fonts.ts). */
 export const LIMITS = { page: 200_000, css: 60_000 };
 /** Folders of the site that this build does not make: media and tiles are in R2, /api/ is a Worker. */
 const NOT_BUILT = ['/media/', '/tiles/', '/api/'];
@@ -504,7 +505,7 @@ export const headCheck: Check = { name: 'head', about: 'the head of every page h
 export const linksCheck: Check = { name: 'links', about: 'every link inside the site leads to a page that the build made, and to a place that the page has', run: part('links') };
 export const emptyCheck: Check = { name: 'empty', about: 'no built page holds an empty landmark or list: a nav without a link, a list without an item', run: part('empty') };
 export const imagesCheck: Check = { name: 'images', about: 'no picture of a prophet or a Companion is shown, and none of a person who is never shown, whatever the markup; human remains stand behind their notice; the open data, the search, the sitemap and llms.txt name no withheld picture', run: part('images') };
-export const weightCheck: Check = { name: 'weight', about: 'pages, the stylesheets and all scripts that a page loads are inside their budgets', run: part('weight') };
+export const weightCheck: Check = { name: 'weight', about: 'pages, the stylesheets and all scripts and typefaces that a page loads are inside their budgets', async run() { return [...(await scan()).weight, ...fontWeight()]; } };
 export const shellCheck: Check = { name: 'shell', about: 'the header and the footer are the same on every page', run: part('shell') };
 export const sitemapsCheck: Check = { name: 'sitemaps', about: 'every page is in one sitemap and open to every crawler', run: part('sitemaps') };
 export const manifestCheck: Check = { name: 'manifest', about: 'the manifest names every built file with its size and hash', run: part('manifest') };

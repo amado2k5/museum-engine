@@ -52,7 +52,9 @@ export function placeInTime(byId: Map<string, R>, areas: readonly Area[], unitKe
     if (r.cls === 'period') { r.chapter = r.id; continue; }
     const given = r.rel?.find((e) => e[0] === 'in_period')?.[1];
     if (given && byId.has(given)) { r.chapter = given; continue; }
-    if (r.ty !== undefined) r.chapter = chapterForYear(r.ty)?.id;
+    const dated = r.ty === undefined ? undefined : chapterForYear(r.ty)?.id;
+    // A chapter that waits for its second reader (frames.ts) has no page, and no record stands in it.
+    if (dated && byId.has(dated)) r.chapter = dated;
   }
   // Place: the area given by the record, by its administrative unit, or by the place it lies in.
   const areaOf = (r: R, depth = 0): [string, R['areaBy']] | undefined => {

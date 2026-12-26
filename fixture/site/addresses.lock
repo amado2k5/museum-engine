@@ -7,6 +7,7 @@
 /all/
 /all/event/
 /all/event/kind/battle/
+/all/event/kind/expulsion/
 /all/event/kind/treaty/
 /all/event/t/
 /all/group/
@@ -70,4 +71,5 @@
 /shire/test-north/
 /shire/test-south/
 /stories/
+/tensions/
 /time/

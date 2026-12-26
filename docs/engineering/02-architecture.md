@@ -195,12 +195,26 @@ question: "a new class of record").
 - **A shared subject has one home museum** (`registry/subjects.json`). The home museum writes the record and its
   account. Every other museum keeps a short record of the same id with `own: "<home slug>"`: the label, the
   dates, one sentence, and its own edges to its own places, people and objects. Its page says what the subject did
-  in this country and leads to the home museum for the whole account.
+  in this country and, once the subject is `live` in the registry, leads to the home museum for the whole account.
+
+### 5e. Contested and painful history
+
+A record or a story stands under an editorial frame when the museum's `schema/perspectives.json` names its id
+(`08-editorial-method.md`). A record carries the slug of the frame in `x.frame`, which also keeps a picture off its
+preview card; a story has no such field and takes it from the list. No other field is new: the perspectives are text.
+
+- **A record**: `content/en/<class>/<slug>.md`. The text before the first `:: view <label>` is the agreed core. Each
+  `:: view <label>` starts one account. After `:: end` stands how the event is remembered.
+- **A story**: the same in each part that has accounts, as stories already have them.
+
+The core and every account name their sources with `{cite:…}`. A record without a frame may not use `:: view`.
+A massacre, an expulsion, a famine, a persecution or a record with the flag `contested` needs a frame as soon as the museum has a text of
+its own on it.
 
 ## 6. The base schema, and how a museum adds to it
 
 `schema/*.json` of the engine: `classes`, `kinds`, `predicates`, `flags`, `licences`, `values`, `wikidata-types`,
-`no-depiction`, `own-voice`, `graph`, `quran-suras`, `quran-grams`. A museum's file of the same name adds keys; it cannot change the meaning of a base
+`no-depiction`, `own-voice`, `graph`, `perspectives`, `quran-suras`, `quran-grams`. A museum's file of the same name adds keys; it cannot change the meaning of a base
 key (the check `schema` compares). The loader (`tools/lib/schema.ts`) merges the two, one level deep.
 
 Files that only a museum has: `periods.json`, `areas.json`, `admin.json`, `sources.json`, `holders.json`,
@@ -224,6 +238,10 @@ templates read.
 | `schema/graph.json` | `steps`: the order in which the records are loaded into the graph, most important first (`05-graph.md`, section 3) | `graph`, `museum graph:plan`, the sync |
 | `schema/own-voice.json` | only where a settled name holds a word that the museum's own voice does not use: the name and the reason | `own-voice` |
 | `site/strings/en.json` | the museum's own words. It must give neutral names to the kinds `conquest`, `massacre`, `occupation` and `revolution` of an event (`kind.event.<kind>` and `kind.event.<kind>.plural`) | `own-voice`, the build |
+| `schema/perspectives.json` | the closed list of the museum's labels, and the frame of each page of contested or painful history (section 5e) | `frames`, `second-reader`, the build |
+| `content/tensions/<slug>.json` | a tension card: one fact that is read in two ways or more | `frames`, the kit |
+| `content/reviews/pages.json` | the framed pages that a second reader has read: who, on which day, the hash of the text, the five answers from the closed list, a note on the sources, and the second reader; the same for each tension card | `second-reader`, the build |
+| `reports/own-voice-labels.md` | written by `node tools/check/own-voice.ts` of the engine: the labels that hold a word which the museum's own voice does not use, until each is decided | `own-voice` at the launch |
 | `content/reviews/media.json` | the pictures that a rule of care holds back and that may be shown: who looked, on which day, at which file, why, and the second reader | `depiction`, `reviewed` |
 
 ## 7. The generator
@@ -270,7 +288,8 @@ every museum, because a check or the Worker needs them: a page at `/` and a file
 - **View models** return plain data and no markup: `recordView(store, r)` (title, names by script, opening line,
   dates with their calendars, facts, the groups of connections, pictures, sources, notes, chapter, area, the
   places that hold it, neighbours in time, what is near, the books that name it), `listView`, `azView`,
-  `timelineView`, `areaView`, `chapterView`. A museum's template turns them into its own markup.
+  `timelineView`, `areaView`, `chapterView`, `frameView` (the agreed core and the labelled accounts in their order), `tensionView` (a
+  tension card), `quietNotice` (the notice of a framed page and its way out). A museum's template turns them into its own markup.
 - **Rule-bound parts** return markup, because a rule of the museum family lives in them and must not be
   rewritten eight times: `figure()` (room kept for the picture, alt text, credit and licence; a withheld
   depiction has no image; human remains stand behind a notice and a blurred preview that the visitor opens),
@@ -350,7 +369,8 @@ Records and sources: `hygiene`, `encoding`, `engine-pin`, `own-design`, `safety`
 another museum's copy in `registry/designs/`, except by a ruling; on a release of the engine the museum's own copy must be
 its design), `scripts`, `positions`, `floor`, `ledes`,
 `claims`, `class-paths`, `registry` (a shared subject is written only by its home museum), `own-voice` (no word that
-carries a judgment in the museum's own strings, chapter titles, class names and printed kinds), `graph` (the records fit
+carries a judgment and no adjective of feeling in any text of the museum itself), `frames` (a framed page
+has its core and its labels, in order and with sources), `second-reader` (the reading of a framed page is of its text of today), `graph` (the records fit
 into the graph database, and its fixed questions name only what the sync writes).
 
 Built site: `html`, `head` (the elements of the kit's head in their order, and preview cards of the right size),
@@ -374,7 +394,8 @@ neighbourhood, with none, and with the service down). The museum names these pag
 `PLAYWRIGHT_SKIP_BROWSER_GC=1` is set wherever a browser is installed: the installer otherwise removes the browsers
 of other projects on the Mac.
 
-Launch: `verified` (no `verify-at-launch` note left), `coverage`, `places-complete`, `ready`, `protected-folder`. The production deploy runs it.
+Launch: `verified` (no `verify-at-launch` note left), `coverage`, `places-complete`, `ready`, `registry` (every shared subject that the museum
+owes has its record), `second-reader` (every framed page and tension card is read and built), `own-voice` (no label waits for a decision), `protected-folder`. The production deploy runs it.
 
 `safety` is the hard block of islam.museum (`tools/safety/blocked.ts`), with the names and acronyms of the listed
 groups in Arabic, Urdu, Persian, Turkish, Indonesian and French. `depiction` works from both sides: the marks

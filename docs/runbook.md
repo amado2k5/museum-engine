@@ -102,6 +102,12 @@ Workflow **Media**, branch `main`, four runs:
 A plan prints the files, the bytes and the operations and writes nothing. A real run is green when both uploads end with
 a saved manifest. For scale: 88,259 files (8.3 GB) of the Egypt museum took 24 minutes.
 
+**A picture that only an unread framed page uses is not uploaded**, and is in no pack, no index and no open data file. A
+picture that a public record also shows goes up as usual. When the second reader's line is in `content/reviews/pages.json`,
+make and pack the picture (`tools/media/derive.ts`, `tools/media/pack.ts`) and add the pack to the release; the picture is
+uploaded with the first deploy after its page is read. If the page is changed later and waits again, the picture is not
+taken from the bucket by itself: see "A picture must go".
+
 ### 6. The graph
 
 Workflow **Neo4j sync**, branch `main`: first `dry_run` on, `allow_large_delete` off, `min_nodes` empty. Read the plan in

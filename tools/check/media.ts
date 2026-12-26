@@ -9,6 +9,7 @@ import { firstRankProblems, LINK_CLASSES, linkProblems, readAdded, readLeads, re
 import { FIRST } from '../ingest/lib/rank.ts';
 import type { Rec } from '../ingest/lib/types.ts';
 import { familyOfKey, familyOfPack, type Family } from '../media/lib/pack-family.ts';
+import { unreadRecords } from '../media/lib/unread.ts';
 import { readIndex } from '../media/lib/pack-index.ts';
 import { PACK_LIMIT } from '../media/lib/pack-plan.ts';
 import { baseOf, baseOfKey, cardKey, isHidden, PLAY_TYPES, publishedKeys } from '../media/lib/published.ts';
@@ -59,6 +60,7 @@ type Pictured = { file: string; line: number; id: string; img: string[]; flags: 
 export function licenceProblems(
   media: Media[], pictures: Pictured[],
   index: ReturnType<typeof readIndex>, licences: Record<string, { copy?: boolean }>, indexFile = 'derived/media/packs.json',
+  unread: Pick<ReadonlySet<string>, 'has'> = new Set(),
 ): Problem[] {
   const problems: Problem[] = [];
   const counts = new Map<string, number>();
@@ -99,6 +101,8 @@ export function licenceProblems(
   // 3. A hidden picture has no file in a pack; every other picture has all its files there.
   const wanted = new Set<string>();
   const hiddenBases = new Set<string>();
+  // The files of the pictures that only a page waiting for its second reader uses.
+  const early = new Set<string>();
   for (const { file, line, rec } of media) {
     if (isHidden(rec)) {
       const base = baseOf(rec);
@@ -106,6 +110,7 @@ export function licenceProblems(
       if (rec.file || rec.play) add('hidden-file', { file, line, message: `${rec.id}: is flagged prophet-depiction and still has a file` });
       continue;
     }
+    if (unread.has(rec.id)) { for (const k of publishedKeys(rec)) early.add(k); continue; }
     for (const k of publishedKeys(rec)) {
       wanted.add(k);
       if (!inIndex.has(k)) add('missing', { file, line, message: `${rec.id}: the file ${k} is not in the pack index` });
@@ -142,6 +147,7 @@ export function licenceProblems(
     if (familyOfPack(l.p) !== family) add('family', { file: indexFile, message: `${l.k} is of the family "${family.name}" and is in ${l.p}` });
     perPack.set(l.p, (perPack.get(l.p) ?? 0) + 1);
     if (hiddenBases.has(baseOfKey(l.k))) add('hidden-packed', { file: indexFile, message: `${l.k} is a file of a picture flagged prophet-depiction; it must not be in a pack` });
+    else if (early.has(l.k)) add('early', { file: indexFile, message: `${l.k} is a file of a picture that only a page waiting for its second reader uses; run tools/media/pack.ts, which leaves it out until the page is read` });
     else if (!wanted.has(l.k)) add('extra', { file: indexFile, message: l.k.startsWith('cards/') ? `${l.k} is a preview card of a record that has none (no such record, no picture, or a record that is never shown)` : `${l.k} is in the pack index and no media record publishes it` });
     if (!packNames.has(l.p)) add('pack', { file: indexFile, message: `${l.k} is in ${l.p}, which packs.json does not list` });
     if (!/^[0-9a-f]{64}$/.test(l.h) || !Number.isInteger(l.n) || l.n <= 0) add('line', { file: indexFile, message: `${l.k}: the hash or the size is not valid` });
@@ -215,9 +221,9 @@ export const licences: Check = {
     const ofLinks: Problem[] = [...ofRefused, ...linkProblems(links, (id) => linkable.get(id), (id) => flagsOfMedia.get(id), refused, added)];
     for (const l of links) pictures.push({ file: l.file, line: l.line, id: l.id, img: l.img, flags: linkable.get(l.id) ?? [], x: framed.get(l.id) });
     // A story is a file of content/ and shows the card of its first picture, as a record does.
-    for (const s of loadStories()) { const r = storyRecord(s, () => true) as unknown as Rec; if (r.img?.length) pictures.push({ file: s.file, line: 1, id: r.id, img: r.img, flags: [] }); }
+    for (const s of loadStories()) { const r = storyRecord(s, () => true) as unknown as Rec; if (r.img?.length) pictures.push({ file: s.file, line: 1, id: r.id, img: r.img, flags: [], x: r.x }); }
     const classes = schema('licences').classes as Record<string, { copy?: boolean }>;
-    return [...ofLinks, ...licenceProblems(media, pictures, readIndex(join(ROOT, 'derived', 'media')), classes)];
+    return [...ofLinks, ...licenceProblems(media, pictures, readIndex(join(ROOT, 'derived', 'media')), classes, undefined, unreadRecords())];
   },
 };
 

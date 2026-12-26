@@ -8,6 +8,7 @@ import { h, join, num, raw, type Raw } from '../lib/html.ts';
 import { hasPage } from '../lib/floor.ts';
 import { capital } from '../lib/labels.ts';
 import type { R, Store } from '../lib/store.ts';
+import type { FrameView, QuietNotice } from '../kit/frames.ts';
 import { t } from '../lib/strings.ts';
 import { classIndex, rows, writeList } from './lists.ts';
 import { crumbs, frame } from './shell.ts';
@@ -19,6 +20,12 @@ export function sourcesSection(list: SourceRow[], citeName: string, url: string)
   return h`<section aria-labelledby="h-sources"><h2 id="h-sources">${t('rec.sources')}</h2><p>${t('rec.sources.intro')}</p><ol class="sources">${list.map(sourceLine)}</ol>
 <h3>${t('rec.cite')}</h3><p>“${citeName}${/[.!?]$/.test(citeName) ? '' : '.'}” <cite>${config().title}</cite>. ${origin()}${url}</p></section>`;
 }
+
+/** The agreed core and the labelled accounts of a framed page, in the order in which the kit gives them. */
+const accounts = (v: FrameView, order: string): Raw => h`<section aria-labelledby="h-views"><h2 id="h-views">${v.accounts.title}</h2><p class="m-derived">${order}</p>${v.accounts.list.map((a) => h`<section><h3>${a.label}</h3>${a.text}</section>`)}</section>${v.after ?? ''}`;
+export const framed = (v: RecordView): Raw | '' => (v.frame && v.quiet ? h`<section class="m-account" aria-labelledby="h-account"><h2 id="h-account">${v.frame.core.title}</h2>${v.frame.core.text}</section>${accounts(v.frame, v.quiet.order)}${v.frame.written}` : '');
+/** The last lines of a quiet page. */
+export const wayOut = (q: QuietNotice | undefined): Raw | '' => (q ? h`<p class="m-derived">${q.verdict}</p><p>${q.wayOut.text} <a href="${q.wayOut.href}">${q.wayOut.label}</a></p>` : '');
 
 /** Pictures: the lead picture, or the notice that stands in its place. */
 const pictures = (store: Store, v: RecordView): Raw => h`${v.pictures.lead ? figure(store, v.pictures.lead, { lead: true, of: v.r }) : ''}${v.pictures.more.map((id) => figure(store, id, { of: v.r }))}`;
@@ -44,14 +51,14 @@ export function recordPage(ctx: Ctx, r: R): void {
   const step = (word: string, x: { url: string; label: string } | undefined) => (x ? h`<li>${word}: <a href="${x.url}">${x.label}</a></li>` : '');
   const seen = (x: R | undefined) => (x && hasPage(store, x) ? x : undefined);
   const ways = [step(t('compass.earlier'), seen(v.earlier)), step(t('compass.later'), seen(v.later)), ...(v.way ? [step(t('way.prev'), seen(v.way.prev)), step(t('way.next'), seen(v.way.next)), step(t('way.list'), v.way.up)] : [])].filter(Boolean);
-  const body = h`<article>${crumbs(trail)}
+  const body = h`<article${v.quiet ? raw(` data-tone="${v.quiet.tone}"`) : ''}>${crumbs(trail)}
 <p class="kicker">${join([v.kind, v.area ? h`<a href="${store.byId.get(v.area.id)?.url ?? '/areas/'}">${v.area.label}</a>` : '', v.chapter ? h`<a href="${store.byId.get(v.chapter.id)?.url ?? '/chapters/'}">${v.chapter.label}</a>` : ''], ' · ')}</p>
 <h1>${v.title}</h1>${v.kept ? h`<p>${v.kept}</p>` : ''}
 ${v.forms.length ? h`<p class="forms">${join(v.forms.map((n) => h`${name(n.text, n.lang)}${n.latin ? h` ${name(n.latin, n.latinLang)}` : ''}${cites(n.note)}`), ' · ')}</p>` : ''}
 ${v.when ? h`<p>${v.when}</p>` : ''}${v.desc ? h`<p class="lede">${v.desc}</p>` : ''}${v.tie ? h`<p>${t('rec.tie', country().name)} ${v.tie}</p>` : ''}
 ${v.home ? h`<aside class="m-notice"><h2>${t('rec.home', v.home.name)}</h2><p>${t('rec.home.text', v.home.name, country().name)}${v.home.url ? h` <a href="${v.home.url}" rel="external">${t('rec.home.link', v.home.name)}</a>.` : ''}</p></aside>` : ''}
 ${pictures(store, v)}
-${v.account ?? ''}
+${v.account ?? ''}${framed(v)}
 ${facts(store, v)}${v.remarks.map((x) => h`<p class="m-derived">${x}</p>`)}
 ${v.stops.length ? h`<section aria-labelledby="h-stops"><h2 id="h-stops">${t('rec.stops')}</h2><ol>${v.stops.map((s) => h`<li>${s.rec ? link(store, s.rec) : s.text}${cites(s.note)}</li>`)}</ol></section>` : ''}
 ${v.groups.length ? h`<section aria-labelledby="h-conn"><h2 id="h-conn">${t('rec.connections')}</h2>${v.groups.map((g) => h`<h3>${g.title} <span class="count">${num(g.list.length)}</span></h3>${rows(store, g.shown.map((x) => rowOf(store, x, { from: r.id, cert: g.cert })))}${g.rest ? h`<p><a href="${g.url}">${t('rec.seeAll', num(g.list.length))}</a></p>` : ''}`)}</section>` : ''}
@@ -61,7 +68,7 @@ ${v.books.length ? h`<section aria-labelledby="h-library"><h2 id="h-library">${t
 ${v.ids.length ? h`<section aria-labelledby="h-ids"><h2 id="h-ids">${t('rec.ids')}</h2><ul>${v.ids.map((x) => h`<li>${x.label}: <a href="${x.href}" rel="external">${x.lang ? name(x.text, x.lang) : x.text}</a></li>`)}</ul></section>` : ''}
 ${v.credits.map((c) => h`<p class="credit">${c.text}${c.source ? h` <a href="${c.source.url}">${c.source.label}</a>` : ''}</p>`)}
 ${ways.length ? h`<nav aria-label="${t('compass.label')}"><ul>${ways}</ul></nav>` : ''}
-${sourcesSection(v.sources, v.citeName, r.url)}</article>`;
+${sourcesSection(v.sources, v.citeName, r.url)}${wayOut(v.quiet)}</article>`;
   ctx.page(r.url, frame(store, { url: r.url, title: v.fullTitle, desc: v.description, jsonLd: v.jsonLd, ...(v.card ? { card: v.card } : {}) }, body), { family: 'record' });
   for (const g of v.groups) if (g.rest) writeList(ctx, { family: 'connections', base: g.url, title: `${v.title}: ${g.title}`, items: g.list, from: r.id, cert: g.cert, crumbs: [[r.url, r.label]] });
 }

@@ -10,10 +10,12 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { leaveOutUnread, type PageReview } from '../../site/lib/frames.ts';
 import { placeInTime } from '../../site/lib/place-in-time.ts';
 import type { Admin, Area, R } from '../../site/lib/store.ts';
 import { foldLabel } from '../../workers/graph/src/fold.js';
 import { isMain } from '../deploy/lib/args.mjs';
+import { readLinks } from '../ingest/lib/pictures.ts';
 import type { Rec } from '../ingest/lib/types.ts';
 import { config } from '../lib/config.mjs';
 import { DATA } from '../lib/paths.ts';
@@ -233,8 +235,8 @@ export function project(records: readonly Placed[], s: GraphSchema, budget: Size
 
 // ---------- the museum's own records ----------
 
-/** Every record of data/, in the order in which the build of the site reads them, with its chapter and its area. */
-export function placedRecords(): Placed[] {
+/** Every record of data/, in the order in which the build of the site reads them, with its chapter and its area. A framed record that no second reader has read is left out, as the site leaves it out. `read` stands in for content/reviews/pages.json. */
+export function placedRecords(read?: PageReview[]): Placed[] {
   const byId = new Map<string, R>();
   for (const cls of existsSync(DATA) ? readdirSync(DATA).sort() : []) {
     if (cls.startsWith('.')) continue;
@@ -249,7 +251,8 @@ export function placedRecords(): Placed[] {
       }
     }
   }
-  placeInTime(byId, museumSchema<{ areas: Area[] }>('areas', { areas: [] }).areas.slice().sort((a, b) => a.order - b.order), museumSchema<Admin>('admin', { levels: [] }).unit_key);
+  const unread = leaveOutUnread(byId, readLinks, read);
+  placeInTime(byId, museumSchema<{ areas: Area[] }>('areas', { areas: [] }).areas.filter((a) => !unread.has(a.id)).sort((a, b) => a.order - b.order), museumSchema<Admin>('admin', { levels: [] }).unit_key);
   return [...byId.values()];
 }
 

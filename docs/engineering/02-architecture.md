@@ -151,11 +151,12 @@ registry: `period`, `state`, `event`, `area`, `place`, `route`, `monument`, `per
 
 `area` is one part of the country in the museum's own division of the land (Morocco's `land`): a river reach, an
 island group, a historical region. Each museum names its areas in `schema/areas.json` and gives the class the
-word it wants.
+word it wants on its pages (`label`, `plural`).
 
-**A class has an id and a path.** The id is in every record id and is the same in every museum. The path is the
-first part of the page address and is the museum's own word: `"area": { "path": "island", "label": "island
-group" }` gives `area/java` the address `/island/java/`. Without a path the address uses the id.
+**The class word in an address is the same in every museum**: `area/java` has the address `/area/java/`, so a link to
+a shared subject's home museum (`https://<home>.islam.museum/<class>/<slug>/`) always holds
+(`07-eight-designs.md`, section 4). The check `class-paths` fails when a museum gives a class of the engine another
+path. A museum's own structures keep their own words (section 5 of the same file).
 
 ### 5b. Predicates
 
@@ -282,7 +283,8 @@ each script is given (`und-Arab` when the museum does not say). From the table:
 - `h` (the HTML builder) puts every run of another script into `<bdi lang dir="rtl">` or `<span lang>`; a
   parenthesis that touches a right-to-left run is isolated with U+2066 and U+2069.
 - `tools/fonts/` lists every character that the records and the prose use, per script, and subsets the museum's
-  typeface for that script. The check `scripts` fails if a character has no typeface, or a string has no `lang`.
+  typeface for that script. The engine downloads nothing at build time: a museum's typefaces are files in its
+  repository, each with its licence beside it. The check `scripts` fails if a character has no typeface, or a string has no `lang`.
 - The search folds each script to its plain form (section 9).
 
 Every script is text, never a picture of text. A script that Unicode does not encode (the Indus signs) is shown
@@ -317,7 +319,7 @@ and `museum check:launch`. None is ever weakened to pass.
 Records and sources: `hygiene`, `encoding`, `engine-pin`, `own-design`, `safety`, `honorifics`, `quran`, `ids`,
 `addresses`, `gaps`, `closed`, `schema`, `sources`, `values`, `rawtext`, `lives`, `licences`, `depiction`,
 `reviewed`, `cites`, `accounts`, `textlinks`, `doclinks`, `contrast`, `scripts`, `positions`, `floor`, `ledes`,
-`claims`, `registry` (a shared subject is written only by its home museum).
+`claims`, `class-paths`, `registry` (a shared subject is written only by its home museum).
 
 Built site: `html`, `links`, `empty`, `images`, `weight`, `shell`, `sitemaps`, `manifest`, `search`, `texts`.
 

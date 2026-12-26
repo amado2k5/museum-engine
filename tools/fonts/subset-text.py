@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Cut the typefaces of the museum into web files and write site/fonts/fonts.json and site/styles/fonts.css.
 
-Run (after fetch-text.py):
+The full typefaces are files of the museum's repository, in site/fonts/src/, each with its licence beside it. The engine
+never downloads a typeface.
+
+Run:
     uv run --with 'fonttools[woff]' --with brotli python .engine/tools/fonts/subset-text.py
 
 The museum names its faces in site/fonts/sources.json, under "faces":

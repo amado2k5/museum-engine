@@ -1,0 +1,22 @@
+{
+ "about": "The review of the test pictures.",
+ "looked": [
+  {
+   "set": "test",
+   "pictures": 4,
+   "how": "Made up: no picture exists.",
+   "at": "2026-12-26"
+  }
+ ],
+ "flag": [],
+ "clear": [],
+ "drop": [],
+ "seen": [
+  {
+   "id": "media/test-4",
+   "by": "Test Reviewer",
+   "at": "2026-12-26",
+   "says": "Made up: the picture stands behind its notice."
+  }
+ ]
+}

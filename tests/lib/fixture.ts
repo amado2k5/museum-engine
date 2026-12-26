@@ -1,0 +1,156 @@
+// Writes the records, the texts and the media index of the test museum (fixture/). Every value is made up, and says so.
+// Run it after a change here, then run the chapters, the areas, the sources and the holders from the schema files:
+//
+//   MUSEUM_ROOT=fixture node tools/ingest/base.ts && MUSEUM_ROOT=fixture node tests/lib/fixture.ts
+import { createHash } from 'node:crypto';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { country } from '../../tools/lib/config.mjs';
+import { ROOT } from '../../tools/lib/paths.ts';
+import { findMarkers } from '../../tools/cite/markers.ts';
+import { writeShards } from '../../tools/ingest/lib/jsonl.ts';
+import { classOf, type Rec } from '../../tools/ingest/lib/types.ts';
+import { writeIndex } from '../../tools/media/lib/pack-index.ts';
+import { markReviewed } from '../../tools/ingest/lib/media-review.ts';
+import { cardKey, publishedKeys } from '../../tools/media/lib/published.ts';
+import { familyOfKey } from '../../tools/media/lib/pack-family.ts';
+
+if (country().slug !== 'testland') throw new Error('this tool writes the test museum only: set MUSEUM_ROOT=fixture');
+
+const recs: Rec[] = [];
+const add = (id: string, kind: string, label: string, more: Partial<Rec> = {}) =>
+  recs.push({ id, kind, label, src: [{ id: 'source/test-dataset', loc: id.split('/')[1]! }], prov: { by: 'tests/fixture', v: 1 }, ...more });
+const file = (base: string) => ({ base, w: [400, 960], ow: 1200, oh: 800, fmt: 'avif' });
+const picture = (n: string, label: string, lic: string, more: Partial<Rec> = {}) => add(`media/test-${n}`, 'photograph', label, {
+  file: file(`test/${n}`), lic, credit: 'Test Maker', page: `https://collection.example/${n}`, x: { set: 'test' },
+  src: [{ id: 'source/test-collection', loc: n, url: `https://collection.example/${n}` }], ...more,
+});
+
+/** A line of a unit for every chapter, as the check `places-complete` asks for it. */
+const lines = (where: string) => ({ 'period/test-chapter-one': `A made-up line on the ${where} in the first chapter.`, 'period/test-chapter-two': `A made-up line on the ${where} in the second chapter.` });
+
+// The places: one country, two provinces, two communes, and what lies in them.
+add('place/test-country', 'country', 'Testland', { imp: 1, geo: [5, 5], geop: 'centroid' });
+add('place/test-province-north', 'province', 'Test Province North', { imp: 1, geo: [7.5, 5], geop: 'centroid', names: [{ t: 'شمال الاختبار', lang: 'ar', s: 0 }], x: { unit: 'tn', chapter_lines: lines('north') }, rel: [['located_in', 'place/test-country']] });
+add('place/test-province-south', 'province', 'Test Province South', { imp: 1, geo: [2.5, 5], geop: 'centroid', names: [{ t: 'جنوب الاختبار', lang: 'ar', s: 0 }], x: { unit: 'ts', chapter_lines: lines('south') }, rel: [['located_in', 'place/test-country']] });
+add('place/test-commune-one', 'commune', 'Test Commune One', { geo: [7, 4], x: { unit: 'tn' }, rel: [['located_in', 'place/test-province-north']] });
+add('place/test-commune-two', 'commune', 'Test Commune Two', { geo: [3, 6], x: { unit: 'ts' }, rel: [['located_in', 'place/test-province-south']] });
+add('place/test-town-alpha', 'town', 'Test Town Alpha', { imp: 1, geo: [7.1, 4.1], geop: 'exact', desc: 'A made-up town in the north of the test museum',
+  names: [{ t: 'ألفا', lang: 'ar', s: 0 }, { t: 'אלפא', lang: 'he', s: 0 }, { t: 'ܐܠܦܐ', lang: 'syc', s: 0 }, { t: 'Alphe', lang: 'fr', s: 0 }],
+  rel: [['located_in', 'place/test-commune-one']], facts: [{ k: 'population', v: 1000, at: '2000', s: 0 }], img: ['media/test-1'] });
+add('place/test-town-beta', 'town', 'Test Town Beta', { geo: [3.1, 6.1], geop: 'exact', names: [{ t: 'بيتا', lang: 'ar', s: 0 }], rel: [['located_in', 'place/test-commune-two']] });
+add('place/test-village-gamma', 'village', 'Test Village Gamma', { geo: [7.3, 4.6], names: [{ t: 'جاما', lang: 'ar', s: 0 }], rel: [['located_in', 'place/test-commune-one']] });
+add('place/test-ruin-delta', 'ancient-city', 'Test Ruin Delta', { geo: [3.4, 6.7], names: [{ t: '𒀀𒁀', lang: 'akk', type: 'ancient', s: 0 }], start: { y: -900, p: 'century' }, rel: [['located_in', 'place/test-commune-two']] });
+add('place/test-river', 'river', 'Test River', { geo: [5.5, 5.5], geop: 'approx', rel: [['located_in', 'place/test-country']] });
+
+// States, people, groups, events.
+add('state/test-dynasty-one', 'dynasty', 'Test Dynasty One', { imp: 1, start: { y: 100 }, end: { y: 300 }, rel: [['seat_at', 'place/test-town-beta']] });
+add('state/test-dynasty-two', 'dynasty', 'Test Dynasty Two', { imp: 1, start: { y: 600 }, end: { y: 900 }, rel: [['seat_at', 'place/test-town-alpha'], ['successor_of', 'state/test-dynasty-one']] });
+add('person/test-ruler-one', 'person', 'Test Ruler One', { imp: 1, desc: 'A made-up ruler of the first test dynasty', start: { y: 200, p: 'circa' }, end: { y: 260 }, aliases: ['person/test-ruler-old'],
+  names: [{ t: 'حاكم الاختبار', lang: 'ar', s: 0 }], rel: [['member_of', 'state/test-dynasty-one'], ['ruler_of', 'place/test-country'], ['born_in', 'place/test-town-beta']], facts: [{ k: 'occupation', v: 'test ruler', s: 0 }], img: ['media/test-2'] });
+add('person/test-ruler-two', 'person', 'Test Ruler Two', { start: { y: 640 }, end: { y: 700, m: 3, d: 4, p: 'day' }, rel: [['member_of', 'state/test-dynasty-two'], ['born_in', 'place/test-town-alpha'], ['successor_of', 'person/test-ruler-one']], facts: [{ k: 'occupation', v: 'test ruler', s: 0 }] });
+add('person/test-writer', 'person', 'Test Writer', { start: { y: 1500 }, end: { y: 1560 }, rel: [['born_in', 'place/test-town-alpha'], ['died_in', 'place/test-town-beta']], facts: [{ k: 'occupation', v: 'test writer', s: 0 }] });
+add('person/test-figure-never-shown', 'person', 'Test Figure Never Shown', { desc: 'A made-up record that no page may show in a picture', start: { y: 50, p: 'circa' }, end: { y: 90, p: 'circa' }, flags: ['no-depiction'], rel: [['lived_in', 'place/test-town-beta'], ['related_to', 'person/test-ruler-one']] });
+add('person/test-scholar-shared', 'person', 'Test Scholar Shared', { own: 'im', ext: { im: 'person/test-scholar-shared' }, tie: 'A made-up scholar who taught in Test Town Alpha.', start: { y: 1000 }, end: { y: 1060 }, rel: [['worked_in', 'place/test-town-alpha'], ['member_of', 'group/test-order']] });
+add('person/test-traveller-sister', 'person', 'Test Traveller of a Sister Museum', { own: 'turkey', tie: 'A made-up traveller who came to Test Town Beta.', start: { y: 1700 }, end: { y: 1750 }, rel: [['travelled_to', 'place/test-town-beta'], ['travelled_to', 'place/test-town-alpha']] });
+add('group/test-order', 'order', 'Test Order', { start: { y: 950 }, rel: [['founded_in', 'place/test-town-alpha']] });
+add('group/test-people', 'people', 'Test People', { rel: [['lived_in', 'place/test-village-gamma'], ['in_period', 'period/test-chapter-one'], ['related_to', 'group/test-order']] });
+add('event/test-battle', 'battle', 'Test Battle', { imp: 1, start: { y: 250 }, rel: [['occurred_at', 'place/test-town-beta'], ['had_participant', 'person/test-ruler-one']] });
+add('event/test-treaty', 'treaty', 'Test Treaty', { start: { y: 1800, m: 5, d: 6, p: 'day' }, rel: [['signed_at', 'place/test-town-alpha'], ['follows', 'event/test-battle']] });
+
+// Monuments, objects, works, subjects, a road.
+add('monument/test-temple', 'temple', 'Test Temple', { imp: 1, geo: [3.2, 6.3], start: { y: 120 }, rel: [['located_in', 'place/test-town-beta'], ['commissioned_by', 'person/test-ruler-one']], img: ['media/test-3'] });
+add('monument/test-mosque', 'mosque', 'Test Mosque', { geo: [7.15, 4.2], start: { y: 700 }, names: [{ t: 'مسجد الاختبار', lang: 'ar', s: 0 }], rel: [['located_in', 'place/test-town-alpha'], ['commissioned_by', 'person/test-ruler-two']] });
+add('monument/test-church', 'church', 'Test Church', { geo: [3.05, 6.05], start: { y: 560 }, names: [{ t: 'ܥܕܬܐ', lang: 'syc', s: 0 }], rel: [['located_in', 'place/test-town-beta'], ['near', 'monument/test-temple']] });
+add('object/test-tool', 'stone-tool', 'Test Tool', { start: { y: -300000, p: 'ka' }, rel: [['found_at', 'place/test-ruin-delta'], ['held_by', 'holder/test-holder-one']], facts: [{ k: 'accession number', v: 'T.1', s: 0 }] });
+add('object/test-tablet', 'inscription', 'Test Tablet', { start: { y: -800, p: 'century' }, names: [{ t: '𒁾', lang: 'akk', s: 0 }], rel: [['found_at', 'place/test-ruin-delta'], ['held_by', 'holder/test-holder-one']], facts: [{ k: 'accession number', v: 'T.2', s: 0 }], img: ['media/test-1'] });
+add('object/test-coin', 'coin', 'Test Coin', { start: { y: 210 }, end: { y: 220 }, rel: [['in_reign_of', 'person/test-ruler-one'], ['held_by', 'holder/test-holder-one']], facts: [{ k: 'accession number', v: 'T.3', s: 0 }] });
+add('object/test-remains', 'human-remains', 'Test Human Remains', { start: { y: 300, p: 'century' }, flags: ['human-remains'], rel: [['found_at', 'place/test-ruin-delta'], ['held_by', 'holder/test-holder-one']], img: ['media/test-4', 'media/test-6'], facts: [{ k: 'accession number', v: 'T.4', s: 0 }] });
+add('object/test-manuscript', 'manuscript', 'Test Manuscript', { start: { y: 1400 }, flags: ['prophet-depiction'], rel: [['made_in', 'place/test-town-alpha'], ['held_by', 'holder/test-holder-one']], facts: [{ k: 'accession number', v: 'T.5', s: 0 }] });
+add('object/test-low-row', 'vessel', 'Test Low Row', { start: { y: 400 }, rel: [['held_by', 'holder/test-holder-one']], facts: [{ k: 'accession number', v: 'T.6', s: 0 }] });
+add('work/test-chronicle', 'chronicle', 'Test Chronicle', { start: { y: 1530 }, rel: [['written_by', 'person/test-writer'], ['about', 'state/test-dynasty-two']] });
+add('work/test-song', 'song', 'Test Song', { start: { y: 1550 }, rel: [['composed_by', 'person/test-writer'], ['about', 'place/test-river']] });
+add('topic/test-craft', 'craft', 'Test Craft', { rel: [['related_to', 'group/test-people'], ['related_to', 'place/test-village-gamma']] });
+add('topic/test-script', 'script', 'Test Script', { rel: [['related_to', 'object/test-tablet'], ['related_to', 'place/test-ruin-delta']] });
+add('route/test-road', 'road', 'Test Road', { start: { y: 150 }, rel: [['related_to', 'place/test-river']],
+  stops: [{ id: 'place/test-town-alpha', s: 0 }, { t: 'Test Milestone', geo: [5, 5.2], s: 0 }, { id: 'place/test-town-beta', s: 0 }] });
+
+// The pictures: three open ones, two of human remains (one was reviewed, one waits), one that is never shown.
+picture('1', 'Test view of Test Town Alpha', 'cc-by-sa', { facts: [{ k: 'licence', v: 'CC BY-SA 4.0' }], rel: [['depicts', 'place/test-town-alpha']] });
+picture('2', 'Test coin portrait', 'pd', { rel: [['depicts', 'person/test-ruler-one']] });
+picture('3', 'Test view of the temple', 'cc0', { rel: [['depicts', 'monument/test-temple']] });
+picture('4', 'Test picture of human remains', 'cc-by', { flags: ['human-remains'], facts: [{ k: 'licence', v: 'CC BY 4.0' }], rel: [['depicts', 'object/test-remains']] });
+picture('5', 'Test miniature that is never shown', 'pd', { flags: ['prophet-depiction'], file: undefined, x: { set: 'test', base: 'test/5' }, rel: [['depicts', 'object/test-manuscript']] });
+picture('6', 'Test second picture of human remains', 'cc-by', { flags: ['human-remains'], facts: [{ k: 'licence', v: 'CC BY 4.0' }], rel: [['depicts', 'object/test-remains']] });
+// A source that may be read and cited, and not copied.
+add('source/test-closed-book', 'book', 'Test Closed Book', { lic: 'read-only', page: 'https://closed-book.example/', src: [{ id: 'source/test-closed-book', url: 'https://closed-book.example/' }] });
+
+const classes = new Map<string, Rec[]>();
+for (const r of recs) classes.set(classOf(r.id), [...(classes.get(classOf(r.id)) ?? []), r]);
+for (const [cls, list] of classes) writeShards(cls, 'test', list);
+
+// The texts, with a checked result for every citation.
+const put = (path: string, text: string) => { const f = join(ROOT, path); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, text); };
+rmSync(join(ROOT, 'content'), { recursive: true, force: true });
+const write = (path: string, front: string, body: string) => {
+  const text = `---\nby: Test Writer\nwritten: 2026-12-26\n${front}---\n${body}`;
+  put(`content/en/${path}.md`, text);
+  const cites = findMarkers(text).map((m) => ({ s: `source/${m.slug}`, loc: m.loc, hash: m.hash, status: 'verified', ...(m.page ? { leaf: `https://book.example/page/${m.page}`, offset: 0 } : {}) }));
+  put(`content/en/${path}.cites.json`, `${JSON.stringify({ v: 1, cites }, null, 1)}\n`);
+};
+write('person/test-ruler-one', '', `Test Ruler One is a made-up person of the test museum {cite:test-book p.12}. The ruler is said to have built the [Test Temple](/monument/test-temple/) {cite:test-book p.13}.
+
+## The test name
+
+The name is written حاكم الاختبار in Arabic letters {cite:test-dataset ruler-one}.
+`);
+write('period/test-chapter-one', '', `The first test chapter holds the made-up records of the years before 500 {cite:test-book p.1}.
+`);
+write('period/test-chapter-two', '', `The second test chapter holds the made-up records of the years from 500 to the present {cite:test-book p.2}.
+`);
+write('story/test-walk', 'title: A Test Walk\nkind: walk\nline: A made-up walk through two test towns.\n', `This story walks through two made-up towns {cite:test-book p.20}.
+
+## The first town
+
+:: place place/test-town-alpha
+
+:: picture media/test-1
+
+:: period period/test-chapter-two
+
+:: see monument/test-mosque
+
+The walk begins in [Test Town Alpha](/place/test-town-alpha/) {cite:test-book p.21}.
+
+## Two test accounts
+
+:: place monument/test-temple
+
+The two test sources do not agree {cite:test-book p.22}.
+
+:: view The first test account
+
+One made-up account names the temple first {cite:test-book p.23}.
+
+:: view The second test account
+
+The other made-up account names the town first {cite:test-dataset walk}.
+
+:: end
+
+Both accounts are made up {cite:test-book p.24}.
+`);
+
+// The index of the media packs: the files do not exist, so a hash is the hash of the key.
+const byId = new Map(recs.map((r) => [r.id, r]));
+for (const r of recs) markReviewed(r as unknown as Record<string, unknown>);
+const keys = [...recs.filter((r) => r.id.startsWith('media/')).flatMap(publishedKeys),
+  ...[...recs, { id: 'story/test-walk', img: ['media/test-1'] } as unknown as Rec].flatMap((r) => (r.img?.length ? cardKey(r, byId.get(r.img[0]!)) ?? [] : []))];
+const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+const index = [...new Set(keys)].sort().map((k) => ({ k, h: sha(k), n: 1000 + k.length, p: `${familyOfKey(k).prefix}-0001.tar` }));
+const packs = [...new Set(index.map((l) => l.p))].sort().map((name) => {
+  const own = index.filter((l) => l.p === name);
+  return { name, sha256: sha(name), bytes: own.reduce((n, l) => n + l.n, 0), files: own.length };
+});
+writeIndex({ packs, lines: index });
+console.log(`${recs.length} records in ${classes.size} classes, ${index.length} media files in ${packs.length} packs`);

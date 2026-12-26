@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import * as tool from '../../tools/deploy/publish-tiles.mjs';
-import { main, makeTilePlan, parseTileList, publishTiles, tileRefusals } from '../../tools/deploy/publish-tiles.mjs';
+import { main, makeTilePlan, parseTileList } from '../../tools/deploy/publish-tiles.mjs';
 import worker from '../../workers/site/src/index.js';
 import { SLUG, bytesOf, fakeS3, jsonOf, sha256, testStore } from './helpers.js';
 import { memoryBucket } from './local-host.js';
@@ -16,6 +16,8 @@ const B = 'islam-museum-uat';
 const TILES_MANIFEST_KEY = tool.tilesManifestKey(SLUG);
 const tileKey = (name) => tool.tileKey(name, SLUG);
 const formatTilePlan = (plan, options) => tool.formatTilePlan(plan, { slug: SLUG, ...options });
+const tileRefusals = (plan, options) => tool.tileRefusals(plan, { slug: SLUG, ...options });
+const publishTiles = (options) => tool.publishTiles({ maxWrites: 100, ...options });
 const quiet = { log: () => {} };
 const archive = (size, seed) => Buffer.concat([Buffer.from('PMTiles\x03', 'latin1'), bytesOf(size - 8, seed)]);
 const LAND = { 'limewash.pmtiles': archive(70_000, 1), 'night.pmtiles': archive(90_000, 2) };
@@ -107,7 +109,7 @@ test('an archive with other bytes under the same name is refused: it needs a new
   assert.deepEqual(named.downloads, ['night-2.pmtiles']);
   assert.deepEqual(result.plan.extra, ['night.pmtiles']);
   assert.ok(s3.objects.has(`${B}/testland/tiles/night.pmtiles`) && s3.objects.has(`${B}/testland/tiles/night-2.pmtiles`));
-  assert.deepEqual(tileRefusals(result.plan), []);
+  assert.deepEqual(tileRefusals(result.plan, { maxWrites: 100 }), []);
 });
 
 test('a release asset that is not the one of the list is not uploaded', async (t) => {
@@ -141,7 +143,30 @@ test('the check before a deploy, and a plan: nothing is downloaded and nothing i
   // The archive changed in the list and not in the bucket: the check says so too.
   const next = await fixture(t, { ...LAND, 'night.pmtiles': archive(90_000, 9) });
   await assert.rejects(run({ archives: next.archives, requireComplete: true }), /night\.pmtiles is in the bucket with other bytes/);
-  assert.match(formatTilePlan(makeTilePlan({ archives: fx.archives }), { environmentName: 'uat', bucket: B }).join('\n'), /to upload: 2 of 2 archives, 0\.15 MB\n {2}Class A operations: 3/);
+  assert.match(formatTilePlan(makeTilePlan({ archives: fx.archives }), { environmentName: 'uat', bucket: B }).join('\n'), /to upload: 2 of 2 archives, 0\.15 MB\n {2}Class A operations: 3 \(about/);
+});
+
+test('the write budget: a plan names it, a run over it or without a number stops, and nothing is written', async (t) => {
+  const fx = await fixture(t);
+  const s3 = fakeS3();
+  const lines = [];
+  const run = (options) => publishTiles({ store: testStore(s3), archives: fx.archives, download: fx.download, log: (line) => lines.push(line), ...options });
+  const plan = await run({ planOnly: true, maxWrites: 2 });
+  assert.deepEqual(plan.refused, ['this upload needs 3 Class A operations, more than max_writes (2): if that number is expected, start again with max_writes of at least 3']);
+  assert.match(lines.join('\n'), /A real run would be REFUSED: this upload needs 3 Class A operations/);
+  await assert.rejects(run({ maxWrites: 2 }), /refused: this upload needs 3 Class A operations/);
+  await assert.rejects(run({ maxWrites: null }), /the number max_writes is not known for testland/);
+  assert.ok(s3.objects.size === 0 && fx.downloads.length === 0);
+  // The check before a deploy writes nothing, so it needs no number; a plan within the number says so.
+  await assert.rejects(run({ requireComplete: true, maxWrites: null }), /not complete in the bucket/);
+  lines.length = 0;
+  assert.deepEqual((await run({ planOnly: true, maxWrites: 3 })).refused, []);
+  assert.match(lines.join('\n'), /A real run would pass every guard/);
+  // On the command line: --max-writes, else floors.max_writes of museum.json.
+  const cli = (...argv) => main(['--environment', 'uat', '--list', fx.file, ...argv], { env: {}, log: () => {}, makeStore: () => testStore(s3), download: fx.download });
+  await assert.rejects(cli('--max-writes', '2'), /more than max_writes \(2\)/);
+  assert.equal(s3.objects.size, 0);
+  assert.equal((await cli('--max-writes', '3')).published, true);
 });
 
 test('the command line goes to the bucket of the environment, and leaves no file behind', async (t) => {

@@ -7,8 +7,11 @@
 // --require-complete, which writes nothing. The tests use an S3 held in memory.
 //
 //   node tools/deploy/publish-tiles.mjs --environment <production|uat> [--country <slug>] [--list derived/tiles/tiles.json]
-//        [--plan-only] [--require-complete] [--commit <sha>] [--time <ISO time>]
+//        [--plan-only] [--require-complete] [--max-writes <n>] [--commit <sha>] [--time <ISO time>]
 //   Environment variables: CLOUDFLARE_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY.
+//
+// The most Class A operations of one run have no default, as in publish-media.mjs: they come from --max-writes or from
+// `floors.max_writes` of museum.json, and an upload stops without the number.
 //
 // What it does, in order: reads the list and, from the bucket, <slug>/_meta/tiles-manifest.json (one read); finds the
 // archives that are not there; prints the plan; downloads each of them, checks its size and its SHA-256, and uploads
@@ -23,8 +26,8 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { contentType, layout } from '../../workers/site/src/route.js';
-import { isMain, parseArgs } from './lib/args.mjs';
-import { hosting, museumOf, targetOf } from './lib/environments.mjs';
+import { isMain, parseArgs, wholeNumber } from './lib/args.mjs';
+import { hosting, missingNumber, museumOf, numberOf, targetOf } from './lib/environments.mjs';
 import { assertKey } from './lib/guard.mjs';
 import { createS3, r2Endpoint } from './lib/s3.mjs';
 import { classAOf, createStore } from './lib/store.mjs';
@@ -98,13 +101,21 @@ export function formatTilePlan(plan, { slug, environmentName, bucket } = {}) {
     lines.push(`  ${a.name.padEnd(24)} ${megabytes(a.bytes).padStart(10)}  ${state}`);
   }
   lines.push(`  to upload: ${plan.missing.length} of ${plan.archives.length} archives, ${megabytes(plan.bytes)}`);
-  lines.push(`  Class A operations: ${plan.classA}`);
+  lines.push(`  Class A operations: ${plan.classA} (about $${plan.dollars.toFixed(2)} at $${CLASS_A_DOLLARS_PER_MILLION.toFixed(2)} for a million, before the free million of the month)`);
   if (plan.extra.length) lines.push(`  note: ${plan.extra.join(', ')} left the list and stay(s) in the bucket: this tool never deletes`);
   return lines;
 }
 
+/** The guards: other bytes under a name that the bucket has already, and more writes than the budget. One sentence each. */
+export function tileRefusals(plan, { slug, maxWrites = null } = {}) {
+  const out = changedArchives(plan);
+  if (maxWrites === null) out.push(`${missingNumber('max_writes', slug)} (this upload needs ${plan.classA})`);
+  else if (plan.classA > maxWrites) out.push(`this upload needs ${plan.classA} Class A operations, more than max_writes (${maxWrites}): if that number is expected, start again with max_writes of at least ${plan.classA}`);
+  return out;
+}
+
 /** One sentence for each archive that has other bytes under a name that the bucket has already. */
-export function tileRefusals(plan) {
+function changedArchives(plan) {
   return plan.changed.map((a) => `${a.name} is in the bucket with other bytes: browsers keep the old parts for a year, so give the new archive a new name in ${TILES_LIST} and in the template of the atlas`);
 }
 
@@ -113,7 +124,7 @@ export function tileRefusals(plan) {
  * refused }. With `requireComplete`, nothing is written and the run fails when an archive is not in the bucket.
  */
 export async function publishTiles({
-  store, archives, download, environmentName = 'uat', planOnly = false, requireComplete = false, commit = null,
+  store, archives, download, environmentName = 'uat', planOnly = false, requireComplete = false, maxWrites = null, commit = null,
   time = new Date().toISOString(), workDir = null, log = console.log,
 }) {
   const { slug } = store;
@@ -126,15 +137,16 @@ export async function publishTiles({
   }
   const plan = makeTilePlan({ archives, live });
   for (const line of formatTilePlan(plan, { slug, environmentName, bucket: store.bucket })) log(line);
-  const refused = tileRefusals(plan);
-
   if (requireComplete) {
-    if (plan.missing.length || refused.length) throw new Error(`the land under the atlas is not complete in the bucket (${[...plan.missing.map((a) => `${a.name} is missing`), ...refused].join('; ')}). The atlas would show places on an empty ground: run the Media workflow for ${environmentName} first, then start this again`);
+    const changed = changedArchives(plan);
+    if (plan.missing.length || changed.length) throw new Error(`the land under the atlas is not complete in the bucket (${[...plan.missing.map((a) => `${a.name} is missing`), ...changed].join('; ')}). The atlas would show places on an empty ground: run the Media workflow for ${environmentName} first, then start this again`);
     log('Every archive of the land is in the bucket.');
     return { published: false, plan, refused: [] };
   }
+  const refused = tileRefusals(plan, { slug, maxWrites });
   if (planOnly) {
-    for (const r of refused) log(`A real run would be REFUSED: ${r}.`);
+    if (refused.length) for (const r of refused) log(`A real run would be REFUSED: ${r}.`);
+    else log('A real run would pass every guard.');
     log('Plan only: nothing was downloaded and nothing was written.');
     return { published: false, plan, refused };
   }
@@ -175,14 +187,16 @@ export async function publishTiles({
   return { published: true, plan, refused: [] };
 }
 
-const USAGE = `usage: node tools/deploy/publish-tiles.mjs --environment <production|uat> [--country <slug>] [--list ${TILES_LIST}] [--plan-only] [--require-complete] [--commit <sha>] [--time <ISO time>]`;
+const USAGE = `usage: node tools/deploy/publish-tiles.mjs --environment <production|uat> [--country <slug>] [--list ${TILES_LIST}] [--plan-only] [--require-complete] [--max-writes <n>] [--commit <sha>] [--time <ISO time>]`;
 
 /** The command line. `makeStore`, `download` and `env` are replaced in tests. */
 export async function main(argv, { env = process.env, log = console.log, makeStore = null, download = null } = {}) {
-  const options = parseArgs(argv, { values: ['environment', 'country', 'list', 'commit', 'time'], flags: ['plan-only', 'require-complete'] });
+  const options = parseArgs(argv, { values: ['environment', 'country', 'list', 'max-writes', 'commit', 'time'], flags: ['plan-only', 'require-complete'] });
   if (!options.environment) throw Object.assign(new Error('--environment is needed'), { usage: true });
   const museum = museumOf(options.country);
   const target = targetOf(options.environment, museum);
+  const maxWrites = numberOf(wholeNumber(options['max-writes'], 'max-writes'), 'max_writes', museum);
+  if (maxWrites === null && !options['plan-only'] && !options['require-complete']) throw new Error(missingNumber('max_writes', museum.slug));
   const archives = await loadTileList(options.list ?? TILES_LIST);
   const store = makeStore
     ? makeStore(target, museum.slug)
@@ -193,7 +207,7 @@ export async function main(argv, { env = process.env, log = console.log, makeSto
     }), { slug: museum.slug });
   const result = await publishTiles({
     store, archives, download: download ?? releaseDownloader({ slug: museum.slug, log }), environmentName: target.name,
-    planOnly: Boolean(options['plan-only']), requireComplete: Boolean(options['require-complete']),
+    planOnly: Boolean(options['plan-only']), requireComplete: Boolean(options['require-complete']), maxWrites,
     commit: options.commit ?? null, time: options.time ?? new Date().toISOString(), log,
   });
   if (env.GITHUB_STEP_SUMMARY) {

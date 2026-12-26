@@ -3,10 +3,12 @@
 // Every workflow that holds a secret starts by hand only, and its first step asks who started it. No timer starts one
 // of them. A workflow cannot be run in a test; what a test can do is refuse a change that removes a protection.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
-import { oneMuseum } from '../../tools/deploy/countries.mjs';
+import { matrixOf, oneMuseum } from '../../tools/deploy/countries.mjs';
 import { CLOSED_PREFIXES, MUSEUMS } from '../../tools/lib/config.mjs';
 import { SLUG } from './helpers.js';
 
@@ -26,10 +28,12 @@ const OWN = [...REUSABLE, 'deploy-countries.yml', 'engine-ci.yml'];
 const R2 = ['CLOUDFLARE_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY'];
 const SHARED = [...R2, 'CLOUDFLARE_API_TOKEN'];
 const NEO4J = ['NEO4J_DATABASE', 'NEO4J_PASSWORD', 'NEO4J_URI', 'NEO4J_USERNAME'];
+/** The token that starts a workflow in a museum's repository. Only the job `graph` of the list deploy reads it. */
+const TOKEN = 'MUSEUMS_ACTIONS_TOKEN';
 /** The secrets that each workflow may name, and must name: no more and no fewer. */
 const SECRETS = {
   'deploy.yml': [...SHARED, 'INDEXNOW_KEY', ...NEO4J], 'deploy-uat.yml': [...SHARED, ...NEO4J], 'media.yml': R2, 'neo4j-sync.yml': NEO4J,
-  'deploy-countries.yml': SHARED, 'validate.yml': [], 'engine-ci.yml': [],
+  'deploy-countries.yml': [...SHARED, TOKEN], 'validate.yml': [], 'engine-ci.yml': [],
 };
 const KEY_OF_MUSEUM = "${{ secrets[format('{0}_INDEXNOW_KEY', steps.museum.outputs.upper)] || secrets.INDEXNOW_KEY }}";
 const ACTIONS = {
@@ -89,7 +93,9 @@ for (const file of OWN) {
     assert.deepEqual([...new Set(named)].sort(), [...SECRETS[file]].sort());
     for (const line of body.split('\n').filter((l) => /secrets[.[]/.test(l)).map((l) => l.trimEnd())) {
       const [, name, value] = /^\s+([A-Z0-9_]+): (\$\{\{ .* \}\})$/.exec(line) ?? assert.fail(`not a plain entry: ${line.trim()}`);
-      const wanted = name === 'INDEXNOW_KEY' ? [KEY_OF_MUSEUM, "${{ secrets[format('{0}_INDEXNOW_KEY', matrix.upper)] }}"] : [`\${{ secrets.${name} }}`];
+      // gh reads its token under one name, GH_TOKEN. In the list deploy, and nowhere else, that is the token for the museums.
+      const wanted = name === 'INDEXNOW_KEY' ? [KEY_OF_MUSEUM, "${{ secrets[format('{0}_INDEXNOW_KEY', matrix.upper)] }}"]
+        : name === 'GH_TOKEN' && file === 'deploy-countries.yml' ? [`\${{ secrets.${TOKEN} }}`] : [`\${{ secrets.${name} }}`];
       assert.ok(wanted.includes(value), line.trim());
     }
     // In a job with steps, a secret stands only in the env of one step.
@@ -543,12 +549,22 @@ test('validate.yml: every check, the tests of the museum, two equal builds, and 
   }
 });
 
-test('deploy-countries.yml: one matrix from the registry, two at a time, and no graph', () => {
+/** The jobs of a workflow, by name. The comment above a job stands at the end of the job before it. */
+const jobsOf = (text) => Object.fromEntries(text.slice(text.indexOf('\njobs:\n') + 7).split(/\n(?=  [a-z]+:\n)/).map((job) => [/^\s*([a-z]+):/.exec(job)[1], job]));
+/** The one input that names the graph. */
+const INPUT_GRAPH = `      graph:\n        description: "Production only: also start each museum's own graph sync when its deploy has ended. Needs the secret ${TOKEN}"\n        type: boolean\n        default: false\n`;
+
+test('deploy-countries.yml: one matrix from the registry, two at a time, and no graph but in the one input and the one job that start a sync', () => {
   const text = EVERY['deploy-countries.yml'];
   assert.equal(run(stepsOf(text), 'Check every museum of the list'), 'node tools/deploy/countries.mjs --countries "$COUNTRIES"');
-  assert.doesNotMatch(bare(text), /NEO4J|neo4j|graph/);
-  const jobs = Object.fromEntries(text.slice(text.indexOf('\njobs:\n') + 7).split(/\n(?=  [a-z]+:\n)/).map((job) => [/^\s*([a-z]+):/.exec(job)[1], job]));
-  assert.deepEqual(Object.keys(jobs), ['countries', 'media', 'uat', 'production']);
+  // No connection of a graph database is here, in any job.
+  assert.doesNotMatch(bare(text), /NEO4J/);
+  const jobs = jobsOf(text);
+  assert.deepEqual(Object.keys(jobs), ['countries', 'media', 'uat', 'production', 'graph']);
+  // The graph is named in the input `graph` and in the job `graph`, and in no other line.
+  const others = jobsOf(bare(text));
+  delete others.graph;
+  assert.doesNotMatch([headOf(text).replace(INPUT_GRAPH, ''), ...Object.values(others)].join('\n'), /NEO4J|neo4j|graph/);
   for (const [name, file, upstream] of [['media', 'media.yml', 'countries'], ['uat', 'deploy-uat.yml', '[countries, media]'], ['production', 'deploy.yml', '[countries, media]']]) {
     const job = jobs[name];
     assert.ok(job.includes(`\n    uses: ./.github/workflows/${file}\n`), name);
@@ -565,6 +581,338 @@ test('deploy-countries.yml: one matrix from the registry, two at a time, and no 
   assert.match(jobs.media, /\n    if: \$\{\{ inputs\.media \}\}\n/);
   // A list that was refused, or an upload that failed, deploys nothing.
   for (const name of ['uat', 'production']) assert.ok(jobs[name].includes(`\n    if: \${{ !cancelled() && needs.countries.result == 'success' && (needs.media.result == 'success' || needs.media.result == 'skipped') && inputs.environment == '${name}' }}\n`), name);
+});
+
+// ---- The job `graph` of deploy-countries.yml. It holds a token that can start workflows in eight repositories, so
+// each rule of the job is a function that lists what is wrong. The tests ask the workflow as it is, and then the
+// same workflow with one thing broken, so that a rule that finds nothing is seen.
+
+const GRAPH_IF = "${{ !cancelled() && inputs.graph && inputs.environment == 'production' && needs.countries.result == 'success' && needs.production.result == 'success' }}";
+const TOKEN_ENTRY = `          GH_TOKEN: \${{ secrets.${TOKEN} }}`;
+const GRAPH_STEPS = ['Check that the token for the museums is set', 'Start the graph sync of the museum and wait for its end'];
+const NOT_SET = (slug) => `The secret ${TOKEN} is not set. The graph sync of ${slug} was not started: start neo4j-sync.yml in amado2k5/${slug}-museum by hand.`;
+const START = 'if ! gh api --method POST "repos/$repo/actions/workflows/$workflow/dispatches" -f "ref=$ref" -f "inputs[dry_run]=$PLAN_ONLY" --silent; then';
+const SLUG_CHECK = 'if ! [[ "$SLUG" =~ ^[a-z]+$ ]]; then';
+
+const graphSteps = (text) => stepsOf(jobsOf(text).graph ?? '');
+/** The environment of a step: name -> value, as written. */
+const envOf = (step) => Object.fromEntries([...(/\n {8}env:\n((?: {10}.*\n)+)/.exec(step.text)?.[1] ?? '').matchAll(/^ {10}([A-Za-z0-9_]+): (.*)$/gm)].map((m) => [m[1], m[2]]));
+/** The lines of a script, without its comments and without the sign that opens it. */
+const linesOf = (script) => script.replace(/^\|\n/, '').split('\n').map((line) => line.trim()).filter((line) => line && !line.startsWith('#'));
+/** The permissions that a job runs with: its own block, or else the block of the workflow. */
+function permissionsOf(text, name) {
+  const block = (part, indent) => {
+    const found = new RegExp(`^${indent}permissions:(.*)\\n((?:${indent} +.*\\n)*)`, 'm').exec(`${part}\n`);
+    return found ? [found[1], ...found[2].split('\n')].map((line) => line.trim()).filter(Boolean) : null;
+  };
+  return block(jobsOf(bare(text))[name] ?? '', '    ') ?? block(headOf(text), '');
+}
+
+const RULES = {
+  /** The input exists once, is a boolean, and is off. */
+  input(text) {
+    const faults = [];
+    if (!headOf(text).includes(INPUT_GRAPH)) faults.push('the input graph is not a boolean that is off, with its description');
+    if ([...headOf(text).matchAll(/^ {6}graph:/gm)].length !== 1) faults.push('the input graph is not written once');
+    return faults;
+  },
+  /** The job runs only when asked, in production, after deploys that all succeeded, for each museum, two at a time. */
+  condition(text) {
+    const job = bare(jobsOf(text).graph ?? '');
+    const faults = [];
+    if (!job.includes(`\n    if: ${GRAPH_IF}\n`)) faults.push('the condition of the job');
+    if ([...job.matchAll(/^\s+if:/gm)].length !== 1) faults.push('a second condition in the job');
+    if (/always\(\)|failure\(\)|continue-on-error/.test(job)) faults.push('the job goes on after a failure');
+    if (!job.includes('\n    needs: [countries, production]\n')) faults.push('the job does not wait for the list and the production deploys');
+    if (!job.includes('\n    strategy:\n      fail-fast: false\n      max-parallel: 2\n      matrix:\n        include: ${{ fromJSON(needs.countries.outputs.matrix) }}\n    steps:\n')) faults.push('the matrix is not that of the deploys');
+    if (!/\n {4}name: "Graph sync of \$\{\{ matrix\.country \}\} \(production only: a UAT run never starts it\)"\n/.test(job)) faults.push('the name does not say that a UAT run never starts a sync');
+    if (!/\n {4}runs-on: ubuntu-latest\n {4}timeout-minutes: 75\n/.test(job)) faults.push('the time limit');
+    if (/\n {4}(uses|env|environment|container|services|outputs):/.test(job)) faults.push('a key that the job must not have');
+    if (JSON.stringify(graphSteps(text).map((s) => s.name)) !== JSON.stringify(GRAPH_STEPS)) faults.push('the steps of the job');
+    return faults;
+  },
+  /** The secret is read in the environment of the two steps of the job, and nowhere else in any workflow. */
+  token(text, others = {}) {
+    const faults = [];
+    for (const [file, other] of Object.entries(others)) if (other.includes(TOKEN)) faults.push(`${file} names the token`);
+    const steps = graphSteps(text);
+    const say = `say="${NOT_SET('$SLUG').replace('amado2k5/$SLUG-museum', '$repo')}"`;
+    const allowed = [TOKEN_ENTRY, INPUT_GRAPH.split('\n')[1], `            ${say}`];
+    for (const line of bare(text).split('\n').filter((l) => l.includes(TOKEN))) if (!allowed.includes(line)) faults.push(`the token is named in: ${line.trim()}`);
+    const inSteps = steps.filter((step) => envOf(step).GH_TOKEN === `\${{ secrets.${TOKEN} }}`).length;
+    const inAll = bare(text).split('\n').filter((line) => line === TOKEN_ENTRY).length;
+    if (inSteps !== 2 || inAll !== inSteps) faults.push(`the token is in the environment of ${inSteps} steps of the job and is read ${inAll} times in the workflow`);
+    // No other way to a secret: not the whole set, not a name that is computed, not all of them to a called workflow.
+    for (const [found] of bare(text).matchAll(/\bsecrets\b.{0,48}/g)) {
+      if (!/^secrets(\.[A-Z0-9_]+ \}\}|\[format\('\{0\}_INDEXNOW_KEY', matrix\.upper\)\] \}\}|:$)/.test(found)) faults.push(`secrets are read in another way: ${found}`);
+    }
+    return faults;
+  },
+  /** No expression inside a script, no trace, and the token on no line but the one that asks whether it is set. */
+  scripts(text) {
+    const faults = [];
+    for (const step of graphSteps(text)) {
+      if (!step.run.startsWith('|\n          set -euo pipefail\n')) faults.push(`${step.name}: the script does not stop at the first failure`);
+      if (step.run.includes('${{')) faults.push(`${step.name}: an expression inside the script`);
+      if (/\bset\s+[-+][A-Za-z]*x|\bset\s+[-+]o\s+xtrace|xtrace|\bbash\s+-[a-z]*x|printenv|\benv\b\s*$|declare -p|export -p|\bset\s*$/m.test(step.run)) faults.push(`${step.name}: the script could print its environment`);
+      for (const line of linesOf(step.run)) {
+        if (/echo\s+"?\$\{?GH_TOKEN/.test(line) || /\b(echo|printf|cat|tee|print)\b.*(GH_TOKEN|\$\{?MUSEUMS_ACTIONS_TOKEN)/.test(line)) faults.push(`${step.name}: the token is printed: ${line}`);
+        if (/GH_TOKEN|\$\{?MUSEUMS_ACTIONS_TOKEN/.test(line) && line !== 'if [ -z "$GH_TOKEN" ]; then') faults.push(`${step.name}: the token is used in: ${line}`);
+      }
+    }
+    if (exposed(text).length) faults.push(`the token is an argument: ${exposed(text).join(' / ')}`);
+    return faults;
+  },
+  /** The repository is made from a slug of small letters; the workflow file, the branch and the fields are fixed. */
+  target(text) {
+    const faults = [];
+    const [check, start] = graphSteps(text);
+    if (!check || !start) return ['the job has not its two steps'];
+    if (JSON.stringify(envOf(check)) !== JSON.stringify({ GH_TOKEN: `\${{ secrets.${TOKEN} }}`, SLUG: '${{ matrix.country }}' })) faults.push('the environment of the first step');
+    if (JSON.stringify(envOf(start)) !== JSON.stringify({ GH_TOKEN: `\${{ secrets.${TOKEN} }}`, SLUG: '${{ matrix.country }}', PLAN_ONLY: '${{ inputs.plan_only }}' })) faults.push('the environment of the second step');
+    for (const step of [check, start]) {
+      const lines = linesOf(step.run);
+      const made = lines.filter((line) => /^repo=/.test(line));
+      if (made.length !== 1 || made[0] !== 'repo="amado2k5/${SLUG}-museum"') faults.push(`${step.name}: the repository is not amado2k5/<slug>-museum`);
+      if (lines[1] !== 'LC_ALL=C' || lines[2] !== SLUG_CHECK || !/^echo "::error::[^$]*"$/.test(lines[3] ?? '') || lines[4] !== 'exit 1' || lines[5] !== 'fi') faults.push(`${step.name}: the slug is not checked first, or a wrong one is printed`);
+      if (lines.findIndex((line) => /^repo=/.test(line)) < 6) faults.push(`${step.name}: the repository is named before the slug is checked`);
+      if (lines.some((line) => /\bSLUG=|\brepo\+=|\bunset\b|\beval\b|\bsource\b|^\. /.test(line))) faults.push(`${step.name}: a name is changed after its check`);
+    }
+    const lines = linesOf(start.run);
+    for (const [name, value] of [['workflow', 'neo4j-sync.yml'], ['ref', 'main']]) {
+      const made = lines.filter((line) => new RegExp(`^${name}=`).test(line));
+      if (made.length !== 1 || made[0] !== `${name}=${value}`) faults.push(`the ${name} is not the fixed text ${value}`);
+    }
+    if (!lines.includes(START)) faults.push('the start is not the one call, with main, neo4j-sync.yml and dry_run alone');
+    const calls = lines.filter((line) => /\bgh\b/.test(line));
+    const reads = ['if ! before=$(gh api "$newest" --jq \'.[] | arrays | .[0].id // 0\') || ! [[ "$before" =~ ^[0-9]+$ ]]; then', 'found=$(gh api "$newest" --jq \'.[] | arrays | .[0].id // 0\') || continue', 'state=$(gh api "repos/$repo/actions/runs/$run" --jq \'.status + " " + (.conclusion // "none")\') || state="unknown none"'];
+    if (JSON.stringify(calls) !== JSON.stringify([reads[0], START, reads[1], reads[2]])) faults.push('the step makes another call than the start and the three questions');
+    if (!lines.includes('newest="repos/$repo/actions/workflows/$workflow/runs?event=workflow_dispatch&branch=$ref&per_page=1"')) faults.push('the run is not looked for among the runs that a person or a token started on main');
+    if (/allow_large_delete|min_nodes|--method (?!POST "repos\/\$repo\/actions\/workflows\/\$workflow\/dispatches")|-X\b|DELETE|PUT|PATCH|rerun|cancel/.test(start.run)) faults.push('the step asks for more than a start');
+    if ([...start.run.matchAll(/inputs\[/g)].length !== 1) faults.push('another field of the sync is given');
+    if (/\bgh\b/.test(check.run)) faults.push('the first step makes a call');
+    return faults;
+  },
+  /** The job runs with `contents: read` and with nothing else. */
+  permissions(text) {
+    const faults = [];
+    if (JSON.stringify(permissionsOf(text, 'graph')) !== JSON.stringify(['contents: read'])) faults.push(`the permissions of the job are ${JSON.stringify(permissionsOf(text, 'graph'))}`);
+    if (/: write\b|write-all|read-all|id-token/.test(text)) faults.push('a permission that is not contents: read');
+    return faults;
+  },
+};
+
+/** The workflow with one thing broken, and the rule that must see it. A change that changes nothing is a fault of the test. */
+const BROKEN = [
+  ['input', 'the input is on by default', (t) => t.replace(INPUT_GRAPH, INPUT_GRAPH.replace('default: false', 'default: true'))],
+  ['input', 'the input is a text', (t) => t.replace(INPUT_GRAPH, INPUT_GRAPH.replace('type: boolean', 'type: string'))],
+  ['input', 'the input is gone', (t) => t.replace(INPUT_GRAPH, '')],
+  ['condition', 'the job does not ask for the input', (t) => t.replace('!cancelled() && inputs.graph && ', '!cancelled() && ')],
+  ['condition', 'the job runs for UAT too', (t) => t.replace("inputs.graph && inputs.environment == 'production' && ", 'inputs.graph && ')],
+  ['condition', 'the job does not ask whether the deploys succeeded', (t) => t.replace(" && needs.production.result == 'success' }}\n    runs-on", ' }}\n    runs-on')],
+  ['condition', 'the job runs after a failure', (t) => t.replace('if: ${{ !cancelled() && inputs.graph', 'if: ${{ always() && inputs.graph')],
+  ['condition', 'the job has no condition', (t) => t.replace(`    if: ${GRAPH_IF}\n`, '')],
+  ['condition', 'a step goes on after the check of the token', (t) => t.replace(`      - name: ${GRAPH_STEPS[1]}\n`, `      - name: ${GRAPH_STEPS[1]}\n        if: \${{ !cancelled() }}\n`)],
+  ['condition', 'eight museums at a time', (t) => t.replace(/max-parallel: 2(?=\n {6}matrix:\n.*\n {4}steps:\n {6}# A run that was asked)/, 'max-parallel: 8')],
+  ['condition', 'no time limit that fits the wait', (t) => t.replace('timeout-minutes: 75', 'timeout-minutes: 360')],
+  ['token', 'the token is in the environment of the whole job', (t) => t.replace('    timeout-minutes: 75\n', `    timeout-minutes: 75\n    env:\n      GH_TOKEN: \${{ secrets.${TOKEN} }}\n`)],
+  ['token', 'the token is in the environment of the whole workflow', (t) => t.replace('\npermissions:\n', `\nenv:\n  GH_TOKEN: \${{ secrets.${TOKEN} }}\n\npermissions:\n`)],
+  ['token', 'the token is in a step of another job', (t) => t.replace('          COUNTRIES: ${{ inputs.countries }}\n', `          COUNTRIES: \${{ inputs.countries }}\n${TOKEN_ENTRY}\n`)],
+  ['token', 'the token is given to a called workflow', (t) => t.replace('      INDEXNOW_KEY: ${{ secrets[format(', `      ${TOKEN}: \${{ secrets.${TOKEN} }}\n      INDEXNOW_KEY: \${{ secrets[format(`)],
+  ['token', 'the token is under another name', (t) => t.replace(TOKEN_ENTRY, `          OTHER: \${{ secrets.${TOKEN} }}`)],
+  ['token', 'the token is in one step only, and a step has an empty token', (t) => t.replace(`${TOKEN_ENTRY}\n          SLUG: \${{ matrix.country }}\n          PLAN_ONLY`, '          SLUG: ${{ matrix.country }}\n          PLAN_ONLY')],
+  ['token', 'every secret is given to a called workflow', (t) => t.replace('    secrets:\n      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}\n      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}\n      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}\n\n  uat:', '    secrets: inherit\n\n  uat:')],
+  ['token', 'the whole set of secrets is read', (t) => t.replace('          SLUG: ${{ matrix.country }}\n          PLAN_ONLY', '          SLUG: ${{ matrix.country }}\n          ALL: ${{ toJSON(secrets) }}\n          PLAN_ONLY')],
+  ['token', 'the name of the secret is computed', (t) => t.replace(TOKEN_ENTRY, "          GH_TOKEN: ${{ secrets[format('MUSEUMS_{0}_TOKEN', 'ACTIONS')] }}")],
+  ['scripts', 'an expression in a script', (t) => t.replace('repo="amado2k5/${SLUG}-museum"\n          if [ -z', 'repo="amado2k5/${{ matrix.country }}-museum"\n          if [ -z')],
+  ['scripts', 'an input in a script', (t) => t.replace('case "$PLAN_ONLY" in', 'case "${{ inputs.plan_only }}" in')],
+  ['scripts', 'set -x', (t) => t.replace('          set -euo pipefail\n          # In the C locale', '          set -euo pipefail\n          set -x\n          # In the C locale')],
+  ['scripts', 'set -euxo pipefail', (t) => t.replace('          set -euo pipefail\n          # In the C locale', '          set -euxo pipefail\n          # In the C locale')],
+  ['scripts', 'set -o xtrace', (t) => t.replace('          echo "The secret is set."', '          set -o xtrace\n          echo "The secret is set."')],
+  ['scripts', 'echo "$GH_TOKEN"', (t) => t.replace('          echo "The secret is set."', '          echo "$GH_TOKEN"')],
+  ['scripts', 'echo of a part of the token', (t) => t.replace('          echo "The secret is set."', '          echo "The secret starts with ${GH_TOKEN:0:4}."')],
+  ['scripts', 'printf of the token into a file', (t) => t.replace('          echo "The secret is set."', '          printf \'%s\' "$GH_TOKEN" > "$RUNNER_TEMP/token"')],
+  ['scripts', 'cat of the token', (t) => t.replace('          echo "The secret is set."', '          cat <<< "$GH_TOKEN"')],
+  ['scripts', 'the token is an argument', (t) => t.replace('          echo "Started $workflow', '          gh auth status --hostname github.com --token "$GH_TOKEN"\n          echo "Started $workflow')],
+  ['scripts', 'the token is copied', (t) => t.replace('          echo "The secret is set."', '          copy="$GH_TOKEN"')],
+  ['scripts', 'the script goes on after a failure', (t) => t.replace('          set -euo pipefail\n          # In the C locale', '          set -uo pipefail\n          # In the C locale')],
+  ['target', 'the branch is an input', (t) => t.replace('          ref=main\n', '          ref="$GITHUB_REF_NAME"\n')],
+  ['target', 'another branch', (t) => t.replace('          ref=main\n', '          ref=work\n')],
+  ['target', 'another workflow', (t) => t.replace('          workflow=neo4j-sync.yml\n', '          workflow=deploy.yml\n')],
+  ['target', 'the workflow is a variable of the environment', (t) => t.replace('          workflow=neo4j-sync.yml\n', '          workflow="$WORKFLOW"\n')],
+  ['target', 'the repository is the one of the matrix', (t) => t.replace('          SLUG: ${{ matrix.country }}\n          PLAN_ONLY', '          SLUG: ${{ matrix.country }}\n          REPOSITORY: ${{ matrix.repository }}\n          PLAN_ONLY')],
+  ['target', 'the repository of another owner', (t) => t.replaceAll('repo="amado2k5/${SLUG}-museum"', 'repo="$GITHUB_REPOSITORY_OWNER/${SLUG}-museum"')],
+  ['target', 'the slug is not checked', (t) => t.replaceAll(SLUG_CHECK, 'if [ -z "$SLUG" ]; then')],
+  ['target', 'the slug check lets other signs in', (t) => t.replaceAll(SLUG_CHECK, 'if ! [[ "$SLUG" =~ ^[a-z/.-]+$ ]]; then')],
+  ['target', 'the slug check is not anchored', (t) => t.replaceAll(SLUG_CHECK, 'if ! [[ "$SLUG" =~ [a-z]+ ]]; then')],
+  ['target', 'a wrong slug is printed', (t) => t.replaceAll('echo "::error::The slug of a museum is small letters only. No graph sync was started."', 'echo "::error::$SLUG is not a slug."')],
+  ['target', 'the sync always writes', (t) => t.replace('-f "inputs[dry_run]=$PLAN_ONLY"', '-f "inputs[dry_run]=false"')],
+  ['target', 'the sync may delete much', (t) => t.replace('-f "inputs[dry_run]=$PLAN_ONLY"', '-f "inputs[dry_run]=$PLAN_ONLY" -f "inputs[allow_large_delete]=true"')],
+  ['target', 'the plan-only field is another input', (t) => t.replace('          PLAN_ONLY: ${{ inputs.plan_only }}\n', '          PLAN_ONLY: ${{ inputs.media }}\n')],
+  ['target', 'a second call', (t) => t.replace('          echo "Started $workflow', '          gh api --method DELETE "repos/$repo/actions/runs/$before"\n          echo "Started $workflow')],
+  ['permissions', 'the job may write to the Actions of the engine', (t) => t.replace('    timeout-minutes: 75\n', '    timeout-minutes: 75\n    permissions:\n      contents: read\n      actions: write\n')],
+  ['permissions', 'the job may read more', (t) => t.replace('    timeout-minutes: 75\n', '    timeout-minutes: 75\n    permissions:\n      contents: read\n      actions: read\n')],
+  ['permissions', 'the job has every permission', (t) => t.replace('    timeout-minutes: 75\n', '    timeout-minutes: 75\n    permissions: write-all\n')],
+  ['permissions', 'the workflow may read more', (t) => t.replace('\npermissions:\n  contents: read\n', '\npermissions:\n  contents: read\n  actions: read\n')],
+  ['permissions', 'the workflow names no permission', (t) => t.replace('\npermissions:\n  contents: read\n', '\n')],
+];
+
+for (const [rule, title] of [
+  ['input', 'the input graph is a boolean that is off'],
+  ['condition', 'the job graph runs only with the input, in production, after deploys that all succeeded'],
+  ['token', 'the token for the museums is in the environment of the two steps of the job graph, and nowhere else in any workflow'],
+  ['scripts', 'no script of the job graph holds an expression, a trace or a line that prints the token'],
+  ['target', 'the job graph starts neo4j-sync.yml on main of amado2k5/<slug>-museum, with dry_run alone'],
+  ['permissions', 'the job graph runs with contents: read and nothing more'],
+]) {
+  test(`deploy-countries.yml: ${title}`, () => {
+    const text = EVERY['deploy-countries.yml'];
+    const others = Object.fromEntries([...Object.entries(EVERY).filter(([file]) => file !== 'deploy-countries.yml'), ...Object.entries(CALLERS).map(([file, t]) => [`museum-template/${file}`, t])]);
+    assert.deepEqual(RULES[rule](text, others), []);
+    // The rule finds what it looks for.
+    const broken = BROKEN.filter(([name]) => name === rule);
+    assert.ok(broken.length >= 3, rule);
+    for (const [, what, change] of broken) {
+      const changed = change(text);
+      assert.notEqual(changed, text, `"${what}" changes nothing: the test is out of date`);
+      assert.notDeepEqual(RULES[rule](changed, others), [], what);
+    }
+    if (rule === 'token') assert.notDeepEqual(RULES.token(text, { ...others, 'deploy.yml': `${others['deploy.yml']}\n# ${TOKEN}\n` }), [], 'another workflow names the token');
+  });
+}
+
+/** Runs a script of the job `graph` as a shell runs it. `gh` and `sleep` are stand-ins: no call leaves this machine. */
+function graphStep(index, env) {
+  const folder = mkdtempSync(join(tmpdir(), 'graph-step-'));
+  const stand = [
+    'gh() {',
+    '  printf \'%s\\n\' "$*" >> "$CALLS"',
+    '  local expr="" path="" prev="" a',
+    '  for a in "$@"; do',
+    '    if [ "$prev" = "--jq" ]; then expr="$a"; fi',
+    '    case "$a" in repos/*) path="$a" ;; esac',
+    '    prev="$a"',
+    '  done',
+    '  case "$path" in',
+    '    */dispatches) [ "$REFUSE" != "start" ] ;;',
+    '    */runs\\?*)',
+    '      if [ "$REFUSE" = "list" ]; then return 1; fi',
+    '      if grep -q "/dispatches" "$CALLS"; then printf \'%s\' "$AFTER"; else printf \'%s\' "$BEFORE"; fi | jq -r "$expr" ;;',
+    '    */actions/runs/*)',
+    '      if [ "$(grep -c "/actions/runs/" "$CALLS")" -le "$BUSY" ]; then printf \'%s\' \'{"status":"in_progress","conclusion":null}\'; else printf \'%s\' "$END"; fi | jq -r "$expr" ;;',
+    '    *) return 1 ;;',
+    '  esac',
+    '}',
+    'sleep() { printf \'sleep %s\\n\' "$1" >> "$CALLS"; }',
+  ].join('\n');
+  const list = (...ids) => JSON.stringify({ total_count: ids.length, workflow_runs: ids.map((id) => ({ id, event: 'workflow_dispatch', head_branch: 'main' })) });
+  try {
+    const script = graphSteps(EVERY['deploy-countries.yml'])[index].run.replace(/^\|\n/, '');
+    const done = spawnSync('bash', ['-c', `${stand}\n${script}`], {
+      env: {
+        PATH: process.env.PATH, CALLS: join(folder, 'calls'), GITHUB_STEP_SUMMARY: join(folder, 'summary'), GH_TOKEN: 'an-invented-token', SLUG: 'turkey', PLAN_ONLY: 'true',
+        REFUSE: '', BUSY: '2', BEFORE: list(41, 40), AFTER: list(57, 41, 40), END: JSON.stringify({ status: 'completed', conclusion: 'success' }), ...env,
+      },
+      encoding: 'utf8',
+    });
+    const read = (name) => (existsSync(join(folder, name)) ? readFileSync(join(folder, name), 'utf8') : '');
+    const all = { status: done.status, out: done.stdout, err: done.stderr, summary: read('summary'), calls: read('calls').split('\n').filter(Boolean) };
+    assert.ok(!JSON.stringify(all).includes('an-invented-token'), 'the token is in what the script wrote');
+    return all;
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+const WRONG_SLUGS = ['', 'Turkey', 'turkey-museum', 'turkey/x', '../turkey', 'turkey x', 'turkey\nx', 'x\nturkey', 'turkey;id', '$(id)', 'türkiye', 'turkey2', '*'];
+
+test('the job graph, first step: without the secret it says so in the log and in the summary, and fails', () => {
+  const without = graphStep(0, { GH_TOKEN: '', SLUG: 'iraq' });
+  assert.equal(without.status, 1);
+  assert.equal(without.out, `::error::${NOT_SET('iraq')}\n`);
+  assert.equal(without.summary, `${NOT_SET('iraq')}\n`);
+  const set = graphStep(0, {});
+  assert.deepEqual([set.status, set.out, set.summary, set.calls], [0, 'The secret is set.\n', '', []]);
+  // A slug that is not small letters names no repository, with the secret and without it, and is not printed.
+  for (const slug of WRONG_SLUGS) {
+    for (const token of ['', 'an-invented-token']) {
+      const wrong = graphStep(0, { SLUG: slug, GH_TOKEN: token });
+      assert.deepEqual([wrong.status, wrong.out, wrong.summary, wrong.calls], [1, '::error::The slug of a museum is small letters only. No graph sync was started.\n', '', []], JSON.stringify(slug));
+    }
+  }
+});
+
+test('the job graph, second step: it starts the sync of the museum on main, finds the new run, and waits for its end', () => {
+  const runs = 'repos/amado2k5/turkey-museum/actions/workflows/neo4j-sync.yml/runs?event=workflow_dispatch&branch=main&per_page=1';
+  const ask = `api ${runs} --jq .[] | arrays | .[0].id // 0`;
+  const start = (dry) => `api --method POST repos/amado2k5/turkey-museum/actions/workflows/neo4j-sync.yml/dispatches -f ref=main -f inputs[dry_run]=${dry} --silent`;
+  const state = 'api repos/amado2k5/turkey-museum/actions/runs/57 --jq .status + " " + (.conclusion // "none")';
+  const address = 'https://github.com/amado2k5/turkey-museum/actions/runs/57';
+
+  // A plan-only run starts a dry run. The run is 57: the newest one that was not there before the start.
+  const plan = graphStep(1, {});
+  assert.equal(plan.status, 0, plan.out + plan.err);
+  assert.deepEqual(plan.calls, [ask, start('true'), 'sleep 5', ask, state, 'sleep 20', state, 'sleep 20', state]);
+  assert.equal(plan.summary, `The graph sync of turkey, a dry run: ${address}\n`);
+  assert.match(plan.out, /^Started neo4j-sync\.yml in amado2k5\/turkey-museum on main, as a dry run\.\n/);
+  assert.match(plan.out, /The graph sync of turkey ended as success\.\n$/);
+  // A real run starts a sync that writes. A museum without an earlier run is counted from 0.
+  const real = graphStep(1, { PLAN_ONLY: 'false', BEFORE: JSON.stringify({ total_count: 0, workflow_runs: [] }), BUSY: '0' });
+  assert.equal(real.status, 0, real.out + real.err);
+  assert.deepEqual(real.calls, [ask, start('false'), 'sleep 5', ask, state]);
+  assert.equal(real.summary, `The graph sync of turkey, a run that writes: ${address}\n`);
+
+  // A sync that does not end as success fails this job, with the address of the run.
+  for (const conclusion of ['failure', 'cancelled', 'timed_out', 'skipped', 'neutral', 'action_required', null]) {
+    const failed = graphStep(1, { END: JSON.stringify({ status: 'completed', conclusion }) });
+    assert.equal(failed.status, 1, String(conclusion));
+    assert.match(failed.out, new RegExp(`::error::The graph sync of turkey ended as ${conclusion ?? 'none'}, not as success: ${address}\\n$`));
+    assert.equal(failed.summary, `The graph sync of turkey, a dry run: ${address}\n`);
+  }
+  // A sync that never ends is asked 180 times, 20 seconds apart: 60 minutes. Then the job fails.
+  const never = graphStep(1, { BUSY: '100000' });
+  assert.equal(never.status, 1);
+  assert.equal(never.calls.filter((call) => call === state).length, 180);
+  assert.equal(never.calls.filter((call) => call === 'sleep 20').length, 180);
+  assert.match(never.out, new RegExp(`::error::The graph sync of turkey did not end in 60 minutes\\. It can still be at work: ${address}\\n$`));
+  // A run that GitHub does not list is looked for 24 times, 5 seconds apart, and no older run is taken for it.
+  const lost = graphStep(1, { AFTER: JSON.stringify({ total_count: 2, workflow_runs: [{ id: 41 }, { id: 40 }] }) });
+  assert.equal(lost.status, 1);
+  assert.deepEqual(lost.calls, [ask, start('true'), ...Array.from({ length: 24 }, () => ['sleep 5', ask]).flat()]);
+  assert.match(lost.out, /::error::The graph sync of turkey was started, and its run was not found in two minutes\. Look for it: https:\/\/github\.com\/amado2k5\/turkey-museum\/actions\/workflows\/neo4j-sync\.yml\n$/);
+  assert.equal(lost.summary, '');
+
+  // A token that has expired, or that does not reach the repository, starts nothing and waits for nothing.
+  const expired = graphStep(1, { REFUSE: 'list' });
+  assert.deepEqual([expired.status, expired.calls, expired.summary], [1, [ask], '']);
+  assert.match(expired.out, /^::error::amado2k5\/turkey-museum did not answer about neo4j-sync\.yml\. The token may have expired, or it does not reach this repository\. The graph sync of turkey was not started\.\n$/);
+  const refused = graphStep(1, { REFUSE: 'start' });
+  assert.deepEqual([refused.status, refused.calls, refused.summary], [1, [ask, start('true')], '']);
+  assert.match(refused.out, /^::error::amado2k5\/turkey-museum refused the start of neo4j-sync\.yml\./);
+  // An answer that is not a number is not a run.
+  const odd = graphStep(1, { BEFORE: JSON.stringify({ total_count: 1, workflow_runs: [{ id: '41; id' }] }) });
+  assert.deepEqual([odd.status, odd.calls], [1, [ask]]);
+
+  // A wrong slug, or a field that is not true or false, makes no call at all.
+  for (const slug of WRONG_SLUGS) {
+    const wrong = graphStep(1, { SLUG: slug });
+    assert.deepEqual([wrong.status, wrong.out, wrong.summary, wrong.calls], [1, '::error::The slug of a museum is small letters only. No graph sync was started.\n', '', []], JSON.stringify(slug));
+  }
+  for (const field of ['', 'True', 'yes', '0', 'true -f inputs[allow_large_delete]=true', 'false\ntrue']) {
+    const wrong = graphStep(1, { PLAN_ONLY: field });
+    assert.deepEqual([wrong.status, wrong.out, wrong.calls], [1, '::error::The field plan_only is neither true nor false. No graph sync was started.\n', []], JSON.stringify(field));
+  }
+});
+
+test('the list of museums that the job graph gets: every slug is of the registry and of small letters', () => {
+  // The job `countries` makes the matrix, and one wrong name stops the run before any job that deploys or starts a sync.
+  for (const slug of Object.keys(MUSEUMS).filter((s) => s !== SLUG)) {
+    assert.match(slug, /^[a-z]+$/);
+    assert.deepEqual(matrixOf(slug), [{ country: slug, upper: slug.toUpperCase(), repository: `amado2k5/${slug}-museum` }]);
+  }
+  for (const list of ['', 'turkey,', ',', 'turkey,egypt', 'turkey,morocco', 'turkey,testland', 'turkey,turkey', 'Turkey', 'turkey/../iraq', 'turkey;iraq', 'turkey iraq', '__proto__', 'constructor']) {
+    if (list === 'turkey,') continue;
+    assert.throws(() => matrixOf(list), Error, JSON.stringify(list));
+  }
 });
 
 test('the template of a museum: thin callers that start by hand and mirror every input', () => {

@@ -1,0 +1,177 @@
+name: Deploy countries
+
+# Deploys the files and the site Worker of several museums in one run, from main of each museum's repository, two at
+# a time. One museum that fails does not stop the others.
+# Started by hand only, by the owner or an admin, and only from main of the engine.
+#
+# It does not touch the graph: this repository holds no connection to a graph database. The graph Worker, its
+# connection, the graph sync and the keep-awake run are started in the museum's own repository. So the first deploy of
+# a museum is started there too (docs/runbook.md). Do not start a deploy here while one runs in the museum's own
+# repository: a queue of GitHub is one repository wide, and the two runs would not wait for each other.
+
+on:
+  workflow_dispatch:
+    inputs:
+      countries:
+        description: "The museums, by slug, with commas between them: turkey,iraq"
+        type: string
+        required: true
+      environment:
+        description: "Where to deploy"
+        type: choice
+        options:
+          - uat
+          - production
+        default: uat
+      media:
+        description: "Upload the missing media of each museum first"
+        type: boolean
+        default: false
+      plan_only:
+        description: "Plan only: build, print what a deploy would write and delete, and change nothing"
+        type: boolean
+        default: true
+      max_writes:
+        description: "Stop a museum that needs more R2 Class A operations than this. Empty: floors.max_writes of its museum.json"
+        type: string
+        default: ""
+      allow_deletes:
+        description: "Allow a publish to delete more than 2% of the live files"
+        type: boolean
+        default: false
+      announce_all:
+        description: "Production only: tell IndexNow of every page. For the deploy after one whose smoke test failed"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-countries-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  countries:
+    name: Read the list of museums
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+    steps:
+      # github.actor is who started the run; github.triggering_actor is who started this attempt
+      # (it differs when another person re-runs the run). Both must be allowed. In a called workflow both are
+      # those of the caller's run, and so is github.repository.
+      - name: Only the repository owner or an admin may start this workflow, and only from main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          ACTOR: ${{ github.actor }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          allowed() {
+            if [ "$1" = "$OWNER" ]; then return 0; fi
+            perm=$(gh api "repos/$GH_REPO/collaborators/$1/permission" --jq .permission 2>/dev/null || echo unknown)
+            [ "$perm" = "admin" ]
+          }
+          for who in "$ACTOR" "$TRIGGERING_ACTOR"; do
+            if ! allowed "$who"; then
+              echo "::error::$who may not start this workflow: only the repository owner or an admin may."
+              exit 1
+            fi
+          done
+          if [ "$REF" != "refs/heads/main" ]; then
+            echo "::error::Museums are deployed from here only from main, not from $REF."
+            exit 1
+          fi
+          echo "Started by $TRIGGERING_ACTOR from $REF."
+
+      - name: Check out the engine
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      # Every slug must be a museum of registry/countries.json; one wrong name stops the whole run.
+      - name: Check every museum of the list
+        id: list
+        env:
+          COUNTRIES: ${{ inputs.countries }}
+        run: node tools/deploy/countries.mjs --countries "$COUNTRIES"
+
+  media:
+    name: Media of ${{ matrix.country }}
+    needs: countries
+    if: ${{ inputs.media }}
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include: ${{ fromJSON(needs.countries.outputs.matrix) }}
+    uses: ./.github/workflows/media.yml
+    with:
+      country: ${{ matrix.country }}
+      repository: ${{ matrix.repository }}
+      ref: main
+      environment: ${{ inputs.environment }}
+      plan_only: ${{ inputs.plan_only }}
+      max_writes: ${{ inputs.max_writes }}
+    secrets:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+
+  uat:
+    name: UAT of ${{ matrix.country }}
+    needs: [countries, media]
+    if: ${{ !cancelled() && needs.countries.result == 'success' && (needs.media.result == 'success' || needs.media.result == 'skipped') && inputs.environment == 'uat' }}
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include: ${{ fromJSON(needs.countries.outputs.matrix) }}
+    uses: ./.github/workflows/deploy-uat.yml
+    with:
+      country: ${{ matrix.country }}
+      repository: ${{ matrix.repository }}
+      ref: main
+      plan_only: ${{ inputs.plan_only }}
+      max_writes: ${{ inputs.max_writes }}
+      allow_deletes: ${{ inputs.allow_deletes }}
+    secrets:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+
+  production:
+    name: Production of ${{ matrix.country }}
+    needs: [countries, media]
+    if: ${{ !cancelled() && needs.countries.result == 'success' && (needs.media.result == 'success' || needs.media.result == 'skipped') && inputs.environment == 'production' }}
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include: ${{ fromJSON(needs.countries.outputs.matrix) }}
+    uses: ./.github/workflows/deploy.yml
+    with:
+      country: ${{ matrix.country }}
+      repository: ${{ matrix.repository }}
+      ref: main
+      plan_only: ${{ inputs.plan_only }}
+      max_writes: ${{ inputs.max_writes }}
+      allow_deletes: ${{ inputs.allow_deletes }}
+      announce_all: ${{ inputs.announce_all }}
+    secrets:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      INDEXNOW_KEY: ${{ secrets[format('{0}_INDEXNOW_KEY', matrix.upper)] }}

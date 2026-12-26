@@ -302,6 +302,7 @@ At the joint of the two sets:
   nothing and ended green, so the list of open points in the summary was always empty. The command is now
   `museum check:launch --list`. A test asks for every tool that a workflow calls.
 - Engine CI did not fetch the published version, which the check `addresses` compares with. GitHub's first run found it.
+- The 8 tests of the browser check were skipped in Engine CI, whose test job has no browser. The browser job runs them now.
 - `tools/dev/graph-local.mjs` named the old place of the stand-in database.
 - A museum could rename the class word of an address, and links from other museums would break. The check `class-paths`
   fails on it. A class that a museum adds keeps its own word.

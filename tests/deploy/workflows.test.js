@@ -410,6 +410,7 @@ test('validate.yml: every check, the tests of the museum, two equal builds, and 
     assert.match(install.run, /playwright install --with-deps chromium$/, file);
   }
   assert.equal(run(stepsOf(EVERY['engine-ci.yml']), 'Run the types, the tests, the checks and the build'), 'npm run ci');
+  assert.equal(run(stepsOf(EVERY['engine-ci.yml']), 'Run the tests of the browser check'), 'node --test tests/browser.test.ts');
   // The check of the addresses needs the published version, and a checkout of GitHub does not bring it.
   for (const [file, before] of [['engine-ci.yml', 'Run the types, the tests, the checks and the build'], ['validate.yml', 'Run the checks of the records and the sources']]) {
     const steps = stepsOf(EVERY[file]);

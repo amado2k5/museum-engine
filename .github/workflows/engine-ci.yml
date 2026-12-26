@@ -79,6 +79,12 @@ jobs:
           PLAYWRIGHT_SKIP_BROWSER_GC: "1"
         run: npx playwright install --with-deps chromium
 
+      # The other job has no browser, and these tests are skipped there.
+      - name: Run the tests of the browser check
+        env:
+          MUSEUM_ROOT: fixture
+        run: node --test tests/browser.test.ts
+
       - name: Build the test museum
         env:
           MUSEUM_ROOT: fixture

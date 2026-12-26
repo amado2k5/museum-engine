@@ -27,19 +27,19 @@
  "scripted": [
   {
    "fills": "search",
-   "page": "/search/?q=test+town",
+   "page": "/search/#q=test+town",
    "service": "search",
    "ready": "[data-answered]",
    "region": "#results",
-   "empty": "/search/?q=zzzz+qqqq"
+   "empty": "/search/#q=zzzz+qqqq"
   },
   {
    "fills": "search",
-   "page": "/search/?q=ruler+made-up",
+   "page": "/search/#q=ruler+made-up",
    "service": "texts",
    "ready": "[data-answered]",
    "region": "#results",
-   "empty": "/search/?q=zzzz+qqqq"
+   "empty": "/search/#q=zzzz+qqqq"
   }
  ]
 }

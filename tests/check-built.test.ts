@@ -61,7 +61,7 @@ test('method: the page says in one sentence that AI agents or models built or wr
   for (const no of ['Programs collect the records of the museum.', 'AI agents exist. People built the museum.', 'The museum shows models built of clay.', 'No AI agents built this museum.', 'AI agents did not build this museum.', 'This museum was not built by AI agents.', '']) assert.ok(!of(no), no);
 });
 
-const entry: Scripted = { fills: 'search', page: '/search/?q=a', service: 'search', ready: 'x', region: 'y', empty: '/search/?q=b' };
+const entry: Scripted = { fills: 'search', page: '/search/#q=a', service: 'search', ready: 'x', region: 'y', empty: '/search/#q=b' };
 test('fills: every part that a script fills has an entry with three states', () => {
   assert.deepEqual(fillsOf('<div id="r" data-fills="search"></div><p data-fills="near"></p><p data-fills="near"></p>'), ['search', 'near']);
   const urls = new Set(['/', '/search/', '/place/x/']);

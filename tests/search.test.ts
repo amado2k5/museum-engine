@@ -10,7 +10,7 @@ import { indexName, nameGroups, namesOf, unitsOf, shards, COMMON_ABOVE, GROUP_AB
 import { typedForms } from '../tools/check/search.ts';
 import { museumNumber } from '../site/lib/labels.ts';
 import type { R } from '../site/lib/store.ts';
-import { classOf, cut, fileOf, idKeys, idUrl, keysOf, lookup, norm, score, scoreLoose, scopeOf, scriptOf, shardOf, inUnit, skeleton, skeletonsOf, statusOf, untitled, useRules, within, type Index, type IndexFile } from '../site/scripts/search-keys.js';
+import { askedIn, classOf, cut, fileOf, idKeys, idUrl, keysOf, lookup, norm, score, scoreLoose, scopeOf, scriptOf, searchAddress, shardOf, inUnit, skeleton, skeletonsOf, statusOf, untitled, useRules, within, type Index, type IndexFile } from '../site/scripts/search-keys.js';
 
 // The rules of a museum with names in Arabic that English and French maps write in many ways: every fold for them, and the words of its units.
 const LEVELS = [{ kind: 'province', rank: 4, words: ['Province', 'إقليم'] }, { kind: 'prefecture', rank: 4, words: ['Prefecture', 'عمالة'] }];
@@ -377,13 +377,29 @@ test('a village is found with its province behind it, in English, in French and 
   assert.deepEqual((await find('Ait Ouallal, Chichaoua')).hits, []);
 });
 
+// What a visitor types stays in the browser: a query would be in every request of the page and in the logs of the host.
+test('the words of a search stand behind the "#", in the script, in the address and in the form', () => {
+  for (const q of ['Test Town', 'a&in=person #1', 'مدينة', '50% +']) {
+    const url = new URL(searchAddress(q, 'place'), 'https://museum.example');
+    assert.equal(url.search, '');
+    assert.deepEqual([askedIn(url.hash).get('q'), askedIn(url.hash).get('in')], [q, 'place']);
+  }
+  assert.equal(askedIn('#main').get('q'), null);
+  const file = (...path: string[]) => readFileSync(join(ENGINE, 'site', ...path), 'utf8');
+  assert.doesNotMatch(file('reference', 'scripts', 'search.js'), /searchParams|location\.(?:href|search)/);
+  assert.match(file('scripts', 'theme.js'), /location\.hash\.slice\(1\)\)\.get\('q'\)/);
+  // A field without a name is sent by no form, with scripts or without.
+  assert.match(file('reference', 'pages.ts'), /<input id="q" type="search"/);
+  assert.doesNotMatch(file('reference', 'pages.ts'), /\sname="q"/);
+});
+
 // The form "Find your town" of the home page sends `in=place` with the name.
 test('a search for places only: the address says it, and the answer keeps the places alone', async () => {
-  const asked = (address: string) => scopeOf(new URL(address, 'https://museum.example').searchParams);
-  assert.equal(asked('/search/?q=tafraout&in=place'), 'place');
-  assert.equal(asked('/search/?in=place&q=tafraout'), 'place');
+  const asked = (address: string) => scopeOf(askedIn(new URL(address, 'https://museum.example').hash));
+  assert.equal(asked('/search/#q=tafraout&in=place'), 'place');
+  assert.equal(asked('/search/#in=place&q=tafraout'), 'place');
   // No word, another word and a word of another case limit nothing: the page then searches the whole museum.
-  for (const address of ['/search/?q=tafraout', '/search/?q=tafraout&in=', '/search/?q=tafraout&in=person', '/search/?q=tafraout&in=Place', '/search/?q=place']) assert.equal(asked(address), '', address);
+  for (const address of ['/search/#q=tafraout', '/search/#q=tafraout&in=', '/search/#q=tafraout&in=person', '/search/#q=tafraout&in=Place', '/search/#q=place', '/search/?in=place', '/search/#main']) assert.equal(asked(address), '', address);
 
   assert.equal(classOf('/place/tafraout/'), 'place');
   assert.equal(classOf('/object/photo/'), 'object');

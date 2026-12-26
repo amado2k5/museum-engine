@@ -21,7 +21,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { AxeBuilder } from '@axe-core/playwright';
 import { chromium, firefox, webkit, type Browser, type BrowserContext, type Page } from 'playwright';
-import { pageListFaults, readCheckPages, SERVICES, type Scripted } from './check-pages.ts';
+import { pageListFaults, pathOfUrl, readCheckPages, SERVICES, type Scripted } from './check-pages.ts';
 import { focusRingFaults } from './focus-ring.ts';
 import { DIST, ROOT } from './lib.ts';
 
@@ -188,7 +188,7 @@ export async function runBrowser(args: readonly string[] = [], print: (line: str
   const ENGINES = { chromium, firefox, webkit };
   if (!(engine in ENGINES)) { print(`--engine is one of ${Object.keys(ENGINES).join(', ')}, not "${engine}".`); return 2; }
   const findings: Finding[] = pageListFaults(list, families, new Set(sitemapUrls(dist))).map((message) => ({ page: 'site/check-pages.json', where: 'the list', message }));
-  const scripted = (list.scripted ?? []).filter((s) => SERVICES[s.service] && (!only || only.includes(s.page) || only.includes(s.page.split('?')[0]!)));
+  const scripted = (list.scripted ?? []).filter((s) => SERVICES[s.service] && (!only || only.includes(s.page) || only.includes(pathOfUrl(s.page))));
   const all = [...new Set([...Object.values(list.families), ...(list.also ?? []), ...sendsOn.keys(), '/404.html'])];
   const pages = only ?? (args.includes('--quick') ? all.slice(0, 6) : all);
 

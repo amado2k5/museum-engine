@@ -1,6 +1,6 @@
 // The search page: it looks a name up in the small files that the build wrote. Nothing but the names of those files is
 // asked of a server. Three answers are possible, and each has its words: results, no result, and an index that did not come.
-import { answer, idKeys, idUrl, scopeOf, scriptOf, statusOf, within } from './search-keys.js';
+import { answer, askedIn, idKeys, idUrl, scopeOf, scriptOf, searchAddress, statusOf, within } from './search-keys.js';
 import { passageUrl, snippet, textLookup } from './search-text.js';
 
 const box = document.getElementById('results');
@@ -8,7 +8,7 @@ const input = document.getElementById('q');
 const status = document.getElementById('find-status');
 const root = document.documentElement;
 const S = JSON.parse(box.dataset.strings);
-const scope = scopeOf(new URL(location.href).searchParams);
+let scope = scopeOf(askedIn(location.hash));
 const files = new Map();
 let index;
 let textIndex;
@@ -88,6 +88,22 @@ async function search(q) {
 
 let timer;
 input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => search(input.value), 180); });
-input.form.addEventListener('submit', (event) => { event.preventDefault(); clearTimeout(timer); search(input.value); });
-const q = new URL(location.href).searchParams.get('q') ?? '';
-if (q) { input.value = q; search(q); }
+input.form.addEventListener('submit', (event) => {
+  event.preventDefault();
+  clearTimeout(timer);
+  // The address can be kept and sent on. The words stand behind the "#", which a browser sends to no server.
+  if (input.value.trim()) history.replaceState(null, '', searchAddress(input.value, scope));
+  search(input.value);
+});
+const asked = () => {
+  const params = askedIn(location.hash);
+  const q = params.get('q');
+  // Another "#" leads to a place on the page ("#main").
+  if (q === null) return;
+  scope = scopeOf(params);
+  clearTimeout(timer);
+  input.value = q;
+  search(q);
+};
+addEventListener('hashchange', asked);
+asked();

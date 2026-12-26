@@ -61,13 +61,14 @@ export function storyPages(ctx: Ctx): void {
   for (const r of list) storyPage(ctx, store.stories.get(r.slug)!, r);
 }
 
+// The field has no `name`: without scripts the form then sends no words to the host, and leads to the lists on this page.
 export function searchPage(ctx: Ctx): void {
   const { store } = ctx;
   const words = Object.fromEntries(['title', 'one', 'many', 'none', 'noneHelp', 'inUnit', 'untitled', 'short', 'failed', 'more', 'moreLetters', 'similar', 'similarOnly', 'similarHelp', 'texts', 'textsHelp', 'textsSome', 'textsOnly', 'scope', 'scopeAll', 'scopeNone', 'scopeMany', 'scopeOne'].flatMap((k) => {
     try { return [[k, t(`search.${k}`)]]; } catch { return []; }
   }));
   ctx.page('/search/', frame(store, { url: '/search/', title: t('search.title'), scripts: ['/assets/search.js'] }, h`${crumbs([])}<h1>${t('search.title')}</h1><p class="lede">${t('search.page.lede')}</p>
-<form action="/search/" role="search"><label for="q">${t('search.title')}</label> <input id="q" name="q" type="search" autocomplete="off" spellcheck="false"> <button type="submit">${t('find.button')}</button></form>
+<form action="/search/" role="search"><label for="q">${t('search.title')}</label> <input id="q" type="search" autocomplete="off" spellcheck="false"> <button type="submit">${t('find.button')}</button></form>
 <noscript><p class="m-notice">${t('search.page.noscript')}</p></noscript>
 <p id="find-status" class="status" data-fills="search" role="status"></p><div id="results" data-fills="search" data-strings="${JSON.stringify(words)}"></div>
 <section aria-labelledby="h-az"><h2 id="h-az">${t('search.page.az')}</h2><p>${t('search.page.az.lede')}</p>${classLinks(store)}</section>`), { family: 'search' });
@@ -88,7 +89,7 @@ export function aboutPages(ctx: Ctx): void {
   page('method', h`<p>Every record names its sources, and every statement points to one of them by a number. AI agents built this museum: they wrote its programs, which collect the records from open data and books, and they wrote its texts. Each text names who wrote it and on which day. A person can read every record and every program in the open repository of the museum.</p>`, 'method');
   page('sources', h`<p>The museum takes data from <span data-claim="data-sources">${num(sources.length)}</span> open collections of data.</p><ul>${sources.map((s) => h`<li><a href="${s.url}">${s.label}</a>${licenceName(store, s) ? `: ${licenceName(store, s)}` : ''}</li>`)}</ul>`);
   page('licences', h`<p>The texts are under ${textLicence()}. ${dataTermsLine(store)}</p><p>Each picture keeps the licence that stands beside it, with the name of its maker or holder.</p>`);
-  page('privacy', h`<p>The museum sets no cookies and has no accounts. The search runs in the browser: what is typed is not sent to the museum. The browser stores the choice of the theme on the device alone.</p><p>The host of the site, Cloudflare, adds one script to each page (<code>/.webmcp/bridge.js</code>), which lets a program that a visitor uses ask for the tools of the page.</p>`);
+  page('privacy', h`<p>The museum sets no cookies and has no accounts. The search runs in the browser: what is typed is sent neither to the museum nor to its host. In the address of a search the words stand behind the sign #, and a browser keeps that part to itself. The page asks the host for small files of names, and each file is named after the first letters of a word or after a number. The browser stores the choice of the theme on the device alone.</p><p>The host of the site, Cloudflare, adds one script to each page (<code>/.webmcp/bridge.js</code>), which lets a program that a visitor uses ask for the tools of the page.</p>`);
 }
 
 export function notFound(ctx: Ctx): void {

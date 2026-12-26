@@ -58,11 +58,12 @@ jobs:
           if printf '%s' "$INDEXNOW" | grep -Eq '^[A-Za-z0-9-]{8,128}$'; then echo "IndexNow key: well formed"; else echo "IndexNow key: not well formed"; exit 1; fi
       - name: The API token is active
         run: |
-          s=$(curl -s -H "Authorization: Bearer $CF_TOKEN" https://api.cloudflare.com/client/v4/user/tokens/verify | jq -r '.result.status // "invalid"')
+          # The header goes to curl on standard input: a command line can be read by every process of the machine.
+          s=$(printf 'Authorization: Bearer %s' "$CF_TOKEN" | curl -s -H @- https://api.cloudflare.com/client/v4/user/tokens/verify | jq -r '.result.status // "invalid"')
           echo "token status: $s"; [ "$s" = active ]
       - name: The API token reaches the account (Workers, R2 buckets)
         run: |
-          api() { curl -s -H "Authorization: Bearer $CF_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/$1"; }
+          api() { printf 'Authorization: Bearer %s' "$CF_TOKEN" | curl -s -H @- "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/$1"; }
           w=$(api workers/scripts | jq -r 'if .success then (.result|length|tostring) else "error" end'); echo "Workers scripts visible: $w"
           b=$(api r2/buckets | jq -r 'if .success then ([.result.buckets[].name] | map(select(. == "islam-museum-search" or . == "islam-museum-uat")) | length | tostring) else "error" end'); echo "Of the two museum buckets, visible: $b"
           case "$w$b" in *error*) exit 1;; esac

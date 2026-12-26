@@ -41,6 +41,8 @@ export const PROPHETS: readonly { latin: string; arab: string; cased?: string }[
   { latin: 'isa|issa|jesus|yesus|gesu|iesus', arab: 'عيسى|يسوع' },
   { latin: 'muhamm[ae]d|moham+[ae]d|mahomet', arab: 'محمد' },
 ];
+/** Al-Khidr, whom the exegetes name in the story of Moses. Hızır, Hıdır and Khidr are first names too, so he does not stand in the list above. */
+export const KHIDR = { latin: 'khidh?r|khidh?ir|khizi?r|khezr|khed[ie]?r|hizir|hidir|chidr', arab: 'الخضر|خضر' };
 const LAST = PROPHETS.length - 1;
 const names = (list: typeof PROPHETS) => ({
   latin: list.map((p) => p.latin).join('|'),
@@ -89,18 +91,18 @@ const COMPANION = /(?<!\p{L})Companions?(?!\p{L}| of (?:the )?(?:Most |Order|Bat
 
 /** People of the first generation whose given names are common names today: the name alone, or with a title. Muhammad stands among the prophets. */
 const HOUSEHOLD = {
-  latin: 'ali|umar|omar|omer|uthman|othman|osman|usman|ebu ?bekir|abu ?bakr?|abubakar|hasan|hassan|husa[iy]n|huss?[ae]in|huseyin|fatim[ae]h?|fatma|khadij[ae]h?|hatice|a[iy]i?sh?ah?|ayesha|ayse|bilal|hamzah?|hafs[ae]h?|zaynab|zainab|zeynep|maryam|mariam|meryem|miriam|mary|marie|maria|asiyah?|hawwa|havva|hagar|hajar|hacer|sarah|salman (?:al |el |i )?faris[iy]',
+  latin: 'ali|umar|omar|omer|uthman|othman|osman|usman|ebu ?bekir|abu ?bakr?|abubakar|hasan|hassan|husa[iy]n|huss?[ae]in|huseyin|fatim[ae]h?|fatma|khadij[ae]h?|hatice|a[iy]i?sh?ah?|aisya[ht]?|ayesha|ayse|bilal|hamzah?|hafs[ae]h?|zaynab|zainab|zeynep|maryam|mariam|meryem|miriam|mary|marie|maria|asiyah?|hawwa|havva|hagar|hajar|hacer|sarah|salman (?:al |el |i )?faris[iy]',
   arab: 'علي|عمر|عثمان|أبو ?بكر|أبي بكر|الحسن|حسن|الحسين|حسين|فاطمة|خديجة|عائشة|بلال|حمزة|حفصة|زينب|مريم|آسية|حواء|هاجر|سارة',
 };
 /** What may stand behind the given name of one of them, and nothing else, when it is the whole of the name. */
 const HOUSEHOLD_CHAIN = '(?:,? \\(?(?:(?:al |as |el )?(?:siddiq|siddique|faruq|farooq|murtaza|murtada|mujtaba|zahra|kubra|habashi|sadiq)|(?:ibn|bin|b\\.|ibni) (?:abi|abu|ebi|ebu) (?:talib|talip)|(?:ibn|bin|b\\.) (?:al )?(?:khattab|hattab|affan|rabah|ali)|(?:bint|binti|b\\.) (?:khuwaylid|khuwailid|abi bakr|abu bakr|muhamm[ae]d|imran|jahsh|umar)|(?:the )?virgin|magdalene?|ana)\\)?)*';
 
-const HONOUR = '(?:prophet|prophete|nabi|nebi|hazrat|hazreti|hadrat|hz|sayyidina|sayyiduna|sidna|saint|st|imam|patriarch|king)';
+const HONOUR = '(?:prophet|prophete|nabi|nebi|hazrat|hazreti|hadrat|hz|sayyidina|sayyiduna|sayy?idah?|seyyide|sitti|siti|sidna|saint|st|imam|patriarch|king)';
 /** A title of honour in front of the name of a prophet, or the salutation behind it. */
-const HONOURED = new RegExp(`${latin(`(?:hazrat|hazreti|hadrat|hz\\.?|nebi|nabi|sayyidina|sayyiduna|sayyidatuna|sidna|nabiyullah) (?:i )?(?:${ALL.latin}|lut|lot|${HOUSEHOLD.latin})`)}|${latin(`(?:${ALL.latin}) (?:alayhi ?s ?salam|aleyhisselam|alaihis ?salam|a\\. ?s\\.|pbuh|\\(as\\)|\\(a\\. ?s\\.\\)|saw)`)}|${arabic(`(?:حضرت|سيدنا|سيدتنا|نبي الله) (?:${ALL.arab}|${HOUSEHOLD.arab})`)}|${arabic(`(?:الإمام|السيدة) (?:علي|الحسن|الحسين|فاطمة|زينب|خديجة|عائشة|مريم)(?= *(?:$|[^\\p{L} ]))`)}|${arabic(`(?:${HOUSEHOLD.arab}) (?:(?:عليه|عليها) السلام|علیہ السلام|رضي الله|رضی اللہ)`)}|${arabic(`(?:${ALL.arab}) (?:عليه|علیہ|صلى الله)`)}`, 'u');
+const HONOURED = new RegExp(`${latin(`(?:hazrat|hazreti|hadrat|hz\\.?|nebi|nabi|sayyidina|sayyiduna|sayyidatuna|sidna|nabiyullah) (?:i )?(?:${ALL.latin}|luth?|lot|${KHIDR.latin}|${HOUSEHOLD.latin})`)}|${latin(`(?:${ALL.latin}|luth?|${KHIDR.latin}) (?:alayhi ?s ?salam|aleyhisselam|alaihis ?salam|a\\. ?s\\.|pbuh|\\(as\\)|\\(a\\. ?s\\.\\)|saw)`)}|${arabic(`(?:حضرت|سيدنا|سيدتنا|نبي الله) (?:${ALL.arab}|${KHIDR.arab}|${HOUSEHOLD.arab})`)}|${arabic(`(?:الإمام|السيدة) (?:علي|الحسن|الحسين|فاطمة|زينب|خديجة|عائشة|مريم)(?= *(?:$|[^\\p{L} ]))`)}|${arabic(`(?:${HOUSEHOLD.arab}) (?:(?:عليه|عليها) السلام|علیہ السلام|رضي الله|رضی اللہ)`)}|${arabic(`(?:${ALL.arab}|${KHIDR.arab}) (?:عليه|علیہ|صلى الله)`)}`, 'u');
 /** The whole of a name is that of a prophet, with nothing beside it but what tells which one. */
-const WHOLE = new RegExp(`^(?:${HONOUR}\\.? )*(?:${ALL.latin}|lut|lot|job)(?:,? \\(?(?:in islam|(?:the |le |der )?(?:prophet|prophete|patriarch|baptist)|peygamber|(?:al |el )?khalil(?: ?ullah| allah)?|al masih|christ|(?:ibn|bin|b\\.|son of) (?:maryam|mary|imran|amram|ishaq|isaac|yaqub|jacob|ibrahim|abraham|dawud|david|zakariyya|zakariya|matta|amittai|abd ?allah|abdullah)|of nazareth|biblical figure)\\)?)*$`, 'u');
-const WHOLE_ARABIC = new RegExp(`^(?:(?:النبي|نبي الله|حضرت|سيدنا|پیامبر|پیغمبر) )*(?:${ALL.arab})(?: (?:عليه السلام|علیہ السلام|الخليل|خليل الله|المسيح|(?:بن|ابن) (?:مريم|عمران|إسحاق|يعقوب|إبراهيم|داود|زكريا|متى|عبد ?الله)))*$`.replace(/[\u0600-\u06ff]+/g, fold), 'u');
+const WHOLE = new RegExp(`^(?:${HONOUR}\\.? )*(?:${ALL.latin}|lut|lot|job|(?:al )?(?:${KHIDR.latin}))(?:,? \\(?(?:in islam|(?:the |le |der )?(?:prophet|prophete|patriarch|baptist)|peygamber|(?:al |el )?khalil(?: ?ullah| allah)?|al masih|christ|(?:ibn|bin|b\\.|son of) (?:maryam|mary|imran|amram|ishaq|isaac|yaqub|jacob|ibrahim|abraham|dawud|david|zakariyya|zakariya|matta|amittai|abd ?allah|abdullah)|of nazareth|biblical figure)\\)?)*$`, 'u');
+const WHOLE_ARABIC = new RegExp(`^(?:(?:النبي|نبي الله|حضرت|سيدنا|پیامبر|پیغمبر) )*(?:${ALL.arab}|${KHIDR.arab})(?: (?:عليه السلام|علیہ السلام|الخليل|خليل الله|المسيح|(?:بن|ابن) (?:مريم|عمران|إسحاق|يعقوب|إبراهيم|داود|زكريا|متى|عبد ?الله)))*$`.replace(/[\u0600-\u06ff]+/g, fold), 'u');
 
 const WHOLE_HOUSEHOLD = new RegExp(`^(?:${HONOUR}\\.? )*(?:${HOUSEHOLD.latin})${HOUSEHOLD_CHAIN}$`, 'u');
 const WHOLE_HOUSEHOLD_ARABIC = new RegExp(`^(?:(?:الإمام|السيدة|حضرت|سيدنا|القديسة) )*(?:${HOUSEHOLD.arab})$`.replace(/[\u0600-\u06ff]+/g, fold), 'u');

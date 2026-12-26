@@ -15,19 +15,22 @@
 // THE WIDE NET (`wideNet`). A hit means: this picture waits. It is withheld on every path, and no check fails, until one reader who is not its importer
 // answers "no-figure" for it, with the hash of the file, in content/reviews/media.json (or "refuse", which asks for the flag). It catches a picture of a
 // work of art (`artWord`: a painting, a miniature, a drawing, a print, an illustration of a manuscript, a relief, a sculpture, a still of a film; not a
-// photograph of a building or of a landscape) whose title, description, categories or file name hold
+// photograph of a building or of a landscape), and a picture of an unknown kind (`image`) whose years are all before 1900: such a picture is a work of art
+// or shows one, and needs no word that says so. It catches those whose title, description, categories or file name hold
 //   - the name of any prophet of the engine's list (PROPHETS of depiction-words.ts), in any of its forms and scripts, also where it is a part of a longer name;
-//   - any name of any person of the engine's list of the Companions and the household, a single word too, and the given name of each ("Khalid", "Bilal").
+//   - any name of any person of the engine's list of the Companions and the household, a single word too, and the given name of each ("Khalid", "Bilal");
+//   - the names that are a first name of anybody too, and so stand in no narrow net: al-Mustafa, al-Khidr, Luth (`ALSO_NAMES`).
 // Common given names make this net catch much that is harmless. That is accepted: waiting costs a look, a miss costs the rule. No list of a museum makes
 // the net smaller: it reads the engine's lists only, and the only way out is a look at the picture.
 //
 // The table of tests/picture-nets.test.ts holds the cases of the fresh reader of 26 December 2026 and the harmless titles that the narrow net must let pass.
-import { BUILDING, FIGURATIVE_KINDS, figurativeWord, holyWords, PROPHETS, standsAlone, withoutBuildings, type Known, type Reading } from '../../check/depiction-words.ts';
+import { BUILDING, FIGURATIVE_KINDS, figurativeWord, holyWords, KHIDR, PROPHETS, standsAlone, withoutBuildings, type Known, type Reading } from '../../check/depiction-words.ts';
 import type { Rec } from '../../ingest/lib/types.ts';
 import { normalise } from '../normalise.ts';
 import { listedIn, nameKey, wordsOfName, type NameIndex } from '../never-shown/names.ts';
+import { MODERN_FROM, unknownKind, yearsOf } from './years.ts';
 
-export type Worded = Pick<Rec, 'id' | 'kind' | 'label'> & Partial<Pick<Rec, 'desc' | 'names' | 'facts' | 'x' | 'tie' | 'src' | 'rel'>>;
+export type Worded = Pick<Rec, 'id' | 'kind' | 'label'> & Partial<Pick<Rec, 'desc' | 'names' | 'facts' | 'x' | 'tie' | 'src' | 'rel' | 'start' | 'end'>>;
 
 /** Every text in a value of `x`. */
 const deep = (v: unknown): string[] => (typeof v === 'string' ? [v] : Array.isArray(v) ? v.flatMap(deep) : v && typeof v === 'object' ? Object.values(v).flatMap(deep) : []);
@@ -157,12 +160,18 @@ export function artWord(m: Worded, of: readonly Worded[] = []): string | undefin
 }
 
 const fold = (s: string) => normalise(s, { join: true }).text;
-const HOUSEHOLD_ANY = 'ali|umar|omar|omer|uthman|othman|osman|usman|ebu ?bekir|abu ?bakr?|abubakar|hasan|hassan|husa[iy]n|huss?[ae]in|huseyin|fatim[ae]h?|fatma|khadij[ae]h?|hatice|a[iy]i?sh?ah?|ayesha|ayse|bilal|hamzah?|hafs[ae]h?|zaynab|zainab|zeynep|maryam|mariam|meryem|miriam|mary|marie|maria|asiyah?|hawwa|havva|hagar|hajar|hacer|sarah';
+const HOUSEHOLD_ANY = 'ali|umar|omar|omer|uthman|othman|osman|usman|ebu ?bekir|abu ?bakr?|abubakar|hasan|hassan|husa[iy]n|huss?[ae]in|huseyin|fatim[ae]h?|fatma|khadij[ae]h?|hatice|a[iy]i?sh?ah?|aisya[ht]?|ayesha|ayse|bilal|hamzah?|hafs[ae]h?|zaynab|zainab|zeynep|maryam|mariam|meryem|miriam|mary|marie|maria|asiyah?|hawwa|havva|hagar|hajar|hacer|sarah';
 const HOUSEHOLD_ANY_ARABIC = 'علي|عمر|عثمان|أبو ?بكر|أبي بكر|الحسن|حسن|الحسين|حسين|فاطمة|خديجة|عائشة|بلال|حمزة|حفصة|زينب|مريم|آسية|حواء|هاجر|سارة';
+/**
+ * Names of the Prophet and of figures of the Qur'an that anybody may bear, or that mean something else too ("luth" is a lute, "سوق الخضر" a market of
+ * vegetables): here they wait for a look. With a title of honour, and al-Khidr as the whole of a title, they are read by depiction-words.ts.
+ */
+const ALSO_NAMES = `mustafa|mostafa|mustapha|moustapha|moustafa|musthafa|luth|(?:al )?(?:${KHIDR.latin})`;
+const ALSO_NAMES_ARABIC = `مصطفى|مصطفی|${KHIDR.arab}`;
 /** Every form of the name of a prophet of the engine's list and of the household, wherever it stands in a text: no rule of "alone" or of "a common name". */
 const ANY_NAME = new RegExp([
-  `(?<!\\p{Script=Latin})(?:${PROPHETS.map((p) => p.latin).join('|')}|lot|lut|job|${HOUSEHOLD_ANY})(?!\\p{Script=Latin})`,
-  `(?<!\\p{Script=Arabic})(?:[وف]?[بلك]?(?:ال)?)(?:${[...PROPHETS.map((p) => p.arab), HOUSEHOLD_ANY_ARABIC].join('|').replace(/[\u0600-\u06ff]+/g, fold)})(?!\\p{Script=Arabic})`,
+  `(?<!\\p{Script=Latin})(?:${PROPHETS.map((p) => p.latin).join('|')}|lot|lut|job|${ALSO_NAMES}|${HOUSEHOLD_ANY})(?!\\p{Script=Latin})`,
+  `(?<!\\p{Script=Arabic})(?:[وف]?[بلك]?(?:ال)?)(?:${[...PROPHETS.map((p) => p.arab), HOUSEHOLD_ANY_ARABIC, ALSO_NAMES_ARABIC].join('|').replace(/[\u0600-\u06ff]+/g, fold)})(?!\\p{Script=Arabic})`,
 ].join('|'), 'u');
 const ANY_NAMES = new RegExp(ANY_NAME.source, 'gu');
 
@@ -190,15 +199,25 @@ export function anyListedName(text: string, index: NameIndex): string | undefine
 }
 
 /**
- * The wide net: why a picture waits for a look, or nothing. It is a picture of a work of art, and its words hold the name of a prophet or of a person of
+ * True for a picture of an unknown kind (`image`, or none) whose stated years are all before 1900. It is a work of art, or a photograph of one: before
+ * photography nothing else could be a picture, and the title of a leaf seldom says "a painting". Pure.
+ */
+export function olderThanPhotographs(m: Worded): boolean {
+  const { latest } = yearsOf(m);
+  return unknownKind(m.kind) && latest !== undefined && latest < MODERN_FROM;
+}
+
+/**
+ * The wide net: why a picture waits for a look, or nothing. It is a picture of a work of art by a word, by its kind or by its years, and its words hold the name of a prophet or of a person of
  * the engine's list. Pure.
  */
 export function wideNet(m: Worded, of: readonly Worded[], index: NameIndex): string | undefined {
   const art = artWord(m, of);
-  if (!art) return undefined;
+  if (!art && !olderThanPhotographs(m)) return undefined;
+  const what = art ? `it is a picture of a work of art ("${art}")` : `it is a picture of before ${MODERN_FROM} whose kind says nothing, so a work of art or a picture of one`;
   for (const { field, text } of textsOf(m).filter((t) => !TOOL_KEYS.has(t.field))) {
     const name = anyListedName(text, index);
-    if (name) return `it is a picture of a work of art ("${art}"), and "${name}" stands in its ${field}, a name of a prophet or of a person of the engine's list`;
+    if (name) return `${what}, and "${name}" stands in its ${field}, a name of a prophet or of a person of the engine's list`;
   }
   return undefined;
 }

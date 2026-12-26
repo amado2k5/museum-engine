@@ -9,11 +9,19 @@
 //      A picture of a work of art with a name of the engine's lists `waits` (the wide net).
 //   2. Human remains only behind a notice and with a blurred preview; a museum may show none at all. A picture that carries `human-remains`, or is the
 //      picture of such an object, `waits` for the review mark of two readers; then it is `veiled`, or `none` where the museum's `pictures.human_remains`
-//      is "none".
+//      is "none". Human remains are judged by the date of the remains, not of the photograph, in this order:
+//        a. the picture depicts, or is the `img` of, an object or a person whose own year (`end`, else `start`) is 1900 or later: `never`, and it owes
+//           `modern-dead`. One such record is enough, whatever else the picture depicts (point 3);
+//        b. else it depicts an object or a person dated before 1900: the remains are old, and the picture goes the way above (the mark, then the veil,
+//           or `none`), also when it is a photograph of 2015. A place, a building, an event, a story or a topic never proves that remains are old; nor
+//           does a person without a year of death, unless born more than 120 years before 1900;
+//        c. else, a photograph of 1900 or later or without a date (`isPhotograph` below) `waits`, and opens to the veil only by a look of two
+//           readers with the answer `remains-before-1900` and a reason that names the source of the date. A picture that is no photograph (a
+//           drawing, an engraving; a record of the kind `image` without any year), and a photograph of 1890, go the way above.
 //   3. No photograph of the dead, the wounded or the detained of the modern period. A picture is `never` when it carries `modern-dead`, when a reader
-//      refused it, when a word of schema/modern-dead.json stands in the words of a picture of 1900 or later or without a date, and when it is a
-//      photograph of 1900 or later that carries `human-remains` (no veil). Every other photograph of 1900 or later, or without a date, `waits` for a look,
-//      and so does a photograph of human remains that has no date: the review mark alone does not open it.
+//      refused it, when a word of schema/modern-dead.json stands in the words of a picture of 1900 or later or without a date (in every case but 2b),
+//      and when it shows the remains of an object or a person of 1900 or later (2a: no veil). Every other photograph of 1900 or later, or without a
+//      date, `waits` for a look. One kind of picture alone is exempt from that last wait: a holder's picture of its own object (`ownObject` below).
 //   4. A protective flag is never removed by the side that would gain. Nothing here reads a flag as proof that a picture is harmless: the marks and the
 //      words stand beside it, a reader is never the importer of the record, and what is "never" opens only to two readers who are not one
 //      (lines.ts). The lock of the flags is flags-lock.ts.
@@ -120,8 +128,32 @@ export function isModern(m: Pick<One, 'start' | 'end' | 'facts'>): boolean {
   const { own, latest } = yearsOf(m);
   return own === undefined || (latest ?? own) >= MODERN_FROM;
 }
-/** True for a picture that is dated 1900 or later, by its own dates or by a fact. */
-const datedModern = (m: Pick<One, 'start' | 'end' | 'facts'>): boolean => (yearsOf(m).latest ?? -Infinity) >= MODERN_FROM;
+
+/**
+ * The importer of the holders' objects (tools/ingest/objects.ts, contracts/objects.md): it opens one gate for each holder, so `prov.by` is
+ * `ingest/objects-<source>`, and no other step writes a name of this form.
+ */
+export const OBJECTS_IMPORTER = /^ingest\/objects-[a-z0-9]+(?:-[a-z0-9]+)*$/;
+/**
+ * The kinds of an object that are photographs themselves: a holder's picture of such an object shows what the photograph shows. schema/kinds.json has
+ * `photograph` and `postcard` for the class `object`; `negative`, `film` and `album` stand here for the day a museum's own schema/kinds.json adds them.
+ */
+export const PHOTOGRAPHIC_OBJECT_KINDS: readonly string[] = ['photograph', 'postcard', 'negative', 'film', 'album'];
+/** The flags that end the exemption of a holder's picture of its own object, on the picture or on an object, carried or owed. */
+const NOT_EXEMPT: readonly string[] = ['human-remains', 'prophet-depiction', 'no-depiction', 'modern-dead', 'image-withheld'];
+/** The longest life: a person without a year of death is dead before 1900 only when born more than this many years before. */
+const LONGEST_LIFE = 120;
+/** True for a record that can date human remains: an object or a person, and no place, building, event, story or topic. */
+const datesRemains = (r: Pick<One, 'id'>): boolean => r.id.startsWith('object/') || r.id.startsWith('person/');
+/** True when the own year of an object or a person (`end`, else `start`) is 1900 or later. */
+const ofModernPeriod = (r: Pick<One, 'id' | 'start' | 'end'>): boolean => datesRemains(r) && (r.end?.y ?? r.start?.y ?? -Infinity) >= MODERN_FROM;
+/** True when an object is dated before 1900, or a person died before 1900. */
+const beforeModernPeriod = (r: Pick<One, 'id' | 'start' | 'end'>): boolean => {
+  if (!datesRemains(r)) return false;
+  if (r.id.startsWith('person/') && r.end?.y === undefined) return r.start?.y !== undefined && r.start.y + LONGEST_LIFE < MODERN_FROM;
+  const y = r.end?.y ?? r.start?.y;
+  return y !== undefined && y < MODERN_FROM;
+};
 
 /** The flags of a record or a picture that no preview card shows. */
 export const CAUTION_FLAGS: readonly string[] = ['prophet-depiction', 'no-depiction', 'human-remains', 'image-withheld', 'contested', 'modern-dead'];
@@ -207,21 +239,35 @@ export function pictureRule(records: Iterable<One>, ctx: Context = {}): PictureR
     const figure = person ? `it is a picture of ${person.id}, ${closed.get(person.id)!.says}` : net ?? candidate;
     if (look?.answer.includes('refuse')) return { state: 'never', why: 'look', says: `the reader ${look.reader} refused it on ${look.date}`, owes: figure || !photograph ? 'prophet-depiction' : 'modern-dead' };
     if (figure && !answers(['no-figure'], true)) return { state: 'never', why: person ? 'person' : net ? 'net' : 'candidate', says: `${figure}${late}`, owes: 'prophet-depiction' };
-    if (remains && photograph && datedModern(m)) return { state: 'never', why: 'photograph', says: 'it is a photograph of 1900 or later that shows human remains: the dead of the modern period are not shown, also not behind a notice', owes: 'modern-dead' };
-    // The picture of old human remains keeps its own flag and its notice: its words are not asked again where its object is dated before the modern period.
-    const old = flags.includes('human-remains') && of.some((o) => { const y = o.end?.y ?? o.start?.y; return o.id.startsWith('object/') && y !== undefined && y < MODERN_FROM; });
+    // Human remains are judged by the date of the remains, not of the photograph (point 2 in the head).
+    // a. The remains of an object or a person of 1900 or later: never, whatever else the picture depicts.
+    const modern = remains ? of.find(ofModernPeriod) : undefined;
+    if (modern) return { state: 'never', why: 'photograph', says: `it shows human remains, and it is a picture of ${modern.id}, which is dated 1900 or later: the dead of the modern period are not shown, also not behind a notice`, owes: 'modern-dead' };
+    // b. Else an object or a person dated before 1900 says that the remains are old: the mark and the veil, whatever the date of the photograph.
+    const oldRemains = remains && of.some(beforeModernPeriod);
+    // c. Else a photograph of 1900 or later, or without a date, opens only by the look of two readers who say where the date of the remains comes from.
+    const undated = remains && !oldRemains && photograph && isModern(m);
+    const dated = undated && answers(['remains-before-1900'], true);
+    // The picture of old human remains keeps its own flag and its notice: its words are not asked again where its object or person is dated before the modern period.
+    const old = oldRemains && flags.includes('human-remains');
     const dead = isModern(m) && !old ? textsOf(m as Rec).map((t) => modernDeadWord(t.text)).find(Boolean) : undefined;
     if (dead && !answers(['no-people', 'people-alive-and-free'], true)) return { state: 'never', why: 'words', says: `"${dead}" stands in its words, and it is dated 1900 or later, or not at all: no photograph of the dead, the wounded or the detained of the modern period is shown${late}`, owes: 'modern-dead' };
 
     if (remains && ctx.humanRemains === 'none') return { state: 'none', why: 'flag', says: 'it shows human remains, and this museum shows none (pictures.human_remains in museum.json)', ...(owesRemains ? { owes: 'human-remains' } : {}) };
     if (owesRemains) return { state: 'waiting', why: 'flag', says: owesRemains.message.replace(/^\S+ should carry the flag human-remains: /, ''), owes: 'human-remains' };
-    const waits = ['human-remains', 'image-withheld'].find((f) => flags.includes(f));
+    if (undated && !dated) return { state: 'waiting', why: 'photograph', says: `it shows human remains, it is a photograph of 1900 or later or without a date, and no object or person that it depicts says that the remains are older than 1900: it waits for a look of two readers (remains-before-1900, with a reason that names the source of the date)${late}` };
+    // The look of two readers for the date stands where the review mark stands for the other pictures of human remains.
+    const waits = [...(dated ? [] : ['human-remains']), 'image-withheld'].find((f) => flags.includes(f));
     if (waits && !seen(m, open)) return { state: 'waiting', why: 'flag', says: `the picture carries the flag ${waits} and no review mark` };
     const shut = of.find((r) => r.flags?.includes('image-withheld') && !marked(r));
     if (shut) return { state: 'waiting', why: 'person', says: `it is a picture of ${shut.id}, whose pictures wait for a review mark` };
     const wide = wideNet(m as Rec, of as Rec[], index);
     if (wide && !answers(['no-figure'], false)) return { state: 'waiting', why: 'net', says: `${wide}: it waits for a look${late}` };
-    if (photograph && isModern(m) && !answers(['no-people', 'people-alive-and-free'], false)) return { state: 'waiting', why: 'photograph', says: `it is a photograph of 1900 or later, or without a date: it waits for a look (no-people, people-alive-and-free or refuse)${late}` };
+    // The last wait. Not for old human remains, which stand behind their veil, and not for a holder's picture of its own object.
+    const depicted = (m.rel ?? []).filter((e) => e[0] === 'depicts').map((e) => (e[1].startsWith('object/') ? byId.get(e[1]) : undefined));
+    const carriesOrOwes = (r: One): boolean => NOT_EXEMPT.some((f) => r.flags?.includes(f) || (owed.get(r.id) ?? []).some((w) => w.flag === f));
+    const ownObject = OBJECTS_IMPORTER.test(m.prov?.by ?? '') && depicted.length > 0 && depicted.every((o) => o !== undefined && !PHOTOGRAPHIC_OBJECT_KINDS.includes(o.kind ?? '') && !carriesOrOwes(o)) && !carriesOrOwes(m);
+    if (photograph && isModern(m) && !oldRemains && !dated && !ownObject && !answers(['no-people', 'people-alive-and-free'], false)) return { state: 'waiting', why: 'photograph', says: `it is a photograph of 1900 or later, or without a date: it waits for a look (no-people, people-alive-and-free or refuse)${late}` };
     return remains ? { state: 'veiled', why: 'flag', says: 'it shows human remains and stands behind its notice' } : { state: 'shown', says: '' };
   };
 

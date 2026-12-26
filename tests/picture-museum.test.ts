@@ -83,6 +83,9 @@ picture('p1', 'Test view of the bridge', { kind: 'photograph', rel: river });
 picture('p2', 'Test view of the harbour, 1960', { kind: 'photograph', rel: river, start: { y: 1960 } });
 picture('p3', 'Test view of the gate, 1961', { kind: 'photograph', rel: river, start: { y: 1961 } });
 picture('r6', 'Excavated remains at the test site, 1988', { kind: 'photograph', start: { y: 1988 }, rel: [['depicts', 'place/test-village-gamma']], flags: ['human-remains'], x: { set: 'test', reviewed: { by: 'Test Reviewer', at: DAY } } });
+// Human remains are judged by the date of the remains: those of a person who died in 1988, and a photograph of 2015 of the remains of the third century.
+picture('r7', 'Test find in the opened grave', { kind: 'photograph', rel: [['depicts', 'person/test-late']], flags: ['human-remains'], x: { set: 'test', reviewed: { by: 'Test Reviewer', at: DAY } } });
+picture('r8', 'Test find in its case, 2015', { kind: 'photograph', start: { y: 2015 }, rel: [['depicts', 'object/test-remains']], flags: ['human-remains'], x: { set: 'test', reviewed: { by: 'Test Reviewer', at: DAY } } });
 
 const LISTED = [...loadMarks().entities, ...loadMarks().records].find((x) => x.wikidata)!.wikidata!;
 const src = (loc: string) => [{ id: 'source/test-dataset', loc }];
@@ -98,9 +101,10 @@ edit('data/media/test-00.jsonl', (recs) => { recs.push(...added); });
 edit('data/group/test-00.jsonl', (recs) => { recs.push({ id: 'group/test-sahaba', kind: 'community', label: 'Companions of the Prophet', rel: [['located_in', 'place/test-country']], src: src('test-sahaba'), prov }); });
 edit('data/person/test-00.jsonl', (recs) => {
   recs.push({ id: 'person/test-abu-test', kind: 'person', label: 'Abu Test al-Testi', start: { y: 600 }, end: { y: 660 }, rel: [['member_of', 'group/test-sahaba'], ['lived_in', 'place/test-town-beta']], img: ['media/test-b4'], src: src('test-abu-test'), prov });
+  recs.push({ id: 'person/test-late', kind: 'person', label: 'Test Person of 1988', start: { y: 1930 }, end: { y: 1988 }, rel: [['lived_in', 'place/test-town-beta']], src: src('test-late'), prov });
   recs.push({ id: 'person/test-listed', kind: 'person', label: 'Test Listed Person', rel: [['lived_in', 'place/test-town-beta']], ext: { wikidata: LISTED }, img: ['media/test-b6'], src: src('test-listed'), prov });
 });
-edit('data/object/test-00.jsonl', (recs) => { byId(recs, 'object/test-manuscript').img = ['media/test-b1']; });
+edit('data/object/test-00.jsonl', (recs) => { byId(recs, 'object/test-manuscript').img = ['media/test-b1']; byId(recs, 'object/test-remains').img.push('media/test-r8'); });
 edit('data/event/test-00.jsonl', (recs) => { byId(recs, 'event/test-battle').flags = ['no-depiction']; });
 edit('data/topic/test-00.jsonl', (recs) => { byId(recs, 'topic/test-craft').flags = ['no-depiction']; });
 edit('data/monument/test-00.jsonl', (recs) => { byId(recs, 'monument/test-temple').flags = ['contested']; });
@@ -110,6 +114,8 @@ edit('data/place/test-00.jsonl', (recs) => {
 });
 editJson('schema/media-review/test.json', (v) => {
   v.seen.push({ id: 'media/test-r6', by: 'Test Reviewer', at: DAY, says: 'Made up: bones in an opened trench of 1988, behind the notice.', saw: saw('r6'), second: { reader: 'Second Test Reader', date: DAY } });
+  v.seen.push({ id: 'media/test-r7', by: 'Test Reviewer', at: DAY, says: 'Made up: the opened grave of a person who died in 1988, behind the notice.', saw: saw('r7'), second: { reader: 'Second Test Reader', date: DAY } });
+  v.seen.push({ id: 'media/test-r8', by: 'Test Reviewer', at: DAY, says: 'Made up: the remains of the third century in their case, behind the notice.', saw: saw('r8'), second: { reader: 'Second Test Reader', date: DAY } });
 });
 // The lines of the readers: one look opens the second portrait and the photograph of the harbour; a reader refuses the photograph of the gate.
 editJson('content/reviews/media.json', (v) => {
@@ -152,11 +158,11 @@ const nowhere = (slug: string, why: RegExp): void => {
 
 test('the commands ran: the lock is written, the check fails, and the build stops after it has left the pictures out', () => {
   assert.equal(lock.code, 0, lock.out);
-  assert.match(lock.out, /schema\/flags\.lock\.json: \d+ flags \(4 new\)/);
+  assert.match(lock.out, /schema\/flags\.lock\.json: \d+ flags \(6 new\)/);
   assert.equal(check.code, 1);
   assert.match(check.out, /FAIL {2}depiction/);
   assert.match(check.out, /FAIL {2}licences/);
-  assert.match(check.out, /ok {4}flags .*10 flags in the lock/);
+  assert.match(check.out, /ok {4}flags .*12 flags in the lock/);
   assert.equal(built.code, 1);
   assert.match(built.out, /pictures: \d+ withheld by the rule \(\d+ of them wait for a look\), \d+ withheld without a flag that says so/);
   assert.match(built.out, /pictures are withheld by the rule of the pictures and carry no flag that says so\. No page shows them\. Run "museum check"/);
@@ -238,10 +244,20 @@ test('finding 6: the dead, the wounded and the detained of the modern period; a 
   assert.ok(where('test/p2-960.avif').includes('place/test-town-beta/index.html'));
   assert.match(said('media/test-p3').join('\n'), /media\/test-p3 should carry the flag modern-dead: the reader Test Reviewer refused it/);
   nowhere('p3', /refused it/);
-  // A photograph of 1988 of human remains, flagged, with its review mark and the line of two readers: never, and no veil.
-  assert.match(said('media/test-r6').join('\n'), /media\/test-r6 should carry the flag modern-dead: it is a photograph of 1900 or later that shows human remains/);
-  nowhere('r6', /the dead of the modern period are not shown, also not behind a notice/);
+  // A photograph of 1988 of human remains, flagged, with its review mark and the line of two readers. The place that it depicts dates nothing: it
+  // waits for the look of two readers who say where the date of the remains comes from, and the mark does not open it. No veil.
+  assert.deepEqual(said('media/test-r6'), []);
+  nowhere('r6', /it waits for a look of two readers \(remains-before-1900, with a reason that names the source of the date\)/);
   assert.deepEqual(where('test/r6-veil'), []);
+  // The remains of a person who died in 1988, with the mark and the line: never, and no veil.
+  assert.match(said('media/test-r7').join('\n'), /media\/test-r7 should carry the flag modern-dead: it shows human remains, and it is a picture of person\/test-late, which is dated 1900 or later/);
+  nowhere('r7', /the dead of the modern period are not shown, also not behind a notice/);
+  assert.deepEqual(where('test/r7-veil'), []);
+  // A photograph of 2015 of the remains of the third century, with its mark: behind the notice on the page of the object, and on no card.
+  assert.deepEqual(said('media/test-r8'), []);
+  assert.ok(where('test/r8-veil.avif').includes('object/test-remains/index.html'));
+  assert.equal(upload(['test/r8-veil.avif'])['test/r8-veil.avif'], null);
+  assert.deepEqual(where('test/r8-400.avif'), [], 'no thumbnail of human remains');
 });
 
 test('finding 7: the texts file leaves out the directive of a withheld picture, and a withheld picture has no link to its holder', () => {

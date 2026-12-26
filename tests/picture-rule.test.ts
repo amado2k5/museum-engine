@@ -139,15 +139,19 @@ test('point 2: human remains wait for the mark of two readers, then stand behind
   assert.equal(pictureRule([rec('place/site', { img: ['media/m'] }), mummy, m(seen)]).card(rec('place/site', { img: ['media/m'] })), undefined, 'the place whose first picture is veiled has no card either');
 });
 
-test('point 3, finding 6: the flag modern-dead hides for good; a photograph of 1900 or later with human remains is never shown, with no veil', () => {
+test('point 3, finding 6: the flag modern-dead hides for good; the remains of an object or a person of 1900 or later are never shown, with no veil', () => {
   const seen = { x: { reviewed: { by: 'First Test Reader', at: DAY } } } as Partial<Rec>;
   const flagged = pictureRule([pic('a', { kind: 'photograph', start: { y: 1957 }, flags: ['modern-dead'] })], { looks: [look('media/a', 'people-alive-and-free', two)] }).of('media/a');
   assert.deepEqual([flagged.state, flagged.why, flagged.make], ['never', 'flag', false], 'no line opens the flag');
-  const trench = pic('r', { kind: 'photograph', label: 'Excavated remains at the test site, 1988', start: { y: 1988 }, flags: ['human-remains'], ...seen });
-  const v = pictureRule([trench], { seen: new Map([['media/r', 'yes']]), looks: [look('media/r', 'no-people', two)] }).of('media/r');
+  // Human remains are judged by the date of the remains, not of the photograph (tests/picture-rulings.test.ts has every case).
+  const trench = pic('r', { kind: 'photograph', label: 'Excavated remains at the test site, 1988', start: { y: 1988 }, flags: ['human-remains'], rel: [['depicts', 'object/find']], ...seen });
+  const lined: Context = { seen: new Map([['media/r', 'yes']]), looks: [look('media/r', 'no-people', two)] };
+  const v = pictureRule([rec('object/find', { start: { y: 1988 } }), trench], lined).of('media/r');
   assert.deepEqual([v.state, v.why, v.owes, v.make], ['never', 'photograph', 'modern-dead', false]);
+  // With nothing that dates the remains, the mark opens nothing: the photograph waits for the look of two readers.
+  assert.equal(pictureRule([{ ...trench, rel: [] }], lined).of('media/r').state, 'waiting');
   // The date may stand in a fact, as Wikimedia Commons gives it; a fact makes a picture modern, and never old.
-  assert.equal(state([pic('r', { label: 'Test find', flags: ['human-remains'], facts: [{ k: 'date', v: '2015-03-02' }], ...seen } as Partial<Rec>)], 'media/r'), 'never');
+  assert.equal(state([pic('r', { label: 'Test find', flags: ['human-remains'], facts: [{ k: 'date', v: '2015-03-02' }], ...seen } as Partial<Rec>)], 'media/r'), 'waiting');
   assert.equal(isPhotograph({ kind: 'image', facts: [{ k: 'date', v: '2015-03-02' }] } as never), true);
   assert.equal(isPhotograph({ kind: 'image' }), false);
   assert.equal(isPhotograph({ kind: 'drawing', start: { y: 1950 } }), false);
@@ -181,7 +185,7 @@ test('the lines of content/reviews/media.json: the answers, the hash, one reader
   const line = (more: object = {}) => ({ id: 'media/a', reader: 'First Test Reader', date: DAY, answer: 'no-people', saw: SHA, ...more });
   assert.deepEqual(lookFaults(line()), []);
   assert.deepEqual(lookOf(line({ answer: ['no-figure', 'no-people'] })).answer, ['no-figure', 'no-people']);
-  assert.match(lookFaults(line({ answer: 'fine' })).join(), /"answer" must be one of no-figure, no-people, people-alive-and-free, refuse/);
+  assert.match(lookFaults(line({ answer: 'fine' })).join(), /"answer" must be one of no-figure, no-people, people-alive-and-free, remains-before-1900, refuse/);
   assert.match(lookFaults(line({ answer: ['refuse', 'no-people'] })).join(), /"refuse" stands alone/);
   assert.match(lookFaults(line({ saw: 'abc' })).join(), /"saw" must be the SHA-256/);
   assert.match(lookFaults(line({ saw: undefined })).join(), /"saw" must be the SHA-256/);
@@ -249,12 +253,21 @@ test('finding 2 at the gate: a title that names the scene only, with an Arabic t
   assert.match(m.read('ingest/reports/held.md'), /`media\/test-cup`: not written: "farewell sermon" stands in its name/);
 });
 
-test('finding 6 at the gate: a photograph of 1988 that the source marks as human remains gets the flag modern-dead and no file', (t) => {
+test('finding 6 at the gate: a photograph that the source marks as human remains, of an object of 1988, gets the flag modern-dead and no file', (t) => {
   const m = new TestMuseum(t);
-  m.list((l) => { const r = l.records[1]!; r.kind = 'photograph'; r.label = 'Excavated remains at the test site, 1988'; r.start = { y: 1988 }; r.flags = ['human-remains']; delete r.desc; });
+  m.list((l) => { l.records[0]!.start = { y: 1988, s: 0 }; const r = l.records[1]!; r.kind = 'photograph'; r.label = 'Excavated remains at the test site, 1988'; r.start = { y: 1988 }; r.flags = ['human-remains']; delete r.desc; });
   m.ingest();
   const written = m.record('media/test-cup');
   assert.ok(written, 'the record keeps its text');
   assert.ok(written!.flags?.includes('modern-dead'), JSON.stringify(written!.flags));
   assert.equal(written!.file, undefined);
+});
+
+test('ruling 1 at the gate: the same photograph of an object of the third century keeps its file and its flag, and waits for its mark', (t) => {
+  const m = new TestMuseum(t);
+  m.list((l) => { const r = l.records[1]!; r.kind = 'photograph'; r.label = 'Excavated remains at the test site, 1988'; r.start = { y: 1988 }; r.flags = ['human-remains']; delete r.desc; });
+  m.ingest();
+  const written = m.record('media/test-cup');
+  assert.deepEqual(written!.flags, ['human-remains']);
+  assert.ok(written!.file, 'the file is kept: the picture waits for the review mark, and then stands behind its notice');
 });

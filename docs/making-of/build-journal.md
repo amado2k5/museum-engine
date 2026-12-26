@@ -39,3 +39,45 @@ museum in the engine), E9 (the blocked list, and the stricter reading until the 
 - Rate-limit namespaces computed for the eight: 7331 to 7402; none equals Egypt's (7311, 7312) or Morocco's (7321,
   7322).
 - Secrets set in the nine repositories: none yet.
+
+## Set 1b · The checks, the keep-awake job and the design charter · 26 December 2026
+
+**Museums touched:** all eight (three workflow files in each repository).
+
+**What was built.**
+- Three reusable workflows in the engine: `neo4j-check.yml`, `keep-awake.yml`, `cloudflare-check.yml`. Every call is
+  a read, and no secret or part of one is printed.
+- `tools/workflows/callers.mjs` writes a museum's three thin callers from the one per-country configuration.
+  `tests/callers.test.js` compares them for all eight museums.
+- Each of the eight museum repositories now has the three callers on `main`. Turkey, Iraq and Syria: their two
+  older check files were replaced. Pakistan, Yemen, Sudan, Algeria and Indonesia had no commit: their first commit
+  holds only the keep-awake caller, and the two checks came by pull request. Indonesia's first commit was made at
+  the ground-work session's request (mailbox, 26 December).
+- The design charter, `docs/engineering/07-eight-designs.md`: one organising idea for each museum, and a test (the
+  fingerprint) that will keep the eight apart.
+
+**Decisions.** E10 (graph work runs from the museum's own repository), E11 (no cache purge, no DNS call), E12 (one
+importer driven by the manifests; the engine never harvests), E13 (the three callers follow the engine's `main`),
+E14 (no part of a secret is printed), E15 (the four museums whose harvest has not started).
+
+**The founder's updates of this day:** the secrets are set; who harvests (`HARVEST-STATUS.md`); Egypt's second note
+of lessons; the mailbox between the four sessions (`/Volumes/LaCie/country-museums/messages/`, this session is
+`eight-countries`); this session merges the pull requests it raises. `docs/plan.md`, section 7, holds what each binds.
+
+**What went wrong.**
+- Git on the build image stopped answering for minutes at a time while two helpers and the ground work wrote to the
+  same drive (one `git checkout` ran 11 minutes). The callers were committed through the GitHub API instead, with no
+  local git. One helper moved its work to a mirror on the internal disk for the same reason and pushed from there.
+- `gh pr create` in a background command made the pull request but printed nothing; a second call found it.
+
+**Counts read from tools.**
+- `node --test tests/config.test.js tests/callers.test.js`: 12 tests, 12 pass.
+- Runs started by hand and green, in each of the eight repositories: `Keep the graph database awake`, `Neo4j
+  connection check`, `Cloudflare secrets check` (24 runs).
+- Each graph database: 0 nodes of 200,000 and 0 relationships of 400,000.
+- Cloudflare: token status active; 38 Worker scripts visible; both museum buckets visible; each museum's own folder
+  listed in both buckets with 0 objects.
+- Merged: engine pull request 2 (`1f7b216`); Turkey 3, Iraq 3, Syria 2, Indonesia 1, Pakistan 1, Yemen 1, Sudan 1,
+  Algeria 1.
+- GitHub switches off a scheduled workflow in a public repository after 60 days without activity in it. The
+  go-live runbook has to say so (the ground-work session pointed this out).

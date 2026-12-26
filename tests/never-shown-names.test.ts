@@ -33,6 +33,10 @@ test('the tool takes the marked persons, with every name in every script', () =>
   assert.deepEqual(rows.map((r) => r.im), ['person/lindha', 'person/zorbal']);
   assert.deepEqual(rows[0], { im: 'person/lindha', names: ['lindha', 'umm zorbal', 'ام زربل'] });
   assert.deepEqual({ ...rows[1], names: rows[1]!.names.length }, { im: 'person/zorbal', was: ['person/zorbal-old'], wikidata: 'Q90000099', born: 600, died: 661, names: 3 });
+  // The years of a namesake in the record of islam.museum would rule out the right person: they are left out.
+  const [wrong] = rowsOf([{ ...PERSONS[0]!, born: { edtf: '1559' }, died: { edtf: '1620' } }], loadMarks());
+  assert.deepEqual([wrong!.born, wrong!.died], [undefined, undefined]);
+  assert.match(listedAs({ label: 'Zorbal ibn Aldham', end: { y: 605 } }, indexNames({ list: [wrong!] }))!, /person\/zorbal/);
   assert.equal(yearOf({ edtf: '-0004' }), -4);
   assert.equal(yearOf({ edtf: '06XX' }), undefined);
   const file = JSON.parse(textOfList(rows, 'c'.repeat(40)));

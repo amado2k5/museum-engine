@@ -15,7 +15,7 @@ import { join, resolve } from 'node:path';
 import { imMarks, type Marks } from '../../ingest/lib/no-depiction.ts';
 import { ENGINE } from '../../lib/config.mjs';
 import { schema } from '../../lib/schema.ts';
-import { nameKey, NAMES_FILE, namesIn, type Listed, type NameList } from './names.ts';
+import { LAST_BIRTH, livedLater, nameKey, NAMES_FILE, namesIn, type Listed, type NameList } from './names.ts';
 
 export const REPOSITORY = 'https://github.com/amado2k5/islam-museum';
 const ABOUT = 'Who is never shown: every person record of islam.museum that carries one of its marks for a prophet, a Companion or the household of the Prophet Muhammad (tools/ingest/lib/no-depiction.ts, imMarks), with the names of the record in every language, in the form of nameKey (tools/safety/never-shown/names.ts). '
@@ -61,7 +61,9 @@ export function rowsOf(persons: readonly Record<string, unknown>[], marks: Pick<
     const names = [...new Set(namesOfPerson(r).flatMap(namesIn).map(nameKey))].filter((n) => n.length > 1 && !/^\d+$/.test(n) && n.split(' ').length <= LONGEST).sort();
     const was = (Array.isArray(r.aliases) ? r.aliases : []).filter((a): a is string => typeof a === 'string' && a.startsWith('person/')).sort();
     const wikidata = (r.external_ids as { wikidata?: unknown } | undefined)?.wikidata;
-    const [born, died] = [yearOf(r.born), yearOf(r.died)];
+    let [born, died] = [yearOf(r.born), yearOf(r.died)];
+    // Nobody of the list was born after 800: such years belong to a namesake, and they would rule out the right person.
+    if (livedLater({ ...(born !== undefined ? { start: { y: born } } : {}), ...(died !== undefined ? { end: { y: died } } : {}) })) born = died = undefined;
     out.push({ im: String(r.id), ...(was.length ? { was } : {}), ...(typeof wikidata === 'string' && /^Q\d+$/.test(wikidata) ? { wikidata } : {}), ...(born !== undefined ? { born } : {}), ...(died !== undefined ? { died } : {}), names });
   }
   return out.sort((a, b) => (a.im < b.im ? -1 : 1));
@@ -86,7 +88,7 @@ function main(argv: string[]): void {
   if (!argv.includes('--dry-run')) writeFileSync(out, text);
   const none = list.filter((p) => !p.names.length).map((p) => p.im);
   console.log(`islam.museum ${commit}: ${persons.length} persons read, ${list.length} are never shown, ${JSON.parse(text).names} names, ${list.filter((p) => p.wikidata).length} with a Wikidata id${none.length ? `; without a name: ${none.join(', ')}` : ''}`);
-  const late = list.filter((p) => (p.born ?? p.died ?? 0) > 800);
-  if (late.length) console.log(`To look at in islam.museum, because the years are after 800: ${late.map((p) => `${p.im} (${p.born ?? '?'} to ${p.died ?? '?'})`).join(', ')}`);
+  const late = persons.filter((r) => list.some((p) => p.im === r.id) && (yearOf(r.born) ?? (yearOf(r.died) ?? 0) - 120) > LAST_BIRTH);
+  if (late.length) console.log(`To correct in islam.museum, whose years are those of a namesake and are left out here: ${late.map((r) => `${String(r.id)} (${yearOf(r.born) ?? '?'} to ${yearOf(r.died) ?? '?'})`).join(', ')}`);
 }
 if (import.meta.main) main(process.argv.slice(2));

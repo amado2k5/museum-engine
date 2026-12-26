@@ -600,8 +600,8 @@ Of the modules without a test, `geo`, `labelonly`, `object-importance` and `pict
   commit `dd36d8908e15967c3c6641aad2968990a322bd81` of islam.museum. It is made again with a newer checkout; nobody edits it. The tool reads YAML with
   Python and PyYAML, which only the machine that makes the list needs. The check `depiction` compares the Wikidata id, the id at islam.museum and whole
   names. A birth after 800, or lives a century apart, make two persons of one name; an id is never ruled out by a year.
-- **To correct in islam.museum:** `person/al-qasim-ibn-muhammad` (1559 to 1620) carries the marks of the Prophet's family, by a relation `child_of`
-  that seems to mean another Muhammad. The list keeps the row until the record is corrected.
+- **To correct in islam.museum:** `person/al-qasim-ibn-muhammad` is the eldest son of the Prophet and carries the years 1559 to 1620, which are those of
+  a namesake. The tool leaves out years after which nobody of the list can have lived, because they would rule out the right person.
 - **Words.** `depiction-words.ts` reads the first caliphs, the ten, the Ansar, the scribes, the apostles and the names of the household in the seven languages.
   "Ansari", "Muhajir", "apostle", "rasul" and "patriarch" count unless the years are after 800; an office of a church is free. The name of a prophet is a
   ruler's own only with years after 800 and an office. "Author of a life of the Prophet" is free; "poet of the Prophet" and "student of the

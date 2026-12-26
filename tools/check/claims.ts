@@ -108,7 +108,10 @@ function theStore(): NonNullable<typeof held> {
   return held;
 }
 async function prepare(): Promise<void> {
-  held ??= { store: (await import('../../site/lib/store.ts')).load(), letterOf: (await import('../../site/kit/views.ts')).letterOf };
+  if (held) return;
+  // The museum says first which records have an address of its own (`standsFor`): they are pages of records too.
+  await (await import('../../site/build.ts')).loadMuseum();
+  held = { store: (await import('../../site/lib/store.ts')).load(), letterOf: (await import('../../site/kit/views.ts')).letterOf };
 }
 
 /** The elements with `data-claim`, each whole, with whatever markup stands inside it. `inner` is null when the element is never closed. */

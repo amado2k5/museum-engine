@@ -10,7 +10,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DIST, records, ROOT, type Check, type Problem } from './lib.ts';
 import { classAddressFaults } from './museum.ts';
-import { addressOf, idOfAddress } from '../../site/lib/address.ts';
+import { addressOf, classAddress } from '../../site/lib/address.ts';
 import { loadStories } from '../../site/lib/story.ts';
 import { schema } from '../lib/schema.ts';
 
@@ -112,8 +112,9 @@ export function lockFormFaults(text: string | undefined): string[] {
 }
 
 /**
- * The addresses to lock: every page that is not of a record, less the later pages of a list (`/all/place/t/2/`), which come and go with the
+ * The addresses to lock: every page that does not stand at the address of a class (`/place/x/`), less the later pages of a list (`/all/place/t/2/`), which come and go with the
  * number of its records. A later page has a number of 2 or more, the page before it exists, and it links back (`rel="prev"`).
+ * A record that the museum shows at an address of its own (`standsFor`) is locked: the class gives that address no permanence.
  */
 export function ownAddresses(pages: readonly string[], ofRecord: (url: string) => boolean, linksBack: (url: string) => boolean): { addresses: string[]; later: number } {
   const all = new Set(pages);
@@ -154,8 +155,8 @@ export function writeLock(print: (line: string) => void = console.log): number {
   const built = new Set(pages);
   const missing = classAddressFaults(ids, built, redirects);
   if (missing.length) { print(`dist/ holds a part of the museum only: ${missing.length} records have no page (first: ${missing[0]}). Build the whole museum first.`); return 1; }
-  const known = new Set(ids);
-  const { addresses } = ownAddresses(pages, (url) => known.has(idOfAddress(url) ?? ''), (url) => /\srel="prev"/.test(readFileSync(join(DIST, url, 'index.html'), 'utf8')));
+  const atClass = new Set(ids.map(classAddress));
+  const { addresses } = ownAddresses(pages, (url) => atClass.has(url), (url) => /\srel="prev"/.test(readFileSync(join(DIST, url, 'index.html'), 'utf8')));
   const before = new Set(lockLines(readLock() ?? ''));
   const now = new Set(addresses);
   for (const a of addresses) if (!before.has(a)) print(`+ ${a}`);

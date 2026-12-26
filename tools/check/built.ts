@@ -5,7 +5,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { loadMuseum } from '../../site/build.ts';
 import { isFileName } from '../../site/lib/pictext.ts';
-import { addressOf, idOfAddress } from '../../site/lib/address.ts';
+import { addressOf, classAddress } from '../../site/lib/address.ts';
 import { loadStories } from '../../site/lib/story.ts';
 import { ANY_SCRIPT } from '../../site/lib/scripts.ts';
 import { config, hosting } from '../lib/config.mjs';
@@ -324,7 +324,7 @@ async function readBuild(): Promise<Found> {
   };
   const rules = pictureRules();
   // The pages of the records that no preview card shows: at the address of the class, or where its redirect leads.
-  const cardless = new Set([...rules.keys()].filter((k) => k.startsWith('card:')).map((k) => addressOf(k.slice(5))).map((url) => (have.has(`${url.slice(1)}index.html`) ? url : redirects[url] ?? url)));
+  const cardless = new Set([...rules.keys()].filter((k) => k.startsWith('card:')).map((k) => classAddress(k.slice(5))).map((url) => (have.has(`${url.slice(1)}index.html`) ? url : redirects[url] ?? url)));
   const orderOf = kitOrder(await loadMuseum());
   // Each preview card is read once, and a fault of it is reported with the first page that names it. The cards of the records are in the bucket: the media index names them, and their bytes are read where the machine has them.
   const cards = new Set<string>();
@@ -478,8 +478,8 @@ async function readBuild(): Promise<Found> {
   for (const { rec } of records()) if (classes[rec.id.slice(0, rec.id.indexOf('/'))]?.page !== false) ids.push(rec.id);
   for (const s of loadStories()) ids.push(`story/${s.slug}`);
   for (const message of classAddressFaults(ids, pageSet, redirects)) found.classPaths.push({ file: 'dist/_meta/redirects.json', message });
-  const known = new Set(ids);
-  const own = ownAddresses(pages, (url) => known.has(idOfAddress(url) ?? ''), (url) => /\srel="prev"/.test(pageAt(url) ?? ''));
+  const atClass = new Set(ids.map(classAddress));
+  const own = ownAddresses(pages, (url) => atClass.has(url), (url) => /\srel="prev"/.test(pageAt(url) ?? ''));
   for (const message of lockFaults(lockLines(readLock() ?? ''), own.addresses, pageSet, redirects)) found.addresses.push({ file: LOCK, message });
   found.notes.addresses = `${own.addresses.length} addresses${own.later ? `; ${own.later} later pages of lists are not locked` : ''}`;
   return found;

@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { addressOf } from '../../site/lib/address.ts';
+import { classAddress } from '../../site/lib/address.ts';
 import { config, country, OWNER } from '../lib/config.mjs';
 import { ENGINE } from '../lib/paths.ts';
 import { schema } from '../lib/schema.ts';
@@ -117,7 +117,7 @@ export function classPathFaults(base: ClassPaths, all: ClassPaths): string[] {
 export function classAddressFaults(ids: Iterable<string>, pages: ReadonlySet<string>, redirects: Readonly<Record<string, string>>): string[] {
   const out: string[] = [];
   for (const id of ids) {
-    const url = addressOf(id);
+    const url = classAddress(id);
     if (pages.has(url)) continue;
     const to = Object.hasOwn(redirects, url) ? redirects[url]! : undefined;
     if (to === undefined) out.push(`${id} has neither a page at ${url} nor a redirect from there: the other museums link to that address`);

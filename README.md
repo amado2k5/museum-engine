@@ -40,6 +40,10 @@ variable the installer removes the browsers of other projects on the same machin
 `MUSEUM_ROOT` names the folder of a museum. Inside a museum's own repository it is not needed, and the engine stands in
 `.engine/`: `npm run engine` fetches it, then `npm run build`, `npm run check`, `npm run check:built` and `npm run serve`.
 
+## For museum authors
+
+- `<header class="site-head">`, `<footer class="site-foot">`, `main#main` and `a.skip` are hooks that the checks need; the header and the footer are the same on every page because a change of them writes every page of the museum again.
+
 ## Where to start
 
 | You want to | Read |

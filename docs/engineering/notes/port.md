@@ -377,3 +377,60 @@ withdrawal. The branches `withdraw-ans-smithsonian` (Turkey) and `withdraw-ans` 
     tool that drafts captions.
 20. In CI, `actionlint` reads the engine's own workflows only. The callers in `museum-template/` are read on a machine that
     has `actionlint` (`tests/deploy/workflows.test.js`).
+
+## 14. Repairs after the review (checks)
+
+This section is newer than the ones above. Where they differ, this one is right. `check:built` now has 16 checks: `head`,
+`fills`, `method`, `addresses` and `class-paths` are new.
+
+**What a museum must now have**, besides its records:
+
+| File | What |
+|---|---|
+| `site/design.json` | the surfaces of the design, each with its ground and the colours of its text in both themes. It takes the place of `schema/contrast.json`, which nothing reads any more. A decorative colour is a ground with an empty `text` list |
+| `site/check-pages.json` | `families.method`, the page that says how the museum was made; `scripted[].fills`, the name of the part that an entry tests |
+| `site/addresses.lock` | written by `museum addresses:lock` from a whole build |
+| `museum.json` | `budgets.scripts`: the bytes of all scripts that one page may load, with the ones they import |
+| `schema/licences.json` | only when it copies official texts: `classes.official.law` and `classes.official.law_source` |
+
+**Records.** A name, a fact, an edge, a stop or a date may leave out its source only on a record with one source. A date names
+a calendar that the engine knows (`gregorian`, `julian`), or the check `schema` stops it.
+
+**Two licence classes.** `odbl` is the Open Database License: data such as OpenStreetMap's. It asks for credit, and a database made
+from it is shared under the same licence, so those records are in data files of their own. `open-attribution` is an open licence that a
+provider wrote itself and that allows reuse with credit, such as the one of the Copernicus data. It is a class and no single
+licence, so the source names the real one.
+
+**Shared subjects.** `registry/subjects.json` has the form of `06-registry.md`, section 3. The second reading of section 12 and
+open point 3 of section 13 are settled. The rules of home and of `also` ask nothing of a museum that has no record of the class
+yet; the note of the check names what waits.
+
+**The method page.** One sentence of its `<main>` must say that AI agents, or AI models, built or wrote the museum. The check reads
+words and cannot judge the rest of the page.
+
+**Addresses.** The lock holds every page that does not stand at the address of a class: the museum's own structures (with the records
+that `standsFor` places), landing pages, the first page of every list, the pages about the museum. `museum check` runs before a build
+exists, so it reads the form of the file only; `museum check:built` compares the file with the build. The later pages of a list
+(`/all/place/t/2/`) are not locked, because they come and go with the number of records. They are known by three signs: a number of 2 or
+more, a page before them, and a link with `rel="prev"`. A structure of a museum that has all three would be left out too.
+
+"Published" still means `origin/main`, for the records and for the lock: a pull request shows an address that is taken out of the lock, and
+no check stops a reviewer who accepts that. A comparison with what visitors can really open needs the manifest of the release that is
+live. For that the deploy would have to keep the manifest and the redirect table of the live release at a fixed address, the
+check would need the network and the right to read them, and a rule for the first deploy and for a rollback. Then every file `…/index.html` of the live
+manifest must be in the new build or in its redirect table.
+
+**Class addresses (E16).** Every record answers at `/<class>/<slug>/`, with a page or with a row of `_meta/redirects.json` that leads
+to a built page. The format of the table did not change.
+
+**Claims.** The words that make a number a figure of the museum come from its classes, its kinds of pictures and sources, and its strings
+with `count` or `pages` in the key. On pages outside `/about/`, a figure that the records or the accounts state themselves ("300
+objects") is no finding. So a typed figure that equals such a phrase by chance is not found there. A list marks its number
+as `records:<class>:kind:<kind>`, `:letter:<letter>`, `:chapter:<slug>` or `:area:<slug>`; the lists of Testland that have no such name show no number.
+
+**The head.** The kit itself is asked for the order of the elements, so a change of `site/kit/head.ts` needs no change of the check.
+The preview cards of records are in the bucket and not in the build. The check asks that the media index names each one, and reads its
+size only where the file is on the machine; the note counts the ones that it did not read.
+
+**The browser.** axe measures the contrast of rendered text in both themes (`look` in `tools/check/browser.ts`). It does not measure the
+3 : 1 of controls and marks; `site/design.json` is the only place where that is checked.

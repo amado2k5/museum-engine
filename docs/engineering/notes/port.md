@@ -671,6 +671,37 @@ number in `tools/safety/blocked.ts`.
   description that the museum wrote uses `x.s.desc`.
 - `tools/ingest/base.ts` writes these numbers for chapters whose years come from sources; it did not before, and the check would have failed them.
 
+## Set 5: the importer
+
+26 December 2026. It builds `docs/engineering/03-data-and-ingest.md`. Where this section differs from the ones above, it is right.
+
+- **Open points 13 and 16 of section 13 are closed.** There is a ledger, and the gate calls `flagsFor`, `flagsOf` and `imFlags`.
+- **Section 11 is older than the contract.** A withdrawal has three marks now: `license_class`, a key `withdrawn` or `"status": "withdrawn"`,
+  and a line in `manifests/withdrawn.jsonl`, which counts from the end of its day. `manifestFor` is gone; `readManifest` is the one reader.
+  A withdrawal without a time is never undone. A time without a zone is no time: it would be another one on another machine.
+- **Section 15e.** The gate calls `registry`, `resolve`, `odd-facts`, `names-guard`, `living`, `no-depiction`, `media-review`, `flags` and `licence`, for every importer.
+  The other modules that say "yes" there are for the importers of their families, and each contract must name them.
+- **The shard writer has a key.** `writeShards` refuses every caller without it, and `gate.ts` takes it; the maker of the test museum (`tests/lib/fixture.ts`) is the one other taker. `base.ts` writes through the gate too, with the same bytes as before.
+- **A line of the ledger** holds `cites` and `statement` (contract, section 4). The gate reads no sidecar of a licence, only the line, so the hash is that of the line's statement.
+- **Cases that the table of the contract does not name.** A line whose licence class changed is imported again, also with the same bytes. A file that is not
+  finished takes nothing back. A harvest without any manifest stops the run when the ledger names its files: the disk is away.
+- **`us-gov` stays a class of its own** (`schema/licences.json`), and is not `official`: the check `schema` asks a museum with an `official` record for the law of its own country.
+- **The reader of licences has no word for the Copernicus terrain and for the typeface licence.** The table gives their names (`own_name`): the statement must begin with
+  one, and the reader must find no doubt and no restriction in the rest. A bare "Public domain" names no reason, so it is not copied and is listed for a person.
+- **`x.s`** goes with its source like every other number (`numbers` in `ledger.ts`).
+- **A review line** counts at the gate when its form is right; its hash is compared by the check `depiction`, because a new picture is derived after the import.
+- **A redirect to the list of a class** is a row of `schema/former.json` whose target is the name of the class (`"object/x": "object"`). `site/lib/meta.ts` and the check `addresses` read it.
+- **`trackedFiles`** leaves out a file that is deleted and not yet committed: an import can empty a shard, and the checks that read files would stop.
+- **The hard block at the door** is `entriesOf` of `tools/check/hard-block.ts`, the same reading as the check `safety`.
+- **Pictures are derived from a manifest path.** `x.original` names the path, the ledger its hash (`tools/media/lib/ledger-originals.ts`). `tools/media/lib/originals.ts`
+  still knows the folders of the earlier harvest, for the pictures that no ledger names. The check `originals` compares the originals where the harvest is mounted, and
+  says how many it could not compare where it is not.
+- **The hash of a picture.** The gate writes the hash of the original into `x.sha256` of the media record, and the second reader's line of a framed page rests on it.
+  The derive tool, the packs and the check `originals` leave out a picture that only an unread framed page uses (`tools/media/lib/unread.ts`).
+- **Edges wait.** An edge to a record that a later step brings is kept in `ingest/state.json`. A step joins by name only to the records of the steps before it,
+  also when a later step has run already: otherwise a second run would give other records than the first.
+- **A line that a person must decide is not used.** A line of a link-only class (`read-only`, `unknown`) gives facts and a link, and no words (`copiedWords` in `gate.ts`).
+
 ## Set 4: graph tools
 
 26 December 2026. `docs/engineering/05-graph.md`, section 9, says where the code differs from the design.

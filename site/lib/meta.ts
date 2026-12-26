@@ -96,7 +96,9 @@ ${about.length ? about.join('\n') + '\n' : ''}- Source code and data: https://gi
   // The records that left when two were joined (tools/ingest/former.ts). In a part build the heir may be missing.
   const { former } = museumSchema<{ former: Record<string, string> }>('former', { former: {} });
   for (const [from, to] of Object.entries(former)) {
-    const url = store.byId.get(to)?.url ?? heir.get(to);
+    // A record that was withdrawn with its source, and has no place and no holder, leads to the list of its class ("object").
+    const url = store.byId.get(to)?.url ?? heir.get(to) ?? index[to];
+    if (!url && !to.includes('/') && !info.partial) throw new Error(`schema/former.json leads ${from} to the list of the class "${to}", and site/museum.ts names no list of it in classIndex`);
     if (url) redirects[classAddress(from)] = url;
   }
   out.write('_meta/redirects.json', JSON.stringify({ v: 1, map: Object.fromEntries(Object.entries(redirects).sort()) }));

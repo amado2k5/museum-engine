@@ -23,6 +23,7 @@ import { livesCheck } from './lives.ts';
 import { licences } from './media.ts';
 import { reviewed } from './media-review.ts';
 import { classPathsCheck, enginePinCheck, ownDesignCheck, registryCheck } from './museum.ts';
+import { originalsCheck } from './originals.ts';
 import { ownVoiceCheck } from './own-voice.ts';
 import { positionsCheck } from './positions.ts';
 import { quranCheck } from './quran.ts';
@@ -37,7 +38,7 @@ export type CheckSet = 'sources' | 'built' | 'launch';
 /** Fast checks first, so that a defect is reported in seconds. */
 export const CHECKS: Record<CheckSet, Check[]> = {
   sources: [hygiene, encoding, enginePinCheck, ownDesignCheck, safetyCheck, honorificsCheck, quranCheck, idsCheck, addressesCheck, gapsCheck, closedCheck,
-    schemaCheck, sourcesCheck, valuesCheck, rawCheck, livesCheck, licences, depictionCheck, reviewed, cites, accounts, textlinks, doclinks,
+    schemaCheck, sourcesCheck, valuesCheck, rawCheck, livesCheck, licences, originalsCheck, depictionCheck, reviewed, cites, accounts, textlinks, doclinks,
     contrastCheck, scriptsCheck, positionsCheck, floorCheck, ledesCheck, claimsCheck, classPathsCheck, registryCheck, ownVoiceCheck,
     framesCheck, secondReaderCheck, graphCheck],
   built: [...BUILT, searchCheck, textCheck],

@@ -20,6 +20,8 @@ export type MuseumConfig = {
   graph?: { budget?: Record<string, number> };
   /** The numbers that only the museum can state; the names are those of FLOORS. */
   floors?: Record<string, number>;
+  /** The folder of the harvest, where it is not on the drive of the harvest. */
+  raw?: string;
   data_licence?: string;
   text_licence?: string;
   [key: string]: unknown;

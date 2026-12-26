@@ -51,7 +51,7 @@ function special(value: unknown, source = false, out: { ids: string[]; titles: s
 }
 
 /** The entries that a JSON value names. The empty line between two strings keeps a name from running over both. */
-function entriesOf(value: unknown): number[] {
+export function entriesOf(value: unknown): number[] {
   const { ids, titles } = special(value);
   const hits: Hit[] = [...findBlocked([...stringsOf(value), ...ids].join('\n\n')), ...titles.flatMap(findBlockedTitle)];
   return [...new Set(hits.map((h) => h.entry))].sort((a, b) => a - b);

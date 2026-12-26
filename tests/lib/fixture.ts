@@ -2,13 +2,17 @@
 // Run it after a change here, then run the chapters, the areas, the sources and the holders from the schema files:
 //
 //   MUSEUM_ROOT=fixture node tools/ingest/base.ts && MUSEUM_ROOT=fixture node tests/lib/fixture.ts
+//
+// The records of fixture/ingest/ (contracts/selected.md) are not written here: the import makes them. After a change of them
+// run `MUSEUM_ROOT=fixture MUSEUM_OWN_RAW=tests/fixtures/ingest/own node bin/museum.ts ingest --on 2026-12-27`, then this tool,
+// which adds their pictures to the index of the media.
 import { createHash } from 'node:crypto';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { country } from '../../tools/lib/config.mjs';
 import { ROOT } from '../../tools/lib/paths.ts';
 import { findMarkers } from '../../tools/cite/markers.ts';
-import { writeShards } from '../../tools/ingest/lib/jsonl.ts';
+import { allRecords, takeShardKey, writeShards } from '../../tools/ingest/lib/jsonl.ts';
 import { classOf, type Rec } from '../../tools/ingest/lib/types.ts';
 import { around, cardId, cardText, PAGE_REVIEWS, pageHash, pageText, tensions, textOf } from '../../site/lib/frames.ts';
 import { records } from '../../tools/check/lib.ts';
@@ -97,7 +101,9 @@ add('source/test-closed-book', 'book', 'Test Closed Book', { lic: 'read-only', p
 
 const classes = new Map<string, Rec[]>();
 for (const r of recs) classes.set(classOf(r.id), [...(classes.get(classOf(r.id)) ?? []), r]);
-for (const [cls, list] of classes) writeShards(cls, 'test', list);
+// The one tool beside the gate that takes the key: it makes the records of the test museum, which have no harvest.
+const KEY = takeShardKey();
+for (const [cls, list] of classes) writeShards(cls, 'test', list, undefined, KEY);
 
 // The texts, with a checked result for every citation.
 const put = (path: string, text: string) => { const f = join(ROOT, path); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, text); };
@@ -194,10 +200,11 @@ put(PAGE_REVIEWS, `${JSON.stringify({ v: 1, reviewed: [readBy(expulsion.id, page
   ...[...tensions()].map(([slug, card]) => readBy(cardId(slug), cardText(slug, card, (id) => everything.get(id)), 'right-and-in-order'))] }, null, 1)}\n`);
 
 // The index of the media packs: the files do not exist, so a hash is the hash of the key.
-const byId = new Map(recs.map((r) => [r.id, r]));
+const imported = [...allRecords()].filter((r) => r.prov.by.startsWith('ingest/selected-'));
+const byId = new Map([...recs, ...imported].map((r) => [r.id, r]));
 for (const r of recs) markReviewed(r as unknown as Record<string, unknown>);
-const keys = [...recs.filter((r) => r.id.startsWith('media/')).flatMap(publishedKeys),
-  ...[...recs, { id: 'story/test-walk', img: ['media/test-1'] } as unknown as Rec].flatMap((r) => (r.img?.length ? cardKey(r, byId.get(r.img[0]!)) ?? [] : []))];
+const keys = [...byId.values()].filter((r) => r.id.startsWith('media/')).flatMap(publishedKeys).concat(
+  [...byId.values(), { id: 'story/test-walk', img: ['media/test-1'] } as unknown as Rec].flatMap((r) => (r.img?.length ? cardKey(r, byId.get(r.img[0]!)) ?? [] : [])));
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 const index = [...new Set(keys)].sort().map((k) => ({ k, h: sha(k), n: 1000 + k.length, p: `${familyOfKey(k).prefix}-0001.tar` }));
 const packs = [...new Set(index.map((l) => l.p))].sort().map((name) => {

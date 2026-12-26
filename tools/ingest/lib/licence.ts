@@ -42,6 +42,27 @@ const IN_ONE_COUNTRY = /public domain in (?!the (?:united states|usa?\b|public d
 /** The licences of the class `open-attribution`, by name. Each is at least as free as CC BY: any use, changes too, with credit. */
 const OPEN_ATTRIBUTION = /\bunicode license(?: v3| 3)?\b|\bunicode licence\b|\bcopernicus sentinel data\b/;
 
+/** The licences for intergovernmental organisations ("IGO"). Named in full: with the version beside the name, or by the address of the licence. */
+const IGO = '(?:igo|inter ?governmental organi[sz]ations?)\\b';
+const IGO_FULL = new RegExp(`\\b(?:(?:cc ?)?by|attribution)(?: ?(sa|share ?alike))? ?([34]\\.0) ${IGO}`, 'g');
+const IGO_ANY = new RegExp(`\\b(?:(?:cc ?)?by|attribution)(?: ?(sa|share ?alike))?(?: \\d(?:\\.\\d)?)?(?: for)? ?${IGO}`, 'g');
+const BY_VERSION = new RegExp(`\\b(?:by|attribution)(?: ?(?:sa|share ?alike))? [1-4]\\.\\d(?!\\d|\\.\\d| ${IGO})`);
+
+/** The IGO licences of a statement in its plain form: `bare` when one of them is named without its version, else the version of the first. */
+function igo(l: string): { bare: boolean; version?: string } {
+  const kind = (m: RegExpMatchArray): string => (m[1] ? 'by-sa' : 'by');
+  const full = [...l.matchAll(IGO_FULL)];
+  const named = new Set(full.map(kind));
+  const bare = [...l.matchAll(IGO_ANY)].some((m) => !named.has(kind(m))) || (!full.length && /\bigo licen[cs]e/.test(l));
+  return { bare, ...(full.length ? { version: full[0]![2]! } : {}) };
+}
+
+/**
+ * "CC BY-IGO" without a version names no licence: some bodies of the United Nations use non-commercial ones (the founder's decision of
+ * 26 December 2026). Such a statement is `unknown`. A restriction beside it is not looked at here: `normaliseLicence` reads it first.
+ */
+export const bareIgo = (statement: string): boolean => igo(plain(statement)).bare;
+
 /** What a statement says of the rights, as a class. */
 export function normaliseLicence(raw: string | undefined | null): Licence {
   const l = plain(raw ?? '');
@@ -62,7 +83,9 @@ export function normaliseLicence(raw: string | undefined | null): Licence {
   if (noKnown) return done('no-known-restrictions');
 
   // 2. What is open.
-  const ver = /(?<![\d.])([1-4]\.\d)(?!\d|\.\d)/.exec(l)?.[1];
+  const inter = igo(l);
+  if (inter.bare) return done('unknown');
+  const ver = inter.version && !BY_VERSION.test(l) ? inter.version : /(?<![\d.])([1-4]\.\d)(?!\d|\.\d)/.exec(l)?.[1];
   if (/\bodbl\b|open database licen[cs]e|opendatacommons\.org licenses odbl/.test(l)) return done('odbl', '1.0');
   if (/\bcc ?0\b|creative commons zero|public domain dedication|publicdomain zero/.test(l)) return done('cc0', '1.0');
   if (/\bcc ?by ?sa|\blicen[cs]es by sa\b|\b(?:attribution|paternite) share ?alike|\b(?:attribution|paternite) partage (?:dans les memes conditions|a l identique)/.test(l)) return done('cc-by-sa', ver);

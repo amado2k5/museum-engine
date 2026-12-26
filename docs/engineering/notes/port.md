@@ -700,8 +700,7 @@ number in `tools/safety/blocked.ts`.
   The derive tool, the packs and the check `originals` leave out a picture that only an unread framed page uses (`tools/media/lib/unread.ts`).
 - **Edges wait.** An edge to a record that a later step brings is kept in `ingest/state.json`. A step joins by name only to the records of the steps before it,
   also when a later step has run already: otherwise a second run would give other records than the first.
-- **A line that a person must decide is not copied for its words either.** The gate refuses a record that rests on a line of a closed class; a fact of a `read-only`
-  file can be checked (`look`), and its record rests on another source.
+- **A line that a person must decide is not used.** A line of a link-only class (`read-only`, `unknown`) gives facts and a link, and no words (`copiedWords` in `gate.ts`).
 
 ## Set 4: graph tools
 

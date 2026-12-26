@@ -28,7 +28,7 @@ import { identifierFits, jsonOf } from './identifiers.ts';
 import { sameSubject, type Known } from './joins.ts';
 import { recordLine, takeShardKey } from './jsonl.ts';
 import { compare, numbers, readLedger, redirects, rowKey, statementHash, takeOut, withoutRecords, writeLedger, type Compared, type Entry, type LedgerLine, type State } from './ledger.ts';
-import { classOfLine, mayCopy, type Use, type Verdict } from './licence-class.ts';
+import { classOfLine, linkOnly, mayCopy, type Use, type Verdict } from './licence-class.ts';
 import { forbiddenTies } from './living.ts';
 import { pathKey, readFileOf, type ManifestLine } from './manifest.ts';
 import { MediaReview } from './media-review.ts';
@@ -43,7 +43,7 @@ import type { Rec } from './types.ts';
 
 const KEY = takeShardKey();
 /** Goes up when a rule of the gate changes what it lets through: then every step runs again. */
-export const GATE_V = 2;
+export const GATE_V = 3;
 
 const clsOf = (id: string): string => id.slice(0, id.indexOf('/'));
 const one = (s: string): string => s.replace(/\s+/g, ' ').trim();
@@ -220,6 +220,28 @@ export function missing(recs: ReadonlyMap<string, Rec>): Record<string, Record<s
     if (!r.lic && !r.src.some((s) => recs.get(s.id)?.lic)) c.no_licence!++;
     if (new Set(r.src.map((s) => s.id)).size < 2) c.no_second_source!++;
   }
+  return out;
+}
+
+/** A fact whose value is the words of somebody, and not a date, a number or a name. */
+const WORDS = /\b(?:text|captions?|credit(?: line)?|descriptions?|summary|abstract|transcription|translation|quotation|inscription|label text|provenance)\b/i;
+const LONG = 160;
+/**
+ * What a record says in words that rest only on a line of a link-only class. Such a line gives facts and a link, never copied content.
+ * `linked` are the rows of `src` that stand for such lines alone. A text that does not say on which row it rests counts as theirs.
+ */
+export function copiedWords(rec: Rec, linked: ReadonlySet<number>): string[] {
+  if (!linked.size) return [];
+  const at = (rec.x?.s ?? {}) as Record<string, unknown>;
+  const theirs = (s: unknown): boolean => (typeof s === 'number' ? linked.has(s) : true);
+  const out: string[] = [];
+  if (rec.desc && theirs(at.desc)) out.push('a description');
+  if (rec.tie && theirs(at.tie)) out.push('a line on its tie to the country');
+  for (const k of ['summary', 'chapter_lines', 'text', 'caption', 'credit']) if (rec.x?.[k] !== undefined && theirs(at[k])) out.push(`x.${k}`);
+  // A credit line has no number of its own: it is that of the file under row 0.
+  if (rec.credit && linked.has(0)) out.push('a credit line');
+  for (const f of rec.facts ?? []) if (theirs(f.s) && (WORDS.test(f.k) || String(f.v).length > LONG)) out.push(`the fact "${f.k}"`);
+  rec.src.forEach((s, i) => { if (s.note && linked.has(i)) out.push(`the note of source ${i}`); });
   return out;
 }
 
@@ -423,11 +445,17 @@ export class Gate {
     // The file of a picture is asked for as a picture (`pictures`); of every other line the record holds words and facts.
     const shut = [...new Set(lines?.flatMap((of, i) => (rec.id.startsWith('media/') && i === 0 ? of.slice(1) : of)))].filter((p) => !this.mayUse(p));
     if (shut.length) { this.hold(`\`${rec.id}\``, `not written: it rests on ${shut.map((p) => `\`${p}\``).join(', ')}, which may not be copied`); return false; }
-    this.#pending.set(rec.id, { rec: structuredClone(rec), opts: { ...opts, ...(lines ? { lines } : {}), ...(reads ? { reads } : {}) } });
+    // A row that stands for lines of a link-only class alone: facts, with the address of the holder's page, and no words.
+    const linked = new Set((lines ?? []).flatMap((of, i) => (of.length && of.every((p) => !this.licence(p, 'data').copy) ? [i] : [])));
+    const words = copiedWords(rec, linked);
+    if (words.length) { this.hold(`\`${rec.id}\``, `not written: ${words.join(', ')} would be copied from ${[...linked].flatMap((i) => lines![i]!).map((p) => `\`${p}\``).join(', ')}, which gives facts and a link only`); return false; }
+    rec = structuredClone(rec);
+    for (const i of linked) rec.src[i]!.url ??= this.line(lines![i]![0]!).source_url;
+    this.#pending.set(rec.id, { rec, opts: { ...opts, ...(lines ? { lines } : {}), ...(reads ? { reads } : {}) } });
     return true;
   }
-  /** Whether the words and the facts of a file may stand in a record. */
-  mayUse(path: string): boolean { return this.licence(path, 'data').copy; }
+  /** Whether a record may rest on a line: on one that may be copied, or, for facts and a link, on one of a link-only class. */
+  mayUse(path: string): boolean { const v = this.licence(path, 'data'); return v.copy || linkOnly(this.line(path), v); }
 
   /** The rules for one record. False: it is not written. */
   #rules(p: Pending): boolean {

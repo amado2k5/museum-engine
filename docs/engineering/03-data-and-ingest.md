@@ -116,7 +116,7 @@ for a person.
 | `odbl` | `odbl` | data only | Map data, with share-alike kept; never a picture or a text |
 | `copernicus` | `copernicus` | data only | Terrain; the exact credit line stands on every map made from it |
 | `ofl` | `ofl` | fonts only | |
-| `unknown`, `read-only` | `link-only` | no | Cited by link; a tool may read it to check a fact, never copy from it. The gate writes no record that rests on such a line |
+| `unknown`, `read-only` | `link-only` | no | Cited by link; a tool may read it to check a fact, never copy from it. It gives facts and the address of the holder's page, and no text and no picture; the gate refuses a record that has either from such a line alone |
 | `nkcr`, `ogl`, `unicode` and every other class | none | no | Not in the table (`schema/manifest-classes.json`): listed for a person |
 | "no known restrictions" in any class | `no-known-restrictions` | no | Listed for a person; never decided by a tool |
 | `withdrawn` | none | no | Section 4 |

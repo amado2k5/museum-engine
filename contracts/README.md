@@ -26,7 +26,11 @@ the records and the ledger, and takes back what the harvest withdrew and what a 
 
 There is no second way. The records in memory, the ledger and the reports are private to the run and the gate: `run.record(id)` gives
 a copy. The shard writer needs a key that the gate alone holds in an import. `add` stops the step for a line that it did not ask
-for with `want`, or that is withdrawn, blocked or not finished, and takes no record that rests on a line that may not be copied. Before
+for with `want`, or that is withdrawn, blocked or not finished, and takes no record that rests on a line that may not be copied.
+A line of a link-only class (`unknown`, `read-only`) may be asked for, and gives facts and a link: identifiers, dates, numbers, names of
+places and persons, the holder's number, and the address of the holder's page in `src`. It never gives copied content: `licence` refuses its
+file for every use, and `add` refuses a record with a description, a summary, a text, a caption or a credit line that rests on such a line
+alone, or that does not say on which source it rests. The words of the holder (`words`) are read for the flags and never stored. Before
 the importer of a museum runs, `tools/ingest/lib/ways.ts` reads it, and refuses it when it names the shard writer, its key, a function
 that writes files, or another program.
 

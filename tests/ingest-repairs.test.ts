@@ -11,6 +11,8 @@ import { ENGINE, TestMuseum } from './lib/ingest-museum.ts';
 
 type T = { after(f: () => void): void };
 const CUP = 'objects/cup.json', PICTURE = 'pictures/cup.png', QID = 'wikidata/Q90000020.json', NEXT = ['--on', '2026-12-28'], THIRD = ['--on', '2026-12-29'];
+/** An entry of the list whose own label catches it. */
+const FIRST = BLOCKED.findIndex((b, i) => findBlocked(b.label).some((h) => h.entry === i + 1));
 const later = (more: object = {}) => ({ timestamp_utc: '2026-12-27T10:00:00Z', ...more });
 const former = (m: TestMuseum) => m.json<{ former: Record<string, string> }>('schema/former.json').former;
 const held = (m: TestMuseum) => m.read('ingest/reports/held.md');
@@ -84,10 +86,45 @@ test('an importer writes no record from a line that it did not ask for, or that 
   assert.match(reads.ingest().text, /objects\/jar\.json: the step did not ask for this line/);
   assert.equal(reads.record('object/test-jar'), undefined);
   const shut = partial(t, [{ rec: jar(), lines: [['objects/jar.json']] }], { all: true });
-  shut.harvest('harvest_manifest-two.jsonl', { ...lineOfJar(shut), ...later({ license_class: 'read-only', license: 'Read only' }) });
+  shut.harvest('harvest_manifest-two.jsonl', { ...lineOfJar(shut), ...later({ license_class: 'nkcr', license: 'No known copyright restrictions' }) });
   shut.ingest();
   assert.equal(shut.record('object/test-jar'), undefined);
   assert.match(held(shut), /`object\/test-jar`: not written: it rests on `objects\/jar\.json`, which may not be copied/);
+});
+
+test('a line of a link-only class gives facts and a link, and never words or a picture', (t) => {
+  const make = (rec: object, change: object = { license_class: 'read-only', license: 'Read only' }, lines = [['objects/jar.json']]) => {
+    const m = partial(t, [{ rec, lines }], { all: true, code: "for (const u of ['picture', 'text', 'data']) if (want.includes('objects/jar.json') && gate.usable('objects/jar.json') && gate.licence('objects/jar.json', u).copy) throw new Error('copied');" });
+    m.harvest('harvest_manifest-two.jsonl', { ...lineOfJar(m), ...later(change) }, { ...lineOfJar(m, 'pictures/jar.png'), ...later(change) });
+    return { m, text: m.ingest().text };
+  };
+  const facts = [{ k: 'accession number', v: 'T.8' }], open = jar({ facts, names: [{ t: 'Test Pot', lang: 'en' }], src: [{ id: 'source/test-collection', loc: 'T.8' }] });
+  for (const change of [{ license_class: 'read-only', license: 'Read only' }, { license_class: 'unknown', license: 'metadata: open API (facts); image: not saved' }]) {
+    const { m, text } = make(open, change);
+    assert.doesNotMatch(text, /copied/);
+    const got = m.record('object/test-jar')!;
+    assert.deepEqual([got.facts, got.start, got.rel, got.names?.[0]?.t], [facts, { y: 240 }, [['found_at', 'place/test-ruin-delta']], 'Test Pot']);
+    assert.equal(got.src[0]!.url, lineOfJar(m).source_url, 'the address of the page of the holder');
+    assert.ok(m.ledger().some((l) => l.path === 'objects/jar.json'));
+  }
+  for (const [more, says] of [[{ desc: 'A jar of the test museum in the words of its holder' }, /a description would be copied/], [{ x: { summary: 'Words of the holder' } }, /x\.summary/], [{ credit: 'Test Maker' }, /a credit line/],
+    [{ facts: [{ k: 'caption', v: 'Words' }] }, /the fact "caption"/], [{ facts: [{ k: 'use', v: 'words '.repeat(40) }] }, /the fact "use"/]] as const) {
+    const { m } = make({ ...open, ...more });
+    assert.equal(m.record('object/test-jar'), undefined, JSON.stringify(more));
+    assert.match(held(m), says);
+  }
+  // A sentence that rests on another source stands; the same one on the row of the link does not.
+  const two = (s: number) => jar({ desc: 'A jar that the test book describes', start: { y: 240, s: 0 }, rel: [['found_at', 'place/test-ruin-delta', { s: 0 }]], x: { s: { desc: s } }, src: [...src('T.8'), { id: 'source/test-book', loc: 'p. 30' }] });
+  assert.ok(make(two(1)).m.record('object/test-jar')!.desc);
+  assert.equal(make(two(0)).m.record('object/test-jar'), undefined);
+  const { m } = make(photo(), undefined, [['pictures/jar.png']]);
+  assert.equal(m.record('media/test-jar'), undefined);
+  assert.match(held(m), /`media\/test-jar`: not written/);
+  for (const change of [{ status: 'withdrawn' }, { title: BLOCKED[FIRST]!.label }]) {
+    const no = make(open, { license_class: 'read-only', license: 'Read only', ...change });
+    assert.match(no.text, /cannot be used in this run/);
+    assert.equal(no.m.record('object/test-jar'), undefined);
+  }
 });
 
 test('an importer cannot reach the records, the ledger or the writer', (t) => {
@@ -118,7 +155,7 @@ test('a statement on the metadata lets no picture through, and is listed', (t) =
 });
 
 // 5. The name comes from the list itself and is never written or printed here.
-const FIRST = BLOCKED.findIndex((b, i) => findBlocked(b.label).some((h) => h.entry === i + 1));
+
 test('no report of the repository says a blocked name, whichever way it comes', (t) => {
   assert.ok(FIRST >= 0);
   const name = BLOCKED[FIRST]!.label;

@@ -75,5 +75,12 @@ export function classOfLine(
   return { cls: row.engine, ...(said.version ? { version: said.version } : {}), copied: row.copied, ...metadata };
 }
 
+/**
+ * A line of a link-only class (`unknown`, `read-only`) gives facts and a link: identifiers, dates, numbers, names. Nothing of its file is
+ * copied. Holds also where its statement reads as open, because the class is the narrower of the two; not for "no known restrictions".
+ */
+export const linkOnly = (line: Pick<ManifestLine, 'license_class'>, v: Verdict): boolean =>
+  v.cls === 'link-only' && v.copied === 'no' && Object.hasOwn(CLASS_TABLE.classes, line.license_class) && CLASS_TABLE.classes[line.license_class]!.engine === 'link-only';
+
 /** Whether a file of this verdict may be copied for a use. A statement on the metadata never lets a picture through. */
 export const mayCopy = (v: Verdict, use: Use): boolean => !v.look && !(use === 'picture' && v.metadata) && (v.copied === 'yes' ? use !== 'font' : v.copied === 'data' ? use === 'data' : v.copied === 'fonts' ? use === 'font' : false);

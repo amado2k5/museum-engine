@@ -219,8 +219,11 @@ export const BLOCKED: Blocked[] = LIST.map((s) => {
   const small = [s.latin && latin(s.latin), s.arab && arabic(s.arab)].filter(Boolean).join('|');
   return { label: s.label, ...(small ? { text: new RegExp(small, 'u') } : {}), ...(s.cased ? { cased: new RegExp(latin(s.cased), 'u') } : {}), ...(s.raw ? { raw: s.raw } : {}) };
 });
-/** Every pattern at once: nearly every text has no hit, and one question says so. */
-const ANY = { text: new RegExp(BLOCKED.flatMap((b) => b.text?.source ?? []).join('|'), 'u'), cased: new RegExp(BLOCKED.flatMap((b) => b.cased?.source ?? []).join('|'), 'u') };
+/** Every pattern of one kind at once. Nearly every text has no hit, and three questions say so. */
+const all = (kind: 'latin' | 'arab' | 'cased') => LIST.flatMap((s) => s[kind] ?? []).join('|');
+const ANY = { latin: new RegExp(latin(all('latin')), 'u'), arab: new RegExp(arabic(all('arab')), 'u'), cased: new RegExp(latin(all('cased')), 'u') };
+const ARABIC = /[\u0600-\u06ff]/;
+const mayHit = (n: Normal): boolean => ANY.latin.test(n.text) || ANY.cased.test(n.cased) || (ARABIC.test(n.text) && ANY.arab.test(n.text));
 
 /** A hit: the number of the entry in the list, counted from 1, and the place in the source where the match starts. */
 export interface Hit { entry: number; at: number }
@@ -246,7 +249,7 @@ export function findBlocked(source: string): Hit[] {
   const add = (entry: number, at: number) => { if (at < (first.get(entry) ?? Infinity)) first.set(entry, at); };
   BLOCKED.forEach((b, i) => { const m = b.raw?.exec(source); if (m) add(i + 1, m.index); });
   for (const reading of readings(source)) {
-    if (!ANY.text.test(reading.text) && !ANY.cased.test(reading.cased)) continue;
+    if (!mayHit(reading)) continue;
     const n = withoutNonMatches(reading);
     BLOCKED.forEach((b, i) => {
       for (const m of [b.text?.exec(n.text), b.cased?.exec(n.cased)]) if (m) add(i + 1, n.at[m.index] ?? 0);

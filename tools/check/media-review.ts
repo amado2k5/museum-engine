@@ -21,6 +21,7 @@ import type { Rec } from '../ingest/lib/types.ts';
 import { isHumanRemains, isHumanRemainsCaption, prophetWords, prophetWordsInHeading } from '../ingest/lib/flags.ts';
 import { readIndex } from '../media/lib/pack-index.ts';
 import { baseOf, baseOfKey, isHidden, waitsForReview } from '../media/lib/published.ts';
+import { readReviews } from './depiction.ts';
 import { ROOT, type Check, type Problem } from './lib.ts';
 
 const DATA = join(ROOT, 'data');
@@ -54,10 +55,12 @@ export function flagsOfNames(rec: Rec): { flag: string; name: string }[] {
 /**
  * The problems. Pure: the caller reads the files.
  * `objects` holds the objects that the list or a picture names; `workFiles` are the keys of the files in the
- * work folder of the derived pictures, or undefined when the folder is not on this machine.
+ * work folder of the derived pictures, or undefined when the folder is not on this machine. `noDepiction` holds the
+ * pictures that content/reviews/media.json clears (depiction.ts): one look at a picture is written down once.
  */
 export function reviewProblems(
   review: MediaReview, media: Media[], objects: Map<string, Obj>, indexKeys: string[], workFiles?: string[],
+  noDepiction: ReadonlySet<string> = new Set(),
 ): Problem[] {
   const problems: Problem[] = [];
   const byId = new Map(media.map((m) => [m.rec.id, m]));
@@ -122,7 +125,7 @@ export function reviewProblems(
   }
 
   // 5. A word in the title or in the file name asks for a flag or for a decision.
-  const cleared = new Set(review.entries.filter((e) => e.list === 'clear').map((e) => `${e.id} ${e.flag}`));
+  const cleared = new Set([...review.entries.filter((e) => e.list === 'clear').map((e) => `${e.id} ${e.flag}`), ...[...noDepiction].map((id) => `${id} prophet-depiction`)]);
   for (const m of media) {
     if (!m.rec.file || isHidden(m.rec)) continue;
     const ids = [m.rec.id, ...(m.rec.rel ?? []).filter((r) => r[0] === 'depicts').map((r) => r[1])];
@@ -178,7 +181,7 @@ export const reviewed: Check = {
     reviewed.note = waiting ? `${waiting} flagged pictures wait for a review mark and stay out of the build` : undefined;
     const index = readIndex(join(ROOT, 'derived', 'media'));
     const work = process.env.MUSEUM_WORK ? workFilesOf(join(process.env.MUSEUM_WORK, 'media')) : undefined;
-    return reviewProblems(review, media, objects, index.lines.map((l) => l.k), work);
+    return reviewProblems(review, media, objects, index.lines.map((l) => l.k), work, new Set(readReviews().entries.map((e) => e.id)));
   },
 };
 

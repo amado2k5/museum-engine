@@ -70,6 +70,10 @@ picture('w1', 'Portrait of Mehmed Ali Pasha', { rel: river });
 picture('w2', 'Portrait of Osman Hamdi Bey', { rel: river, start: { y: 1880 } });
 // 3. A Companion by the edge to the group alone.
 picture('b4', 'Test leaf, number 4', { rel: [['depicts', 'person/test-abu-test']] });
+// The picture of a painting that says whom it shows: the words of both are harmless, and only the edge of the painting names the Companion.
+picture('s1', 'Test leaf, number 1', { rel: [['depicts', 'object/test-scene']], start: { y: 1550 } });
+// The page of a book that is about the Companion: it waits.
+picture('s2', 'Test leaf, number 2', { rel: [['depicts', 'object/test-page']], start: { y: 1550 } });
 // 5. A person of the engine's list, "cleared" by the museum.
 picture('b6', 'Test leaf, number 6', { rel: [['depicts', 'person/test-listed']] });
 // 6. The dead, the wounded and the detained of the modern period; photographs.
@@ -106,7 +110,10 @@ edit('data/person/test-00.jsonl', (recs) => {
   recs.push({ id: 'person/test-late', kind: 'person', label: 'Test Person of 1988', start: { y: 1930 }, end: { y: 1988 }, rel: [['lived_in', 'place/test-town-beta']], src: src('test-late'), prov });
   recs.push({ id: 'person/test-listed', kind: 'person', label: 'Test Listed Person', rel: [['lived_in', 'place/test-town-beta']], ext: { wikidata: LISTED }, img: ['media/test-b6'], src: src('test-listed'), prov });
 });
-edit('data/object/test-00.jsonl', (recs) => { byId(recs, 'object/test-manuscript').img = ['media/test-b1']; byId(recs, 'object/test-remains').img.push('media/test-r8'); });
+edit('data/object/test-00.jsonl', (recs) => { byId(recs, 'object/test-manuscript').img = ['media/test-b1']; byId(recs, 'object/test-remains').img.push('media/test-r8');
+  recs.push({ id: 'object/test-scene', kind: 'painting', label: 'Test Garden Scene', start: { y: 1550 }, rel: [['depicts', 'person/test-abu-test'], ['found_at', 'place/test-town-beta']], img: ['media/test-s1'], src: src('test-scene'), prov });
+  recs.push({ id: 'object/test-page', kind: 'manuscript', label: 'Test Page of a Book', start: { y: 1550 }, rel: [['about', 'person/test-abu-test'], ['found_at', 'place/test-town-beta']], img: ['media/test-s2'], src: src('test-page'), prov });
+});
 edit('data/event/test-00.jsonl', (recs) => { byId(recs, 'event/test-battle').flags = ['no-depiction']; });
 edit('data/topic/test-00.jsonl', (recs) => { byId(recs, 'topic/test-craft').flags = ['no-depiction']; });
 edit('data/monument/test-00.jsonl', (recs) => { byId(recs, 'monument/test-temple').flags = ['contested']; });
@@ -229,6 +236,33 @@ test('finding 3: a member of the group of the Companions is never shown, with or
   assert.doesNotMatch(page, /test\/b4-|m-notice/);
 });
 
+test('second review: the picture of a painting that shows a Companion is never shown, and the painting has no preview card', () => {
+  assert.ok(depiction.some((l) => /media\/test-s1 should carry the flag prophet-depiction: it is a picture of object\/test-scene, which shows person\/test-abu-test, who is never shown/.test(l)), said('media/test-s1').join('\n'));
+  nowhere('s1', /it is a picture of object\/test-scene, which shows person\/test-abu-test, who is never shown/);
+  assert.deepEqual(where('cards/object/test-scene'), []);
+  assert.match(upload(['cards/object/test-scene.jpg'])['cards/object/test-scene.jpg'] ?? '', /has no preview card/);
+  const page = files.get('object/test-scene/index.html')!;
+  assert.ok(page.includes('Test Garden Scene'), 'the record keeps its text');
+  assert.match(page, /does not show pictures of prophets/);
+  // The page of a book about the Companion waits, and that is no fault.
+  assert.deepEqual(said('media/test-s2').filter((l) => /should carry|Withhold/.test(l)), []);
+  nowhere('s2', /it is a picture of object\/test-page, which is about person\/test-abu-test, who is never shown: it waits for a look/);
+  // A page that somebody else wrote with that card fails the built check.
+  const other = join(dist, 'place/test-town-beta/index.html');
+  const before = readFileSync(other, 'utf8');
+  writeFileSync(other, before.replace('</main>', '<img src="/media/test/s1-960.avif" alt=""></main>'));
+  const images = run('check:built', 'images');
+  writeFileSync(other, before);
+  assert.match(images.out, /FAIL {2}images[\s\S]*the picture test\/s1 is never shown by the rule of the pictures/);
+});
+
+test('second review: the open data line of a picture behind its notice gives no address of its files, and says why', () => {
+  const line = files.get('data/media.jsonl.gz')!.split('\n').find((l) => l.includes('"media/test-r8"'))!;
+  assert.doesNotMatch(line, /test\/r8|"file"|"base"/);
+  assert.match(line, /"notice":"[^"]*human remains[^"]*behind a notice/);
+  assert.match(line, /"label":"Test find in its case, 2015"/);
+});
+
 test('finding 5: a museum clears nobody of the engine\'s lists, and a line for what is not there is a fault', () => {
   const lines = depiction.filter((l) => l.includes('schema/no-depiction.json'));
   assert.match(lines.join('\n'), /cleared person\/test-listed: nobody of a list of the engine is cleared by a museum/);
@@ -327,10 +361,12 @@ test('finding 4: a protective flag that leaves a record needs a line of two read
   assert.doesNotMatch(one, /monument\/test-temple/);
   assert.match(one, /media\/test-5 carried the protective flag prophet-depiction, and the flag is gone/);
 
-  // A record that left the museum needs no line; a flag that the lock does not hold asks for the command.
+  // A record that left the museum needs a line with its old id: a record that got a new id would lose its flag in silence. A flag that the lock does not hold asks for the command.
   edit('data/media/test-00.jsonl', (recs) => { byId(recs, 'media/test-5').flags = ['prophet-depiction']; });
   edit('data/object/test-00.jsonl', (recs) => { byId(recs, 'object/test-manuscript').flags = ['prophet-depiction']; });
   edit('data/topic/test-00.jsonl', (recs) => { recs.splice(recs.findIndex((r) => r.id === 'topic/test-craft'), 1); });
+  assert.match(flags().out, /topic\/test-craft carried the protective flag no-depiction, and no record has this id any more/);
+  editJson('content/reviews/flags.json', (v) => { v.removed.push(line('topic/test-craft', 'no-depiction', ['First Test Reader', 'Second Test Reader'], 'Made up: the topic left the museum, and no other record took its place.')); });
   assert.match(flags().out, /ok {4}flags /);
   edit('data/monument/test-00.jsonl', (recs) => { byId(recs, 'monument/test-mosque').flags = ['contested']; });
   assert.match(flags().out, /1 protective flags of the records are not in the lock \(the first: monument\/test-mosque \(contested\)\); run "museum flags:lock"/);

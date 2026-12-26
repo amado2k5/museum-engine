@@ -11,7 +11,7 @@ import type { FlagLine } from '../tools/safety/pictures/lines.ts';
 const prov = { by: 'tools/ingest/wikidata.ts', v: 1 };
 const RECS = [
   { id: 'person/a', flags: ['no-depiction'], prov }, { id: 'object/leaf', flags: ['prophet-depiction', 'rough-position'], prov }, { id: 'object/mummy', flags: ['human-remains'], prov },
-  { id: 'event/war', flags: ['contested'], prov }, { id: 'media/photo', flags: ['modern-dead'], prov }, { id: 'place/town', prov },
+  { id: 'event/war', flags: ['contested'], prov }, { id: 'media/photo', flags: ['modern-dead'], prov }, { id: 'monument/gate', flags: ['image-withheld'], prov }, { id: 'place/town', prov },
 ];
 const messages = (lock: FlagsLock | undefined, recs: typeof RECS, lines: FlagLine[] = []): string[] => lockFaults(lock, recs, lines).map((p) => p.message);
 const without = (id: string) => RECS.map((r) => (r.id === id ? { id: r.id, prov: r.prov } : r));
@@ -19,7 +19,7 @@ const line = (id: string, flag: string, readers: [string, string] = ['First Test
 
 test('the command writes every record with each protective flag that it carries, `contested` and `modern-dead` among them, and no other flag', () => {
   const lock = lockOf(RECS);
-  assert.deepEqual(lock.flags, { contested: ['event/war'], 'human-remains': ['object/mummy'], 'modern-dead': ['media/photo'], 'no-depiction': ['person/a'], 'prophet-depiction': ['object/leaf'] });
+  assert.deepEqual(lock.flags, { contested: ['event/war'], 'human-remains': ['object/mummy'], 'image-withheld': ['monument/gate'], 'modern-dead': ['media/photo'], 'no-depiction': ['person/a'], 'prophet-depiction': ['object/leaf'] });
   assert.deepEqual(Object.keys(lock.flags).sort(), [...PROTECTIVE_FLAGS].sort());
   assert.deepEqual(parseLock(lockText(lock)).lock, lock);
   assert.deepEqual(messages(lock, RECS), []);
@@ -35,14 +35,16 @@ test('the lock only grows: a flag that left a record stays in it, and so does a 
   assert.match(shrunk(before, cut).map((p) => p.message).join(), /event\/war with the flag contested stands in the lock of the published version and not in this one: the lock only grows/);
   assert.deepEqual(shrunk(before, after), []);
   assert.deepEqual(shrunk(undefined, after), []);
-  assert.equal(shrunk(before, undefined).length, 5);
+  assert.equal(shrunk(before, undefined).length, 6);
 });
 
-test('a flag of the lock that is gone from a record is a fault, whichever of the five it is; a record that left the museum needs no line', () => {
+test('a flag of the lock that is gone from a record is a fault, whichever of the six it is; a record that left the museum needs a line with its old id', () => {
   const lock = lockOf(RECS);
-  for (const [id, flag] of [['person/a', 'no-depiction'], ['object/leaf', 'prophet-depiction'], ['object/mummy', 'human-remains'], ['event/war', 'contested'], ['media/photo', 'modern-dead']] as const) {
+  for (const [id, flag] of [['person/a', 'no-depiction'], ['object/leaf', 'prophet-depiction'], ['object/mummy', 'human-remains'], ['event/war', 'contested'], ['media/photo', 'modern-dead'], ['monument/gate', 'image-withheld']] as const) {
     assert.match(messages(lock, without(id)).join(), new RegExp(`^${id} carried the protective flag ${flag}, and the flag is gone\\.`), id);
-    assert.deepEqual(messages(lock, RECS.filter((r) => r.id !== id)), [], `${id} left the museum`);
+    const left = RECS.filter((r) => r.id !== id);
+    assert.match(messages(lock, left).join(), new RegExp(`^${id} carried the protective flag ${flag}, and no record has this id any more`), `${id} left the museum`);
+    assert.deepEqual(messages(lock, left, [line(id, flag)]), [], `${id} left the museum with a line`);
   }
 });
 
@@ -71,7 +73,7 @@ test('only a line of two readers who are two, and of whom neither wrote the reco
 test('the lock cannot go stale: a protective flag that it does not hold asks for the command, and so does a museum without a lock', () => {
   const lock = lockOf(RECS);
   assert.match(messages(lock, [...RECS, { id: 'topic/new', flags: ['contested'], prov }]).join(), /^1 protective flags of the records are not in the lock \(the first: topic\/new \(contested\)\); run "museum flags:lock"$/);
-  assert.match(messages(undefined, RECS).join(), /^5 protective flags of the records are not in the lock, and the museum has no lock \(the first: [a-z/]+ \([a-z-]+\)\); run "museum flags:lock"$/);
+  assert.match(messages(undefined, RECS).join(), /^6 protective flags of the records are not in the lock, and the museum has no lock \(the first: [a-z/]+ \([a-z-]+\)\); run "museum flags:lock"$/);
   assert.match(parseLock('{ "v": 1, "flags": { "looks-fine": [] } }').problems.join(), /"looks-fine" is no protective flag/);
   assert.match(parseLock('not json').problems.join(), /the file is not JSON; run "museum flags:lock"/);
 });

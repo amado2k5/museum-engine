@@ -464,10 +464,45 @@ test('neo4j-sync.yml: a dry run unless a person cleared the box, a write only on
   const script = run(stepsOf(EVERY['neo4j-sync.yml']), 'Sync');
   assert.match(script, /write=false\n\s+if \[ "\$EVENT" = "workflow_dispatch" \] && \[ "\$DRY_RUN" = "false" \]; then write=true; fi/);
   assert.match(script, /if \[ "\$write" = "true" \] && \[ "\$GITHUB_REF" != "refs\/heads\/main" \]; then\n\s+echo "::error::[^\n]*\n\s+exit 1/);
-  assert.match(script, /if \[ "\$write" = "true" \]; then echo "This run writes\."; else args\+=\(--dry-run\)/);
+  assert.match(script, /if \[ "\$write" = "true" \]; then args\+=\(--write --at "\$\(date -u \+%Y-%m-%dT%H:%M:%SZ\)" --commit "\$\(git rev-parse HEAD\)"\); echo "This run writes\."; else args\+=\(--plan-only\)/);
+  assert.match(script, /node \.engine\/tools\/graph\/sync\.ts "\$\{args\[@\]\}"$/);
   assert.match(script, /jq -r '\.floors\.min_nodes \/\/ empty' museum\.json/);
   assert.match(script, /The number min_nodes is not known[^\n]*\n\s+exit 1/);
   assert.doesNotMatch(script, /--min-nodes \d|MIN_NODES=\d/);
+});
+
+test('neo4j-sync.yml: a dry run holds no secret, a run that writes holds them on main only, and the checks of the records come before', () => {
+  const steps = stepsOf(EVERY['neo4j-sync.yml']);
+  const names = steps.map((s) => s.name);
+  const real = "${{ github.event_name == 'workflow_dispatch' && !inputs.dry_run && github.ref == 'refs/heads/main' && (inputs.ref == '' || inputs.ref == 'main') && (inputs.repository == '' || inputs.repository == github.repository) }}";
+  // Two steps see a secret. Each has the whole condition, and the first of them runs no tool.
+  const holders = steps.filter((s) => /secrets[.[]/.test(s.text));
+  assert.deepEqual(holders.map((s) => s.name), ['Check that the secrets are set', 'Sync']);
+  for (const step of holders) { assert.equal(step.if, real, step.name); assert.equal(step.goesOn, null); }
+  assert.doesNotMatch(holders[0].run, /\bnode\b|\.engine/);
+  // The plan is a step of its own, always, and can only plan.
+  const plan = steps.find((s) => s.name === 'Print the plan');
+  assert.equal(plan.if, null);
+  assert.match(plan.run, /\n\s+node \.engine\/tools\/graph\/sync\.ts --plan-only --min-nodes "\$MIN_NODES" --summary "\$GITHUB_STEP_SUMMARY"$/);
+  assert.doesNotMatch(plan.run, /--write/);
+  // The checks stop the run: nothing lets it go on, and the writing step is the last.
+  const checks = steps.find((s) => s.name === 'Run the checks of the records');
+  assert.deepEqual([checks.run, checks.if, checks.goesOn], ['node .engine/bin/museum.ts check:records', null, null]);
+  assert.ok(names.indexOf('Check out the engine') < names.indexOf(checks.name) && names.indexOf(checks.name) < names.indexOf('Sync'));
+  assert.equal(names.at(-1), 'Sync');
+  assert.doesNotMatch(bare(EVERY['neo4j-sync.yml']), /always\(\)|failure\(\)|cancelled\(\)|continue-on-error/);
+  // A run that writes from another place is told so, and does not end green without having written.
+  const refuse = steps[2];
+  assert.equal(refuse.name, 'Refuse a run that writes and is not on main');
+  const tried = (env) => {
+    try {
+      execFileSync('bash', ['-c', refuse.run.replace(/^\|\n/, '')], { env: { PATH: process.env.PATH, EVENT: 'workflow_dispatch', DRY_RUN: 'false', GITHUB_REF: 'refs/heads/main', HERE: 'o/x', MUSEUM_REPOSITORY: 'o/x', MUSEUM_REF: 'main', ...env }, stdio: 'pipe' });
+      return true;
+    } catch { return false; }
+  };
+  assert.equal(tried({}), true);
+  assert.equal(tried({ DRY_RUN: 'true', GITHUB_REF: 'refs/heads/work', MUSEUM_REF: 'work' }), true);
+  for (const wrong of [{ GITHUB_REF: 'refs/heads/work' }, { MUSEUM_REF: 'work' }, { MUSEUM_REPOSITORY: 'o/y' }]) assert.equal(tried(wrong), false, JSON.stringify(wrong));
 });
 
 test('every tool of the engine that a workflow calls is there, and every command of the museum is one that it knows', () => {
@@ -482,8 +517,7 @@ test('every tool of the engine that a workflow calls is there, and every command
       else assert.match(readFileSync(new URL(path, root), 'utf8'), /isMain\(import\.meta\.url\)/, path);
     }
   }
-  // The graph tools come with a later set. This line fails on the day they are here, and is then taken out.
-  assert.deepEqual([...missing], ['tools/graph/sync.ts']);
+  assert.deepEqual([...missing], []);
 });
 
 test('validate.yml: every check, the tests of the museum, two equal builds, and the browser', () => {

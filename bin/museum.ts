@@ -12,9 +12,12 @@ const HELP = `museum <command>
       --with <id>[,…]         records that a sample makes in any case
       --assets                only the styles, scripts and static files, on top of the last build
   check [name …]   checks the records, the sources and the texts (all, or the named checks)
+  check:records    the checks of the records that need no package: what a load of the graph waits for
   check:built      checks the built site in dist/ (--dist <folder> for another)
   check:browser    opens one page of every family in a browser (needs a build)
   check:launch     checks that the museum is full enough to open (--list: prints the open points and never fails)
+  graph:plan       counts what the graph database would hold, and writes derived/graph-plan.json (no network)
+      --summary <file>        adds the plan to this file
   addresses:lock   writes site/addresses.lock from the build: the addresses of all pages that are not of a record
   serve            shows the built site on this machine (--port, --media, --tiles; see tools/dev/serve.mjs)
 
@@ -73,9 +76,22 @@ try {
       process.exitCode = await runChecks(command === 'check' ? 'sources' : command === 'check:built' ? 'built' : 'launch', words);
       break;
     }
+    case 'check:records': {
+      if (rest.length) fail(`"check:records" takes no word and no option: ${rest.join(' ')}`);
+      const { runRecordChecks } = await import('../tools/check/records-only.ts');
+      process.exitCode = await runRecordChecks();
+      break;
+    }
     case 'check:browser': {
       const { runBrowser } = await import('../tools/check/browser.ts');
       process.exitCode = await runBrowser(rest);
+      break;
+    }
+    case 'graph:plan': {
+      const { values, words } = flags(rest, ['summary']);
+      if (words.length) fail(`"graph:plan" takes no word: ${words.join(' ')}`);
+      const { run } = await import('../tools/graph/plan.ts');
+      process.exitCode = run(values.summary ? ['--summary', values.summary] : []);
       break;
     }
     case 'addresses:lock': {

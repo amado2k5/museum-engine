@@ -1,13 +1,13 @@
 // The museum in memory: every record, the edges in both directions, and what the build derives from them.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { middle } from './dates.ts';
 import { cleanPicture } from './pictext.ts';
-import { CHAPTERS, chapterForYear, type Chapter } from '../../tools/ingest/lib/chronology.ts';
+import { CHAPTERS, type Chapter } from '../../tools/ingest/lib/chronology.ts';
 import { ROOT } from '../../tools/lib/paths.ts';
 import { museumSchema, schema } from '../../tools/lib/schema.ts';
 import { neutral } from '../scripts/search-keys.js';
 import { classAddress, placeOwn } from './address.ts';
+import { STORY_CLASSES, placeInTime } from './place-in-time.ts';
 import { applyFloor } from './floor.ts';
 import { LINK_CLASSES, readLinks, type Link } from '../../tools/ingest/lib/pictures.ts';
 import type { Rec } from '../../tools/ingest/lib/types.ts';
@@ -15,6 +15,8 @@ import { loadStories, storyRecord, type Story } from './story.ts';
 import { hasString, t } from './strings.ts';
 import { rulerRules, succession } from './succession.ts';
 import type { TextPage } from './texts.ts';
+
+export { STORY_CLASSES, spansChapters } from './place-in-time.ts';
 
 /** A record with the values the build adds. */
 export type R = Rec & {
@@ -119,19 +121,6 @@ export function classOrder(): string[] {
   const own = existsSync(file) ? Object.keys((JSON.parse(readFileSync(file, 'utf8')) as { classes?: object }).classes ?? {}) : [];
   return [...new Set([...own, ...Object.keys(schema('classes').classes)])];
 }
-
-// Classes that are part of the story (they appear in chapters, areas and crossings).
-export const STORY_CLASSES = ['state', 'person', 'place', 'monument', 'object', 'event', 'work', 'topic', 'group', 'route'];
-/** Whether the first and the last date of a record lie in two chapters. */
-export function spansChapters(r: { start?: { y: number }; end?: { y: number } }): boolean {
-  if (!r.start || !r.end) return false;
-  return chapterForYear(r.start.y)?.id !== chapterForYear(r.end.y)?.id;
-}
-// Edges that pass a chapter or an area from one record to another when it has none of its own.
-const KIN_TIME = ['under_state', 'in_reign_of', 'member_of', 'commissioned_by', 'founded_by', 'designed_by',
-  'written_by', 'directed_by', 'composed_by', 'child_of', 'spouse_of', 'successor_of', 'part_of', 'held_office'];
-const KIN_PLACE = ['located_in', 'found_at', 'occurred_at', 'made_in', 'minted_at', 'signed_at', 'born_in', 'buried_in', 'died_in', 'lived_in',
-  'worked_in', 'part_of', 'founded_in', 'capital_of', 'seat_at', 'rose_in'];
 
 /** The matches of the library: a line for each record that an open book names. */
 function loadLibrary(byId: Map<string, R>): Map<string, LibraryHit[]> {
@@ -258,21 +247,6 @@ export function load(): Store {
   return store;
 }
 
-/** The year that puts a record in time order: a person by the middle of the life, other records by their start. */
-function timeYear(r: R): number | undefined {
-  if (r.cls === 'person') {
-    if (r.start && r.end) return Math.round((middle(r.start) + middle(r.end)) / 2);
-    if (r.end) return middle(r.end) - 20;
-    // "Born in the 20th century" is no reason to place a life after it.
-    if (r.start) return middle(r.start) + (r.start.p === 'century' || r.start.p === 'millennium' ? 0 : 30);
-    return undefined;
-  }
-  // "Before 1968" is the year in which a museum had the object, and not the age of the object.
-  if (!r.start && r.end?.note === 'before' && r.end.y > 1800) return undefined;
-  const d = r.start ?? r.end;
-  return d && middle(d);
-}
-
 /**
  * The line of records that a visitor walks along with "Earlier" and "Later". The next painter is of use to the reader
  * of a painter's page, and the next name in a list of all people is not. A record with no line has no such step.
@@ -319,72 +293,7 @@ export function timeNeighbours(store: Pick<Store, 'byClass'>): void {
 function derive(store: Store): void {
   const { byId } = store;
   const all = [...byId.values()];
-  const unitArea = new Map<string, string>();
-  for (const area of store.areas) {
-    for (const u of area.units) {
-      if (unitArea.has(u)) throw new Error(`schema/areas.json: the unit ${u} belongs to two areas`);
-      unitArea.set(u, area.id);
-    }
-  }
-  const unitKey = store.admin.unit_key;
-  if (unitArea.size && !unitKey) throw new Error('schema/areas.json names units: schema/admin.json must state "unit_key", the key of `x` that names the unit of a place');
-
-  // Time: the chapter given by the record, else by its dates.
-  for (const r of all) {
-    r.ty = timeYear(r);
-    if (r.cls === 'period') { r.chapter = r.id; continue; }
-    const given = r.rel?.find((e) => e[0] === 'in_period')?.[1];
-    if (given && byId.has(given)) { r.chapter = given; continue; }
-    if (r.ty !== undefined) r.chapter = chapterForYear(r.ty)?.id;
-  }
-  // Place: the area given by the record, by its administrative unit, or by the place it lies in.
-  const areaOf = (r: R, depth = 0): [string, R['areaBy']] | undefined => {
-    if (r.area) return [r.area, r.areaBy];
-    if (r.cls === 'area') return [r.id, 'given'];
-    const given = r.rel?.find((e) => e[0] === 'in_area')?.[1];
-    if (given) return [given, 'given'];
-    const unit = unitKey ? r.x?.[unitKey] : undefined;
-    const byUnit = typeof unit === 'string' ? unitArea.get(unit) : undefined;
-    if (byUnit) return [byUnit, 'unit'];
-    if (depth > 6) return undefined;
-    for (const e of r.rel ?? []) {
-      if (e[0] !== 'located_in' && e[0] !== 'part_of') continue;
-      const t = byId.get(e[1]);
-      if (!t || (t.cls !== 'place' && t.cls !== 'monument')) continue;
-      const found = areaOf(t, depth + 1);
-      if (found) return [found[0], 'place'];
-    }
-    return undefined;
-  };
-  for (const r of all) {
-    if (r.cls !== 'place' && r.cls !== 'monument' && r.cls !== 'area') continue;
-    const found = areaOf(r);
-    if (found) { r.area = found[0]; r.areaBy = found[1]; }
-  }
-  // What a record has not, it may take from its kin: an object from its findspot, a person from the dynasty.
-  for (let pass = 0; pass < 2; pass++) {
-    for (const r of all) {
-      if (!STORY_CLASSES.includes(r.cls)) continue;
-      if (!r.chapter) {
-        for (const e of r.rel ?? []) {
-          if (!KIN_TIME.includes(e[0])) continue;
-          const kin = byId.get(e[1]);
-          // An office that lasted through more than one chapter ("sultan of the country") says nothing about the chapter
-          // of one who held it, and a script of two thousand years nothing about one text in it.
-          if (['held_office', 'part_of'].includes(e[0]) && kin && spansChapters(kin)) continue;
-          const c = kin?.chapter;
-          if (c) { r.chapter = c; break; }
-        }
-      }
-      if (!r.area && r.cls !== 'place') {
-        for (const e of r.rel ?? []) {
-          if (!KIN_PLACE.includes(e[0])) continue;
-          const c = byId.get(e[1])?.area;
-          if (c) { r.area = c; r.areaBy = 'kin'; break; }
-        }
-      }
-    }
-  }
+  placeInTime(byId, store.areas, store.admin.unit_key);
   // The lists of each chapter, each area and each crossing.
   const push = (m: Map<string, R[]>, k: string, r: R) => { const l = m.get(k); if (l) l.push(r); else m.set(k, [r]); };
   for (const r of all) {

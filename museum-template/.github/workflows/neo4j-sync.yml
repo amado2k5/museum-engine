@@ -2,8 +2,8 @@ name: Neo4j sync
 on:
   workflow_dispatch:
     inputs:
-      dry_run: { type: boolean, default: true, description: "Dry run: print the plan, write nothing" }
-      allow_large_delete: { type: boolean, default: false, description: "Allow a run that removes more than 2% of the stored nodes, or more than 500" }
+      dry_run: { type: boolean, default: true, description: "Dry run: print the plan, ask no database, write nothing" }
+      allow_large_delete: { type: boolean, default: false, description: "Allow a run that removes more than 2% of the stored nodes or relationships, or more than 500 nodes, or more than 1,000 relationships" }
       min_nodes: { type: string, default: "", description: "Least number of nodes. Empty: floors.min_nodes of museum.json" }
 permissions:
   contents: read

@@ -16,7 +16,10 @@ import { LOCK, lockFaults, lockLines, ownAddresses, readLock } from './addresses
 import { CHECK_PAGES, fillsFaults, fillsOf, pathOfUrl, readCheckPages, saysWhoBuilt } from './check-pages.ts';
 import { builtStore, CLAIMS_CHECK } from './claims.ts';
 import { cardFault, cardsOf, headProblems, kitOrder } from './head.ts';
-import { underCaution, waitsForReview } from '../media/lib/published.ts';
+import { baseOf, underCaution, waitsForReview } from '../media/lib/published.ts';
+import { namer, withheldOf } from '../media/lib/withheld.ts';
+import { leaksIn } from './depiction-built.ts';
+import { readReviews } from './depiction.ts';
 import { DIST, records, ROOT, type Check, type Problem } from './lib.ts';
 import { classAddressFaults } from './museum.ts';
 import { neverShownOf, neverShownProblems } from './never-shown.ts';
@@ -151,7 +154,7 @@ export function pageProblems(file: string, html: string, origin: string): string
  * has a preview card stands here by the address of the card (`card:person/<slug>`). The pages of the persons who are never shown
  * are in never-shown.ts.
  */
-export type PictureRules = Map<string, 'hidden' | 'veiled' | 'waits'>;
+export type PictureRules = Map<string, 'hidden' | 'veiled' | 'waits' | 'person'>;
 
 export function pictureRules(root = ROOT): PictureRules {
   const rules: PictureRules = new Map();
@@ -265,6 +268,7 @@ export function pictureProblems(html: string, rules: PictureRules): string[] {
     for (const m of text.matchAll(/\/media\/([\w./-]+?)-(\d+|veil)\.[a-z0-9]+/g)) {
       const rule = rules.get(m[1]);
       if (rule === 'waits') p.add(`the picture ${m[1]} stands on the page, and its flag asks for a review mark that it does not have (who looked, and when)`);
+      if (rule === 'person') p.add(`the picture ${m[1]} is a picture of a person who is never shown, and stands on the page without its flag and without a line in content/reviews/media.json`);
       if (rule === 'hidden') p.add(`the picture ${m[1]} is flagged prophet-depiction and stands on the page`);
       else if (rule === 'veiled' && !inNotice && m[2] !== 'veil') p.add(`the picture ${m[1]} shows human remains and stands outside its notice`);
     }
@@ -325,7 +329,13 @@ async function readBuild(): Promise<Found> {
   const cardless = new Set([...rules.keys()].filter((k) => k.startsWith('card:')).map((k) => classAddress(k.slice(5))).map((url) => (have.has(`${url.slice(1)}index.html`) ? url : redirects[url] ?? url)));
   const orderOf = kitOrder(await loadMuseum());
   // The records as the kit places them: a page can stand at an address of the museum's own (`standsFor`).
-  const neverShown = neverShownOf(await builtStore());
+  const store = await builtStore();
+  const neverShown = neverShownOf(store);
+  // A picture of a person who is never shown stands on no page, whether or not the picture carries a flag of its own.
+  const withheld = withheldOf(store.byId.values());
+  const looked = new Set(readReviews().entries.map((e) => e.id));
+  for (const [id, { why, rec }] of withheld) { const base = baseOf(rec); if (why === 'person' && base && !looked.has(id)) rules.set(base, 'person'); }
+  const named = namer(withheld, store.byId.values());
   // Each preview card is read once, and a fault of it is reported with the first page that names it. The cards of the records are in the bucket: the media index names them, and their bytes are read where the machine has them.
   const cards = new Set<string>();
   const packed = new Set(readIndex().lines.map((l) => l.k));
@@ -366,6 +376,7 @@ async function readBuild(): Promise<Found> {
         found.manifest.push({ file: `dist/${f}`, message: 'the size or the hash in the manifest does not match the file' });
       }
     }
+    for (const message of leaksIn(f, buf, named)) found.images.push({ file: `dist/${f}`, message });
     if (!f.endsWith('.html')) continue;
     const html = buf.toString('utf8');
     const file = `dist/${f}`;
@@ -492,7 +503,7 @@ export const htmlCheck: Check = { name: 'html', about: 'every built page is well
 export const headCheck: Check = { name: 'head', about: 'the head of every page has the elements of the head of the kit in their order; <html> has lang and dir; every preview card is a JPEG of 1200 × 630', run: part('head') };
 export const linksCheck: Check = { name: 'links', about: 'every link inside the site leads to a page that the build made, and to a place that the page has', run: part('links') };
 export const emptyCheck: Check = { name: 'empty', about: 'no built page holds an empty landmark or list: a nav without a link, a list without an item', run: part('empty') };
-export const imagesCheck: Check = { name: 'images', about: 'no picture of a prophet or a Companion is shown, and none of a person who is never shown, whatever the markup; human remains stand behind their notice', run: part('images') };
+export const imagesCheck: Check = { name: 'images', about: 'no picture of a prophet or a Companion is shown, and none of a person who is never shown, whatever the markup; human remains stand behind their notice; the open data, the search, the sitemap and llms.txt name no withheld picture', run: part('images') };
 export const weightCheck: Check = { name: 'weight', about: 'pages, the stylesheets and all scripts that a page loads are inside their budgets', run: part('weight') };
 export const shellCheck: Check = { name: 'shell', about: 'the header and the footer are the same on every page', run: part('shell') };
 export const sitemapsCheck: Check = { name: 'sitemaps', about: 'every page is in one sitemap and open to every crawler', run: part('sitemaps') };

@@ -591,3 +591,30 @@ Of the modules without a test, `geo`, `labelonly`, `object-importance` and `pict
 - **Graph.** No type, tool or document asks for a part of the address of a database. `assertNoInstance` in `tools/deploy/wrangler-config.mjs` and two lines of
   `docs/runbook.md` still name the field: they refuse it. Section 9b of this file held a part of such an address, and it is taken out.
 - **Comments that name a document of a sister museum** (`docs/engineering/10-library-and-citations.md`, `13-media.md`) came with the port; the engine has no such file.
+
+## Second review: pictures
+
+26 December 2026, on pull request 7. Where this section differs from the ones above, it is right.
+
+- **Who is never shown.** `schema/never-shown-names.json` holds 702 persons and 2,153 names, made by `tools/safety/never-shown/build.ts` from
+  commit `dd36d8908e15967c3c6641aad2968990a322bd81` of islam.museum. It is made again with a newer checkout; nobody edits it. The tool reads YAML with
+  Python and PyYAML, which only the machine that makes the list needs. The check `depiction` compares the Wikidata id, the id at islam.museum and whole
+  names. A birth after 800, or lives a century apart, make two persons of one name; an id is never ruled out by a year.
+- **To correct in islam.museum:** `person/al-qasim-ibn-muhammad` (1559 to 1620) carries the marks of the Prophet's family, by a relation `child_of`
+  that seems to mean another Muhammad. The list keeps the row until the record is corrected.
+- **Words.** `depiction-words.ts` reads the first caliphs, the ten, the Ansar, the scribes, the apostles and the names of the household in the seven languages.
+  "Ansari", "Muhajir", "apostle", "rasul" and "patriarch" count unless the years are after 800; an office of a church is free. The name of a prophet is a
+  ruler's own only with years after 800 and an office. "Author of a life of the Prophet" is free; "poet of the Prophet" and "student of the
+  Prophet" are Companions. In Turkish and Urdu the grammar is not read, so such an author is caught and a reader clears the record.
+- **Pictures.** The names of the objects, works, events, subjects and groups that a picture illustrates count as its own words. A building or a place
+  may bear a holy name; an icon, a miniature, a fresco, a wall painting, a mosaic, a devotional print or a wayang figure needs a review line always. The media
+  kinds of `schema/kinds.json` have no such kind, so it is read from the words and from the kind of the object.
+- **Review lines.** `tools/safety/never-shown/review-line.ts` is the one form: two readers, a day each, a reason, the hash of the file. It holds for
+  `content/reviews/media.json` (`reader` in the place of `reviewer`), for `cleared`, and for `clear` and `seen` of `schema/media-review/`. A media record has no hash of its
+  own: the hash is compared with the files of the picture in `derived/media/`, without the blurred preview. A check cannot know that
+  a reader is real or really looked.
+- **The modern dead.** `schema/modern-dead.json` belongs to the engine; a museum clears a picture, never a word. An undated picture is asked too.
+- **Nothing leaves.** `tools/media/lib/withheld.ts` says which pictures are withheld. The open data has no line for them, and no other line names them; the
+  check `images` reads every text file of the build, the packed data included.
+- **The upload.** `media.yml` runs `museum check` first. `publish-media.mjs` asks the records again and lists each file that it leaves out; a
+  file that is in the bucket already stays there until a person takes it away.

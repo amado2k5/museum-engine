@@ -216,7 +216,7 @@ templates read.
 | `schema/search.json` | the spellings that are one in the museum's names, and its article (section 9) | the build, `search` |
 | `schema/own-voice.json` | only where a settled name holds a word that the museum's own voice does not use: the name and the reason | `own-voice` |
 | `site/strings/en.json` | the museum's own words. It must give neutral names to the kinds `conquest`, `massacre`, `occupation` and `revolution` of an event (`kind.event.<kind>` and `kind.event.<kind>.plural`) | `own-voice`, the build |
-| `content/reviews/media.json` | the pictures that look like a depiction and are none: who looked, on which day, and why | `depiction`, `reviewed` |
+| `content/reviews/media.json` | the pictures that a rule of care holds back and that may be shown: who looked, on which day, at which file, why, and the second reader | `depiction`, `reviewed` |
 
 ## 7. The generator
 

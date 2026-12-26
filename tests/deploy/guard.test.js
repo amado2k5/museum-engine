@@ -107,7 +107,7 @@ test('the three publishers and their deletes stay inside the folder of the museu
     s3.objects.set(`islam-museum-uat/${slug}/_meta/manifest.json`, { bytes: Buffer.from(JSON.stringify({ v: 1, deploy: 'd1', files: { 'gone/index.html': { h: 'a'.repeat(64), n: 1 } } })), etag: '"x"' });
     await publish({ store: testStore(s3, { slug }), dir: fx.dist, maxWrites: 1000, minPages: 1, allowDeletes: true, ...quiet });
     const index = { packs: new Map(), files: new Map() };
-    await publishMedia({ store: testStore(s3, { slug }), index, download: async () => assert.fail('nothing to download'), maxWrites: 10, ...quiet });
+    await publishMedia({ store: testStore(s3, { slug }), index, download: async () => assert.fail('nothing to download'), whyNot: () => undefined, maxWrites: 10, ...quiet });
     await assert.rejects(publishTiles({ store: testStore(s3, { slug }), archives: [{ name: '../../egypt/tiles/x.pmtiles', sha256: 'a'.repeat(64), bytes: 1 }], download: async () => {}, log: () => {} }), /refusing/);
     assert.ok(s3.ops.some((op) => op.op === 'delete' && op.key === `${slug}/site/gone/index.html`));
     for (const op of s3.ops) assert.ok(op.key.startsWith(`${slug}/`), `${slug}: ${op.op} ${op.key}`);
@@ -184,7 +184,7 @@ test('a number of the museum comes from the command line or from its floors, and
   const plan = await run({ planOnly: true, log: (line) => lines.push(line) });
   assert.equal(plan.refused.length, 2);
   assert.match(lines.join('\n'), /A real run would be REFUSED: the number min_pages is not known for testland.*this build has 5 pages/);
-  await assert.rejects(publishMedia({ store: testStore(s3), index: { packs: new Map([['pack-0001.tar', { name: 'pack-0001.tar', sha256: 'a'.repeat(64), bytes: 1 }]]), files: new Map([['a.avif', { h: 'a'.repeat(64), n: 1, p: 'pack-0001.tar' }]]) }, download: async () => assert.fail('no download'), log: () => {} }), /the number max_writes is not known for testland/);
+  await assert.rejects(publishMedia({ store: testStore(s3), index: { packs: new Map([['pack-0001.tar', { name: 'pack-0001.tar', sha256: 'a'.repeat(64), bytes: 1 }]]), files: new Map([['a.avif', { h: 'a'.repeat(64), n: 1, p: 'pack-0001.tar' }]]) }, download: async () => assert.fail('no download'), whyNot: () => undefined, log: () => {} }), /the number max_writes is not known for testland/);
   assert.equal(s3.objects.size, 0);
 });
 

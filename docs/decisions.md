@@ -125,3 +125,76 @@ its leader, and the Turkey museum does not name the PKK.
 cannot be taken back from caches and indexes.
 
 **To reverse.** The founder's answer; then one change in the frames of the museum concerned.
+
+## E10 · Graph work runs from the museum's own repository (26 December 2026)
+
+**Decided.** The graph sync, the graph Worker's secrets and the keep-awake job run only from workflows of the
+museum's own repository (thin callers of the engine's reusable workflows). The engine's workflow for a chosen
+list of museums deploys the site Worker, the site files and the media, and nothing of the graph.
+
+**Why.** The founder set the four `NEO4J_*` secrets only in each museum's repository, because their names are the
+same everywhere. A workflow in the engine repository cannot read them, and its own token cannot start a workflow
+in another repository.
+
+**Set aside.** Secrets named `<COUNTRY>_NEO4J_…` in the engine repository (the founder decided against it). A
+cross-repository start, which needs a fine-grained token with `actions: write` on the eight repositories: only the
+founder can create it, and the runbook says so.
+
+**To reverse.** With such a token as a secret of the engine repository, add one job that starts each museum's
+`neo4j-sync` workflow.
+
+## E11 · Nothing in the engine needs a cache purge or a DNS call (26 December 2026)
+
+**Decided.** No tool, Worker or workflow of the engine calls Cloudflare's cache purge or its DNS records. A stale
+copy at the edge is handled by the time stamp that the site Worker writes into each copy. A subdomain is made by
+the Worker's Custom Domain in its Wrangler file. Taking a hidden picture off the edge is a step of the founder in
+the runbook, from a list that a tool prints.
+
+**Why.** The founder's token has the "Edit Cloudflare Workers" permissions with its zone limited to islam.museum.
+It cannot purge and cannot edit DNS. The R2 keys read and write objects in the two buckets only.
+
+**To reverse.** Not without a wider token, which is the founder's decision.
+
+## E12 · One importer for all eight, driven by the manifests; the engine never harvests (26 December 2026)
+
+**Decided.** The engine holds no tool that downloads a source or runs OCR. One importer reads
+`<MUSEUM_RAW>/manifests/harvest_manifest*.jsonl` line by line. It keeps a ledger of the lines it has imported in
+the museum repository, takes only new or changed lines on the next run, skips a file that has no finished line,
+and removes the record of a line that was withdrawn (with a redirect or a gap entry). Each museum's phase B starts
+with one import and has a second import order for the day `HARVEST-STATUS.md` says FINAL. A source that is missing
+becomes a line in `/Volumes/LaCie/country-museums/harvest-requests/<country>.md`.
+
+**Why.** The founder, 26 December 2026: another session owns every download and all OCR, so that no work is done
+twice. The material grows while the museums are built, so every import must be repeatable.
+
+**To reverse.** The steps of "Taking over the harvest" in `HARVEST-STATUS.md`: the founder decides.
+
+## E13 · The check and keep-awake callers follow the engine's `main` (26 December 2026)
+
+**Decided.** A museum's `cloudflare-check.yml`, `neo4j-check.yml` and `keep-awake.yml` call the engine's reusable
+workflows at `@main`. The keep-awake job asks once a day at 16:(23 + order) UTC, twelve hours from the heartbeat
+of the museum's graph Worker. `tools/workflows/callers.mjs` writes the three files; a test compares them for all
+eight museums. The build and deploy callers are pinned to the engine tag of `museum.json`.
+
+**Why.** These three hold no build logic, they write nothing, and a repair of a check must reach every museum at
+once. The free database pauses after 72 hours without a query and no graph Worker is live yet.
+
+**To reverse.** Change `@main` to a tag in `callers.mjs` and write the files again.
+
+## E14 · No part of a secret is printed, the graph instance included (26 December 2026)
+
+**Decided.** A workflow prints no secret and no part of one. The plan to print the first label of `NEO4J_URI`, to
+write a `graph.instance` into `museum.json`, is dropped. Where a Worker must prove which database it talks to, it
+compares inside the Worker and answers yes or no.
+
+**Why.** The founder's rule: never print, log or commit a secret value. A part of an address is still a part.
+
+## E15 · The four museums whose harvest has not started (26 December 2026)
+
+**Decided.** Pakistan, Yemen, Sudan and Algeria get their concept, design system, editorial frames and page types
+in phase A from general knowledge and single pages opened to cite a fact (after reading `robots.txt`). Their thin
+slices hold real records with sources, and no harvested picture. Every choice that depends on their material
+(which objects, how many places, which typeface a script's real texts need) stays open and is named in the
+museum's `docs/engineering/decisions.md` and in a work order that settles it when the material arrives.
+
+**Why.** The founder, 26 December 2026: do not start their harvest yourself.

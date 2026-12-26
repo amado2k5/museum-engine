@@ -5,6 +5,7 @@ import { records } from '../../check/lib.ts';
 import { readLinks } from '../../ingest/lib/pictures.ts';
 import type { Rec } from '../../ingest/lib/types.ts';
 import { schema } from '../../lib/schema.ts';
+import { unreadRecords } from '../../media/lib/unread.ts';
 import { uploadRule } from '../../media/lib/withheld.ts';
 import { loadStories, storyRecord } from '../../../site/lib/story.ts';
 
@@ -18,5 +19,5 @@ export function readUploadRule(): (key: string) => string | undefined {
     all.push(more ? { ...rec, img: [...new Set([...(rec.img ?? []), ...more])] } : rec);
   }
   for (const s of loadStories()) all.push(storyRecord(s, () => true) as unknown as Rec);
-  return uploadRule(all, schema('licences').classes as Record<string, { copy?: boolean }>, new Set(readReviews().entries.map((e) => e.id)));
+  return uploadRule(all, schema('licences').classes as Record<string, { copy?: boolean }>, new Set(readReviews().entries.map((e) => e.id)), unreadRecords());
 }

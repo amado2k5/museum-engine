@@ -12,7 +12,7 @@ import { applyFloor } from './floor.ts';
 import { leaveOutUnread } from './frames.ts';
 import { LINK_CLASSES, readLinks, type Link } from '../../tools/ingest/lib/pictures.ts';
 import type { Rec } from '../../tools/ingest/lib/types.ts';
-import { loadStories, storyRecord, type Story } from './story.ts';
+import { loadStories, storyPictures, storyRecord, type Story } from './story.ts';
 import { hasString, t } from './strings.ts';
 import { rulerRules, succession } from './succession.ts';
 import type { TextPage } from './texts.ts';
@@ -67,7 +67,7 @@ export type Store = {
   inCrossing: Map<string, R[]>;
   /** The stories, by slug. Their records are in `byClass` under "story". */
   stories: Map<string, Story>;
-  /** The framed records and stories that no second reader has read as they are now (frames.ts). They are in no other field of the store: they have no page, and no list, index or file of the build names them. */
+  /** The framed records and stories that no second reader has read as they are now, and the pictures that only they show (frames.ts). They are in no other field of the store: they have no page, and no list, index or file of the build names them. */
   unread: Map<string, R>;
   /** The prose of the pages, for the text search: each template hands in the text of the page that it makes. */
   texts: TextPage[];
@@ -226,7 +226,7 @@ export function load(): Store {
     stories.set(s.slug, s);
   }
   // A framed page that nobody has read leaves the museum here, before anything is derived: no later step knows of it.
-  const unread = leaveOutUnread(byId, readLinks);
+  const unread = leaveOutUnread(byId, () => [...readLinks(), ...storyPictures(all)]);
   for (const r of unread.values()) {
     byClass.set(r.cls, byClass.get(r.cls)!.filter((x) => x !== r));
     if (r.cls === 'story') stories.delete(r.slug);
@@ -239,7 +239,7 @@ export function load(): Store {
     for (const r of byId.values()) {
       for (const id of r.img ?? []) if (unnamed.delete(id)) byId.get(id)!.label = r.label;
     }
-    for (const id of unnamed) byId.get(id)!.label = t('fig.unnamed');
+    for (const id of unnamed) { const m = byId.get(id); if (m) m.label = t('fig.unnamed'); }
   }
   // Inbound edges, in the order of the ids of the records that hold them.
   for (const r of [...byId.values()].sort((a, b) => (a.id < b.id ? -1 : 1))) {

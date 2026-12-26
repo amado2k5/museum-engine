@@ -6,7 +6,7 @@
 // `$MUSEUM_WORK/media-work/derive-failed.jsonl` and the run goes on; run the object ingest again afterwards so
 // that the failed pictures lose their media records.
 //
-//   node tools/media/derive.ts                 every media record in data/media/
+//   node tools/media/derive.ts                 every media record in data/media/, without the pictures that only an unread framed page uses
 //   node tools/media/derive.ts --all met       every usable original of the named sources, before the records
 //                                              exist (a head start; the pack tool leaves out what no record names)
 //   node tools/media/derive.ts --workers 3     pictures in work at a time: 1 to 4, 4 unless given
@@ -15,13 +15,13 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import sharp, { type Sharp } from 'sharp';
-import { allRecords } from '../ingest/lib/jsonl.ts';
 import { RAW, WORK } from '../lib/paths.ts';
 import { ENCODE, FORMAT, MAX_PIXELS, VEIL } from './lib/format.ts';
 import { SOURCES } from './lib/originals.ts';
 import { familyNamed, familyOfKey, type Family } from './lib/pack-family.ts';
 import { FAILED_FILE, loadProbe, MEDIA_WORK, usablePictures } from './lib/probe.ts';
 import { isHidden, originalOf, waitsForReview } from './lib/published.ts';
+import { openMedia } from './lib/unread.ts';
 import { fileKey, VEIL_WIDTH, widthsFor } from './lib/widths.ts';
 import { schema } from '../lib/schema.ts';
 
@@ -73,7 +73,7 @@ function jobs(): Job[] {
   }
   const probe = loadProbe();
   const licences = schema('licences').classes;
-  for (const rec of allRecords(['media'])) {
+  for (const rec of openMedia()) {
     // A picture flagged `prophet-depiction` has no file and is never made; a picture that waits for its review is not made yet.
     if (!rec.file || rec.file.fmt !== FORMAT || isHidden(rec) || waitsForReview(rec)) continue;
     // The still of a model or a film is made with the model or the film (tools/media/models.py, tools/media/av.ts).

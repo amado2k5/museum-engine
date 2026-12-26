@@ -4,6 +4,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from '../../tools/lib/paths.ts';
+import type { Link } from '../../tools/ingest/lib/pictures.ts';
 import type { Rec } from '../../tools/ingest/lib/types.ts';
 import { frameOf } from './frames.ts';
 import { splitFront, type Written } from './prose.ts';
@@ -171,6 +172,9 @@ export function longViewFaults(story: Story, startOf: (period: string) => number
   }
   return faults;
 }
+
+/** Every picture of each story, as picture links. The record of a story names its first picture alone. */
+export const storyPictures = (stories: readonly Story[]): Link[] => stories.map((s) => ({ id: `story/${s.slug}`, img: s.parts.flatMap((p) => p.picture ?? []), by: [] }));
 
 /** Every story of the museum, in the order of the file names. */
 export function loadStories(dir = STORY_DIR): Story[] {

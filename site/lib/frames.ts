@@ -174,13 +174,21 @@ export function withoutUnread<T extends Ties>(r: T, unread: ReadonlyMap<string, 
 }
 
 /**
- * Takes every framed page that is not built out of the records, with the edges to it, and returns what it took. The build of the site (store.ts)
- * and the graph database (tools/graph/project.ts) both ask this, before anything is derived from the records.
+ * Takes every framed page that is not built out of the records, with the edges to it and the pictures that no other record shows, and returns what it
+ * took. The build of the site (store.ts), the graph database (tools/graph/project.ts) and the media tools (tools/media/lib/unread.ts) all ask this,
+ * before anything is derived from the records.
  */
 export function leaveOutUnread<T extends Rec>(byId: Map<string, T>, links: () => readonly Link[], read?: PageReview[]): Map<string, T> {
   const unread = new Map([...unreadPages((id) => byId.get(id), links, undefined, read).keys()].map((id) => [id, byId.get(id)!]));
+  if (!unread.size) return unread;
+  // A picture belongs to these pages when one of them shows it, by its own list or by a link, or when it is a picture of one. It stays when a public record shows it.
+  const theirs = new Set<string>();
+  const shown = new Set<string>();
+  for (const r of [...byId.values(), ...links()]) for (const m of r.img ?? []) (unread.has(r.id) ? theirs : shown).add(m);
+  for (const r of byId.values()) if (r.id.startsWith('media/') && r.rel?.some((e) => e[0] === 'depicts' && unread.has(e[1]))) theirs.add(r.id);
+  for (const m of theirs) { const r = byId.get(m); if (r && !shown.has(m)) unread.set(m, r); }
   for (const id of unread.keys()) byId.delete(id);
-  if (unread.size) for (const r of byId.values()) Object.assign(r, withoutUnread(r, unread));
+  for (const r of byId.values()) Object.assign(r, withoutUnread(r, unread));
   return unread;
 }
 

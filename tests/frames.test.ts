@@ -8,9 +8,10 @@ import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 import { frameView, quietNotice, tensionView } from '../site/kit/frames.ts';
-import { formOf, pageHash, pageText, parsePageReviews, PAGE_REVIEWS, perspectives, readPageReviews, splitViews, textOf, unreadPages, withoutUnread, type Frame, type Perspectives } from '../site/lib/frames.ts';
+import { formOf, leaveOutUnread, pageHash, pageText, parsePageReviews, PAGE_REVIEWS, perspectives, readPageReviews, splitViews, textOf, unreadPages, withoutUnread, type Frame, type Perspectives } from '../site/lib/frames.ts';
 import { Notes, splitFront } from '../site/lib/prose.ts';
 import { placeInTime } from '../site/lib/place-in-time.ts';
+import { storyPictures } from '../site/lib/story.ts';
 import { load } from '../site/lib/store.ts';
 import { framesCheck, matterFaults, perspectivesFaults, recordSays, tensionFaults, wordFaults } from '../tools/check/frames.ts';
 import { CHECKS } from '../tools/check/run.ts';
@@ -180,6 +181,16 @@ test('a stop on a road keeps its name and its point when its page is not built',
   assert.deepEqual(r, { rel: [['about', 'event/y']], stops: [{ t: 'X', geo: [1, 2] }, { id: 'event/y' }] });
 });
 
+test('a picture leaves with the pages that wait only when no public record or story shows it', () => {
+  const all = (): Map<string, never> => new Map([ID, 'place/a', ...['own', 'shared', 'linked', 'of', 'told', 'free'].map((x) => `media/${x}`)].map((id) => [id, { id, label: id, src: [],
+    ...(id === ID ? { img: ['media/own', 'media/shared', 'media/told'] } : id === 'place/a' ? { img: ['media/shared'] } : id === 'media/of' ? { rel: [['depicts', ID]] } : {}) } as never]));
+  const links = () => [{ id: ID, img: ['media/linked'], by: [] }, { id: 'story/a', img: ['media/first', 'media/told'], by: [] }];
+  const left = all();
+  assert.deepEqual([...leaveOutUnread(left, links, []).keys()].sort(), [ID, 'media/linked', 'media/of', 'media/own']);
+  assert.deepEqual([...left.keys()], ['place/a', 'media/shared', 'media/told', 'media/free']);
+  assert.deepEqual(storyPictures([{ slug: 'a', parts: [{ picture: 'media/first' }, {}, { picture: 'media/told' }] }] as never), [links()[1]]);
+});
+
 test('no record stands in a chapter whose page is not built', () => {
   const of = (...ids: string[]) => { const all = new Map(ids.map((id) => [id, { id, cls: id.split('/')[0], kind: 'x', label: id, src: [], start: { y: 1800 } }])) as never as Parameters<typeof placeInTime>[0]; placeInTime(all, [], undefined); return all.get('event/a')!.chapter; };
   const chapter = load().byId.get('event/test-treaty')!.chapter!;
@@ -208,6 +219,13 @@ test('an unread framed page is in no file of the build, and the launch asks for 
   const link = '[the made-up removal](/event/test-expulsion/)';
   writeFileSync(story, before.replace('\n## The first town\n', `\nThe walk passes ${link}.\n\n## The first town\n`));
   assert.ok(readFileSync(story, 'utf8').includes(link));
+  // It shows two pictures: one of its own, and one that the page of a town shows too.
+  const media = join(museum, 'data', 'media');
+  const shard = join(media, readdirSync(media).find((f) => f.endsWith('.jsonl') && readFileSync(join(media, f), 'utf8').includes('"media/test-1"'))!);
+  const lines = readFileSync(shard, 'utf8').trim().split('\n');
+  const own = JSON.parse(lines.find((l) => l.includes('"id":"media/test-1"'))!);
+  writeFileSync(shard, `${[...lines, JSON.stringify({ ...own, id: 'media/test-zz-own', label: 'Zz Own', rel: [], file: { ...own.file, base: 'test/zz-own' } })].join('\n')}\n`);
+  writeFileSync(events, readFileSync(events, 'utf8').replace('"x":{"frame":"test-expulsion"}', '"img":["media/test-zz-own","media/test-1"],"x":{"frame":"test-expulsion"}'));
   writeFileSync(join(museum, PAGE_REVIEWS), '{ "v": 1, "reviewed": [] }\n');
 
   const built = run('build');
@@ -221,10 +239,25 @@ test('an unread framed page is in no file of the build, and the launch asks for 
   const bytes = (f: string): string => { const b = readFileSync(join(dist, f)); return (f.endsWith('.gz') ? gunzipSync(b) : b).toString('latin1'); };
   const all = files.filter((f) => statSync(join(dist, f)).isFile());
   assert.ok(all.some((f) => f.endsWith('.gz')));
-  const naming = all.filter((f) => /test-expulsion|Test Expulsion/i.test(bytes(f)));
+  const naming = all.filter((f) => /test-expulsion|Test Expulsion|zz-own|Zz Own/i.test(bytes(f)));
   assert.deepEqual(naming, []);
   assert.ok(files.some((f) => /^sitemaps\//.test(f)));
   assert.match(readFileSync(join(dist, 'story', 'test-walk', 'index.html'), 'utf8'), /The walk passes the made-up removal\./);
+
+  assert.ok(all.some((f) => f.endsWith('.html') && bytes(f).includes('test/1-400.avif')), 'the shared picture stays');
+
+  // What is made and packed, what is uploaded, and the check of the index.
+  const ask = (): { made: string[]; own?: string; shared?: string } => JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', `
+    const { openMedia } = await import(${JSON.stringify(join(ENGINE, 'tools/media/lib/unread.ts'))});
+    const { readUploadRule } = await import(${JSON.stringify(join(ENGINE, 'tools/deploy/lib/uploadable.ts'))});
+    const why = readUploadRule();
+    console.log(JSON.stringify({ made: [...openMedia()].map((r) => r.id), own: why('test/zz-own-400.avif'), shared: why('test/1-400.avif') }));`],
+  { env: { ...process.env, MUSEUM_ROOT: museum }, encoding: 'utf8' }));
+  const waits = ask();
+  assert.ok(waits.made.includes('media/test-1') && !waits.made.includes('media/test-zz-own'));
+  assert.match(waits.own!, /only a page that waits for its second reader uses it/);
+  assert.equal(waits.shared, undefined);
+  assert.equal(run('check', 'licences').code, 0, 'the index need not hold it yet');
 
   // The graph reads data/ itself.
   assert.equal(run('graph:plan').code, 0);
@@ -234,4 +267,13 @@ test('an unread framed page is in no file of the build, and the launch asks for 
   assert.match(launch.out, /event\/test-expulsion stands under a frame and is not in the museum: no second reader has read it/);
   const check = run('check');
   assert.match(check.out, /ok +second-reader .*0 of 1 framed pages are read; left out of the build: event\/test-expulsion/);
+
+  // Its page is read: the picture is made, packed and uploaded.
+  const line = JSON.parse(readFileSync(join(ENGINE, 'fixture', PAGE_REVIEWS), 'utf8')) as { reviewed: { saw: string }[] };
+  line.reviewed[0]!.saw = /^saw: (\w+)$/m.exec(execFileSync(process.execPath, [join(ENGINE, 'tools/check/second-reader.ts'), ID], { env: { ...process.env, MUSEUM_ROOT: museum }, encoding: 'utf8' }))![1]!;
+  writeFileSync(join(museum, PAGE_REVIEWS), JSON.stringify(line));
+  const read = ask();
+  assert.ok(read.made.includes('media/test-zz-own'));
+  assert.equal(read.own, undefined);
+  assert.match(run('check', 'licences').out, /the file test\/zz-own-400\.avif is not in the pack index/);
 });

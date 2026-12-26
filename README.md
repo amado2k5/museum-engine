@@ -13,7 +13,7 @@ This repository holds what they share, once:
   the hard block, script rendering);
 - the publisher, the smoke test, IndexNow and the two Workers (the graph sync comes in a later set);
 - the reusable workflows that every museum calls, and one workflow that deploys a chosen list of museums;
-- the ingest contracts, the cross-country registry, the runbook and the hand-off to the bulk work.
+- the cross-country registry and the runbook, and in later sets the ingest contracts and the hand-off to the bulk work.
 
 A visitor never sees the engine. It never decides how a museum looks or how a visitor moves through it: every
 page, style and interaction of a museum is in that museum's own repository.
@@ -50,7 +50,7 @@ variable the installer removes the browsers of other projects on the same machin
 | Avoid a mistake that was made before | `docs/engineering/01-pitfalls.md`, `docs/lessons/` |
 | Know what was ported, from where, and what is open | `docs/engineering/notes/port.md` |
 | Put a museum live | `docs/runbook.md` |
-| Do the bulk work (phase B) | `docs/HANDOFF-PHASE-B.md`, `docs/work-orders/` |
+| Do the bulk work (phase B) | `docs/HANDOFF-PHASE-B.md`, `docs/work-orders/` (both come in a later set) |
 
 AI agents built this engine and the museums that use it, under the direction of the founder of islam.museum.
 `docs/making-of/build-journal.md` records how.

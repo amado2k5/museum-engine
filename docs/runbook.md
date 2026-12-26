@@ -222,6 +222,7 @@ museum's own repository.
 | | | `media` | off |
 | | | `plan_only` | on, then off |
 | | | `max_writes` | empty (`floors.max_writes` of each museum) |
+| | | `graph` | off; on for a production run that also starts the graph sync of each museum |
 
 ## R2 writes are shared
 
@@ -237,7 +238,9 @@ after that, US$4.50 for each million. Storage: 10 GB-month free, then US$0.015 f
 
 - No more than one first deploy, or one full rewrite, a day.
 - Before each, add up the operations of the month so far (Cloudflare dashboard → R2 → metrics) and the number of the plan.
-  Keep a fifth of the million free for repairs. If the sum does not fit, wait for the next month, or accept the price.
+  Keep a fifth of the million free for repairs. The founder accepted the price of the eight first full deploys on
+  26 December 2026 (the table below). For any other full rewrite that does not fit, wait for the next month or ask the
+  founder.
 - A change of the frame of every page (header, footer) is a full rewrite. Collect such changes.
 - The plan-only run of a deploy prints the number of writes. Read it before you start the real run.
 
@@ -268,9 +271,9 @@ UAT and production together, pictures not counted.
 
 | Way | What it means |
 |---|---|
-| Free tier only | 800,000 writes a month can be used (a fifth stays free). That is **two full first deploys a month**: the eight take four months, in the order of the table above. Egypt's and Morocco's own deploys come out of the same 800,000 |
-| Paid in one month | Eight museums are about 2,350,000 writes. The first million is free; the rest is about 1,350,000, about **US$6**, once. Pictures and repairs can bring it to about US$10. Billing is the founder's decision |
-| UAT smaller | A UAT that holds one in ten pages of a museum halves the writes. The engine does not have this today: it would be a work order |
+| **Paid in one month (decided)** | Eight museums are about 2,350,000 writes. The first million is free; the rest is about 1,350,000, about **US$6**, once. Pictures and repairs can bring it to about US$10. **The founder decided this on 26 December 2026:** the eight full first deploys may run in one month, one a day |
+| Free tier only (not chosen) | 800,000 writes a month can be used (a fifth stays free). That is two full first deploys a month: the eight would take four months |
+| UAT smaller (not chosen) | A UAT that holds one in ten pages of a museum halves the writes. The engine does not have this |
 
 The table of each museum's real numbers is kept here, filled from its plan-only runs:
 
@@ -312,6 +315,9 @@ The table of each museum's real numbers is kept here, filled from its plan-only 
 | `the database could not be reached`, `did not answer in time`, `after 4 tries` | it may be paused: resume it in the Aura console, then start the same workflow again; it goes on where it stopped |
 | `The graph database could not be asked` | a `NEO4J_` secret is missing or misspelled, or the user name or the password is wrong |
 | `museum.json holds graph.instance` | remove the field from `museum.json` |
+| `The secret MUSEUMS_ACTIONS_TOKEN is not set. The graph sync of … was not started` | the deploys are done. The founder sets the secret ("The token for the graph step"); until then, start **Neo4j sync** in the museum's repository |
+| `did not answer about neo4j-sync.yml`, `refused the start of neo4j-sync.yml` | the token has expired, or it does not reach that museum. The founder makes a new one; until then, start **Neo4j sync** in the museum's repository |
+| `graph` was on in a production run, and the jobs **Graph sync** were skipped | one deploy of the list failed, and then no sync is started. Start **Neo4j sync** in the repositories of the other museums, or start the list again without that museum |
 | `is not on the list SEPARATE` | stop: the clean-up of the main site would delete this museum. The founder adds the folder there first |
 | `it is not known whether the folder … is safe` | GitHub did not give the script, or its form has changed: start again later, then tell the engineer |
 | `are in the bucket with other bytes` | a picture or a tile archive changed under an old name: give it a new name in its list and where it is used |
@@ -352,9 +358,25 @@ Two run at a time, and one that fails does not stop the others. It is for museum
 - `media` uploads the missing media of each museum first. If one upload fails, no museum is deployed; start again without
   that museum.
 
-**The graph workflows of a museum are started in the museum's repository.** That is the rule. To start them from the
-engine would need a fine-grained token with `actions: write` on the eight repositories. Only the founder can create one,
-and nothing here needs it.
+**The graph workflows of a museum run in the museum's repository.** With the field `graph` on, a production run of
+**Deploy countries** starts **Neo4j sync** on `main` of each museum of the list when every deploy of the list has
+succeeded, and waits for its end (decision E26). It needs the secret `MUSEUMS_ACTIONS_TOKEN`, below. Without the
+secret the job says that it is not set, starts no sync and fails. A plan-only run starts a dry run of the sync, and a
+UAT run starts no sync. The first deploy of a museum is still started in the museum's own repository.
+
+### The token for the graph step (the founder's own steps)
+
+1. GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token.
+2. Resource owner: `amado2k5`. Repository access: "Only select repositories", and choose the eight museum
+   repositories (`turkey-museum`, `iraq-museum`, `syria-museum`, `indonesia-museum`, `pakistan-museum`,
+   `yemen-museum`, `sudan-museum`, `algeria-museum`). Not the engine, not islam.museum, not Egypt, not Morocco.
+3. Repository permissions: **Actions: Read and write**. Metadata: Read-only (GitHub adds it). Nothing else.
+4. Expiry: 90 days. Put the day into the calendar; an expired token makes the graph step say so and stop.
+5. In `amado2k5/museum-engine` → Settings → Secrets and variables → Actions → New repository secret: the name is
+   `MUSEUMS_ACTIONS_TOKEN`, the value is the token. No agent sees, prints or asks for the value.
+
+What the token can do: start, cancel and read workflow runs in those eight repositories, and nothing else. It cannot
+read or change code, secrets or settings. The step that uses it is the job `graph` of `deploy-countries.yml`.
 
 ## One zone for all
 

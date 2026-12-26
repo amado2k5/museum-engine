@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ENGINE } from '../../lib/paths.ts';
 import { schema } from '../../lib/schema.ts';
-import { normaliseLicence, type Licence } from './licence.ts';
+import { bareIgo, normaliseLicence, type Licence } from './licence.ts';
 import type { ManifestLine } from './manifest.ts';
 
 export type Copied = 'yes' | 'data' | 'fonts' | 'no';
@@ -37,7 +37,7 @@ export type Verdict = {
   /** The statement speaks of the metadata, the data or the record: what it says of the picture is not certain. */
   metadata?: boolean;
 };
-export type Doubt = 'no known restrictions' | 'public domain without a reason' | 'a licence of the metadata' | 'the class and the statement disagree' | 'the statement closes the work' | 'a class that the engine does not know' | 'a detail is missing';
+export type Doubt = 'no known restrictions' | 'public domain without a reason' | 'a licence of the metadata' | 'the class and the statement disagree' | 'the statement closes the work' | 'a class that the engine does not know' | 'a detail is missing' | 'IGO licence without a version';
 
 /** True when a statement closes the work, in any of the languages of the table. */
 export const closes = (statement: string): boolean => { const s = foldStatement(statement); return CLOSED.some((re) => re.test(s)); };
@@ -56,6 +56,10 @@ export function classOfLine(
   if (NO_KNOWN.test(folded) || said.cls === 'no-known-restrictions') return stop('no known restrictions', 'the holder knows of no restrictions, which is no licence', 'no-known-restrictions');
   const row = Object.hasOwn(CLASS_TABLE.classes, line.license_class) ? CLASS_TABLE.classes[line.license_class]! : undefined;
   if (!row) return stop('a class that the engine does not know', `the class "${line.license_class}" is not in schema/manifest-classes.json`);
+  // It names no licence, so it is read as the class `unknown`: facts and a link. No person has to look, and the report counts it.
+  if (said.cls === 'unknown' && row.reads.some((r) => r === 'cc-by' || r === 'cc-by-sa' || r === 'unknown') && !closes(line.license) && !DENIED.test(folded) && bareIgo(line.license)) {
+    return { cls: 'link-only', copied: 'no', sort: 'IGO licence without a version', ...metadata };
+  }
   // A licence that the reader has no word for: the statement must begin with its name, and the reader must find no doubt and no
   // restriction in the rest. The rest is read with the name of a licence that it knows in the place of this one.
   if (row.own_name && said.cls === 'unknown') {
@@ -78,9 +82,11 @@ export function classOfLine(
 /**
  * A line of a link-only class (`unknown`, `read-only`) gives facts and a link: identifiers, dates, numbers, names. Nothing of its file is
  * copied. Holds also where its statement reads as open, because the class is the narrower of the two; not for "no known restrictions".
+ * A line whose statement names an IGO licence without a version is read as `unknown`, whatever its class says.
  */
 export const linkOnly = (line: Pick<ManifestLine, 'license_class'>, v: Verdict): boolean =>
-  v.cls === 'link-only' && v.copied === 'no' && Object.hasOwn(CLASS_TABLE.classes, line.license_class) && CLASS_TABLE.classes[line.license_class]!.engine === 'link-only';
+  v.cls === 'link-only' && v.copied === 'no' && (v.sort === 'IGO licence without a version'
+    || (Object.hasOwn(CLASS_TABLE.classes, line.license_class) && CLASS_TABLE.classes[line.license_class]!.engine === 'link-only'));
 
 /** Whether a file of this verdict may be copied for a use. A statement on the metadata never lets a picture through. */
 export const mayCopy = (v: Verdict, use: Use): boolean => !v.look && !(use === 'picture' && v.metadata) && (v.copied === 'yes' ? use !== 'font' : v.copied === 'data' ? use === 'data' : v.copied === 'fonts' ? use === 'font' : false);

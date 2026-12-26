@@ -135,7 +135,7 @@ there is a link outward, and their sessions are told through the mailbox which s
 
 A person of the Islamic era whom islam.museum already holds has the home `islam` (rule 3). For every other person the
 home is the museum of the main place of work. A person who worked in several lands has one home and short records
-elsewhere. The first import of each museum lists every person who appears in more than one museum; work order E-06
+elsewhere. The first import of each museum lists every person who appears in more than one museum; work order E-07
 assigns them by this rule and sends the doubtful ones to Fable.
 
 ## 3. What the file holds

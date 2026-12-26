@@ -577,7 +577,7 @@ Between the countries only the settings differ. The harvest of Turkey holds pict
 ```json
 {
  "v": 1,
- "holders": ["met", "cleveland", "rijksmuseum", "princeton", "walters", "aic", "mia", "nga", "smithsonian", "wellcome"],
+ "holders": ["met", "cleveland", "rijksmuseum", "berlin-muenzkabinett", "princeton", "walters", "aic", "mia", "nga", "smithsonian", "wellcome"],
  "units": ["nmah", "chndm", "saam", "fsg"],
  "home": ["syria", "syrian", "syrië", "damascus", "damaskus", "palmyra", "palmyrene", "aleppo", "dura-europos", "tell halaf", "tell brak"],
  "elsewhere": ["egypt*", "iran*", "persia*", "iraq*", "turkey", "anatolia*", "greece", "italy", "france", "germany", "england", "netherlands", "india", "china"],
@@ -589,12 +589,35 @@ Between the countries only the settings differ. The harvest of Turkey holds pict
 
 | Key | Default when missing | Meaning |
 |---|---|---|
-| `holders` | all of section 1 **except `penn-museum` and `berlin-muenzkabinett`** | which `source` values are read. `penn-museum` is off: see below. `berlin-muenzkabinett` waits for the founder: section 13 |
+| `holders` | all of section 1 **except `penn-museum`** | which `source` values are read. `penn-museum` is off: see below. `berlin-muenzkabinett` is on, with a cap (the founder, 26 December 2026): see below |
+| `coins_per_mint_and_period` | `12` | the most coins of `berlin-muenzkabinett` for each pair of mint and period. A whole number from 1 to 12: a museum may lower it and never raise it |
 | `units` | `nmah`, `chndm`, `saam`, `fsg` | the units of the Smithsonian. `nmnhanthro` is off: see below |
 | `home`, `elsewhere` | none: the step stops with a message | word lists in small letters, at least three letters, `*` for further letters. No word may stand in both (`placesProblems` checks this) |
 | `cultures` | `[]` | words of culture or period that are enough to take an object without a place |
 | `not_the_country` | `[]`; Turkey: `["turkey rhubarb", "turkey red", "turkey oak"]` | phrases that hold the name of the country and mean something else |
 | `places` | `[]` | the hand table of section 4, rule 2 |
+
+**The coins of Berlin have a cap.** The founder decided on 26 December 2026: `berlin-muenzkabinett` is on, with **at most 12 coins for each pair of mint and period of the museum**. In an earlier sister museum the coins of one cabinet were the largest single group of objects and crowded out the rest.
+Facts only are taken: number, mint, date, material, weight and the like. No description is copied, because the texts are CC BY-SA 4.0.
+
+Choose the coins in this way, after rule 1 of section 4 and before any record is made:
+
+1. Take the coins that rule 1 calls `home`, whose record file can be read and may be used.
+2. **The mint** is `mint[0].mint_nomisma_id`; when that is empty, `mint[0].ikmk_mint_id`; when both are empty, the group "no mint".
+3. **The period** is a chapter of `schema/periods.json` of the museum. Take the date that `holderDate` gives (section 6), and the year in the middle: `Math.floor((start.y + end.y) / 2)`, or the one year that is there. `chapterForYear(year)` of `tools/ingest/lib/chronology.ts` gives the chapter. A coin without a date goes into the group "no date" of its mint, with the same cap.
+4. In each group sort the coins: first those with both pictures (a live line for `_vs.jpg` and one for `_rs.jpg`), then the others; inside each part by `ikmk_mds_id`, as a number, from the lowest up. **Take the first 12.**
+5. Count the rest in the report, for each mint and period. They get no record and no picture.
+
+The order uses nothing but the lines and the files. So two runs on the same harvest give the same coins.
+A museum may set a lower number in `coins_per_mint_and_period` of `ingest/objects.json`, never a higher one. The step stops with a message when the value is no whole number from 1 to 12.
+
+| Museum | Coins in the harvest | Coins that can be read | Imported under the cap | Beyond it |
+|---|---|---|---|---|
+| Turkey | 621 | 615 | about 420 (65 groups) | about 195 |
+| Iraq | 206 | 206 | 23 (3 groups) | 183 |
+| Syria | 79 | 79 | 35 (7 groups) | 44 |
+
+**The numbers are provisional.** `schema/periods.json` of the museum makes them final. No museum has this file yet, so the periods of each museum's `docs/engineering/01-concept.md` were used: working dates. In Iraq 195 of the coins are of one mint, Babylon. In Turkey 223 coins have no date. Indonesia has no coins of this cabinet.
 
 **Penn and the unit `nmnhanthro` are off by default.**
 
@@ -666,7 +689,7 @@ museum ingest --on 2026-12-27 --blocked-report ~/blocked.json
 
 Beside the engine's reports the importer writes `ingest/reports/objects.md` with `run.report(…)`. One part for each holder:
 
-- **Counts:** lines read; records made; `home`, `both`, `elsewhere`, `neither`; with a place edge and without; each `how` of the date; without a title; without an accession number; pictures made, refused, too small, and left out by `no_pictures_from`.
+- **Counts:** lines read; records made; `home`, `both`, `elsewhere`, `neither`; with a place edge and without; each `how` of the date; without a title; without an accession number; pictures made, refused, too small, and left out by `no_pictures_from`; for `berlin-muenzkabinett` the coins beyond the cap, for each mint and period (section 11).
 - **Lists for a person** (at most 50 rows each, with the number of all):
   1. place words with no row in `places`, the most frequent first;
   2. lines that name no place that the lists know;
@@ -684,7 +707,4 @@ Only what waits for someone else. Everything else is decided above.
 2. **Waits for the ground work:** the statements of 310 lines of the Rijksmuseum and 89 of Minneapolis, to correct to `metadata CC0 1.0` (section 8).
 3. **Waits for the ground work:** Princeton, 753 lines. Do the holder's terms open the text of its records? If they do, the statement must say so (section 8).
 4. **Waits for the ground work:** Penn in Turkey. The file holds 2,104 rows, the report of the ground work says 2,272. The reason is not known.
-5. **Waits for the founder:** Berlin, 906 coins. May they be used?
-   The `robots.txt` of the coin cabinet's own host, `ikmk.smb.museum`, does not name ClaudeBot and closes only `/*_search` and `/mk-edit/`, while that of the main site, `www.smb.museum`, names ClaudeBot with `Disallow: /` (read in `/Volumes/LaCie/syria-museum-raw/sources-raw/syria-open-museums-report.md`, line 158, and in Iraq's `sources-raw/decisions.md`, point 23, which leaves it to the founder to overrule).
-   The harvest records the catalogue texts and data as CC BY-SA 4.0 (the `license` of every record line, for example `images/berlin-muenzkabinett/18200075/18200075.json` of Turkey), and Turkey's `sources-raw/decisions.md`, point 11, says that CC BY-SA databases are cited and not merged into the museum's CC0 data.
-   If the answer is yes, this contract takes facts only (number, mint, date, material, weight) and no description. Until the founder says yes, `berlin-muenzkabinett` is off by default, and no museum turns it on.
+5. **Waits for the ground work:** six coins of Berlin in Turkey, whose `.json` file holds an error page of the holder ("no connection to the database", in German) in place of the record. Example: `images/berlin-muenzkabinett/18277827/18277827.json`. The importer holds them until the files are fetched again. **Repaired on 26 December 2026:** the ground work fetched them again. The error page stood in the `.json` and `.jsonld` files of nine coins, not six (also 18281372, 18281373, 18281375); all 15 files now hold data, and their corrected lines are in `manifests/harvest_manifest-ikmk-refetch.jsonl` on the drive. The importer still holds any coin whose file is such a page.

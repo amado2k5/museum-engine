@@ -6,7 +6,7 @@ It makes the `source` records of a museum: books, volumes of documents, journals
 open collections of texts it also makes `work` records, each with its text in a file of its own (section 3.8). It makes no other class
 of record. It copies no scan, and no text of a book or an article.
 
-The lead's rulings of 26 December 2026 are in the sections. Section 11 holds only what waits for somebody else.
+The lead's rulings and the founder's decisions of 26 December 2026 are in the sections. Section 11 holds only what waits for somebody else.
 
 All counts were measured on 26 December 2026 from the manifest lines, after the reader's rule (the latest line of a path wins,
 a withdrawn line is not counted). The harvest was still growing. Sizes and hashes of the files were not checked.
@@ -25,9 +25,9 @@ Live lines. "Made today" says whether the engine's licence reader lets the lines
 | `archive-org` | `metadata`, `pdf`, `ocr-text` | 6,699 (578 items) | 279 (87 items) | 0 | 0 | scans of the Internet Archive | yes: 6,273 and 279 lines. 426 Turkish lines are `read-only` |
 | `aco` | `metadata`, `book-pdf`, `marcxml` | 1,205 (402 volumes) | 1,200 (400) | 1,189 (400) | 0 | scans of Arabic books | yes |
 | `frus` | `file` | 874 (129 volumes) | 787 (42) | 776 (31) | 762 (17) | volumes as TEI; 744 tables of contents in each country | yes |
-| `gutenberg` | `file` | 0 | 26 (13 books) | 0 | 1 | texts of Project Gutenberg | Indonesia yes. Iraq: corrected, 22 lines (11 books) pass and 4 (2 books) are `read-only`, because the author's year of death is not known. **Not yet in force** (section 11) |
+| `gutenberg` | `file` | 0 | 26 (13 books) | 0 | 1 | texts of Project Gutenberg | Indonesia yes. Iraq: 22 lines (11 books) yes; 4 (2 books) are `read-only`, because the author's year of death is not known |
 | `iiif` | page images, one manifest | 0 | 0 | 629 (1 book) | 0 | Sbath, catalogue of manuscripts, University Library Bonn | yes |
-| `pmc` | article files | 107 (36 articles) | 125 (42) | 75 (25) | 0 | articles of PubMed Central | corrected: the lines name the version from the article's XML (Turkey 101 lines 4.0, 3 lines 3.0, 3 lines 2.5; Iraq 117, 5 lines 3.0, 3 lines 2.0; Syria 75). **Not yet in force** (section 11) |
+| `pmc` | article files | 107 (36 articles) | 125 (42) | 75 (25) | 0 | articles of PubMed Central | yes: the lines name the version from the article's XML (Turkey 101 lines 4.0, 3 lines 3.0, 3 lines 2.5; Iraq 117 lines 4.0, 5 lines 3.0, 3 lines 2.0; Syria 75 lines 4.0) |
 | `pmc-oa` | article files | 0 | 0 | 0 | 9 | the same | yes: CC BY 4.0 |
 | `plos` | `file` | 0 | 14 | 4 | 0 | articles | yes |
 | `mdpi` | `file` | 2 | 0 | 5 | 0 | articles | yes |
@@ -35,8 +35,8 @@ Live lines. "Made today" says whether the engine's licence reader lets the lines
 | `dergipark` | `file` | 6 | 0 | 0 | 0 | articles | yes |
 | `brin`, `anu`, `article` | `file` | 0 | 0 | 0 | 15, 24, 17 | journals, books and articles | yes, but for one line of `article` (no version) |
 | `acl-anthology`, `periodica-polytechnica` | `file` | 0 | 0 | 1 and 1 | 0 | articles | yes |
-| `openarabicpe` | many | 0 | 10,710 | 7,538 | 0 | two Syrian journals and one Iraqi journal, as data | Syria yes. Iraq: 7,085 lines yes; 3,625 are corrected and **not yet in force** (section 11). All are `cc-by-sa` |
-| `wikisource` | html and wikitext | 960 (480 pages) | 106 (53) | 1,020 (510) | 370 (185) | pages of Wikisource, not scans | Indonesia yes, as `cc-by-sa`. The other three are corrected and **not yet in force** (section 11) |
+| `openarabicpe` | many | 0 | 10,710 | 7,538 | 0 | two Syrian journals and one Iraqi journal, as data | yes, all as `cc-by-sa` 4.0. Record and citation only: no text is quoted (section 3.6) |
+| `wikisource` | html and wikitext | 960 (480 pages) | 106 (53) | 1,020 (510) | 370 (185) | pages of Wikisource, not scans | yes, all as `cc-by-sa` 4.0 |
 | `id-wikisource` | `file` | 0 | 0 | 0 | 26 | founding texts | **no** for 24 lines: official text, held until the museum names its law, and the reader finds no word that it knows in the statement (section 3.9) |
 | `sefaria` | version files | 14 (4 titles) | 202 (45) | 78 (39) | 0 | Jewish texts, in versions | in part: 12, 135 and 39 lines pass; 2, 67 and 39 are held, most of them because they name no version |
 | `tbmm-acikerisim` | none given | 43 | 0 | 0 | 0 | minutes of the Ottoman parliament | the reader lets them pass ("public domain by age"). The importer still holds them: section 3.9 |
@@ -258,19 +258,19 @@ importer writes the edge `edition_of` from the source to the work when both reco
 |---|---|---|---|
 | `pd`, `cc0`, `us-gov` | yes | yes | a quotation that a writer chose, with its page. Never whole chapters |
 | `cc-by` | yes | yes | the same, with the credit |
-| `cc-by-sa` (OpenArabicPE, Wikisource, once their lines say so) | yes | yes | the same, with the credit and the licence beside it. A longer text stands only in a file of its own under CC BY-SA, never in the pack under the museum's licence. The rule is built in E-11, step 1 |
+| `cc-by-sa` (Wikisource; OpenArabicPE with the limit below) | yes | yes | the same, with the credit and the licence beside it. A longer text stands only in a file of its own under CC BY-SA, never in the pack under the museum's licence. The rule is built in E-11, step 1 |
 | `official` | yes, when the museum names the law | the same | the same |
 | `odbl`, `copernicus` | does not occur here | – | – |
 | `read-only`, `unknown` | **no record by this importer** (the gate refuses it) | the ground work's index may hold it to check a fact | only a fact in the museum's own words, with the page |
 
 The importer itself makes nothing from OCR text: no fact, no name, no date, no summary. OCR is wrong too often.
 
-**ACO books printed in 1931 or later** (161 volumes in Turkey, 308 in Iraq, 180 in Syria). Their only reason for the public domain is ACO's own statement. So: the source record and citations by leaf, **yes**;
-a page index, text in the search, and a quotation of more than 40 words, **no**. The record carries `x.limits`: `{ "index": false, "search": false, "quote_words": 40 }`. The tools that make the index and the search
-leave such a source out, and `museum check` fails on a longer quotation from it. The year is the last year of section 3.2. A volume whose year is not known has the same limits and is listed.
-These volumes are listed for the founder with the three counts.
+**ACO books printed in 1931 or later** (161 volumes in Turkey, 308 in Iraq, 180 in Syria). *Decided by the founder on 26 December 2026.* Their only reason for the public domain is ACO's own statement. So: the source record and citations by page, **yes**
+(by the leaf of the scan where the printed page is not known, section 3.4); a page index, text in the search, a quotation of more than 40 words, and a picture of a page, **no**. The record carries `x.limits`: `{ "index": false, "search": false, "quote_words": 40, "page_pictures": false }`. The tools that make the index and the search
+leave such a source out, and `museum check` fails on a longer quotation from it and on a `media` record that shows one of its pages. The year is the last year of section 3.2. A volume whose year is not known has the same limits and is listed.
+The report counts these volumes. Nobody has to decide on them again.
 
-**OpenArabicPE.** The TEI names المكتبة الشاملة (al-Maktaba al-Shamela) as the maker of the transcription. Until the founder decides (section 11), the journal has its record and its articles can be cited by printed page; no text of the transcription is quoted.
+**OpenArabicPE.** The TEI names المكتبة الشاملة (al-Maktaba al-Shamela) as the maker of the transcription. *Decided by the founder on 26 December 2026:* each journal and each article has its record and is cited by the printed page; no text of the transcription is quoted. Only a clear statement of rights for the transcription itself, from who made it, would change this.
 
 ### 3.7 Scripture
 
@@ -331,6 +331,7 @@ Nobody writes an article from memory.
 3. The importer checks that the title stands in `first_page`. When it does not, the file gets no record and is listed. A file name is never a title.
 4. Every such record has `x.title_from` and is listed. A second reader checks a sample of 30 against the PDFs.
 5. A first page without letters (a picture) is listed; it waits for OCR.
+6. `first_page` may be cut to the lines that hold the title and the authors, and it must be cut so when the hard block refuses the full text. This is the case of the three articles of `brin` whose journal has the letters of entry 33 as its code: the founder freed the code on that host only, in the address, the file name and the identifier (26 December 2026), and the code in capitals on a first page stays caught. Rule 3 holds for the cut text too.
 
 ## 4. Class, kind and slug
 
@@ -373,14 +374,13 @@ A join is refused: the same title with two authors; the same title and author wi
 ## 6. What is left out, and why
 
 - Withdrawn lines, lines without a finished file, lines whose class the gate does not copy.
-- A line that the **hard block** refuses. The block reads titles, authors, publishers and addresses, **at the door**. A test over all lines found one line of Turkey (`aco`, `book-pdf`) and three of Indonesia (`brin`, `file`). The importer also gives the gate the author, the publisher and the place from the *file* before it makes a record. A report says "an entry of the list" and its number, never the name.
+- A line that the **hard block** refuses. The block reads titles, authors, publishers and addresses, **at the door**. A test over all lines found one line of Turkey (`aco`, `book-pdf`) and three of Indonesia (`brin`, `file`). Both were false matches, and the founder freed them on 26 December 2026 (entries 72 and 33, each a narrow exception in `tools/safety/blocked.ts`). The reader after that finds no entry in any manifest of Turkey or of Indonesia (53 files of Turkey and 31 of Indonesia, read on that day). The importer also gives the gate the author, the publisher and the place from the *file* before it makes a record. A report says "an entry of the list" and its number, never the name.
 - Scans and their pages: never copied. The record leads to the holder.
 - Portraits and plates in the books. They belong to `media`, with a review.
 - Tables of contents of FRUS, `_selection*.json`, `.bib` files, README files.
 - The words "gift", "purchase" and "find" in a catalogue note about the copy.
 - Articles whose title is not in `ingest/article-titles.jsonl` (section 3.10).
 - Two Gutenberg books of Iraq (41213 and 45229), `read-only`.
-- What the reader holds because an old line still counts (section 11).
 
 ## 7. Worked examples
 
@@ -429,7 +429,7 @@ Lines `books-public-domain/aco/aub_aco001788/_record.json`, `…_hi.pdf`, `…_m
  "ext":{"aco":"aub:b12790175"},"lic":"pd","page":"https://aco.dlib.nyu.edu/book/aub_aco001788/1",
  "src":[{"id":"source/rayy-samarra-fi-ahd-al-khilafah-al-abbasiyah","url":"https://aco.dlib.nyu.edu/book/aub_aco001788/1","at":"2026-12-26"}],
  "prov":{"by":"ingest/library","v":1},"imp":3,
- "x":{"vols":[{"v":"1","aco":"aub_aco001788"},{"v":"2","aco":"aub_aco001789"}],"indexed":false,"limits":{"index":false,"search":false,"quote_words":40},
+ "x":{"vols":[{"v":"1","aco":"aub_aco001788"},{"v":"2","aco":"aub_aco001789"}],"indexed":false,"limits":{"index":false,"search":false,"quote_words":40,"page_pictures":false},
       "locator":"the leaf of the scan, counted from 1","basis":"Public domain (Arabic Collections Online statement, https://aco.dlib.nyu.edu/about: 'NYU has researched copyright requirements and restrictions for each of the countries of publication and believes the materials displayed on this site are all in the public domain'; all out-of-copyright books selected)","basis_title":"catalogue"}}
 ```
 
@@ -489,9 +489,6 @@ Indonesia has no scans of books yet: its library is FRUS, articles, Wikisource a
 
 Only what waits for somebody else. Everything else is decided above.
 
-1. **Waits for the ground work: a later time on the corrected lines.** The ground work corrected these lines on 26 December 2026, but the new line has **the same `timestamp_utc`** as the old one in `harvest_manifest.classified.jsonl`. At equal times the engine's reader takes the line that it reads last, and that file is read after `harvest_manifest-….jsonl`. So the reader still takes the **old** line (checked with `readManifest` on two paths of Turkey, and with the same rule on all). In this family: `wikisource` 960, 106 and 1,020 lines, `openarabicpe` 3,625 (Iraq), `pmc` 107, 125 and 75, `gutenberg` 26 (Iraq). Until a later time stands on them they are held. The importer needs no change on the day they pass.
-2. **Waits for the ground work: the page data of the Internet Archive.** The harvest runs (section 2.1): 19 of 665 items on 26 December 2026. An item without them stays as section 3.3 and 3.4 say.
-3. **Waits for the ground work: the statement of `id-wikisource`** (24 lines): the words "official document" in it, so that the reader knows the class (section 3.9).
-4. **Waits for the ground work: a page index** for Iraq, Syria and Indonesia. Until then the citations there wait (section 3.3).
-5. **Waits for the founder: ACO books printed in 1931 or later**, 161 volumes in Turkey, 308 in Iraq and 180 in Syria. The limits of section 3.6 hold. May they stay, and do the limits go far enough?
-6. **Waits for the founder: may a text of OpenArabicPE be quoted?** The transcription was made by المكتبة الشاملة (al-Maktaba al-Shamela). Until the answer: no quotation (section 3.6).
+1. **Waits for the ground work: the page data of the Internet Archive.** The harvest runs (section 2.1): 19 of 665 items on 26 December 2026. An item without them stays as section 3.3 and 3.4 say.
+2. **Waits for the ground work: the statement of `id-wikisource`** (24 lines): the words "official document" in it, so that the reader knows the class (section 3.9).
+3. **Waits for the ground work: a page index** for Iraq, Syria and Indonesia. Until then the citations there wait (section 3.3).

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { blockedIn, SAFETY_EXEMPT, safetyProblems, stringsOf, textOfBytes } from '../tools/check/hard-block.ts';
+import { blockedIn, entriesOf, SAFETY_EXEMPT, safetyProblems, stringsOf, textOfBytes } from '../tools/check/hard-block.ts';
 import { BLOCKED, findBlocked, findBlockedTitle, NON_MATCHES } from '../tools/safety/blocked.ts';
 import { lineAt, normalise, readings } from '../tools/safety/normalise.ts';
 
@@ -15,7 +15,7 @@ const entries = (text: string) => findBlocked(text).map((h) => h.entry);
 test('the lists are present, and an entry keeps its number', () => {
   assert.equal(BLOCKED.length, 82);
   // Nobody adds a non-match but the founder. Each one has a test below, in both directions.
-  assert.equal(NON_MATCHES.length, 19);
+  assert.equal(NON_MATCHES.length, 21);
   assert.equal(new Set(BLOCKED.map((b) => b.label)).size, BLOCKED.length);
   assert.deepEqual(['ISIL', 'Taliban', 'al-Manar TV'].map(number), [1, 23, 82]);
 });
@@ -286,7 +286,10 @@ const BOTH_WAYS: [phrase: string, other: string, entry: number][] = [
   ['TEMPLE OF ISIS', 'ISIS', 1], ['STATUETTE OF THE GODDESS ISIS', 'ISIS', 1], ['ISIS NURSING HORUS', 'ISIS', 1], ['ISIS AND OSIRIS', 'ISIS', 1], ['ISIS-APHRODITE', 'ISIS', 1], ['THE GODDESS ISIS', 'ISIS', 1],
   ['temple-of-isis', 'isis-attack', 1], ['deity/isis', 'isis-attack', 1], ['isis-nursing-horus', 'isis-attack', 1], ['the-cult-of-isis', 'isis-attack', 1], ['isis-temple', 'isis-attack', 1],
   ['the town of Rumiyah', 'Rumiyah magazine', 72], ['the city of al-Rumiyah', 'Rumiyah', 72], ['Rumiyah near Ctesiphon', 'Rumiyah', 72], ["Rumiyat al-Mada'in", 'Rumiyah', 72],
+  ['1325-1333 Rūmīyah', 'Rumiyah', 72], ['1333 Rumiyah', 'Rumiyah', 72], ['١٣٢٥-١٣٣٣ Rūmīyah', 'Rumiyah', 72],
   ['the Sepahsalar Mosque', 'Sepah', 66], ['Masjed-e Sepah Salar', 'Sepah', 66], ['Bank Sepah', 'Sepah', 66], ['Sepah Bank', 'Sepah', 66], ['EMPEROR GIA LONG', 'GIA', 9], ['gia-long', 'gia-algeria', 9],
+  // The code of a journal on its one host; the acronym in capitals is the organisation.
+  [`https://ejournal.brin.go.id/${['j', 'm', 'b'].join('')}/article/download/10230/7897`, ['J', 'M', 'B'].join(''), 33],
 ];
 test('every non-match, both ways: the phrase is free, and the organisation in the same sentence is caught', () => {
   for (const [phrase, other, entry] of BOTH_WAYS) {
@@ -300,6 +303,52 @@ test('every non-match, both ways: the phrase is free, and the organisation in th
     const n = readings(phrase)[0]!;
     return (['text', 'cased', 'exact', 'slug'] as const).some((k) => { const re = nm[k]; return re !== undefined && new RegExp(re.source, 'u').test(n[k]); });
   }), `non-match ${i + 1}`));
+});
+
+test('entry 72: the fiscal calendar is free directly after its years, and nowhere else', () => {
+  // The title of a book of Arabic Collections Online, as it was harvested (aub_aco003813).
+  const title = 'Miftāḥ al-muqarrarāt al-tamyīzīyah al-ḥuqūqīyah : kitāb yaḥtawī ʻalá khulāṣāt al-muqarrarāt al-ḥuqūqīyah allatī aṣdarathā Maḥkamat al-Tamyīz al-ʻUlyā fī al-Asitānah mā bayna sanaty 1325-1333 Rūmīyah, ';
+  assert.deepEqual(entries(title), []);
+  assert.deepEqual(findBlockedTitle(title), []);
+  assert.deepEqual(blockedIn('data/source/a.jsonl', JSON.stringify({ id: 'source/x', label: title })), []);
+  const w = 'Rūmīyah';
+  for (const free of [`1200 ${w}`, `1345 ${w}`, `1299 ${w}`, `1300 ${w}`, `1325–1333 ${w}`, `1325 - 1333  ${w}`, `١٢٠٠ ${w}`, `۱۳۴۵ ${w}`, `in 1320, 1325 ${w}.`]) assert.deepEqual(entries(free), [], free);
+  // Each of these is caught as entry 72.
+  const stays = [w, `the ${w}`, `2016 ${w}`, `2016-2017 ${w}`, `٢٠١٦ ${w}`, `1199 ${w}`, `1346 ${w}`, `1350 ${w}`, `1400 ${w}`, `1437 ${w}`, `1325-2016 ${w}`, `2016-1333 ${w}`, `2016 - 1333 ${w}`, `1325-1330-1333 ${w}`, `11333 ${w}`, `no1333 ${w}`, `133 ${w}`, `25-33 ${w}`,
+    `1333, ${w}`, `1333-${w}`, `1333_${w}`, `1333/${w}`, `1333. ${w}`, `1333 (${w})`, `1333 al-${w}`, `1333 the ${w}`, `1333\n${w}`, `1333%20${w}`, `${w} 1333`, `1325/1333 ${w}`, `1333 ${w} magazine`, `1333 ${w}, issue 3`, `1333 ${w} 13`, `1333 ${w} and ${w}`];
+  stays.forEach((text, i) => assert.ok(entries(text).includes(72), `entry 72, form ${i + 1}`));
+});
+
+test('entry 33: the acronym stays caught as a segment of an address, and before a number', () => {
+  const a = ['j', 'm', 'b'].join('');
+  [a.toUpperCase(), `${a}/10230/7897`, `https://journal.example/${a}/article/download/10230/7897`, `articles/x/${a}-10230-7897.pdf`, `${a.toUpperCase()}-12`, `${a.toUpperCase()} 12`, `https://${a}.example/`, `files/${a}.mp4`]
+    .forEach((text, i) => assert.ok(entries(text).includes(33), `entry 33, form ${i + 1}`));
+});
+
+test('entry 33: the code of one journal passes on its one host, in the three shapes of its harvest lines, and nowhere else', () => {
+  const a = ['j', 'm', 'b'].join('');
+  const line = (source: string, host: string, folder = source) => ({ source, source_id: `${a}/10230/7897`, local_path: `articles/${folder}/${a}-10230-7897.pdf`, source_url: `https://${host}/${a}/article/download/10230/7897`, license: 'CC BY-SA 4.0', kind: 'file' });
+  const real = line('brin', 'ejournal.brin.go.id');
+  // The line of the harvest, as the gate and the check read it: as a value, as a line of JSON, and each field alone where it carries its source.
+  assert.deepEqual(entriesOf(real), []);
+  assert.deepEqual(entries(JSON.stringify(real)), []);
+  assert.deepEqual(entriesOf({ ...real, url: real.source_url }), []);
+  assert.deepEqual(entries(real.source_url), []);
+  assert.deepEqual(entries(real.local_path), []);
+  assert.deepEqual(entriesOf({ path: real.local_path, title: 'A title', year: 2021 }), []);
+  // Each of these is caught as entry 33.
+  const stays: unknown[] = [
+    line('other', 'ejournal.brin.go.id', 'brin'), line('brin', 'journal.example'), line('brin', 'ejournal.brin.go.id', 'other'), line('brin', 'ejournal.brin.go.id.example'),
+    line('brin', 'x.ejournal.brin.go.id'), line('brin', 'notejournal.brin.go.id'), line('sabrin', 'ejournal.brin.go.id'),
+    { source_id: real.source_id }, real.source_id, `brin ${real.source_id}`, { source: 'brin', label: 'x', source_id: real.source_id },
+    { ...real, source_id: `${a}/10230` }, { ...real, source_id: `${a}/10230/7897/x` }, { ...real, source_id: `${a}/news/7897` },
+    { ...real, local_path: `articles/brin/${a}-10230-7897.mp4` }, { ...real, local_path: `articles/brin/${a}-news.pdf` }, { ...real, local_path: `articles/brin/${a}.pdf` },
+    { ...real, local_path: `articles/brin/x/${a}-10230-7897.pdf` }, { ...real, source_url: `https://ejournal.brin.go.id/${a}/` }, { ...real, source_url: `https://ejournal.brin.go.id/${a}` },
+    { ...real, source_url: `https://ejournal.brin.go.id/x/${a}/article/download/1/2` }, { ...real, source_url: `https://ejournal.brin.go.id/${a}/video/1` },
+    { ...real, source_url: real.source_url.replace(a, a.toUpperCase()) }, { ...real, source_id: real.source_id.replace(a, a.toUpperCase()) },
+    { ...real, title: `The ${a.toUpperCase()} and its history` }, `the journal ${a.toUpperCase()}`, `https://ejournal.brin.go.id/amerta/article/download/1/2 ${a.toUpperCase()}`,
+  ];
+  stays.forEach((value, i) => assert.ok((typeof value === 'string' ? entries(value) : entriesOf(value)).includes(33), `entry 33, form ${i + 1}`));
 });
 
 test('what stays caught, although it can be another thing: the writer uses other words', () => {

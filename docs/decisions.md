@@ -310,3 +310,69 @@ on top of it.
 
 **Why.** A free database pauses after 72 hours without a query, and a scheduled workflow runs only from the default
 branch.
+
+## E25 · The founder's decisions of 26 December 2026 on the open questions (26 December 2026)
+
+**Decided.** The founder answered the questions that phase A had collected. Each answer is written where it
+applies; this entry is the list.
+
+| Subject | Decision | Where it is written |
+|---|---|---|
+| A false match of the hard block | A narrow exception for each case, with its own test, decided by the founder. No agent adds one, and a museum cannot add one in its own files | `08-editorial-method.md`, section 6; `tools/safety/blocked.ts` |
+| The name of the Ottoman fiscal calendar (entry 72) | Free directly after a year, or two years, from 1200 to 1345. Caught everywhere else | `tools/safety/blocked.ts`, `tests/safety.test.ts` |
+| The code of one journal of Indonesia's research agency (entry 33) | Free on that one host: in its address, in the name of its harvested file, and in the identifier of its manifest line. Caught everywhere else, and in capitals | the same two files |
+| The blocked list | It stays a file of this public repository. No copy of hashes replaces it | `tools/safety/blocked.ts` |
+| Turkey: the Kurdish armed group | Not named: "an armed Kurdish group" | Turkey's `05-editorial-frames.md` |
+| Syria: the movement of Hama, 1982 | Not named: "an Islamist movement" | Syria's frames |
+| Syria: the head of state since 2025 | By office only, for as long as the list holds the group that led the offensive of 2024 | Syria's frames |
+| Sudan: the paramilitary force of the war since 2023 | Named, as the army is | Sudan's frames |
+| Sudan: the Islamist movement of 1989 and its chief thinker | Neither is named, and that person has no record | Sudan's frames |
+| Indonesia: the armed Papuan independence movement | Not named | Indonesia's frames |
+| Algeria: the Islamist party that was legal from 1989 to 1992 | Named. The armed groups that followed are not | Algeria's frames |
+| Yemen since 2014 | "An armed movement from the northern highlands" and "the authorities in Sana'a". The attacks on ships in the Red Sea are told in one neutral sentence with UN sources | Yemen's frames |
+| The form of the sentences on modern violence | Kept. The closing sentence states the naming rule | each museum's frames, section 4 |
+| The order of voices for the Ahmadiyya and the Ibadis | Kept: the community's own account first on its own page, the Sunni account first on shared questions, a label on every page | Pakistan's, Indonesia's and Algeria's frames |
+| "CC BY-IGO" without a version | Not open. A line is open only when its own statement names CC BY 3.0 IGO (or 4.0) in full or links to that deed | `contracts/`, `tools/ingest/lib/licence-class.ts` |
+| "No restrictions" on Wikimedia Commons | Accepted for a named public institution's statement about its own collection, for a work dated before 1930. Others stay out | `contracts/commons.md` |
+| "Public domain" without an accepted reason | Held. Phase B reads each file's Commons template by program | `contracts/commons.md`, work order E-14 |
+| The scanned maps of a university library | The series made by agencies of the United States government are accepted. The rest are held for a look at each sheet | `contracts/maps.md`, work order E-09 |
+| Arabic books printed in 1931 or later | A record and citations by page. No quotation over 40 words, no picture of a page | `contracts/library.md` |
+| Transcriptions of three early journals made by a third party | A record and citations by the printed page. No text of the transcription is quoted | `contracts/library.md` |
+| The Berlin coin cabinet | On, with a cap for each mint and period | `contracts/objects.md`, work order E-13 |
+| R2 writes of the eight full first deploys | Paid once: they may run in one month, for about US$6 to US$10 | `docs/runbook.md` |
+| One token so that a run in this repository can start a museum's graph workflows | The founder creates it. Until it exists, the graph workflows are started in each museum | `docs/runbook.md` |
+| Registry subjects without an identifier | Phase B reads the identifiers from the downloaded data dump | work order E-03 |
+
+**Why.** A museum cannot be written while a name, a licence or a price is open, and none of these was an agent's
+to decide. The founder took a second opinion on a brief of all the questions and then decided.
+
+**To reverse.** Each line is the founder's. A change is a new decision of the founder, written here with its date
+and in the file that the third column names.
+
+## E26 · The list deploy can start a museum's own graph sync, with a token that reaches only the eight museums (26 December 2026)
+
+**Decided.** The founder decided on 26 December 2026 to create a fine-grained token with Actions: read and write
+on the eight museum repositories only, and to store it as the secret `MUSEUMS_ACTIONS_TOKEN` of the engine's
+repository (E25). `deploy-countries.yml` has an input `graph`, off by default, and a job `graph`. With the input, a
+production run starts `neo4j-sync.yml` on `main` of each museum of the list when every deploy of the list has
+succeeded, waits for its end, and fails when the sync does not end as a success. A plan-only run starts a dry run.
+A UAT run starts no sync. Without the secret the job says so and fails, and no sync is started. E10 stands for the
+rest: the sync runs in the museum's repository with the museum's own secrets, the engine holds no connection to a
+graph database, and the graph Worker and its connection are deployed from the museum's repository. So the first
+deploy of a museum is still started there.
+
+**Why.** One run for a list of museums that are live already, their graphs included (E10, "To reverse"). The token
+reaches the Actions of eight repositories and nothing else: it reads no code and no secret. It can start every
+workflow of a museum that a person can start by hand, not only the sync. So the job is small, and
+`tests/deploy/workflows.test.js` holds each of its rules: the token is in the environment of two steps and of no
+other place in any workflow, no script prints it or holds an expression, the repository is made from a slug of the
+registry, and the workflow file, the branch and the one field `dry_run` are fixed.
+
+**Set aside.** A sync for each museum whose own deploy succeeded. The deploys are one matrix job, and a later job
+reads only the result of the whole matrix; to read the result of one museum, the job would need a permission
+beyond `contents: read`. So one museum that fails keeps every sync of the list from starting. Also set aside: a sync
+after a UAT run. A museum has one graph database, not one for each environment, and the deploy design names no
+environment as its owner.
+
+**To reverse.** Remove the input and the job, and delete the secret and the token. Without the secret nothing in
+the engine can start a workflow of a museum.

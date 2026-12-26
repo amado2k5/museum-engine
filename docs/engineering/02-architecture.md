@@ -523,7 +523,7 @@ about fifteen lines with `secrets: inherit`.
 | `neo4j-sync.yml` | by hand, owner or admin | load the graph from git into AuraDB |
 | `neo4j-awake.yml` | by hand, owner or admin | write the heartbeat |
 | `neo4j-check.yml`, `cloudflare-check.yml` | by hand | the two read-only checks of the secrets |
-| `deploy-countries.yml` (engine only) | by hand, owner or admin | one run for a chosen list of museums: a matrix that calls `deploy.yml` or `deploy-uat.yml` once per country |
+| `deploy-countries.yml` (engine only) | by hand, owner or admin | one run for a chosen list of museums: a matrix that calls `deploy.yml` or `deploy-uat.yml` once per country; with the input `graph`, a production run then starts each museum's own `neo4j-sync.yml` |
 | `engine-ci.yml` (engine only) | every pull request and push to main of the engine | type check, the engine's tests, the checks and the build of the test museum |
 
 Every reusable workflow takes `country` (default: read from the caller's `museum.json`) and `repository` (default:

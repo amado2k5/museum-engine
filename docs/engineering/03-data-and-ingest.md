@@ -117,6 +117,7 @@ for a person.
 | `copernicus` | `copernicus` | data only | Terrain; the exact credit line stands on every map made from it |
 | `ofl` | `ofl` | fonts only | |
 | `unknown`, `read-only` | `link-only` | no | Cited by link; a tool may read it to check a fact, never copy from it. It gives facts and the address of the holder's page, and no text and no picture; the gate refuses a record that has either from such a line alone |
+| "CC BY-IGO" without a version, in the classes `cc-by`, `cc-by-sa` or `unknown` | `link-only` | no | As the class `unknown`: facts and a link. Some bodies of the United Nations use non-commercial licences (the founder, 26 December 2026). Counted in the report as "IGO licence without a version". "CC BY 3.0 IGO" in full, or the address of that licence, is open |
 | `nkcr`, `ogl`, `unicode` and every other class | none | no | Not in the table (`schema/manifest-classes.json`): listed for a person |
 | "no known restrictions" in any class | `no-known-restrictions` | no | Listed for a person; never decided by a tool |
 | `withdrawn` | none | no | Section 4 |

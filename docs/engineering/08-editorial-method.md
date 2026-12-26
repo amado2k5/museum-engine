@@ -112,7 +112,7 @@ In a museum of this engine:
 - **Words that only look like a listed name stay free.** The check matches whole words and keeps islam.museum's list
   of non-matches, and the engine holds, each with a test, the look-alikes that these eight museums meet:
   "Muhamasheen" in Yemen, "crisis", the plain word for "students" in Urdu, Pashto and Persian, "an Islamic state" as
-  a common noun. A museum cannot add one in its own files. A new look-alike is a change of the engine with a test,
+  a common noun, the name of the Ottoman fiscal calendar after its years. A museum cannot add one in its own files. A new look-alike is a change of the engine with a test,
   and the founder is told of it.
 - `check hard-block` reads every record, page, caption, source title and address in every language of the list. It
   prints the file and the line, never the matched name. A hit is repaired by rewriting or leaving out. Nobody adds an

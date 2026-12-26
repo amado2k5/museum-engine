@@ -14,6 +14,7 @@ import { encoding } from './encoding.ts';
 import { floorCheck, ledesCheck } from './floor.ts';
 import { framesCheck } from './frames.ts';
 import { gapsCheck } from './gaps.ts';
+import { graphCheck } from './graph.ts';
 import { honorificsCheck } from './honorifics.ts';
 import { hygiene } from './hygiene.ts';
 import { LAUNCH } from './launch.ts';
@@ -30,7 +31,7 @@ import { scriptsCheck } from './scripts.ts';
 import { secondReaderCheck } from './second-reader.ts';
 import { searchCheck, textCheck } from './search.ts';
 import { rawCheck, valuesCheck } from './words.ts';
-import { redact } from '../safety/blocked.ts';
+import { redacted, runList } from './runner.ts';
 
 export type CheckSet = 'sources' | 'built' | 'launch';
 /** Fast checks first, so that a defect is reported in seconds. */
@@ -38,43 +39,13 @@ export const CHECKS: Record<CheckSet, Check[]> = {
   sources: [hygiene, encoding, enginePinCheck, ownDesignCheck, safetyCheck, honorificsCheck, quranCheck, idsCheck, addressesCheck, gapsCheck, closedCheck,
     schemaCheck, sourcesCheck, valuesCheck, rawCheck, livesCheck, licences, depictionCheck, reviewed, cites, accounts, textlinks, doclinks,
     contrastCheck, scriptsCheck, positionsCheck, floorCheck, ledesCheck, claimsCheck, classPathsCheck, registryCheck, ownVoiceCheck,
-    framesCheck, secondReaderCheck],
+    framesCheck, secondReaderCheck, graphCheck],
   built: [...BUILT, searchCheck, textCheck],
   launch: LAUNCH,
 };
-const MAX_SHOWN = 40;
-/** No line of a check leaves with a name of the hard block: a check quotes the record that it complains of. */
-const redacted = (say: (line: string) => void) => (line: string): void => say(redact(line));
 
 /** Runs the checks of one set, or the named ones of it, and prints the result. Returns the exit code: 0 passed, 1 failed, 2 no such check. */
-export async function runChecks(set: CheckSet, names: readonly string[] = [], say: (line: string) => void = console.log): Promise<number> {
-  const print = redacted(say);
-  const all = CHECKS[set];
-  const unknown = names.filter((w) => !all.some((c) => c.name === w));
-  if (unknown.length) {
-    print(`Unknown check: ${unknown.join(', ')}. Known: ${all.map((c) => c.name).join(', ')}`);
-    return 2;
-  }
-  const todo = names.length ? all.filter((c) => names.includes(c.name)) : all;
-  let failed = 0;
-  for (const check of todo) {
-    const start = performance.now();
-    let problems;
-    // A check that stops is a check that failed: the others still run.
-    try { problems = await check.run(); } catch (e) { problems = [{ file: 'museum', message: `the check stopped: ${(e as Error).message}` }]; }
-    const ms = Math.round(performance.now() - start);
-    if (problems.length === 0) {
-      print(`ok    ${check.name.padEnd(15)} ${check.about}${check.note ? `; ${check.note}` : ''} (${ms} ms)`);
-      continue;
-    }
-    failed++;
-    print(`FAIL  ${check.name.padEnd(15)} ${problems.length} problem(s) (${ms} ms)`);
-    for (const p of problems.slice(0, MAX_SHOWN)) print(`      ${p.file}${p.line ? ':' + p.line : ''}: ${p.message}`);
-    if (problems.length > MAX_SHOWN) print(`      … and ${problems.length - MAX_SHOWN} more`);
-  }
-  print(failed ? `\n${failed} of ${todo.length} checks failed.` : `\nAll ${todo.length} checks passed.`);
-  return failed ? 1 : 0;
-}
+export const runChecks = (set: CheckSet, names: readonly string[] = [], say: (line: string) => void = console.log): Promise<number> => runList(CHECKS[set], names, say);
 
 /** Prints what the launch checks find, one point on a line, for the summary of a workflow. It says how far the museum is; it does not judge, so nothing here fails. */
 export async function listLaunchPoints(say: (line: string) => void = console.log, checks: readonly Check[] = CHECKS.launch): Promise<number> {

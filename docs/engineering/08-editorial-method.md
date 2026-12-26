@@ -169,6 +169,6 @@ question in Turkey. The sentences are in each museum's frames, in a section with
   (`left_out`, `labels`, `own_voice`, `hard_block`, `pictures`) and `second` (`reader`, `date`). `saw` is the SHA-256 of
   the text that was read; `node tools/check/second-reader.ts <id>` prints the text and the hash. A change of the text
   makes the line stale, and the check fails. A page without a sound line is left out of the build, with no stub at its
-  address and no link to it, and `museum check:launch` lists it.
+  address and no link to it, and out of the graph database, and `museum check:launch` lists it.
 - **What no tool sees:** whether two positions stand under `Academic debate`, whether a figure has its counter and its
   range, and whether something is left out. The second reader looks at these.

@@ -2,16 +2,19 @@
 // and that a framed page nobody has read is in no file of the build.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
+import { gunzipSync } from 'node:zlib';
 import { frameView, quietNotice, tensionView } from '../site/kit/frames.ts';
 import { formOf, pageHash, pageText, parsePageReviews, PAGE_REVIEWS, perspectives, readPageReviews, splitViews, textOf, unreadPages, withoutUnread, type Frame, type Perspectives } from '../site/lib/frames.ts';
 import { Notes, splitFront } from '../site/lib/prose.ts';
+import { placeInTime } from '../site/lib/place-in-time.ts';
 import { load } from '../site/lib/store.ts';
 import { framesCheck, matterFaults, perspectivesFaults, recordSays, tensionFaults, wordFaults } from '../tools/check/frames.ts';
 import { CHECKS } from '../tools/check/run.ts';
+import { projectData } from '../tools/graph/project.ts';
 import { framedRecords, lineProblems, secondReaderCheck, secondReaderLaunchCheck, waitingPages } from '../tools/check/second-reader.ts';
 
 const ENGINE = join(import.meta.dirname, '..');
@@ -177,6 +180,13 @@ test('a stop on a road keeps its name and its point when its page is not built',
   assert.deepEqual(r, { rel: [['about', 'event/y']], stops: [{ t: 'X', geo: [1, 2] }, { id: 'event/y' }] });
 });
 
+test('no record stands in a chapter whose page is not built', () => {
+  const of = (...ids: string[]) => { const all = new Map(ids.map((id) => [id, { id, cls: id.split('/')[0], kind: 'x', label: id, src: [], start: { y: 1800 } }])) as never as Parameters<typeof placeInTime>[0]; placeInTime(all, [], undefined); return all.get('event/a')!.chapter; };
+  const chapter = load().byId.get('event/test-treaty')!.chapter!;
+  assert.equal(of('event/a', chapter), chapter);
+  assert.equal(of('event/a'), undefined);
+});
+
 // ---- A museum whose framed page nobody has read ---------------------------------------------------------------------
 
 const tmp = mkdtempSync(join(tmpdir(), 'frames-'));
@@ -207,10 +217,18 @@ test('an unread framed page is in no file of the build, and the launch asks for 
   assert.ok(files.length > 100);
   assert.deepEqual(files.filter((f) => f.includes('test-expulsion')), [], 'no page and no stub');
   // Every file as bytes, so the sitemap, the search index, the open data and the texts are all in it. The redirects and the lock are read too.
-  const naming = files.filter((f) => { try { return /test-expulsion|Test Expulsion/i.test(readFileSync(join(dist, f), 'latin1')); } catch { return false; } });
+  // The packed ones (.gz, such as the open data) are opened first.
+  const bytes = (f: string): string => { const b = readFileSync(join(dist, f)); return (f.endsWith('.gz') ? gunzipSync(b) : b).toString('latin1'); };
+  const all = files.filter((f) => statSync(join(dist, f)).isFile());
+  assert.ok(all.some((f) => f.endsWith('.gz')));
+  const naming = all.filter((f) => /test-expulsion|Test Expulsion/i.test(bytes(f)));
   assert.deepEqual(naming, []);
   assert.ok(files.some((f) => /^sitemaps\//.test(f)));
   assert.match(readFileSync(join(dist, 'story', 'test-walk', 'index.html'), 'utf8'), /The walk passes the made-up removal\./);
+
+  // The graph reads data/ itself.
+  assert.equal(run('graph:plan').code, 0);
+  assert.equal((JSON.parse(readFileSync(join(museum, 'derived', 'graph-plan.json'), 'utf8')) as { nodes: number }).nodes, projectData().nodes.length - 1);
 
   const launch = run('check:launch', '--list');
   assert.match(launch.out, /event\/test-expulsion stands under a frame and is not in the museum: no second reader has read it/);

@@ -2,7 +2,7 @@
 // (params.js) and returns the question in one fixed form; it touches no database, so a bad request never gets to
 // Neo4j, and the fixed form is the cache key. `run` sends constant statements (statements.js) with the question
 // as parameters and shapes the rows.
-import { assertOwn } from './neo4j.js';
+import { GraphUnavailable, SAYS, assertOwn } from './neo4j.js';
 import * as P from './params.js';
 import * as S from './statements.js';
 
@@ -21,6 +21,9 @@ export const PATH_LIMIT = 3;
 export const PATH_FETCH = 12;
 /** The most records that one lineage chain returns for one type. */
 export const LINEAGE_NODES = 200;
+/** The most links that a provenance returns, and the most steps upward that the database gives for one of them. */
+export const PROVENANCE_LINKS = 50;
+export const PROVENANCE_CHAIN = 200;
 export const DIRECTIONS = Object.freeze(['back', 'forward', 'both']);
 
 /** `LOCATED_IN` gives `located_in`: answers name a predicate as schema/predicates.json does. */
@@ -93,7 +96,7 @@ export const ENDPOINTS = Object.freeze({
       for (const r of found) if (!r.record) throw new P.NotFound(`There is no record "${r.id}" in the graph.`);
       const cards = Object.fromEntries(found.map((r) => [r.id, tidy(r.record)]));
       // First along the edges that tie two records together. Only when there is no such path does the search
-      // also go through chapters, areas and the museums that keep objects, and the answer says which kind of
+      // also go through like names and the museums that keep objects, and the answer says which kind of
       // path it found. When the question itself names a museum, the edge to the museum is one of the first kind.
       const params = { from: query.from, to: query.to, limit: PATH_FETCH };
       const aboutHolder = cards[query.from].cls === 'holder' || cards[query.to].cls === 'holder';
@@ -156,7 +159,7 @@ export const ENDPOINTS = Object.freeze({
       return { id: P.recordId(input.id, 'id') };
     },
     async run(query, ctx) {
-      const [row] = await ctx.db.run(S.PROVENANCE, { id: query.id });
+      const [row] = await ctx.db.run(S.PROVENANCE, { id: query.id, limit: PROVENANCE_LINKS, chain: PROVENANCE_CHAIN });
       if (!row?.record) throw new P.NotFound(`There is no record "${query.id}" in the graph.`);
       const links = (row.links ?? []).map((link) => {
         // More than one way upward can lead to one place. Keep each place once, at its shortest distance.
@@ -172,7 +175,7 @@ export const ENDPOINTS = Object.freeze({
         });
       }).sort((a, b) => S.PROVENANCE_TYPES.indexOf(a.predicate.toUpperCase()) - S.PROVENANCE_TYPES.indexOf(b.predicate.toUpperCase()) ||
         byText(a.target.id, b.target.id));
-      return { record: tidy(row.record), links, counts: { links: links.length } };
+      return { record: tidy(row.record), links, counts: { links: links.length }, truncated: links.length >= PROVENANCE_LINKS };
     },
   },
 });
@@ -181,6 +184,7 @@ export const ENDPOINTS = Object.freeze({
 export async function health(db, env) {
   const [row] = await db.run(S.HEALTH, {});
   assertOwn(row, env);
+  if (row?.loading) throw new GraphUnavailable(SAYS.loading);
   const nodes = Number(row?.nodes ?? 0);
   const relationships = Number(row?.rels ?? 0);
   const percent = (n, max) => Math.round((n / max) * 1000) / 10;

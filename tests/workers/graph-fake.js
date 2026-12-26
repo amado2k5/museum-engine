@@ -4,10 +4,14 @@
 // JavaScript on the stored nodes and relationships, with the same order of rows that the Cypher text asks for. A
 // statement that it does not know is answered as Neo4j answers a syntax error, so a test fails loudly.
 //
-// The graph is loaded with load(): it lays the records out as the projection of tools/graph/ does (class, folded label,
-// years, position, edges with a hash) and writes the Meta node of a sync. The sync itself has tests of its own.
-import { createHash } from 'node:crypto';
-import { foldLabel } from '../../workers/graph/src/fold.js';
+// The graph is loaded in one of two ways. load() lays records out with the projection of tools/graph/ and writes the Meta
+// node of a sync. client() is the door of the real sync (tools/graph/neo4j.ts): it does the statements of
+// tools/graph/statements.ts on the same stored graph and records every one of them, with its parameters, in `sent`.
+import { project, readGraphSchema } from '../../tools/graph/project.ts';
+import * as Q from '../../tools/graph/statements.ts';
+import { ENGINE } from '../../tools/lib/paths.ts';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 const CARD = ['id', 'cls', 'kind', 'label', 'imp', 'start', 'end', 'lat', 'lon', 'own'];
 const squeeze = (text) => text.replace(/\s+/g, ' ').trim();
@@ -24,8 +28,11 @@ const order = (...pairs) => {
   return 0;
 };
 
-const NOT_LOADED = ['source', 'media'];
-const hashOf = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+const base = (name) => JSON.parse(readFileSync(join(ENGINE, 'schema', `${name}.json`), 'utf8'));
+/** The engine's graph schema with one step that takes every record, in the order of the ids. */
+export const PLAIN = readGraphSchema({ ...base('graph'), steps: [{ name: 'all', where: { imp: [1, 2, 3] } }] },
+  Object.keys(base('classes').classes), Object.keys(base('predicates').predicates));
+const NO_LIMIT = { nodes: Infinity, relationships: Infinity };
 
 /**
  * options: username, password, database; `statements` (the STATEMENTS object of the Worker) and `lists` (the lists of the same module that
@@ -38,6 +45,8 @@ export class FakeNeo4j {
   rels = [];
   /** Nodes with a label that the sync does not write, as another museum's database has. */
   foreign = 0;
+  /** Relationships between such nodes. */
+  foreignRels = 0;
   calls = [];
   /**
    * Prepared failures. The next request consumes one instead of running its statement: { kind: 'network', code } or
@@ -46,6 +55,10 @@ export class FakeNeo4j {
   failures = [];
   /** How many statements changed the stored graph. */
   writes = 0;
+  /** What the sync sent through client(): { mode: 'read' | 'write', text, params }. */
+  sent = [];
+  /** The constraints and the indexes that the sync made. */
+  schema = new Set();
   #byText = new Map();
   #lists;
 
@@ -63,22 +76,13 @@ export class FakeNeo4j {
 
   /**
    * Puts records into the database, in place of what is there, and writes the mark of a sync. Returns { rev, nodes, rels }.
-   * A record of a class that the graph does not hold is left out, and so is every edge to a record that is not there.
+   * What the projection leaves out is left out here too: the classes that make no node, an edge to a record that is not
+   * there, and the edges that are a property of the node.
    */
   load(records, { stamp, commit = '0'.repeat(40), at = new Date().toISOString() }) {
-    const kept = records.filter((r) => !NOT_LOADED.includes(r.id.split('/')[0]));
-    const ids = new Set(kept.map((r) => r.id));
-    this.nodes = new Map(kept.map((r) => {
-      const cls = r.id.split('/')[0];
-      const props = { id: r.id, cls, kind: r.kind, label: r.label, key: foldLabel(r.label), imp: r.imp ?? 3, start: r.start?.y, end: r.end?.y, lat: r.geo?.[0], lon: r.geo?.[1], own: r.own };
-      return [r.id, { labels: new Set(['Record', cls[0].toUpperCase() + cls.slice(1)]), props: Object.fromEntries(Object.entries(props).filter(([, v]) => v !== undefined)) }];
-    }));
-    this.rels = kept.flatMap((r) => (r.rel ?? []).filter(([, b]) => ids.has(b)).map(([predicate, b, q = {}]) => {
-      const props = Object.fromEntries(['from', 'to', 'role'].filter((k) => q[k] !== undefined).map((k) => [k, q[k]]));
-      const type = predicate.toUpperCase();
-      return { a: r.id, type, b, props: { h: hashOf([r.id, type, b, props]).slice(0, 12), ...props } };
-    }));
-    const rev = hashOf([[...this.nodes.values()].map((n) => n.props), this.rels]).slice(0, 16);
+    const { nodes, rels, rev } = project(records, PLAIN, NO_LIMIT);
+    this.nodes = new Map(nodes.map((n) => [n.id, { labels: new Set(['Record', PLAIN.labels[n.cls]]), props: n.props }]));
+    this.rels = rels.map((r) => ({ ...r }));
     this.meta.set('sync', { ...this.meta.get('sync'), id: 'sync', stamp, commit, rev, at, nodes: this.nodes.size, rels: this.rels.length });
     this.writes += 1;
     return { rev, nodes: this.nodes.size, rels: this.rels.length };
@@ -107,6 +111,84 @@ export class FakeNeo4j {
     return new Response(JSON.stringify({ data: { fields, values: rows.map((r) => fields.map((f) => r[f] ?? null)) }, bookmarks: [] }),
       { status: 202, headers: { 'content-type': 'application/json' } });
   };
+
+  /**
+   * The door of the sync. `fail` may throw before a statement is done: fail({ mode, text, params, n }), where n counts from 1.
+   * A statement that is not one of the sync's, or a write through read(), throws as Neo4j does.
+   */
+  client({ fail = () => {}, schema = PLAIN } = {}) {
+    const texts = Q.writeStatements(schema);
+    const label = new Map(Object.entries(texts.nodes).map(([cls, text]) => [text, schema.labels[cls]]));
+    const type = new Map(Object.entries(texts.rels).map(([t, text]) => [text, t]));
+    const reads = new Set([Q.READ_STAMP, Q.READ_STATE, Q.READ_NODES, Q.READ_RELS, Q.COUNT_ROWS]);
+    const run = (mode, text, given = {}) => {
+      // As it goes over the wire: nothing of the caller is kept by reference.
+      const params = structuredClone(given);
+      this.sent.push({ mode, text, params });
+      fail({ mode, text, params, n: this.sent.length });
+      if (reads.has(text) !== (mode === 'read')) throw Object.assign(new Error('fake: a write in a reading transaction, or the other way round'), { code: 'Neo.ClientError.Statement.AccessMode' });
+      if (mode === 'write') this.writes++;
+      const m = this.meta.get('sync');
+      const ownLoad = () => m && m.stamp === params.stamp && m.loading === params.rev;
+      const after = () => [...this.nodes.keys()].filter((id) => id > params.after).sort(byText).slice(0, params.limit);
+      if (label.has(text)) {
+        for (const row of params.rows) this.nodes.set(row.id, { labels: new Set(['Record', label.get(text)]), props: row });
+        return [];
+      }
+      if (type.has(text)) {
+        const held = new Set(this.rels.filter((r) => r.type === type.get(text)).map((r) => `${r.a} ${r.b} ${r.props.h}`));
+        for (const { a, b, props } of params.rows) {
+          if (!this.nodes.has(a) || !this.nodes.has(b) || held.has(`${a} ${b} ${props.h}`)) continue;
+          held.add(`${a} ${b} ${props.h}`);
+          this.rels.push({ a, type: type.get(text), b, props });
+        }
+        return [];
+      }
+      if (Q.CONSTRAINTS.includes(text)) { this.schema.add(text); return []; }
+      switch (text) {
+        case Q.READ_STAMP: return [{ found: Boolean(m), stamp: m?.stamp ?? null, commit: m?.commit ?? null, rev: m?.rev ?? null }];
+        case Q.READ_STATE: return [{ ...Object.fromEntries(['engine', 'commit', 'rev', 'nodes', 'rels'].map((k) => [k, m?.[k] ?? null])), loading: m?.loading ?? null, others: this.nodes.size + this.foreign, all_nodes: this.nodes.size + this.foreign + this.meta.size, all_rels: this.rels.length + this.foreignRels }];
+        case Q.CLAIM: if (!m) this.meta.set('sync', { id: 'sync', stamp: params.stamp }); return [{ stamp: this.meta.get('sync').stamp }];
+        case Q.MARK_LOADING:
+          if (m?.stamp !== params.stamp) return [];
+          this.meta.set('sync', { ...m, loading: params.rev });
+          return [{ loading: params.rev }];
+        case Q.WRITE_STAMP: this.meta.set('sync', params.meta); return [{ rev: params.meta.rev }];
+        case Q.READ_NODES: return after().map((id) => ({ id, h: this.nodes.get(id).props.h ?? null }));
+        case Q.READ_RELS: {
+          const held = Map.groupBy(this.rels, (r) => r.a);
+          return after().map((id) => ({ id, rels: (held.get(id) ?? []).map((r) => ({ type: r.type, b: r.b, h: r.props.h ?? null })) }));
+        }
+        case Q.COUNT_ROWS: return [{ nodes: this.nodes.size, rels: this.rels.length }];
+        case Q.REMOVE_RELS: {
+          if (!ownLoad()) return [];
+          const gone = new Set(params.rows.map((r) => `${r.a} ${r.type} ${r.b} ${r.h}`));
+          this.rels = this.rels.filter((r) => !gone.has(`${r.a} ${r.type} ${r.b} ${r.props.h ?? ''}`));
+          return [];
+        }
+        case Q.REMOVE_COPIES: {
+          if (!ownLoad()) return [];
+          const asked = new Set(params.rows.map((r) => `${r.a} ${r.type} ${r.b} ${r.h}`));
+          const kept = new Set();
+          this.rels = this.rels.filter((r) => {
+            const key = `${r.a} ${r.type} ${r.b} ${r.props.h ?? ''}`;
+            if (!asked.has(key)) return true;
+            return !kept.has(key) && Boolean(kept.add(key));
+          });
+          return [];
+        }
+        case Q.REMOVE_NODES: {
+          if (!ownLoad()) return [];
+          const gone = new Set(params.ids);
+          for (const id of gone) this.nodes.delete(id);
+          this.rels = this.rels.filter((r) => !gone.has(r.a) && !gone.has(r.b));
+          return [];
+        }
+      }
+      throw Object.assign(new Error(`fake: unknown statement of the sync: ${text.slice(0, 120)}`), { code: 'Neo.ClientError.Statement.SyntaxError' });
+    };
+    return { read: async (text, params) => run('read', text, params), write: async (text, params) => run('write', text, params) };
+  }
 
   #error(status, code, message) {
     return new Response(JSON.stringify({ errors: [{ code, message }] }), { status, headers: { 'content-type': 'application/json' } });
@@ -153,13 +235,13 @@ export class FakeNeo4j {
     switch (name) {
       case 'REVISION': {
         const m = this.meta.get('sync');
-        return [{ found: Boolean(m), stamp: m?.stamp ?? null, rev: m?.rev ?? null, commit: m?.commit ?? null, at: m?.at ?? null }];
+        return [{ found: Boolean(m), stamp: m?.stamp ?? null, rev: m?.rev ?? null, commit: m?.commit ?? null, at: m?.at ?? null, loading: m?.loading ?? null }];
       }
       case 'HEALTH': {
         const m = this.meta.get('sync');
         return [{
-          nodes: this.nodes.size + this.meta.size + this.foreign, rels: this.rels.length, found: Boolean(m), stamp: m?.stamp ?? null, commit: m?.commit ?? null, rev: m?.rev ?? null,
-          synced: m?.at ?? null, records: m?.nodes ?? null, edges: m?.rels ?? null, heartbeat: this.meta.get('heartbeat')?.at ?? null,
+          nodes: this.nodes.size + this.meta.size + this.foreign, rels: this.rels.length + this.foreignRels, found: Boolean(m), stamp: m?.stamp ?? null, commit: m?.commit ?? null, rev: m?.rev ?? null,
+          synced: m?.at ?? null, records: m?.nodes ?? null, edges: m?.rels ?? null, loading: m?.loading ?? null, heartbeat: this.meta.get('heartbeat')?.at ?? null,
         }];
       }
       case 'STAMP': {
@@ -201,7 +283,7 @@ export class FakeNeo4j {
       case 'PATH_HOLDER':
       case 'PATH_ANY': {
         if (!this.nodes.has(p.from) || !this.nodes.has(p.to)) return [];
-        const out = name === 'PATH_ANY' ? [] : name === 'PATH_HOLDER' ? lists.HUB_TYPES : [...lists.HUB_TYPES, ...lists.KEPT_TYPES];
+        const out = name === 'PATH_ANY' ? [] : name === 'PATH_HOLDER' ? lists.NAMESAKE_TYPES : [...lists.NAMESAKE_TYPES, ...lists.KEPT_TYPES];
         const allowed = new Set(lists.REL_TYPES.filter((t) => !out.includes(t)));
         const step = (id) => this.#touching(id).filter((t) => allowed.has(t.rel.type));
         const depth = this.#depths(p.from, 6, (id) => step(id).map((t) => t.other));
@@ -245,13 +327,13 @@ export class FakeNeo4j {
         if (!this.nodes.has(p.id)) return [];
         const up = (id) => this.#touching(id).filter((t) => t.dir === 'out' && lists.UPWARD_TYPES.includes(t.rel.type)).map((t) => t.other);
         const links = this.#touching(p.id).filter((t) => t.dir === 'out' && lists.PROVENANCE_TYPES.includes(t.rel.type))
-          .sort((x, y) => order([x.rel.type, y.rel.type], [x.other, y.other], [x.rel.props.h, y.rel.props.h]))
+          .sort((x, y) => order([x.rel.type, y.rel.type], [x.other, y.other], [x.rel.props.h, y.rel.props.h])).slice(0, p.limit)
           .map((t) => ({
             type: t.rel.type, from: t.rel.props.from ?? null, to: t.rel.props.to ?? null, role: t.rel.props.role ?? null, target: this.#card(t.other),
             chain: [...this.#depths(t.other, 8, up)].map(([id, depth]) => {
               const { cls, kind, label, imp, lat, lon } = this.#card(id);
               return { id, cls, kind, label, imp, lat, lon, depth };
-            }),
+            }).slice(0, p.chain),
           }));
         return [{ record: this.#card(p.id), links }];
       }

@@ -173,6 +173,17 @@ export function withoutUnread<T extends Ties>(r: T, unread: ReadonlyMap<string, 
   };
 }
 
+/**
+ * Takes every framed page that is not built out of the records, with the edges to it, and returns what it took. The build of the site (store.ts)
+ * and the graph database (tools/graph/project.ts) both ask this, before anything is derived from the records.
+ */
+export function leaveOutUnread<T extends Rec>(byId: Map<string, T>, links: () => readonly Link[], read?: PageReview[]): Map<string, T> {
+  const unread = new Map([...unreadPages((id) => byId.get(id), links, undefined, read).keys()].map((id) => [id, byId.get(id)!]));
+  for (const id of unread.keys()) byId.delete(id);
+  if (unread.size) for (const r of byId.values()) Object.assign(r, withoutUnread(r, unread));
+  return unread;
+}
+
 // ---- The tension cards ------------------------------------------------------------------------------------------
 
 /** One fact that is read in two ways or more (section 8). No reading is marked as right, and the form has no key for it. */

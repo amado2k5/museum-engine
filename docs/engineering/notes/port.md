@@ -13,7 +13,7 @@ decisions of those museums.
 | `npm run typecheck` | TypeScript, no output files |
 | `npm test` | every test, against `fixture/` (a few against `tests/fixtures/many/`) |
 | `npm run fixture:build` | builds the test museum into `fixture/dist/` |
-| `npm run fixture:check` | the 34 checks of records and sources |
+| `npm run fixture:check` | the 35 checks of records and sources |
 | `MUSEUM_ROOT=<museum> node bin/museum.ts build` | `--out --only --limit --sample --with --assets` |
 | `… museum.ts check [name …]` | all checks of records and sources, or the named ones |
 | `… museum.ts check:built` | 11 checks of `dist/` |
@@ -344,8 +344,7 @@ withdrawal. The branches `withdraw-ans-smithsonian` (Turkey) and `withdraw-ans` 
 1. Settled by E16: the class word of an address is the same in every museum.
 2. Settled by E16 and `standsFor` (section 15b): the areas of Indonesia can stand at `/island/<island>/`.
 3. Settled: `docs/engineering/06-registry.md`, section 3, gives the form that the check reads.
-4. `neo4j-sync.yml` calls `.engine/tools/graph/sync.ts`, which comes with a later set. Until then it fails in its last step.
-   `tools/dev/graph-local.mjs`, the part of the check `ready` that counts nodes, and the tests named in section 8 wait for it too.
+4. Settled by set 4: `tools/graph/` is here (the last section of this file).
 5. GitHub's own behaviour could not be tried: `secrets: inherit` between repositories of a personal account, the dynamic
    `secrets[format(…)]`, the matrix of called workflows, the skipped `media` job, the names in the queue. If `inherit`
    does not pass, a run stops in its second step with the name of the missing secret, and the callers then name each one.
@@ -672,13 +671,34 @@ number in `tools/safety/blocked.ts`.
   description that the museum wrote uses `x.s.desc`.
 - `tools/ingest/base.ts` writes these numbers for chapters whose years come from sources; it did not before, and the check would have failed them.
 
+## Set 4: graph tools
+
+26 December 2026. `docs/engineering/05-graph.md`, section 9, says where the code differs from the design.
+
+- **Written new, not ported.** Morocco's `tools/graph/` gave every node a relationship to its chapter and its area, and its list
+  of tiers was one country's. The files here: `project.ts`, `plan.ts`, `sync.ts`, `statements.ts` (every Cypher text),
+  `neo4j.ts` (the door to the database, after Egypt's client: the Query API over HTTPS, no package), `questions.ts` (what the Worker's questions name).
+- **Not brought back**, as the section above asks: `NOT_THIS_MUSEUM` and `tests/graph-instance.test.js`. The sync reads the text
+  `STAMP` of the Worker itself, so the two cannot differ.
+- **Four relationship types left the Worker** (`IN_PERIOD`, `IN_AREA`, `MADE_OF`, `EXAMPLE_OF`); `HUB_TYPES` is now
+  `NAMESAKE_TYPES`. The tests of the Worker that went through a chapter now say that no way leads through one.
+- **The stand-in database** (`tests/workers/graph-fake.js`) lays records out with the real projection, and has a second door,
+  `client()`, for the statements of the sync. It knows them by their text and reads no Cypher.
+- **`tools/dev/graph-local.mjs`** runs the Worker in workerd and no longer in Node, asks each question once, and stops there with `--once`.
+- **The options of the sync** are `--plan-only` (the default) and `--write`; the older `--dry-run`, which read the database, is gone.
+- `site/lib/place-in-time.ts` was a part of `site/lib/store.ts`. The graph needs it without `markdown-it`: the job of the sync installs nothing.
+- **`museum check:records`** (`tools/check/records-only.ts`) is new: the checks of the records that need no package, for the job of the sync.
+- **Two redactors.** The names of the hard block leave every line through `tools/safety/guard.ts`, and the summaries through `redact`. The guard prints
+  the text of an error that nothing caught; the sync takes that listener away (`staySilent` in `sync.ts`), because such a text can name the host (E14).
+
 ## Set 6a: editorial tools and the registry
 
 - `site/lib/frames.ts` reads the frames, the texts, the review lines and the tension cards; `site/kit/frames.ts` gives them to a template; `tools/check/frames.ts` and
   `tools/check/second-reader.ts` hold them to the method. The test museum has one framed record (`event/test-expulsion`) and one card.
 - **An unread framed page leaves the museum in `load()`**, before anything is derived: lists, sitemap, search, open data and texts never know of it (`store.unread` names it).
-  An edge to it goes, a link to it in a text becomes plain words, and a stop on a road keeps its name and its point. A tool that reads `data/` directly asks
-  `waitingPages()` of `tools/check/second-reader.ts`.
+  An edge to it goes, a link to it in a text becomes plain words, and a stop on a road keeps its name and its point. The graph database reads `data/` itself and
+  leaves the same records out: both call `leaveOutUnread` of `site/lib/frames.ts`, which needs no package. A check that reads `data/` asks `waitingPages()` of
+  `tools/check/second-reader.ts`.
 - `saw` covers what the page prints from the record, its pictures and its account, and not `prov` or the day on which a source was read: an import that changes nothing on the
   page makes no line stale. The labels of connected records and the words of the interface are not part of it.
 - `reviewed` was the name of the picture check already, so the check of the pages is `second-reader`, with one file for all pages.

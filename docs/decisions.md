@@ -396,3 +396,20 @@ workflow of a repository can read its secrets, and nine repositories would hold 
 
 This decision was made by Claude Opus 5.6, after the session's model had changed. It is one of the points that the
 founder's report lists for a look by the stronger model.
+
+## E28. The order of the accounts follows the commission on every kind of page (26 December 2026)
+
+**Decided.** The eight frames documents had other orders than `schema/perspectives.json` for the kinds D, E, F and G. The
+file holds the commission's rule, so the documents were corrected and the file was not: section 4 of
+`docs/engineering/08-editorial-method.md` says which order each kind of page has.
+
+**Why.** The commission makes the academic view the default for the time before Islam, and asks for Sunni sources, then the
+academic view, then any other view in the Islamic era. The founder's answer on two communities (E25) says that the Sunni
+account comes before the community's own on a shared question; it does not say where the academic view stands. The
+builder of Algeria's slice found the contradiction, because the check refused the page.
+
+**Set aside.** New orders in the engine for these kinds. They would have made the check pass for documents that differ from
+the commission.
+
+**To reverse.** One entry of `orders` or `kinds` in `schema/perspectives.json`, and the rows of the eight documents. The
+founder's report names the three points. This decision was made by Claude Opus 5.6.

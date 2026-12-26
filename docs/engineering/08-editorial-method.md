@@ -58,6 +58,14 @@ evidence.
   groups the order is the one that the museum's frames give for the subject, the same on every page of that
   subject; where the frames give none, it is alphabetical. The page says: "The order of these accounts is fixed and
   says nothing about their weight."
+- **Which order a page has** (decision E28):
+  - **Belief and history side by side (E):** the time of the event that is told decides. Before Islam: the academic view,
+    then each tradition's account. The Islamic era: Sunni sources, the academic view, every other view.
+  - **Collections and remains (G):** what the holder states (how, when and from whom it has the thing) stands in the agreed
+    core, attributed and dated; it is no label. Then the order of modern history: academic work, official positions, the
+    communities' own accounts.
+  - **A community's own page (D):** two accounts, its own and the academic one. A law, an official position or a finding of a
+    UN body or a court stands in the agreed core, with its document and date.
 - The museum gives no verdict. Where a verdict exists in law, the page reports it as that court's finding.
 
 ## 5. The museum's own voice

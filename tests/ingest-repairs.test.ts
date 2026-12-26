@@ -1,6 +1,7 @@
 // Whole imports of a made-up museum, one test for each way in which an import could keep, lose or let through what it must not.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -408,4 +409,61 @@ test('"raw" of museum.json names the harvest where nothing else does', (t) => {
   assert.equal(say().stdout.trim(), m.raw);
   m.write('museum.json', { ...config, raw: 'raw' });
   assert.match(say().stderr, /"raw" must be the whole path/);
+});
+
+// The second reader of a framed page (docs/engineering/08-editorial-method.md, section 9)
+const FRAMED = 'event/test-expulsion', EVENTS = 'data/event/test-00.jsonl', REVIEWS = 'content/reviews/pages.json';
+type Reviews = { reviewed: { id: string; saw: string; answers: Record<string, string> }[] };
+const run = (m: TestMuseum, file: string, ...args: string[]) => {
+  const r = spawnSync(process.execPath, [join(ENGINE, file), ...args], { cwd: m.root, encoding: 'utf8', env: { ...process.env, MUSEUM_ROOT: m.root, MUSEUM_RAW: m.raw, MUSEUM_WORK: join(m.dir, 'work'), MUSEUM_BASE_REF: 'published' } });
+  return `${r.stdout}${r.stderr}`;
+};
+/** The framed page shows the picture of the cup. */
+const showCup = (m: TestMuseum) => m.write(EVENTS, m.read(EVENTS).replace('"x":{"frame":"test-expulsion"}', '"img":["media/test-cup"],"x":{"frame":"test-expulsion"}'));
+
+test('another picture under the same path makes the line of the second reader stale', (t) => {
+  const m = new TestMuseum(t);
+  m.ingest();
+  const sha = String(m.lineOf(PICTURE).sha256);
+  assert.equal(m.record('media/test-cup')!.x!.sha256, sha);
+  showCup(m);
+  assert.ok(m.record(FRAMED)!.img);
+  const reviews = m.json<Reviews>(REVIEWS);
+  const line = reviews.reviewed.find((r) => r.id === FRAMED)!;
+  const text = run(m, 'tools/check/second-reader.ts', FRAMED);
+  assert.match(text, new RegExp(`file, by its SHA-256: ${sha}`));
+  line.saw = /^saw: ([0-9a-f]{64})$/m.exec(text)![1]!;
+  line.answers.pictures = 'all-allowed';
+  m.write(REVIEWS, reviews);
+  assert.match(run(m, 'bin/museum.ts', 'check', 'second-reader'), /ok {4}second-reader/);
+  // The same picture with one byte behind its end: the size in pixels, the name, the credit and the licence stay.
+  const other = Buffer.concat([readFileSync(join(m.raw, PICTURE)), Buffer.from('x')]);
+  writeFileSync(join(m.raw, PICTURE), other);
+  const now = createHash('sha256').update(other).digest('hex');
+  m.harvest('harvest_manifest-two.jsonl', { ...m.lineOf(PICTURE), ...later({ sha256: now, file_size_bytes: other.length }) });
+  m.ingest(NEXT);
+  assert.equal(m.record('media/test-cup')!.x!.sha256, now);
+  assert.match(run(m, 'bin/museum.ts', 'check', 'second-reader'), /FAIL {2}second-reader[\s\S]*event\/test-expulsion: the line is stale/);
+  // A file that is away changes nothing.
+  renameSync(join(m.raw, PICTURE), join(m.raw, 'away'));
+  m.harvest('harvest_manifest-three.jsonl', { ...m.lineOf(PICTURE), timestamp_utc: '2026-12-28T10:00:00Z', sha256: 'a'.repeat(64) });
+  m.ingest(THIRD);
+  assert.equal(m.record('media/test-cup')!.x!.sha256, now);
+});
+
+test('a picture that only an unread framed page uses is not derived, and the check does not ask for it', (t) => {
+  const m = new TestMuseum(t);
+  m.list((l) => { delete l.records[0]!.img; l.records[1]!.rel = []; });
+  m.ingest();
+  showCup(m);
+  // The page shows a picture now, so its line is stale and the page waits.
+  rmSync(join(m.root, 'derived/media'), { recursive: true });
+  const made = join(m.dir, 'work/media/test/cup-400.avif');
+  run(m, 'tools/media/derive.ts');
+  assert.ok(!existsSync(made));
+  assert.match(run(m, 'bin/museum.ts', 'check', 'originals'), /ok {4}originals .*0 originals compared/);
+  m.write(EVENTS, m.read(EVENTS).replace('"img":["media/test-cup"],', ''));
+  run(m, 'tools/media/derive.ts');
+  assert.ok(existsSync(made), 'the same picture without the unread page is made');
+  assert.match(run(m, 'bin/museum.ts', 'check', 'originals'), /FAIL {2}originals/);
 });

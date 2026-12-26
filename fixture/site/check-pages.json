@@ -13,6 +13,7 @@
   "kind": "/all/place/kind/town/",
   "stories": "/stories/",
   "story": "/story/test-walk/",
+  "tensions": "/tensions/",
   "about": "/about/",
   "method": "/about/method/",
   "search": "/search/"
@@ -22,6 +23,7 @@
   "/object/test-manuscript/",
   "/object/test-tablet/",
   "/monument/test-temple/",
+  "/event/test-expulsion/",
   "/person/test-ruler-one/"
  ],
  "scripted": [

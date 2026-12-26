@@ -130,6 +130,11 @@ test('a long view follows the order of time, names many chapters and gives no ch
   assert.match(faults(make([ids[1], ids[0], ...ids.slice(2, 12)])), /goes back in time/);
   assert.match(faults(make([...ids.slice(0, 11), undefined, ids[11]])), /needs its period/);
   assert.match(faults(make([...twelve, 'period/none'])), /not a period with a first year/);
+  // A chapter that waits for its second reader (store.ts sets `waits`) breaks nothing, and still counts.
+  const waits = make(twelve);
+  waits.parts[3]!.waits = waits.parts[3]!.period!;
+  delete waits.parts[3]!.period;
+  assert.equal(faults(waits), '');
   // The rule is for long views only.
   assert.equal(faults(make([ids[1], ids[0]], 'exhibit')), '');
 });

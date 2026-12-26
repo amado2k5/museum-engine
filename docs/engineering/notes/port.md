@@ -13,12 +13,12 @@ decisions of those museums.
 | `npm run typecheck` | TypeScript, no output files |
 | `npm test` | every test, against `fixture/` (a few against `tests/fixtures/many/`) |
 | `npm run fixture:build` | builds the test museum into `fixture/dist/` |
-| `npm run fixture:check` | the 31 checks of records and sources |
+| `npm run fixture:check` | the 35 checks of records and sources |
 | `MUSEUM_ROOT=<museum> node bin/museum.ts build` | `--out --only --limit --sample --with --assets` |
 | `… museum.ts check [name …]` | all checks of records and sources, or the named ones |
 | `… museum.ts check:built` | 11 checks of `dist/` |
 | `… museum.ts check:browser` | the pages of `site/check-pages.json` in Chromium. Install it with `PLAYWRIGHT_SKIP_BROWSER_GC=1 npx playwright install chromium` |
-| `… museum.ts check:launch` | the 4 checks before a public opening; writes `derived/coverage.json` |
+| `… museum.ts check:launch` | the 7 checks before a public opening; writes `derived/coverage.json` |
 | `… museum.ts serve` | shows `dist/` on 127.0.0.1 through the code of the site Worker (`--port --media --tiles`) |
 | `npm run ci` | typecheck, tests, `fixture:check`, `fixture:build`, `check:built`: what Engine CI runs |
 | `MUSEUM_ROOT=fixture node tools/ingest/base.ts && MUSEUM_ROOT=fixture node tests/lib/fixture.ts` | writes the records of Testland again |
@@ -696,6 +696,8 @@ number in `tools/safety/blocked.ts`.
 - **Pictures are derived from a manifest path.** `x.original` names the path, the ledger its hash (`tools/media/lib/ledger-originals.ts`). `tools/media/lib/originals.ts`
   still knows the folders of the earlier harvest, for the pictures that no ledger names. The check `originals` compares the originals where the harvest is mounted, and
   says how many it could not compare where it is not.
+- **The hash of a picture.** The gate writes the hash of the original into `x.sha256` of the media record, and the second reader's line of a framed page rests on it.
+  The derive tool, the packs and the check `originals` leave out a picture that only an unread framed page uses (`tools/media/lib/unread.ts`).
 - **Edges wait.** An edge to a record that a later step brings is kept in `ingest/state.json`. A step joins by name only to the records of the steps before it,
   also when a later step has run already: otherwise a second run would give other records than the first.
 - **A line that a person must decide is not copied for its words either.** The gate refuses a record that rests on a line of a closed class; a fact of a `read-only`
@@ -720,3 +722,21 @@ number in `tools/safety/blocked.ts`.
 - **`museum check:records`** (`tools/check/records-only.ts`) is new: the checks of the records that need no package, for the job of the sync.
 - **Two redactors.** The names of the hard block leave every line through `tools/safety/guard.ts`, and the summaries through `redact`. The guard prints
   the text of an error that nothing caught; the sync takes that listener away (`staySilent` in `sync.ts`), because such a text can name the host (E14).
+
+## Set 6a: editorial tools and the registry
+
+- `site/lib/frames.ts` reads the frames, the texts, the review lines and the tension cards; `site/kit/frames.ts` gives them to a template; `tools/check/frames.ts` and
+  `tools/check/second-reader.ts` hold them to the method. The test museum has one framed record (`event/test-expulsion`) and one card.
+- **An unread framed page leaves the museum in `load()`**, before anything is derived: lists, sitemap, search, open data and texts never know of it (`store.unread` names it).
+  An edge to it goes, a link to it in a text becomes plain words (`site/lib/open-links.ts`, after Markdown has read the text), and a stop on a road is not printed. The graph database reads `data/` itself and
+  leaves the same records out: both call `leaveOutUnread` of `site/lib/frames.ts`, which needs no package. A check that reads `data/` asks `waitingPages()` of
+  `tools/check/second-reader.ts`.
+- `saw` covers what the page prints from the record, its pictures and its account, and not `prov` or the day on which a source was read: an import that changes nothing on the
+  page makes no line stale. The labels of connected records and the words of the interface are not part of it.
+- **An address that only waits** is found by counting the pages a second time as if all were read (`tools/check/waiting.ts`), in a process that writes no file, and only when a locked address is missing.
+- `reviewed` was the name of the picture check already, so the check of the pages is `second-reader`, with one file for all pages.
+- Section 4 of the method puts Sunni sources first for the Islamic era and section 3 has no label for them. The order `islamic` takes a label of the forms "…'s own account" or
+  "As … tells it" whose holder is named with the word Sunni.
+- The kind D (a community's own strand) has the community's account first, as section 2 says, and so has an order of its own.
+- `registry` asked for a missing record as soon as a museum had one of the class. With 142 subjects that would have asked for dozens at the first state, so `museum check` lists
+  what waits and `museum check:launch` asks for it.

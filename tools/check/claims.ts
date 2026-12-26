@@ -17,6 +17,7 @@ import type { R, Store } from '../../site/lib/store.ts';
 import { loadStories } from '../../site/lib/story.ts';
 import { ENGINE, ROOT } from '../lib/paths.ts';
 import { schema } from '../lib/schema.ts';
+import { unreadRecords } from '../media/lib/unread.ts';
 import { DIST, isText, read, records, trackedFiles, type Check, type Problem } from './lib.ts';
 
 type Named = { label: string; plural: string };
@@ -79,14 +80,16 @@ export type Count = (name: string) => number | undefined;
 export function claimValues(): Count {
   const counts = new Map<string, number>([['records', 0], ['data-sources', 0], ['stories', 0]]);
   const add = (k: string) => counts.set(k, (counts.get(k) ?? 0) + 1);
+  const waiting = unreadRecords();
   for (const { rec } of records()) {
+    if (waiting.has(rec.id)) continue;
     const cls = rec.id.slice(0, rec.id.indexOf('/'));
     add(`records:${cls}`);
     add(`records:${cls}:kind:${rec.kind}`);
     if (cls !== 'media') add('records');
     if (cls === 'source' && ['dataset', 'museum-collection'].includes(rec.kind)) add('data-sources');
   }
-  for (const s of loadStories()) { add('records'); add('records:story'); add(`records:story:kind:${s.kind}`); add('stories'); }
+  for (const s of loadStories()) { if (waiting.has(`story/${s.slug}`)) continue; add('records'); add('records:story'); add(`records:story:kind:${s.kind}`); add('stories'); }
   const known = schema('classes').classes as Record<string, unknown>;
   return (name) => {
     const n = counts.get(name);

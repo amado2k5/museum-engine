@@ -13,19 +13,19 @@
 // The index is in git: `derived/media/packs.json` and `derived/media/files-<nn>.jsonl`.
 //
 // Only the files that the media records in `data/media/` publish are packed: the list of files comes from the
-// records, never from the folder. A file below `$MUSEUM_WORK/media/` that no record publishes (a picture that lost
+// records, never from the folder. A picture that only an unread framed page uses is not in it (lib/unread.ts). A file below `$MUSEUM_WORK/media/` that no record publishes (a picture that lost
 // its record, or that was flagged and must not be shown) is counted and left out. `--prune` removes those files;
 // do not use it while `derive.ts` runs.
 import { createHash } from 'node:crypto';
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
-import { allRecords } from '../ingest/lib/jsonl.ts';
 import { ROOT, WORK } from '../lib/paths.ts';
 import { familyNamed, familyOfKey, familyOfPack } from './lib/pack-family.ts';
 import { readIndex, writeIndex, type PackInfo } from './lib/pack-index.ts';
 import { packNumber, planPacks, type FileEntry, type IndexLine } from './lib/pack-plan.ts';
 import { FORMAT } from './lib/format.ts';
 import { baseOfKey, publishedKeys } from './lib/published.ts';
+import { openMedia } from './lib/unread.ts';
 import { TAR_END, tarHeader, tarPadding } from './lib/tar-write.ts';
 import { schema } from '../lib/schema.ts';
 
@@ -68,7 +68,7 @@ function onDisk(): string[] {
 function expected(): Set<string> {
   const licences = schema('licences').classes as Record<string, { copy?: boolean }>;
   const keys = new Set<string>();
-  for (const rec of allRecords(['media'])) {
+  for (const rec of openMedia()) {
     if (!rec.lic || !licences[rec.lic]?.copy) continue;
     for (const k of publishedKeys(rec)) if (familyOfKey(k) === FAMILY) keys.add(k);
   }

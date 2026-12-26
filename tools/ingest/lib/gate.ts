@@ -535,6 +535,10 @@ export class Gate {
       const lic = this.licence(path, 'picture');
       if (!lic.copy) { if (!lic.look) this.hold(`\`${id}\``, `not written: the class "${this.line(path).license_class}" is not copied`); this.#pending.delete(id); continue; }
       rec.lic = lic.cls;
+      // The hash of the file that the record stands for. The second reader's line of a framed page rests on it (site/lib/frames.ts):
+      // another picture under the old path makes that line stale. While a file is away, the record stands for the one that was imported.
+      const state = this.stateOf(path);
+      rec.x = { ...rec.x, sha256: (state.state === 'live' ? state.sha256 : this.#was(path)?.sha256) ?? this.line(path).sha256.toLowerCase() };
       const kept = this.line(path).credit;
       if (kept && rec.credit !== undefined && one(kept) !== one(rec.credit)) { refuse('its credit is not the credit line of the manifest, word for word'); continue; }
       rec.credit ??= kept;

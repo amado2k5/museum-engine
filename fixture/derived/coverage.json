@@ -8,9 +8,9 @@
    "pictures": 0
   },
   "event": {
-   "records": 3,
-   "pages": 2,
-   "accounts": 0,
+   "records": 4,
+   "pages": 3,
+   "accounts": 1,
    "pictures": 0
   },
   "group": {
@@ -100,9 +100,9 @@
    "pictures": 0
   },
   "3": {
-   "records": 29,
-   "pages": 27,
-   "accounts": 0,
+   "records": 30,
+   "pages": 28,
+   "accounts": 1,
    "pictures": 2
   }
  },
@@ -116,9 +116,9 @@
    "citations": 1
   },
   "period/test-chapter-two": {
-   "records": 13,
-   "pages": 13,
-   "accounts": 0,
+   "records": 14,
+   "pages": 14,
+   "accounts": 1,
    "pictures": 0,
    "words": 16,
    "citations": 1

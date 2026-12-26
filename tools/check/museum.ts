@@ -4,7 +4,8 @@
 // check:own-design   the museum imports nothing from the reference theme and ships no file of it.
 // check:class-paths  the address of a record begins with the same class word in every museum.
 //                    In the built site, every record answers at that address: with its page, or with a redirect to one.
-// check:registry     a subject that several museums tell is written by its home museum alone (registry/subjects.json).
+// check:registry     a subject that several museums tell is written by its home museum alone (registry/subjects.json); the launch
+//                    check of the same name asks for every record that the museum owes.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -135,10 +136,10 @@ export const classPathsCheck: Check = {
   },
 };
 
-/** One shared subject of registry/subjects.json (docs/engineering/06-registry.md, section 3). `im` is islam.museum; a home of `null` lay outside all museums. */
-export type Subject = { id: string; label: string; home: string | null; also: string[]; why: string; wikidata: string | null; im: string | null };
+/** One shared subject of registry/subjects.json (docs/engineering/06-registry.md, section 3). `im` is islam.museum; a home of `null` lay outside all museums. `live` says that the page of the home museum is public: only then another museum links to it. */
+export type Subject = { id: string; label: string; home: string | null; also: string[]; why: string; wikidata: string | null; im: string | null; live: boolean };
 export type Subjects = { live: string[]; subjects: Subject[] };
-const SUBJECT_KEYS = ['id', 'label', 'home', 'also', 'why', 'wikidata', 'im'];
+const SUBJECT_KEYS = ['id', 'label', 'home', 'also', 'why', 'wikidata', 'im', 'live'];
 
 /** What is wrong with the file itself. A file that is empty or has another form would let every museum pass. `homes` are the eight museums, the two sisters and `im`. */
 export function subjectFaults(file: unknown, classes: ReadonlySet<string>, homes: ReadonlySet<string>): string[] {
@@ -154,6 +155,7 @@ export function subjectFaults(file: unknown, classes: ReadonlySet<string>, homes
   if (!Array.isArray(file.subjects)) return [...out, 'the file has no list "subjects"'];
   if (!file.subjects.length) return [...out, 'the list "subjects" is empty: with no subject the check would pass on nothing'];
   const seen = new Set<string>();
+  const items = new Map<string, string>();
   file.subjects.forEach((s: unknown, i) => {
     if (!isObject(s)) { out.push(`subject ${i + 1} is no object`); return; }
     const at = typeof s.id === 'string' ? s.id : `subject ${i + 1}`;
@@ -172,6 +174,12 @@ export function subjectFaults(file: unknown, classes: ReadonlySet<string>, homes
     if ('also' in s) slugs(s.also, `${at}: "also"`);
     if (Array.isArray(s.also) && s.home && s.also.includes(s.home)) out.push(`${at}: "also" names the home ${s.home}`);
     if ('wikidata' in s && s.wikidata !== null && !/^Q[1-9]\d*$/.test(String(s.wikidata))) out.push(`${at}: "wikidata" must be null or an identifier such as Q12560`);
+    if (typeof s.wikidata === 'string') {
+      const first = items.get(s.wikidata);
+      if (first !== undefined) out.push(`${at}: "wikidata" is ${s.wikidata}, which ${first} has already: one identifier is one subject`); else items.set(s.wikidata, at);
+    }
+    if ('live' in s && typeof s.live !== 'boolean') out.push(`${at}: "live" must be true or false`);
+    if (s.live === true && !(Array.isArray(file.live) && file.live.includes(s.home))) out.push(`${at}: "live" is true, and its home ${JSON.stringify(s.home)} is not in the list "live" of the public museums`);
     if ('im' in s && s.im !== null && !/^[a-z]+\/[a-z0-9-]+$/.test(String(s.im))) out.push(`${at}: "im" must be null or the id of a record of islam.museum`);
   });
   return out;
@@ -179,14 +187,14 @@ export function subjectFaults(file: unknown, classes: ReadonlySet<string>, homes
 
 export type Shared = Pick<Rec, 'id' | 'own'>;
 /**
- * The records of shared subjects that are missing in this museum, or do not say whose they are. The home writes the
- * record; a museum in `also` has a short record of the same id with `own: "<home>"`. A subject without a home
- * is told by each museum of `also` as its own. `held` are the classes of which the museum has records: before the first
- * record of a class, the museum has not begun with it, and nothing of that class is asked (`waiting`).
+ * The records of shared subjects that do not say whose they are (`faults`), and the ones that this museum still has to write
+ * (`waiting`). The home writes the record; a museum in `also` has a short record of the same id with `own: "<home>"`. A subject
+ * without a home is told by each museum of `also` as its own. A fault stops `museum check`; what waits stops only
+ * `museum check:launch`, because a museum is built one record at a time.
  */
-export function registryFaults(recs: Iterable<Shared>, subjects: readonly Pick<Subject, 'id' | 'home' | 'also'>[], slug: string, held: ReadonlySet<string>): { faults: { id: string; message: string }[]; waiting: string[] } {
+export function registryFaults(recs: Iterable<Shared>, subjects: readonly Pick<Subject, 'id' | 'home' | 'also'>[], slug: string): { faults: { id: string; message: string }[]; waiting: { id: string; message: string }[] } {
   const faults: { id: string; message: string }[] = [];
-  const waiting: string[] = [];
+  const waiting: { id: string; message: string }[] = [];
   const byId = new Map([...recs].map((r) => [r.id, r]));
   for (const { id, home, also } of subjects) {
     const r = byId.get(id);
@@ -196,8 +204,7 @@ export function registryFaults(recs: Iterable<Shared>, subjects: readonly Pick<S
       else if (home === null && r.own !== undefined) add(`is a shared subject without a home, which each museum tells as its own, and the record says own "${r.own}"`);
       else if (home !== null && home !== slug && r.own !== home) add(`is a shared subject whose home is "${home}": the record must carry own "${home}"${r.own ? `, and it says "${r.own}"` : ''}`);
     } else if (home === slug || also.includes(slug)) {
-      if (!held.has(id.slice(0, id.indexOf('/')))) waiting.push(id);
-      else add(home === slug ? 'is a shared subject whose home is this museum, and the museum has no record of it' : `is a shared subject that this museum tells too ("also"), and the museum has no short record of it${home ? ` (own "${home}")` : ''}`);
+      waiting.push({ id, message: `${id} ${home === slug ? 'is a shared subject whose home is this museum, and the museum has no record of it' : `is a shared subject that this museum tells too ("also"), and the museum has no short record of it${home ? ` (own "${home}")` : ''}`}` });
     }
   }
   return { faults, waiting };
@@ -219,23 +226,34 @@ export function readSubjects(file = SUBJECTS_FILE): { subjects?: Subject[]; faul
   return faults.length ? { faults } : { subjects: (data as Subjects).subjects, faults };
 }
 
+/** The records of the museum against the list, or the faults of the list. Both checks ask here. */
+function askRegistry(): { faults: Problem[]; subjects: number; waiting: { id: string; message: string }[] } {
+  const { subjects, faults } = readSubjects();
+  if (!subjects) return { faults: faults.map((message) => ({ file: 'registry/subjects.json (engine)', message })), subjects: 0, waiting: [] };
+  const ids = new Set(subjects.map((s) => s.id));
+  const where = new Map<string, { file: string; line: number }>();
+  const recs: Shared[] = [];
+  for (const { file, line, rec } of records()) if (ids.has(rec.id)) { recs.push(rec); where.set(rec.id, { file, line }); }
+  const got = registryFaults(recs, subjects, country().slug);
+  return { faults: got.faults.map(({ id, message }) => ({ ...where.get(id)!, message })), subjects: subjects.length, waiting: got.waiting };
+}
+
 export const registryCheck: Check = {
   name: 'registry',
-  about: 'a shared subject is written by its home museum alone, and every museum that tells it too has its short record',
+  about: 'a shared subject is written by its home museum alone, and a record of it says whose it is',
   run() {
-    registryCheck.note = undefined;
-    const { subjects, faults } = readSubjects();
-    if (!subjects) return faults.map((message) => ({ file: 'registry/subjects.json (engine)', message }));
-    const ids = new Set(subjects.map((s) => s.id));
-    const where = new Map<string, { file: string; line: number }>();
-    const held = new Set<string>();
-    const recs: Shared[] = [];
-    for (const { file, line, rec } of records()) {
-      held.add(rec.id.slice(0, rec.id.indexOf('/')));
-      if (ids.has(rec.id)) { recs.push(rec); where.set(rec.id, { file, line }); }
-    }
-    const got = registryFaults(recs, subjects, country().slug, held);
-    registryCheck.note = `${subjects.length} shared subjects${got.waiting.length ? `; no record of their class yet, so not asked: ${got.waiting.join(', ')}` : ''}`;
-    return got.faults.map(({ id, message }) => ({ ...(where.get(id) ?? { file: 'data/' }), message }));
+    const { faults, subjects, waiting } = askRegistry();
+    registryCheck.note = subjects ? `${subjects} shared subjects${waiting.length ? `; ${waiting.length} wait for their record in this museum, and the launch asks for them: ${waiting.map((w) => w.id).join(', ')}` : ''}` : undefined;
+    return faults;
+  },
+};
+
+export const registryLaunchCheck: Check = {
+  name: 'registry',
+  about: 'every shared subject whose home is this museum, or that names it in "also", has its record',
+  run() {
+    const { faults, subjects, waiting } = askRegistry();
+    registryLaunchCheck.note = subjects ? `${subjects} shared subjects` : undefined;
+    return [...faults, ...waiting.map(({ message }) => ({ file: 'data/', message }))];
   },
 };

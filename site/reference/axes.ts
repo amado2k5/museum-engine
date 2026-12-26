@@ -6,7 +6,7 @@ import { addressOf } from '../lib/address.ts';
 import type { Store } from '../lib/store.ts';
 import { t } from '../lib/strings.ts';
 import { rows } from './lists.ts';
-import { facts, sourcesSection } from './record.ts';
+import { facts, framed, sourcesSection, wayOut } from './record.ts';
 import { crumbs, frame } from './shell.ts';
 
 const slug = (id: string) => id.slice(id.indexOf('/') + 1);
@@ -21,20 +21,20 @@ export function axisPages(ctx: Ctx): void {
     const v = chapterView(store, c);
     const url = addressOf(c.id);
     ctx.page(url, frame(store, { url, title: c.label, ...(v.record ? { desc: v.record.description, jsonLd: v.record.jsonLd } : {}) }, h`${crumbs([['/chapters/', t('nav.chapters')]])}
-<h1>${c.label}</h1><p>${v.years}</p>${v.record?.desc ? h`<p class="lede">${v.record.desc}</p>` : ''}${v.record?.account ?? ''}${v.record ? facts(store, v.record) : ''}
+<h1>${c.label}</h1><p>${v.years}</p>${v.record?.desc ? h`<p class="lede">${v.record.desc}</p>` : ''}${v.record?.account ?? ''}${v.record ? framed(v.record) : ''}${v.record ? facts(store, v.record) : ''}
 <section aria-labelledby="h-areas"><h2 id="h-areas">${t('chapter.areas')}</h2><ul>${v.areas.map((a) => h`<li><a href="${crossingUrl(a.area.id, c.id)}">${a.area.label}</a> <span class="count">${num(a.count)}</span></li>`)}</ul></section>
 ${v.total ? groups(store, v.groups) : h`<p>${t('chapter.none')}</p>`}
 <nav aria-label="${t('compass.label')}"><ul>${v.earlier ? h`<li>${t('compass.earlier')}: <a href="${addressOf(v.earlier.id)}">${v.earlier.label}</a></li>` : ''}${v.later ? h`<li>${t('compass.later')}: <a href="${addressOf(v.later.id)}">${v.later.label}</a></li>` : ''}</ul></nav>
-${v.record ? sourcesSection(v.record.sources, v.record.citeName, url) : ''}`), { family: 'chapter' });
+${v.record ? h`${sourcesSection(v.record.sources, v.record.citeName, url)}${wayOut(v.record.quiet)}` : ''}`), { family: 'chapter' });
   }
   for (const a of store.areas) {
     const v = areaView(store, a);
     const url = addressOf(a.id);
     ctx.page(url, frame(store, { url, title: a.label, ...(v.record ? { desc: v.record.description, jsonLd: v.record.jsonLd } : {}) }, h`${crumbs([['/areas/', t('nav.areas')]])}
-<h1>${a.label}</h1>${v.record?.desc ? h`<p class="lede">${v.record.desc}</p>` : ''}${v.record?.account ?? ''}${v.record ? facts(store, v.record) : ''}
+<h1>${a.label}</h1>${v.record?.desc ? h`<p class="lede">${v.record.desc}</p>` : ''}${v.record?.account ?? ''}${v.record ? framed(v.record) : ''}${v.record ? facts(store, v.record) : ''}
 <section aria-labelledby="h-chapters"><h2 id="h-chapters">${t('area.chapters')}</h2><ol>${v.chapters.map((c) => h`<li><a href="${crossingUrl(a.id, c.chapter.id)}">${c.chapter.label}</a> ${c.years} <span class="count">${num(c.count)}</span></li>`)}</ol></section>
 ${v.units.length ? h`<section><h2>${t('area.units')}</h2>${rows(store, v.units)}</section>` : ''}${v.total ? groups(store, v.groups) : h`<p>${t('area.none')}</p>`}
-${v.record ? sourcesSection(v.record.sources, v.record.citeName, url) : ''}`), { family: 'area' });
+${v.record ? h`${sourcesSection(v.record.sources, v.record.citeName, url)}${wayOut(v.record.quiet)}` : ''}`), { family: 'area' });
   }
   for (const a of store.areas) for (const c of store.chapters) {
     const v = crossingView(store, a, c);

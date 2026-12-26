@@ -33,7 +33,7 @@ refused as a whole, with every mistake named.
 
 A record of the class `media` is a picture. The first row of its `src` names one line, that of its file. The list gives no
 licence and no size: the class comes from the line, the size from the file. Its base is its id with the first hyphen as a
-stroke (`media/met-546454` is `met/546454`), and `x.original` names the harvested file. The set is `selected-<list>`:
+stroke (`media/met-546454` is `met/546454`), and `x.original` names the harvested file. The gate writes the hash of that file into `x.sha256`. The set is `selected-<list>`:
 `schema/media-review/` must say that somebody looked at its pictures.
 
 ## 3. Rules

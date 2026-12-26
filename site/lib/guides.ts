@@ -66,6 +66,9 @@ export function resolve(store: Store, target: Target): GuideLink | undefined {
   return p ? { url: `${r.url}#s-${p.n}`, label: `${r.label}: ${p.title}`, hint: kind } : undefined;
 }
 
+/** True for a page of a guide that the build leaves out until a second reader has read it. */
+const waits = (store: Partial<Pick<Store, 'unread'>>, target: Target): boolean => typeof target === 'string' && Boolean(store.unread?.has(target.split('#')[0]!));
+
 /** Every guide with its pages. A guide that names a page that is not in the museum stops the build. */
 export function guides(store: Store, source: GuideSource[] = file().guides): Guide[] {
   const faults = wordFaults(source);
@@ -74,18 +77,20 @@ export function guides(store: Store, source: GuideSource[] = file().guides): Gui
     for (const target of g.to) {
       const l = resolve(store, target);
       if (l) links.push(l);
-      else faults.push(`"${g.title}" names ${String(target)}, and the museum has no such page`);
+      // A page that waits for its second reader is no mistake of the list: it comes back when it is read.
+      else if (!waits(store, target)) faults.push(`"${g.title}" names ${String(target)}, and the museum has no such page`);
     }
     const lead = new Map(Object.entries(g.lead ?? {}).flatMap(([to, list]) => list.map((w) => [guideKey(w), g.to.indexOf(to)] as [string, number])));
+    if (g.to.length && !links.length) return undefined;
     return { title: g.title, words: allWords(g), slug: guideKey(g.words[0]).replace(/ /g, '-'), links, lead };
   });
   if (faults.length) throw new Error(`schema/search-guides.json:\n  ${faults.join('\n  ')}`);
-  return out;
+  return out.filter((g) => g !== undefined);
 }
 
 /** The people that a page of the museum shows first, in the order of time. */
 export function peopleToStartWith(store: Store, people: Record<string, number> = file().start.people): R[] {
-  return Object.entries(people).map(([id, year]) => {
+  return Object.entries(people).filter(([id]) => !waits(store, id)).map(([id, year]) => {
     const r = store.byId.get(id);
     if (!r) throw new Error(`schema/search-guides.json: the list of people names ${id}, and the museum has no such record`);
     // Many people share a name. The year says who is meant.
@@ -103,13 +108,13 @@ export function firstNames(store: Store, source: FirstSource[] = file().first): 
   for (const row of source) {
     const links = row.to.map((id) => {
       const l = resolve(store, id);
-      if (!l) faults.push(`the famous name "${row.words[0]}" names ${id}, and the museum has no such page`);
+      if (!l && !waits(store, id)) faults.push(`the famous name "${row.words[0]}" names ${id}, and the museum has no such page`);
       // The line of a result of the search: "Mosque · Test Province".
       return l ? [l.url, l.label, id.includes('#') ? l.hint : hintOf(store, store.byId.get(id)!)] as Shown : undefined;
     }).filter((l): l is Shown => Boolean(l));
     for (const w of row.words) {
       if (out[norm(w)]) faults.push(`the famous name "${w}" stands twice`);
-      out[norm(w)] = links;
+      if (!row.to.length || !row.to.every((id) => waits(store, id))) out[norm(w)] = links;
     }
   }
   if (faults.length) throw new Error(`schema/search-guides.json, first:\n  ${faults.join('\n  ')}`);

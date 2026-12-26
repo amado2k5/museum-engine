@@ -1,7 +1,7 @@
 // Prose: Markdown with citation markers. A marker `{cite:<source-slug> <locator>}` becomes a numbered note that
 // points to the list of sources at the end of the page.
 import MarkdownIt from 'markdown-it';
-import { directLink } from './address.ts';
+import { directLink, openLinks } from './address.ts';
 import { date } from './dates.ts';
 import { FORMULA, honorify, newHonState, SIGN } from './honorific.ts';
 import { esc, raw, type Raw, markScripts } from './html.ts';
@@ -156,7 +156,7 @@ export function anchorHeadings(html: string): string {
  * the page is the h1. `down` moves every heading that many levels down, for prose that sits under an h2 of the page.
  */
 export function prose(text: string, notes: Notes, down = 0, leaves?: Leaves): Raw {
-  let html = md.render(text);
+  let html = md.render(openLinks(text));
   if (/<h1>/.test(html)) throw new Error('Prose must not hold a first-level heading (#); the page title is the h1.');
   if (down > 0) {
     html = html.replace(/<(\/?)h([1-6])>/g, (_m, slash: string, n: string) => `<${slash}h${Math.min(6, Number(n) + down)}>`);
@@ -227,6 +227,13 @@ export function opensWith(account: string, line: string): boolean {
   return words(first).startsWith(/…\s*$/.test(line) ? said.slice(0, -4) : said);
 }
 
+/** The line that says who wrote a text and when, with the way to the page on the method. */
+export function writtenLine(front: Written): Raw {
+  const who = [t('rec.written', front.by, date(front.written)),
+    ...(front.revised ?? []).map((r) => t('rec.revised', r.by, date(r.on))), t('rec.written.check')].join(' ');
+  return raw(`<p class="m-written">${esc(who)} <a href="/about/method/">${esc(t('rec.written.how'))}</a>.</p>`);
+}
+
 /**
  * The section "The account" of a page, from the text of a prose file of a record: the heading, the prose, and
  * the line that says who wrote it and when. Every page that shows an account uses this function, so no page can
@@ -235,12 +242,9 @@ export function opensWith(account: string, line: string): boolean {
 export function accountSection(text: string, file: string, notes: Notes, cites: string | null = null, take?: (html: string) => void): Raw {
   const { front, body } = splitFront(text, file);
   const leaves = leavesOf(cites);
-  const who = [t('rec.written', front.by, date(front.written)),
-    ...(front.revised ?? []).map((r) => t('rec.revised', r.by, date(r.on))), t('rec.written.check')].join(' ');
   const html = anchorHeadings(prose(body, notes, 1, leaves).s);
   take?.(html);
-  const line = `<p class="m-written">${esc(who)} <a href="/about/method/">${esc(t('rec.written.how'))}</a>.</p>`;
-  return raw(`<section class="m-account" aria-labelledby="h-account"><h2 id="h-account">${esc(t('rec.account'))}</h2>${html}${line}</section>`);
+  return raw(`<section class="m-account" aria-labelledby="h-account"><h2 id="h-account">${esc(t('rec.account'))}</h2>${html}${writtenLine(front).s}</section>`);
 }
 
 /** Plain text with citation markers (a summary copied from islam.museum) to paragraphs. */

@@ -72,6 +72,15 @@ export function placeOwn(recs: Iterable<Placed>): void {
 /** Where the page of a record stands: the museum's own address, or the address under its class. */
 export const addressOf = (id: string): string => own.get(id) ?? classAddress(id);
 
+// The records whose pages are left out of the build until a second reader has read them (site/lib/frames.ts). load() names them.
+let closed: ReadonlySet<string> = new Set();
+export function closePages(ids: Iterable<string>): void { closed = new Set(ids); }
+/** The Markdown without its links to pages that are left out: the words stay, and nothing leads to an address without a page. */
+export function openLinks(text: string): string {
+  if (!closed.size) return text;
+  return text.replace(/\[([^\]]*)\]\((\/[^)\s]*)\)/g, (whole, words: string, href: string) => (closed.has(idOfAddress(href) ?? '') ? words : whole));
+}
+
 /** The first parts of the own addresses with their class, for the search: "/island/" → "area". An address that shares its first part with another class, or has none, stands whole. */
 export function ownPages(): Record<string, string> {
   const classOf = (id: string) => id.slice(0, id.indexOf('/'));

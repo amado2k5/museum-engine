@@ -3,7 +3,7 @@
 26 December 2026. Many subjects belong to several museums. If each museum wrote its own page for the Ottoman Empire,
 eight pages would drift apart. So each shared subject has **one home museum**, where its centre lay, and the other
 museums link to it. This document fixes the rules and the first list. The list itself is `registry/subjects.json`;
-a test reads it for every museum (work order E-06 turns the table below into that file and adds the identifiers).
+a test reads it for every museum. The file holds the whole list of section 2; what is open in it says section 3.
 
 ## 1. The rules
 
@@ -25,8 +25,9 @@ a test reads it for every museum (work order E-06 turns the table below into tha
    in every museum of this engine.
 7. **A home that is not live yet gets no link.** The build reads which sisters are live from the registry, and a
    museum shows the link only then. Until then the short record stands alone.
-8. **Every identifier comes from a tool.** The table below has names only. Work order E-06 adds each Wikidata
-   identifier from the ground work's own files and checks the label that comes back. A subject whose identifier
+8. **Every identifier comes from a tool.** The table below has names only. The Wikidata
+   identifiers in the file came from the ground work's own index, with the label and the description that came back
+   (`registry/subjects.check.tsv`). Work order E-06 fills the open ones in the same way. A subject whose identifier
    cannot be found that way stays without one, and is listed.
 9. **A dispute about a home** goes back to Fable (the handoff's list of questions). Changing a home moves a page, so
    the old address must redirect.
@@ -156,9 +157,13 @@ Every key is required and no other key is allowed. The check `registry` reads th
 - A subject whose home is this museum needs a record with that id, without `own`.
 - A subject with this museum in `also` needs a short record with the same id and `own: "<home>"`; without `own` when
   the home is `null`.
-- Both are asked once the museum has a record of that class. Until then the check names the subjects that wait.
+- **When a missing record is a fault.** In `museum check` a record that exists must agree with the registry, and one
+  that is not written yet is listed as waiting, with a count. In `museum check:launch` every subject of the two
+  points above must have its record: a missing one fails the launch.
 
-The file holds three subjects as a seed. Work order E-06 replaces them with the list of section 2.
+The file holds the 142 subjects of section 2, sorted by id. 32 of them have a Wikidata identifier;
+`registry/subjects.check.tsv` has a line for each subject, with the label and the description that came back, or why
+it is open. What stays for work order E-06 is to fill the open identifiers, and the `im` ids, from a tool.
 
 ## 4. Where shared material lies on the drive
 

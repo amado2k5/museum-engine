@@ -1,0 +1,22 @@
+{
+ "v": 1,
+ "reviewed": [
+  {
+   "id": "event/test-expulsion",
+   "reader": "Test Reader One",
+   "date": "2026-12-26",
+   "saw": "13f88e3d45e19e1a8e6549ba28cc3bc2759baacd1d18203cc12ba523eb228c62",
+   "answers": {
+    "left_out": "Nothing is left out: the made-up sources say no more.",
+    "labels": "Each account stands under its label, in the order of the frame.",
+    "own_voice": "The museum itself uses no word that the frame leaves to others.",
+    "hard_block": "The page names no organisation at all.",
+    "pictures": "The page has no picture."
+   },
+   "second": {
+    "reader": "Test Reader Two",
+    "date": "2026-12-26"
+   }
+  }
+ ]
+}

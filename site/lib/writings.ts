@@ -4,6 +4,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from '../../tools/lib/paths.ts';
+import { openLinks } from './address.ts';
 import type { Store } from './store.ts';
 
 export const TEXTS_FILE = 'texts.jsonl.gz';
@@ -40,7 +41,7 @@ export function writings(store: Store): Writing[] {
       if (!r) continue;
       const { meta, body } = frontOf(readFileSync(join(dir, f), 'utf8'));
       if (!meta.by || !meta.written) continue;
-      out.push({ id: r.id, url: r.url, title: meta.title ?? r.label, by: meta.by, written: meta.written, ...(meta.revised ? { revised: meta.revised } : {}), cites: citesOf(body), text: body });
+      out.push({ id: r.id, url: r.url, title: meta.title ?? r.label, by: meta.by, written: meta.written, ...(meta.revised ? { revised: meta.revised } : {}), cites: citesOf(body), text: openLinks(body) });
     }
   }
   cache.set(store, out);

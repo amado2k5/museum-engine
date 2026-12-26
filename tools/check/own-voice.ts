@@ -11,7 +11,7 @@ export type OwnVoice = { words: string[]; names: { name: string; why: string }[]
 export type Said = { file: string; what: string; text: string };
 
 /** The listed word as a whole word, in any letter case, and its plain plural ("coups"). */
-const wordRe = (words: readonly string[]) => new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])(?:${words.join('|')})s?(?![\\p{L}\\p{M}\\p{N}])`, 'iu');
+export const wordRe = (words: readonly string[]) => new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])(?:${words.map((w) => w.normalize('NFC').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})s?(?![\\p{L}\\p{M}\\p{N}])`, 'iu');
 
 /** What is wrong with the exceptions: each is a name of several words with a capital letter, which holds a listed word, and says why. */
 export function nameFaults({ words, names }: OwnVoice): string[] {
@@ -26,15 +26,19 @@ export function nameFaults({ words, names }: OwnVoice): string[] {
   });
 }
 
+/** A text without the settled names that hold a word of the list. */
+export function withoutNames(text: string, names: OwnVoice['names']): string {
+  let rest = text.normalize('NFC');
+  for (const name of names.map((n) => n.name.normalize('NFC')).sort((a, b) => b.length - a.length)) rest = rest.split(name).join(' · ');
+  return rest;
+}
+
 /** The texts that hold a word of the list outside a settled name. */
 export function voiceFaults(said: Iterable<Said>, { words, names }: OwnVoice): Problem[] {
   const re = wordRe(words);
-  const settled = names.map((n) => n.name.normalize('NFC')).sort((a, b) => b.length - a.length);
   const out: Problem[] = [];
   for (const { file, what, text } of said) {
-    let rest = text.normalize('NFC');
-    for (const name of settled) rest = rest.split(name).join(' · ');
-    const word = re.exec(rest)?.[0];
+    const word = re.exec(withoutNames(text, names))?.[0];
     if (word) out.push({ file, message: `${what} says "${word}" in the museum's own voice ("${text.slice(0, 100)}"): the word belongs to the one who uses it, inside a labelled account. Say what happened in plain words` });
   }
   return out;

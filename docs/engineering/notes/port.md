@@ -13,12 +13,12 @@ decisions of those museums.
 | `npm run typecheck` | TypeScript, no output files |
 | `npm test` | every test, against `fixture/` (a few against `tests/fixtures/many/`) |
 | `npm run fixture:build` | builds the test museum into `fixture/dist/` |
-| `npm run fixture:check` | the 31 checks of records and sources |
+| `npm run fixture:check` | the 34 checks of records and sources |
 | `MUSEUM_ROOT=<museum> node bin/museum.ts build` | `--out --only --limit --sample --with --assets` |
 | `… museum.ts check [name …]` | all checks of records and sources, or the named ones |
 | `… museum.ts check:built` | 11 checks of `dist/` |
 | `… museum.ts check:browser` | the pages of `site/check-pages.json` in Chromium. Install it with `PLAYWRIGHT_SKIP_BROWSER_GC=1 npx playwright install chromium` |
-| `… museum.ts check:launch` | the 4 checks before a public opening; writes `derived/coverage.json` |
+| `… museum.ts check:launch` | the 7 checks before a public opening; writes `derived/coverage.json` |
 | `… museum.ts serve` | shows `dist/` on 127.0.0.1 through the code of the site Worker (`--port --media --tiles`) |
 | `npm run ci` | typecheck, tests, `fixture:check`, `fixture:build`, `check:built`: what Engine CI runs |
 | `MUSEUM_ROOT=fixture node tools/ingest/base.ts && MUSEUM_ROOT=fixture node tests/lib/fixture.ts` | writes the records of Testland again |
@@ -671,3 +671,19 @@ number in `tools/safety/blocked.ts`.
 - `x.ds` and `x.gs` of the older records still count for `desc` and `geo`. `x.ds` says more than a number: the description is the source's own text, and the page credits it. A
   description that the museum wrote uses `x.s.desc`.
 - `tools/ingest/base.ts` writes these numbers for chapters whose years come from sources; it did not before, and the check would have failed them.
+
+## Set 6a: editorial tools and the registry
+
+- `site/lib/frames.ts` reads the frames, the texts, the review lines and the tension cards; `site/kit/frames.ts` gives them to a template; `tools/check/frames.ts` and
+  `tools/check/second-reader.ts` hold them to the method. The test museum has one framed record (`event/test-expulsion`) and one card.
+- **An unread framed page leaves the museum in `load()`**, before anything is derived: lists, sitemap, search, open data and texts never know of it (`store.unread` names it).
+  An edge to it goes, a link to it in a text becomes plain words, and a stop on a road keeps its name and its point. A tool that reads `data/` directly asks
+  `waitingPages()` of `tools/check/second-reader.ts`.
+- `saw` covers what the page prints from the record, its pictures and its account, and not `prov` or the day on which a source was read: an import that changes nothing on the
+  page makes no line stale. The labels of connected records and the words of the interface are not part of it.
+- `reviewed` was the name of the picture check already, so the check of the pages is `second-reader`, with one file for all pages.
+- Section 4 of the method puts Sunni sources first for the Islamic era and section 3 has no label for them. The order `islamic` takes a label of the forms "…'s own account" or
+  "As … tells it" whose holder is named with the word Sunni.
+- The kind D (a community's own strand) has the community's account first, as section 2 says, and so has an order of its own.
+- `registry` asked for a missing record as soon as a museum had one of the class. With 142 subjects that would have asked for dozens at the first state, so `museum check` lists
+  what waits and `museum check:launch` asks for it.

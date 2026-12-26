@@ -5,6 +5,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from '../../tools/lib/paths.ts';
 import type { Rec } from '../../tools/ingest/lib/types.ts';
+import { frameOf } from './frames.ts';
 import { splitFront, type Written } from './prose.ts';
 
 export const STORY_DIR = join(ROOT, 'content', 'en', 'story');
@@ -203,11 +204,13 @@ export function recordsOf(story: Story): { records: string[]; pictures: string[]
 export function storyRecord(story: Story, known: (id: string) => boolean): Rec {
   const { records, pictures } = recordsOf(story);
   for (const id of [...records, ...pictures]) if (!known(id)) throw new Error(`${story.file}: the story names ${id}, and the museum has no such record`);
+  // A story has no field for its frame: schema/perspectives.json names the story.
+  const frame = frameOf(`story/${story.slug}`);
   return {
     id: `story/${story.slug}`, kind: story.kind, label: story.title, desc: story.line,
     rel: records.sort().map((id) => ['features', id, {}]),
     src: [], prov: { by: story.front.by, v: 1 }, imp: 1,
     ...(pictures.length ? { img: [pictures[0]] } : {}),
-    x: { parts: story.parts.length },
+    x: { parts: story.parts.length, ...(frame ? { frame: frame.frame } : {}) },
   } as unknown as Rec;
 }

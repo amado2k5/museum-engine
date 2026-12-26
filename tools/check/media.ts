@@ -215,7 +215,7 @@ export const licences: Check = {
     const ofLinks: Problem[] = [...ofRefused, ...linkProblems(links, (id) => linkable.get(id), (id) => flagsOfMedia.get(id), refused, added)];
     for (const l of links) pictures.push({ file: l.file, line: l.line, id: l.id, img: l.img, flags: linkable.get(l.id) ?? [], x: framed.get(l.id) });
     // A story is a file of content/ and shows the card of its first picture, as a record does.
-    for (const s of loadStories()) { const r = storyRecord(s, () => true) as unknown as Rec; if (r.img?.length) pictures.push({ file: s.file, line: 1, id: r.id, img: r.img, flags: [] }); }
+    for (const s of loadStories()) { const r = storyRecord(s, () => true) as unknown as Rec; if (r.img?.length) pictures.push({ file: s.file, line: 1, id: r.id, img: r.img, flags: [], x: r.x }); }
     const classes = schema('licences').classes as Record<string, { copy?: boolean }>;
     return [...ofLinks, ...licenceProblems(media, pictures, readIndex(join(ROOT, 'derived', 'media')), classes)];
   },

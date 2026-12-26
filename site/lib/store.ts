@@ -7,8 +7,9 @@ import { CHAPTERS, chapterForYear, type Chapter } from '../../tools/ingest/lib/c
 import { ROOT } from '../../tools/lib/paths.ts';
 import { museumSchema, schema } from '../../tools/lib/schema.ts';
 import { neutral } from '../scripts/search-keys.js';
-import { classAddress, placeOwn } from './address.ts';
+import { classAddress, closePages, placeOwn } from './address.ts';
 import { applyFloor } from './floor.ts';
+import { unreadPages, withoutUnread } from './frames.ts';
 import { LINK_CLASSES, readLinks, type Link } from '../../tools/ingest/lib/pictures.ts';
 import type { Rec } from '../../tools/ingest/lib/types.ts';
 import { loadStories, storyRecord, type Story } from './story.ts';
@@ -64,6 +65,8 @@ export type Store = {
   inCrossing: Map<string, R[]>;
   /** The stories, by slug. Their records are in `byClass` under "story". */
   stories: Map<string, Story>;
+  /** The framed records and stories that no second reader has read as they are now (frames.ts). They are in no other field of the store: they have no page, and no list, index or file of the build names them. */
+  unread: Map<string, R>;
   /** The prose of the pages, for the text search: each template hands in the text of the page that it makes. */
   texts: TextPage[];
   /** The pages of open books that name a record, by record (derived/library/). */
@@ -233,6 +236,15 @@ export function load(): Store {
     byClass.set('story', [...(byClass.get('story') ?? []), r].sort(byName));
     stories.set(s.slug, s);
   }
+  // A framed page that nobody has read leaves the museum here, before anything is derived: no later step knows of it.
+  const unread = new Map([...unreadPages((id) => byId.get(id), readLinks).keys()].map((id) => [id, byId.get(id)!]));
+  for (const [id, r] of unread) {
+    byId.delete(id);
+    byClass.set(r.cls, byClass.get(r.cls)!.filter((x) => x !== r));
+    if (r.cls === 'story') stories.delete(r.slug);
+  }
+  if (unread.size) for (const r of byId.values()) Object.assign(r, withoutUnread(r, unread));
+  closePages(unread.keys());
   applyPictureLinks(byId, readLinks());
   // A picture whose source gave it a file name and nothing else takes the name of the record that it shows. One that
   // no record shows takes the words of the interface string `fig.unnamed`: a raw file name is never a caption.
@@ -247,7 +259,7 @@ export function load(): Store {
     for (const e of r.rel ?? []) byId.get(e[1])?.inb.push([e[0], r.id, e[2]]);
   }
   const store: Store = {
-    byId, byClass, chapters: CHAPTERS, areas: museumSchema<{ areas: Area[] }>('areas', { areas: [] }).areas.slice().sort((a, b) => a.order - b.order),
+    byId, byClass, unread, chapters: CHAPTERS.filter((c) => !unread.has(c.id)), areas: museumSchema<{ areas: Area[] }>('areas', { areas: [] }).areas.filter((a) => !unread.has(a.id)).sort((a, b) => a.order - b.order),
     admin: museumSchema<Admin>('admin', { levels: [] }),
     inChapter: new Map(), inArea: new Map(), inCrossing: new Map(), stories, texts: [], library: loadLibrary(byId),
     schema: schemaWords(),

@@ -134,8 +134,8 @@ A tool proves only that a sentence stands on its page. It cannot see what a page
   its sources and answers five questions: Is anything serious left out? Does each perspective stand under the right
   label, in the frame's order? Does the museum's own voice use a word of section 5? Does anything name, quote or
   point to a listed organisation? Does any picture break section 7?
-- The reader's name (a model and its role), the date and the answers are written to `content/reviews/<page>.json`.
-- `check reviewed` fails for a page under a frame that has no such file, or whose text changed after it.
+- The reader's name (a model and its role), the date and the answers are written to `content/reviews/pages.json`.
+- The check `second-reader` holds each page under a frame to that file: section 11 says how.
 - A protective flag is checked a second time by a tool that does not use the flag's own data (decision of Egypt's
   handover).
 
@@ -145,3 +145,22 @@ Where a country's modern history cannot be told coherently under the hard block,
 wording and the founder sees the exact sentences once, before phase B writes those pages. These are: Yemen since
 2014; Syria since 2011 and since December 2024; Sudan from 1989 and since 2023; and the armed part of the Kurdish
 question in Turkey. The sentences are in each museum's frames, in a section with that title.
+
+## 11. In the engine
+
+- **The lists.** `schema/perspectives.json` of the engine holds the forms of section 3, the orders of section 4 and the
+  kinds of section 2. A museum's file of the same name holds `labels`, its closed list, and `frames`: for the id of each
+  framed record or story its `frame` (the slug that the record carries in `x.frame`), `kind`, `order` (only where the
+  kind may have several), `labels` in their order, `left_to_others` (the words of section 5 for this page) and `way_out`.
+- **The text.** `02-architecture.md`, section 5e: the agreed core, then `:: view <label>` for each account.
+- **The kit** (`site/kit/frames.ts`): `frameView`, `tensionView` and `quietNotice`; `recordView` gives a framed record
+  `frame` and `quiet` in the place of `account`. The museum's template styles them.
+- **`museum check frames`**: the labels, their order, the sources of the core and of each account, the words left to
+  others in the museum's own voice, and the tension cards. It names a word by its number in the list.
+- **`museum check second-reader`**: a line of `content/reviews/pages.json` has `id`, `reader`, `date`, `saw`, `answers`
+  (`left_out`, `labels`, `own_voice`, `hard_block`, `pictures`) and `second` (`reader`, `date`). `saw` is the SHA-256 of
+  the text that was read; `node tools/check/second-reader.ts <id>` prints the text and the hash. A change of the text
+  makes the line stale, and the check fails. A page without a sound line is left out of the build, with no stub at its
+  address and no link to it, and `museum check:launch` lists it.
+- **What no tool sees:** whether two positions stand under `Academic debate`, whether a figure has its counter and its
+  range, and whether something is left out. The second reader looks at these.

@@ -10,6 +10,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DIST, records, ROOT, type Check, type Problem } from './lib.ts';
 import { classAddressFaults } from './museum.ts';
+import { waitingPages } from './second-reader.ts';
 import { addressOf, classAddress } from '../../site/lib/address.ts';
 import { loadStories } from '../../site/lib/story.ts';
 import { schema } from '../lib/schema.ts';
@@ -151,7 +152,8 @@ export function writeLock(print: (line: string) => void = console.log): number {
   walk('');
   const redirects = (JSON.parse(readFileSync(join(DIST, '_meta', 'redirects.json'), 'utf8')) as { map: Record<string, string> }).map;
   const classes = schema('classes').classes as Record<string, { page?: boolean }>;
-  const ids = [...[...records()].map((r) => r.rec.id).filter((id) => classes[id.slice(0, id.indexOf('/'))]?.page !== false), ...loadStories().map((s) => `story/${s.slug}`)];
+  const waiting = waitingPages();
+  const ids = [...[...records()].map((r) => r.rec.id).filter((id) => classes[id.slice(0, id.indexOf('/'))]?.page !== false), ...loadStories().map((s) => `story/${s.slug}`)].filter((id) => !waiting.has(id));
   const built = new Set(pages);
   const missing = classAddressFaults(ids, built, redirects);
   if (missing.length) { print(`dist/ holds a part of the museum only: ${missing.length} records have no page (first: ${missing[0]}). Build the whole museum first.`); return 1; }

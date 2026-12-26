@@ -90,7 +90,7 @@ function storeOf(): Store {
     byClass.set(cls, [...(byClass.get(cls) ?? []), r]);
   }
   for (const r of byId.values()) for (const e of r.rel ?? []) byId.get(e[1])!.inb.push([e[0], r.id, e[2]]);
-  return { byId, byClass, chapters: [], areas: [], admin: { levels: [{ kind: 'province', rank: 3 }] }, inChapter: new Map(), inArea: new Map(), inCrossing: new Map(), stories: new Map(), texts: [], library: new Map([['person/one', [{ s: 'source/one', v: '1', p: 3, n: 2 }]]]), schema: schemaWords() };
+  return { byId, byClass, chapters: [], areas: [], admin: { levels: [{ kind: 'province', rank: 3 }] }, inChapter: new Map(), inArea: new Map(), inCrossing: new Map(), stories: new Map(), unread: new Map(), texts: [], library: new Map([['person/one', [{ s: 'source/one', v: '1', p: 3, n: 2 }]]]), schema: schemaWords() };
 }
 
 test('the page of a record holds no word of the engine', () => {

@@ -23,6 +23,7 @@ import { readReviews } from './depiction.ts';
 import { DIST, records, ROOT, type Check, type Problem } from './lib.ts';
 import { classAddressFaults } from './museum.ts';
 import { neverShownOf, neverShownProblems } from './never-shown.ts';
+import { waitingPages } from './second-reader.ts';
 import { scriptFaults } from './scripts.ts';
 
 /** Budgets in bytes of one page and of one stylesheet. The budget of the scripts of one page is the museum's own: `budgets.scripts` of museum.json. */
@@ -487,8 +488,9 @@ async function readBuild(): Promise<Found> {
   }
   const classes = schema('classes').classes as Record<string, { page?: boolean }>;
   const ids: string[] = [];
-  for (const { rec } of records()) if (classes[rec.id.slice(0, rec.id.indexOf('/'))]?.page !== false) ids.push(rec.id);
-  for (const s of loadStories()) ids.push(`story/${s.slug}`);
+  const waiting = waitingPages();
+  for (const { rec } of records()) if (classes[rec.id.slice(0, rec.id.indexOf('/'))]?.page !== false && !waiting.has(rec.id)) ids.push(rec.id);
+  for (const s of loadStories()) if (!waiting.has(`story/${s.slug}`)) ids.push(`story/${s.slug}`);
   for (const message of classAddressFaults(ids, pageSet, redirects)) found.classPaths.push({ file: 'dist/_meta/redirects.json', message });
   const atClass = new Set(ids.map(classAddress));
   const own = ownAddresses(pages, (url) => atClass.has(url), (url) => /\srel="prev"/.test(pageAt(url) ?? ''));

@@ -12,6 +12,7 @@ import { depictionCheck } from './depiction.ts';
 import { doclinks } from './doclinks.ts';
 import { encoding } from './encoding.ts';
 import { floorCheck, ledesCheck } from './floor.ts';
+import { framesCheck } from './frames.ts';
 import { gapsCheck } from './gaps.ts';
 import { honorificsCheck } from './honorifics.ts';
 import { hygiene } from './hygiene.ts';
@@ -26,6 +27,7 @@ import { positionsCheck } from './positions.ts';
 import { quranCheck } from './quran.ts';
 import { idsCheck, safetyCheck, schemaCheck, sourcesCheck } from './records.ts';
 import { scriptsCheck } from './scripts.ts';
+import { secondReaderCheck } from './second-reader.ts';
 import { searchCheck, textCheck } from './search.ts';
 import { rawCheck, valuesCheck } from './words.ts';
 import { redact } from '../safety/blocked.ts';
@@ -35,7 +37,8 @@ export type CheckSet = 'sources' | 'built' | 'launch';
 export const CHECKS: Record<CheckSet, Check[]> = {
   sources: [hygiene, encoding, enginePinCheck, ownDesignCheck, safetyCheck, honorificsCheck, quranCheck, idsCheck, addressesCheck, gapsCheck, closedCheck,
     schemaCheck, sourcesCheck, valuesCheck, rawCheck, livesCheck, licences, depictionCheck, reviewed, cites, accounts, textlinks, doclinks,
-    contrastCheck, scriptsCheck, positionsCheck, floorCheck, ledesCheck, claimsCheck, classPathsCheck, registryCheck, ownVoiceCheck],
+    contrastCheck, scriptsCheck, positionsCheck, floorCheck, ledesCheck, claimsCheck, classPathsCheck, registryCheck, ownVoiceCheck,
+    framesCheck, secondReaderCheck],
   built: [...BUILT, searchCheck, textCheck],
   launch: LAUNCH,
 };

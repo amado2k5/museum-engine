@@ -4,7 +4,8 @@ import { join as path } from 'node:path';
 import { config, family } from '../../tools/lib/config.mjs';
 import { ROOT } from '../../tools/lib/paths.ts';
 import type { Ctx } from '../kit/museum.ts';
-import { figure } from '../kit/parts.ts';
+import { cites, figure } from '../kit/parts.ts';
+import { frameView, quietNotice, tensionView } from '../kit/frames.ts';
 import { sourceRows } from '../kit/views.ts';
 import { addressOf } from '../lib/address.ts';
 import { cardOf } from '../lib/cards.ts';
@@ -13,12 +14,13 @@ import { hasPage } from '../lib/floor.ts';
 import { h, num, raw, type Raw } from '../lib/html.ts';
 import { capital, kindLabel } from '../lib/labels.ts';
 import { dataTermsLine, licenceName, textLicence } from '../lib/licence.ts';
+import { tensions } from '../lib/frames.ts';
 import { leavesOf, Notes, prose } from '../lib/prose.ts';
 import type { R, Store } from '../lib/store.ts';
 import type { Story } from '../lib/story.ts';
 import { t } from '../lib/strings.ts';
 import { classLinks } from './lists.ts';
-import { sourcesSection } from './record.ts';
+import { sourcesSection, wayOut } from './record.ts';
 import { crumbs, frame } from './shell.ts';
 
 export function homePage(ctx: Ctx): void {
@@ -37,10 +39,12 @@ function storyPage(ctx: Ctx, story: Story, r: R): void {
   const notes = new Notes();
   const file = path(ROOT, story.file.replace(/\.md$/, '.cites.json'));
   const leaves = leavesOf(existsSync(file) ? readFileSync(file, 'utf8') : null);
+  const quiet = quietNotice(store, r.id);
   const intro = prose(story.intro, notes, 1, leaves);
   const texts = [{ id: '', heading: '', html: intro.s }];
   const parts = story.parts.map((p) => {
-    const text = h`${p.text ? prose(p.text, notes, 1, leaves) : ''}${p.views.map((v) => h`<section><h3>${v.label}</h3>${prose(v.text, notes, 2, leaves)}</section>`)}${p.views.length ? h`<p class="m-derived">${t('story.views.note')}</p>` : ''}${p.after ? prose(p.after, notes, 1, leaves) : ''}`;
+    const f = quiet && p.views.length ? frameView(r.id, p, notes, leaves) : undefined;
+    const text = f && quiet ? h`${f.core.text}<p class="m-derived">${quiet.order}</p>${f.accounts.list.map((a) => h`<section><h3>${a.label}</h3>${a.text}</section>`)}${f.after ?? ''}` : h`${p.text ? prose(p.text, notes, 1, leaves) : ''}${p.views.map((v) => h`<section><h3>${v.label}</h3>${prose(v.text, notes, 2, leaves)}</section>`)}${p.views.length ? h`<p class="m-derived">${t('story.views.note')}</p>` : ''}${p.after ? prose(p.after, notes, 1, leaves) : ''}`;
     texts.push({ id: `s-${p.n}`, heading: p.title, html: text.s });
     const when = p.period ? store.byId.get(p.period) : undefined;
     const place = p.place ? store.byId.get(p.place) : undefined;
@@ -49,16 +53,29 @@ function storyPage(ctx: Ctx, story: Story, r: R): void {
   });
   const kind = capital(kindLabel(store, r));
   const card = cardOf(store, r);
-  ctx.page(r.url, frame(store, { url: r.url, title: story.title, desc: story.line, ...(card ? { card } : {}) }, h`<article>${crumbs([['/stories/', t('nav.stories')]])}<p class="kicker">${kind}</p>
-<h1>${story.title}</h1><p class="lede">${story.line}</p>${intro}${parts}<p class="m-written">${t('story.written', story.front.by, date(story.front.written))}</p>${sourcesSection(sourceRows(store, notes), story.title, r.url)}</article>`),
+  ctx.page(r.url, frame(store, { url: r.url, title: story.title, desc: story.line, ...(card ? { card } : {}) }, h`<article${quiet ? raw(` data-tone="${quiet.tone}"`) : ''}>${crumbs([['/stories/', t('nav.stories')]])}<p class="kicker">${kind}</p>
+<h1>${story.title}</h1><p class="lede">${story.line}</p>${intro}${parts}<p class="m-written">${t('story.written', story.front.by, date(story.front.written))}</p>${sourcesSection(sourceRows(store, notes), story.title, r.url)}${wayOut(quiet)}</article>`),
   { family: 'story', text: { title: story.title, kind, parts: texts } });
 }
 
 export function storyPages(ctx: Ctx): void {
   const { store } = ctx;
   const list = store.byClass.get('story') ?? [];
-  ctx.page('/stories/', frame(store, { url: '/stories/', title: t('nav.stories') }, h`${crumbs([])}<h1>${t('nav.stories')}</h1>${list.length ? h`<ul>${list.map((r) => h`<li><a href="${r.url}">${r.label}</a> ${r.desc}</li>`)}</ul>` : h`<p>${t('list.empty')}</p>`}`), { family: 'stories' });
+  ctx.page('/stories/', frame(store, { url: '/stories/', title: t('nav.stories') }, h`${crumbs([])}<h1>${t('nav.stories')}</h1>${list.length ? h`<ul>${list.map((r) => h`<li><a href="${r.url}">${r.label}</a> ${r.desc}</li>`)}</ul>` : h`<p>${t('list.empty')}</p>`}${tensions().size ? h`<p><a href="/tensions/">${t('tension.title')}</a></p>` : ''}`), { family: 'stories' });
   for (const r of list) storyPage(ctx, store.stories.get(r.slug)!, r);
+  tensionPage(ctx);
+}
+
+/** The tension cards of the museum on one page. A museum sets a card where its story is told. */
+function tensionPage(ctx: Ctx): void {
+  const { store } = ctx;
+  const notes = new Notes();
+  const list = [...tensions().keys()].map((slug) => tensionView(slug, notes));
+  if (!list.length) return;
+  const [url, title] = ['/tensions/', t('tension.title')];
+  const cards = list.map((c) => h`<section id="t-${c.slug}"><h2>${c.question}</h2><p>${c.agreed.title}: ${c.agreed.text}</p><p>${c.open.title}: ${c.open.text}</p><h3>${c.readings.title}</h3><ul>${c.readings.list.map((x) => h`<li><h4>${x.label}</h4><p>${x.says}${cites(...x.notes)}</p></li>`)}</ul></section>`);
+  ctx.page(url, frame(store, { url, title }, h`${crumbs([['/stories/', t('nav.stories')]])}<h1>${title}</h1>${cards}<p class="m-derived">${t('story.views.note')}</p>${sourcesSection(sourceRows(store, notes), title, url)}`),
+    { family: 'tensions', text: { title, kind: t('nav.stories'), parts: list.map((c, i) => ({ id: `t-${c.slug}`, heading: c.question, html: cards[i]!.s })) } });
 }
 
 // The field has no `name`: without scripts the form then sends no words to the host, and leads to the lists on this page.

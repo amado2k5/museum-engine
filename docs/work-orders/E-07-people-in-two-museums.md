@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Museum | engine |
-| Needs | E-03 and E-06; and the first import (order `X-70`) of two museums at least |
+| Needs | E-03 and E-06; and the persons of two museums at least, which each museum's own order 04 brings (states, rulers, persons, events and works from Wikidata) |
 | May run beside | any order that does not touch `registry/` |
 | Model | Sonnet |
-| Size | Not known before the first imports. Run it again after each further first import |
+| Size | Not known before two museums have their persons. Run it again each time a further museum has merged its order 04 |
 | Second reader | yes: 40 of the assigned persons, against their records in both museums |
 
 ## Goal
@@ -23,7 +23,7 @@ home for every such person, by a rule and not by taste.
 
 ## Inputs
 
-- The records of each museum that has had its first import: `content/records/person.*.jsonl*` in its repository,
+- The records of each museum that has merged its order 04: `content/records/person.*.jsonl*` in its repository,
   read from a fresh clone of `main`. Read only.
 - Must not be touched: every museum repository; `/Volumes/LaCie`.
 

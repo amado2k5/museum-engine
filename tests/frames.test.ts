@@ -341,11 +341,12 @@ test('an unread framed page is in no file of the build, and the launch asks for 
   writeFileSync(roads, readFileSync(roads, 'utf8').replace('"stops":[', '"stops":[{"id":"event/test-expulsion","s":0},'));
   assert.match(readFileSync(roads, 'utf8'), /"stops":\[\{"id":"event/);
   // It shows two pictures: one of its own, and one that the page of a town shows too.
+  // Its own picture is no photograph: a photograph without a date waits for a look of its own (tests/picture-rule.test.ts), and this test is of the second reader.
   const media = join(museum, 'data', 'media');
   const shard = join(media, readdirSync(media).find((f) => f.endsWith('.jsonl') && readFileSync(join(media, f), 'utf8').includes('"media/test-1"'))!);
   const lines = readFileSync(shard, 'utf8').trim().split('\n');
   const own = JSON.parse(lines.find((l) => l.includes('"id":"media/test-1"'))!);
-  writeFileSync(shard, `${[...lines, JSON.stringify({ ...own, id: 'media/test-zz-own', label: 'Zz Own', rel: [], file: { ...own.file, base: 'test/zz-own' } })].join('\n')}\n`);
+  writeFileSync(shard, `${[...lines, JSON.stringify({ ...own, id: 'media/test-zz-own', kind: 'image', label: 'Zz Own', rel: [], file: { ...own.file, base: 'test/zz-own' } })].join('\n')}\n`);
   writeFileSync(events, readFileSync(events, 'utf8').replace('"x":{"frame":"test-expulsion"}', '"img":["media/test-zz-own","media/test-1"],"x":{"frame":"test-expulsion"}'));
   writeFileSync(join(museum, PAGE_REVIEWS), '{ "v": 1, "reviewed": [] }\n');
 

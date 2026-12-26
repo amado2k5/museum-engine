@@ -88,9 +88,9 @@ test('no file of a hidden or dropped picture is in the pack index or in the work
   const m = [hidden('media/test-1'), hidden('media/test-3')];
   const got = messages(r, m, new Map(), ['test/1-400.avif', 'test/2-960.avif', 'test/3-400.avif', 'test/4-400.avif'], ['test/1-1920.avif', 'test/2-veil.avif', 'test/3-400.avif', 'test/4-400.avif']);
   assert.deepEqual(got, [
-    'test/1-400.avif is a file of a picture that is hidden, dropped or without the review mark that its flag asks for ("seen" in schema/media-review/); it must not be in a pack',
-    'test/2-960.avif is a file of a picture that is hidden, dropped or without the review mark that its flag asks for ("seen" in schema/media-review/); it must not be in a pack',
-    'test/3-400.avif is a file of a picture that is hidden, dropped or without the review mark that its flag asks for ("seen" in schema/media-review/); it must not be in a pack',
+    'test/1-400.avif is a file of a picture that is hidden, dropped, without the review mark that its flag asks for ("seen" in schema/media-review/) or without the look that the rule of the pictures asks for (content/reviews/media.json); it must not be in a pack',
+    'test/2-960.avif is a file of a picture that is hidden, dropped, without the review mark that its flag asks for ("seen" in schema/media-review/) or without the look that the rule of the pictures asks for (content/reviews/media.json); it must not be in a pack',
+    'test/3-400.avif is a file of a picture that is hidden, dropped, without the review mark that its flag asks for ("seen" in schema/media-review/) or without the look that the rule of the pictures asks for (content/reviews/media.json); it must not be in a pack',
     'a file of a picture that the list hides or drops lies in the work folder of the derived pictures; delete it',
     'a file of a picture that the list hides or drops lies in the work folder of the derived pictures; delete it',
   ]);

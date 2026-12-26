@@ -6,7 +6,7 @@ import { clearLines, parseReviews, soundLines, unreviewed } from '../tools/check
 import { reviewProblems } from '../tools/check/media-review.ts';
 import { MediaReview } from '../tools/ingest/lib/media-review.ts';
 import type { Rec } from '../tools/ingest/lib/types.ts';
-import { cardKey } from '../tools/media/lib/published.ts';
+import { cardKey } from './lib/pictures.ts';
 import { schema } from '../tools/lib/schema.ts';
 
 const person = (more: Partial<Rec>): Rec => ({ id: 'person/zorbal', kind: 'person', label: 'Zorbal of Aldham', img: ['media/test-1'], src: [{ id: 'source/test' }], prov: { by: 'test', v: 1 }, ...more });
@@ -74,8 +74,10 @@ const LINE = { id: 'media/test-1', reader: 'A reviewer', date: '2026-12-26', rea
 
 test('the review list: who looked, the day, the file, the reason and a second reader; an entry with a mistake clears nothing', () => {
   const read = (value: unknown) => parseReviews(JSON.stringify(value));
-  assert.deepEqual(read({ v: 1, reviewed: [LINE] }), { entries: [LINE], problems: [] });
-  assert.deepEqual(parseReviews(undefined), { entries: [], problems: [] });
+  // A line of the older form, with two readers, a reason and no answer, says that the picture shows no figure.
+  const LOOK = { ...LINE, answer: ['no-figure'], saw: [SHA] };
+  assert.deepEqual(read({ v: 1, reviewed: [LINE] }), { looks: [LOOK], entries: [LOOK], problems: [] });
+  assert.deepEqual(parseReviews(undefined), { looks: [], entries: [], problems: [] });
   const cases: [object, RegExp][] = [
     [{ id: 'person/a' }, /id of a media record/],
     [{ reader: ' ' }, /who looked/], [{ reader: 'x' }, /who looked/], [{ reader: 'xxxx' }, /who looked/], [{ reader: 'Xx' }, /who looked/], [{ reader: undefined }, /who looked/],

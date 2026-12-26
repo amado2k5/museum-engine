@@ -7,7 +7,8 @@ import { test } from 'node:test';
 import { familyNamed, familyOfIndexFile, familyOfKey, familyOfPack } from '../tools/media/lib/pack-family.ts';
 import { cutIndex, indexLine, readIndex, writeIndex } from '../tools/media/lib/pack-index.ts';
 import { packName, packNumber, planPacks, tarBytes, type FileEntry, type IndexLine } from '../tools/media/lib/pack-plan.ts';
-import { baseOfKey, cardKey, keyOfBase, originalOf, publishedKeys, waitsForReview } from '../tools/media/lib/published.ts';
+import { baseOfKey, keyOfBase, originalOf, waitsForReview } from '../tools/media/lib/published.ts';
+import { cardKey, publishedKeys } from './lib/pictures.ts';
 import { TAR_END, tarHeader, tarPadding } from '../tools/media/lib/tar-write.ts';
 import { fileKey, keysOf, widthsFor } from '../tools/media/lib/widths.ts';
 

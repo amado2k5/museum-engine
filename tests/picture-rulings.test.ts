@@ -143,7 +143,9 @@ test('ruling 1: the head of the rule says how human remains are dated', () => {
 });
 
 // Ruling 2.
-const cup = (more: Partial<Rec> = {}) => rec('object/cup', { kind: 'vessel', label: 'Test Cup', start: { y: 900 }, img: ['media/r'], ...more });
+/** The holder says what the object is made of: without its medium, its classification and its object name nothing is exempt (tests/picture-second-review.test.ts). */
+const clay = [{ k: 'medium', v: 'Clay, painted', s: 0 }];
+const cup = (more: Partial<Rec> = {}) => rec('object/cup', { kind: 'vessel', label: 'Test Cup', start: { y: 900 }, img: ['media/r'], facts: clay, ...more } as Partial<Rec>);
 const own = (more: Partial<Rec> = {}) => pic('r', { kind: 'photograph', label: 'Test Cup, the front', prov: holder, rel: [['depicts', 'object/cup']], ...more });
 const waitsForPeople = (recs: One[], ctx: Context = {}, what = '') => { const v = verdict(recs, ctx); assert.deepEqual([v.state, v.why], ['waiting', 'photograph'], what); assert.match(v.says, /no-people, people-alive-and-free or refuse/, what); };
 
@@ -153,7 +155,7 @@ test('ruling 2: a holder\'s picture of its own object is shown without the look 
   assert.equal(rule.card(cup()), 'cards/object/cup.jpg');
   // With the year of the photograph, and of two objects.
   assert.equal(state([cup(), own({ start: { y: 2015 } })]), 'shown');
-  assert.equal(state([cup(), rec('object/lid', { kind: 'vessel' }), own({ rel: [['depicts', 'object/cup'], ['depicts', 'object/lid']] })]), 'shown');
+  assert.equal(state([cup(), rec('object/lid', { kind: 'vessel', facts: clay } as Partial<Rec>), own({ rel: [['depicts', 'object/cup'], ['depicts', 'object/lid']] })]), 'shown');
 });
 
 test('ruling 2, the importer: a picture that another importer made waits, a photograph of the object in a hall of its museum too', () => {
@@ -180,7 +182,7 @@ test('ruling 2, the kind of the object: a photograph, a postcard, a negative, a 
   const schema = JSON.parse(readFileSync(join(ENGINE, 'schema/kinds.json'), 'utf8')) as { kinds: { object: Record<string, unknown> } };
   for (const kind of ['photograph', 'postcard']) assert.ok(kind in schema.kinds.object, kind);
   for (const kind of kinds) waitsForPeople([cup({ kind }), own()], {}, kind);
-  waitsForPeople([cup(), rec('object/card', { kind: 'postcard' }), own({ rel: [['depicts', 'object/cup'], ['depicts', 'object/card']] })], {}, 'one of two');
+  waitsForPeople([cup(), rec('object/card', { kind: 'postcard', facts: clay } as Partial<Rec>), own({ rel: [['depicts', 'object/cup'], ['depicts', 'object/card']] })], {}, 'one of two');
 });
 
 test('ruling 2, the flags: a picture or an object that carries or owes one of the five is not exempt', () => {
@@ -246,10 +248,16 @@ test('ruling 3: a picture of the kind `image` with the date "2019-03-24" waits',
   assert.equal(state([bridge, plain({ start: { y: 1850 }, facts: [{ k: 'date', v: '2019-03-24' }] } as Partial<Rec>)]), 'waiting');
 });
 
-test('ruling 3: a named kind that is no photograph stays as it was: an undated drawing is shown', () => {
+test('ruling 3: a named kind that never holds a photograph stays as it was: an undated drawing is shown; an undated film or plate waits', () => {
   const kinds = Object.keys((JSON.parse(readFileSync(join(ENGINE, 'schema/kinds.json'), 'utf8')) as { kinds: { media: Record<string, unknown> } }).kinds.media);
   assert.ok(kinds.includes('drawing') && kinds.includes('image') && kinds.includes('photograph'));
-  for (const kind of kinds.filter((k) => k !== 'image' && k !== 'photograph')) {
+  // A film is moving photographs, and a plate of a book of 1950 often is one (decision 6 on the second review).
+  for (const kind of ['film', 'plate']) {
+    assert.ok(kinds.includes(kind), kind);
+    assert.equal(state([bridge, plain({ kind })]), 'waiting', kind);
+    assert.equal(ruleFile.isPhotograph({ kind }), true, kind);
+  }
+  for (const kind of kinds.filter((k) => !['image', 'photograph', 'film', 'plate'].includes(k))) {
     assert.equal(state([bridge, plain({ kind })]), 'shown', kind);
     assert.equal(ruleFile.isPhotograph({ kind }), false, kind);
   }

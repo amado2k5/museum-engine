@@ -178,13 +178,13 @@ test('4: human remains are found in Turkish, Persian, Urdu and Indonesian, and t
 test('5: a picture of the kind `image` that is dated before 1900 is a work of art or shows one: a name of the lists makes it wait, with no word of art', () => {
   const image = (label: string, more: Partial<Rec> = {}) => pic({ kind: 'image', label, ...more });
   // Names that are common first names too: they wait, and are not refused.
-  for (const title of ['Khalid', 'Zayd', 'Mustafa in Medina', 'Bilal', 'بلال يؤذن', 'المصطفى في المدينة', 'رسم المصطفى في المدينة', 'Khidr and the king', 'Hızır ile padişah', 'الخضر في المركب', 'Luth', 'Mostafa', 'Siti Fatimah di pasar', 'Siti Aisyah binti Ahmad']) {
+  for (const title of ['Khalid', 'Zayd', 'Mustafa in Medina', 'Bilal Bey', 'بلال يؤذن', 'المصطفى في المدينة', 'رسم المصطفى في المدينة', 'Khidr and the king', 'Hızır ile padişah', 'Luth', 'Mostafa', 'Siti Fatimah di pasar', 'Siti Aisyah binti Ahmad']) {
     const v = verdict([image(title)]);
     assert.equal(v.state, 'waiting', `${title}: ${v.state} ${v.says}`);
     assert.equal(state([image(title)], { looks: [look('no-figure')] }), 'shown', title);
   }
   // The forms of honour name one person only.
-  for (const title of ['Siti Khadijah', 'Siti Fatimah', 'Siti Aisyah', 'Sayyidah Fatimah', 'Khidr', 'Al-Khidr', 'الخضر', 'Hızır', 'Nabi Khidir', 'Hazrat Khizr', 'Nabi Luth']) assert.equal(state([image(title)]), 'never', title);
+  for (const title of ['Siti Khadijah', 'Siti Fatimah', 'Siti Aisyah', 'Sayyidah Fatimah', 'Khidr', 'Al-Khidr', 'الخضر', 'Hızır', 'Nabi Khidir', 'Hazrat Khizr', 'Nabi Luth', 'الخضر في المركب']) assert.equal(state([image(title)]), 'never', title);
   // The date in a fact counts; a view without a name of the lists is shown as before; a photograph of 1890 says no word of art.
   assert.equal(state([image('Khalid', { start: undefined, facts: [fact('date', '1550')] } as Partial<Rec>)]), 'waiting');
   for (const title of ['View of the harbour', 'Test bridge', 'The old gate']) assert.equal(state([image(title)]), 'shown', title);
@@ -203,7 +203,11 @@ test('6: a film, a plate, a slide and every other kind that can hold a photograp
   }
   assert.equal(state([pic({ kind: 'plate' })]), 'shown', 'a plate of 1550');
   for (const kind of ['drawing', 'engraving', 'map', 'plan']) assert.ok(NEVER_A_PHOTOGRAPH.includes(kind), kind);
-  for (const kind of NEVER_A_PHOTOGRAPH) for (const start of [{ y: 1950 }, undefined]) assert.equal(state([pic({ kind, start })]), 'shown', kind);
+  for (const kind of NEVER_A_PHOTOGRAPH) for (const start of [{ y: 1950 }, undefined]) {
+    assert.equal(isPhotograph({ kind, start }), false, kind);
+    // A miniature is held by the narrow net for its kind alone, as before.
+    assert.equal(state([pic({ kind, start })]), kind === 'miniature' ? 'never' : 'shown', kind);
+  }
   for (const kind of ['photograph', 'film', 'plate', 'slide', 'image', 'print', 'postcard', 'album']) assert.equal(NEVER_A_PHOTOGRAPH.includes(kind), false, kind);
 });
 

@@ -224,7 +224,9 @@ test('second review: no photograph of the dead, the wounded or the detained of t
   assert.ok(!caught(memorial, [], ['media/test-1']));
   for (const label of ['The Dead Sea from the west', 'A hanging lamp', 'Book of the Dead']) assert.ok(!caught(media({ label })), label);
   // Ancient remains keep their own flag and their notice; the flag alone hides no modern dead.
-  const mummy = (y: number) => unreviewed([{ ...person({}), id: 'object/a', label: 'A mummy', img: [], end: { y } }, media({ label: 'The wrapped body', flags: ['human-remains'], rel: [['depicts', 'object/a']] })]).length;
+  const mummy = (y: number, flags = ['human-remains']) => unreviewed([{ ...person({}), id: 'object/a', label: 'A mummy', img: [], end: { y }, flags }, media({ label: 'The wrapped body', flags: ['human-remains'], rel: [['depicts', 'object/a']] })]).length;
   assert.equal(mummy(-600), 0);
   assert.equal(mummy(1990), 1);
+  // An old object that is not flagged as human remains itself takes no word of the list away.
+  assert.equal(mummy(-600, []), 1);
 });

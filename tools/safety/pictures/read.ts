@@ -14,7 +14,7 @@ import { readIndex, type PackIndex } from '../../media/lib/pack-index.ts';
 import { indexNames, loadNames } from '../never-shown/names.ts';
 import { lineFaults, listFaults, sawOf, type ReviewLine } from '../never-shown/review-line.ts';
 import { onEngineList, type Lists } from './closed.ts';
-import { isAuthor, lookFaults, lookOf, oneReader, type Look } from './lines.ts';
+import { isAuthor, lookFaults, lookOf, oneReader, refusalOf, type Look } from './lines.ts';
 import { clearLines } from './sound-lines.ts';
 import type { Seen } from './word-flags.ts';
 import { pictureRule, type Context, type One, type PictureRule } from './rule.ts';
@@ -22,23 +22,27 @@ import { pictureRule, type Context, type One, type PictureRule } from './rule.ts
 /** The museum's list of the pictures that a reader looked at. */
 export const REVIEWS = 'content/reviews/media.json';
 
-/** Reads the list: the lines that have the right shape, and one sentence for each mistake. A line with a mistake opens nothing. Pure. */
+/** Reads the list: the lines that have the right shape, and one sentence for each mistake. A line with a mistake opens nothing; one that refuses still closes (`closesOnly`). Pure. */
 export function parseLooks(text: string | undefined): { looks: Look[]; entries: Look[]; problems: string[] } {
   if (text === undefined) return { looks: [], entries: [], problems: [] };
   let value: unknown;
   try { value = JSON.parse(text); } catch { return { looks: [], entries: [], problems: ['the file is not JSON'] }; }
   const list = (value as { v?: unknown; reviewed?: unknown } | null)?.reviewed;
-  if ((value as { v?: unknown } | null)?.v !== 1 || !Array.isArray(list)) return { looks: [], entries: [], problems: ['the file is not { "v": 1, "reviewed": [{ "id", "reader", "date", "answer", "saw", "reason", "second": { "reader", "date" } }] }'] };
   const looks: Look[] = [];
   const problems: string[] = [];
+  /** A line with a fault: nothing, or the refusal that is left of it. */
+  const closes = (e: Record<string, unknown>) => { const no = refusalOf(e); if (no) looks.push(no); };
+  if ((value as { v?: unknown } | null)?.v !== 1 || !Array.isArray(list)) {
+    if (Array.isArray(list)) for (const e of list as (Record<string, unknown> | null)[]) if (typeof e?.id === 'string') closes(e);
+    return { looks, entries: looks, problems: ['the file is not { "v": 1, "reviewed": [{ "id", "reader", "date", "answer", "saw", "reason", "second": { "reader", "date" } }] }'] };
+  }
   const seen = new Set<string>();
   list.forEach((e: Record<string, unknown> | null, i) => {
     if (typeof e?.id !== 'string' || !e.id.startsWith('media/')) { problems.push(`entry ${i + 1}: "id" must be the id of a media record`); return; }
-    if (seen.has(e.id)) { problems.push(`entry ${i + 1}: ${e.id} is there twice`); return; }
+    if (seen.has(e.id)) { problems.push(`entry ${i + 1}: ${e.id} is there twice`); closes(e); return; }
     seen.add(e.id);
     const faults = lookFaults(e);
-    if (faults.length) problems.push(...faults.map((f) => `entry ${i + 1}: ${e.id}: ${f}`));
-    else looks.push(lookOf(e));
+    if (faults.length) { problems.push(...faults.map((f) => `entry ${i + 1}: ${e.id}: ${f}`)); closes(e); } else looks.push(lookOf(e));
   });
   return { looks, entries: looks, problems };
 }

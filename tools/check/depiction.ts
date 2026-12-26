@@ -83,7 +83,7 @@ export const depictionCheck: Check = {
     const where = new Map<string, { file: string; line: number }>();
     for (const { file, line, rec } of records()) where.set(rec.id, { file, line });
     const known = schema('flags').flags as Record<string, unknown>;
-    const problems: Problem[] = [...PROTECTIVE_FLAGS, 'image-withheld'].filter((f) => !known[f]).map((f) => ({ file: 'schema/flags.json', message: `the protective flag "${f}" is gone from the list` }));
+    const problems: Problem[] = PROTECTIVE_FLAGS.filter((f) => !known[f]).map((f) => ({ file: 'schema/flags.json', message: `the protective flag "${f}" is gone from the list` }));
     // The rule of the pictures, as the build, the packer and the upload read it: what it holds back without a flag fails here.
     const recs = readRecords();
     const ctx = readContext(recs);

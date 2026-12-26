@@ -34,7 +34,7 @@ test('the head of the rule names the five points of the founder, and the tools a
     'tools/media/lib/withheld.ts', 'tools/deploy/lib/uploadable.ts']) {
     assert.match(readFileSync(join(ENGINE, file), 'utf8'), /safety\/pictures\/(?:rule|read)\.ts|lib\/rule\.ts|withheld\.ts/, file);
   }
-  assert.deepEqual([...PROTECTIVE_FLAGS].sort(), ['contested', 'human-remains', 'modern-dead', 'no-depiction', 'prophet-depiction']);
+  assert.deepEqual([...PROTECTIVE_FLAGS].sort(), ['contested', 'human-remains', 'image-withheld', 'modern-dead', 'no-depiction', 'prophet-depiction']);
 });
 
 test('point 1, finding 1: the flag closes a record of any class, and every picture of it: by `depicts`, by `img`, on every path', () => {

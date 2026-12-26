@@ -15,13 +15,18 @@
 //
 //   content/reviews/flags.json   { "v": 1, "removed": [ { "id", "flag", "readers": [two], "date", "reason" (40 characters or more) } ] }
 //
+// A fault in a line takes away its power to open, and never its power to close: a line that refuses closes the picture whatever its fault is, and the fault
+// is still reported (`refusalOf`).
+//
 // A reader is never the tool or the model that wrote the record (`prov.by`), and two readers are two only when neither name holds the other.
 import { isDay, isReader, isReason, lineFaults, sameReader, sawOf, type Second } from '../never-shown/review-line.ts';
 
 export const ANSWERS = ['no-figure', 'no-people', 'people-alive-and-free', 'remains-before-1900', 'refuse'] as const;
 export type Answer = (typeof ANSWERS)[number];
 /** One line of content/reviews/media.json that has the right shape. */
-export type Look = { id: string; reader: string; date: string; answer: Answer[]; saw: string[]; reason?: string; second?: Second };
+export type Look = { id: string; reader: string; date: string; answer: Answer[]; saw: string[]; reason?: string; second?: Second;
+  /** A line that refuses and has a fault (`refusalOf`): it closes the picture, and answers nothing else. */
+  closesOnly?: true };
 
 /** A name without case, spaces and punctuation: "Test Agent, second pass" is "testagentsecondpass". */
 export const foldName = (s: string): string => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
@@ -65,6 +70,14 @@ export const lookOf = (line: Record<string, unknown>): Look => ({
   id: String(line.id), reader: String(line.reader), date: String(line.date), answer: answersOf(line) as Answer[], saw: sawOf(line.saw),
   ...(typeof line.reason === 'string' ? { reason: line.reason } : {}), ...(line.second ? { second: line.second as Second } : {}),
 });
+/** True when a line refuses its picture, however it is written: `refuse` alone, among other answers, or with a capital. */
+const refuses = (line: Record<string, unknown>): boolean => (Array.isArray(line.answer) ? line.answer : [line.answer]).some((a) => typeof a === 'string' && a.trim().toLowerCase() === 'refuse');
+/**
+ * What is left of a line with a fault: a fault takes away its power to open, never its power to close. So a line that refuses still closes its picture;
+ * any other line with a fault is nothing.
+ */
+export const refusalOf = (line: Record<string, unknown>): Look | undefined => (refuses(line)
+  ? { id: String(line.id), reader: typeof line.reader === 'string' && line.reader.trim() ? line.reader : 'without a name', date: typeof line.date === 'string' && line.date.trim() ? line.date : 'a day that the line does not say', answer: ['refuse'], saw: [], closesOnly: true } : undefined);
 /** True for a line with two readers and a reason: the only kind that opens what is "never shown" by a net, a word or a record. */
 export const twoReaders = (l: Look): boolean => Boolean(l.second && l.reason);
 

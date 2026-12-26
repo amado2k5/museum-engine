@@ -44,7 +44,7 @@ import type { Rec } from './types.ts';
 
 const KEY = takeShardKey();
 /** Goes up when a rule of the gate changes what it lets through: then every step runs again. */
-export const GATE_V = 3;
+export const GATE_V = 4;
 
 const clsOf = (id: string): string => id.slice(0, id.indexOf('/'));
 const one = (s: string): string => s.replace(/\s+/g, ' ').trim();
@@ -563,11 +563,12 @@ export class Gate {
     const lists = engineLists();
     const get = (id: string): Rec | undefined => this.#pending.get(id)?.rec ?? inner(this.run).shards.recs.get(id);
     const cleared = clearedBefore(loadMarks().cleared, get, lists);
-    // The records of this step, with what they depict or belong to: a record of the museum closes a new picture as much as a new record does.
+    // The records of this step, with what they show, are about or belong to, to the end of the chain: a record of the museum closes a new picture as much as
+    // a new record does, and so does the Companion whom the painting of a new picture shows.
     const pool = new Map<string, Rec>([...this.#pending.values()].map((p) => [p.rec.id, p.rec]));
-    for (let round = 0, from = [...pool.values()]; round < 2 && from.length; round++) {
+    for (let from = [...pool.values()]; from.length;) {
       const more: Rec[] = [];
-      for (const r of from) for (const e of r.rel ?? []) if ((e[0] === 'depicts' || e[0] === 'member_of') && !pool.has(e[1])) { const known = get(e[1]); if (known) { pool.set(known.id, known); more.push(known); } }
+      for (const r of from) for (const e of r.rel ?? []) if (/^(?:depicts|features|about|member_of)$/.test(e[0]) && !pool.has(e[1])) { const known = get(e[1]); if (known) { pool.set(known.id, known); more.push(known); } }
       from = more;
     }
     // A line with a fault lets nothing through. The hash of the file is compared by the check `depiction`: a new picture is derived after the import.

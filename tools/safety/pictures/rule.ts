@@ -1,12 +1,25 @@
 // THE RULE OF THE PICTURES. One function, `pictureRule`, says of every picture of a museum whether it is shown, and of every record whether a picture
-// may stand as its picture. The gate, the checks `depiction`, `licences`, `reviewed` and `images`, the build (pages, lists, search, texts, open data,
-// preview cards), the tools that make and pack the files, and the upload all ask this function and no other. It enforces the five points of the founder:
+// may stand as its picture. Everything by which a picture leaves the museum, or stands on a page, asks this function and decides nothing by itself:
+//   - the gate of the import, and the linker (tools/ingest/lib/gate.ts, pictures.ts);
+//   - the checks `depiction`, `licences`, `reviewed`, `originals` and `images`;
+//   - the build: pages, lists, search, texts, open data, preview cards;
+//   - derive.ts for the pictures that the records name, pack.ts, share.ts, and hidden-files.ts, which lists the files that may not leave (tools/media/);
+//   - the upload (tools/deploy/lib/uploadable.ts), which does not trust that a check ran.
+// Two tools make files without asking: `derive.ts --all`, which makes the derived files of every original of the harvest, and av.ts, which makes films, their
+// stills and sounds. What they make are looking copies. A reader can only answer for a picture that can be opened, the line of the reader holds the hash of
+// the derived file, and most of these originals have no record yet that the rule could judge. The copies stay on the machine of the museum: pack.ts asks
+// the rule and leaves out every file of a picture that is not shown, the publisher sends only what a pack holds, and the upload asks once more.
+// The rule enforces the five points of the founder:
 //
 //   1. No figurative depiction of a prophet or of a Companion, in any tradition's art: the record keeps its text, and the picture is never shown.
 //      A picture is `never` when it carries `prophet-depiction`; when it depicts, is the `img` of, or is named by a record that is never shown (a flag
 //      `no-depiction`, `prophet-depiction` or `modern-dead` on a record of ANY class, or a person whom a list of the engine, a statement of the source or
-//      membership in the group of the Companions closes, with or without the flag: closed.ts); or when the narrow net catches its words (nets.ts).
-//      A picture of a work of art with a name of the engine's lists `waits` (the wide net).
+//      membership in the group of the Companions closes, with or without the flag, or that group itself: closed.ts); or when the narrow net catches its
+//      words (nets.ts). A picture also illustrates what its object or work shows: where the record behind the picture `depicts` or `features` such a
+//      record, or an object or a work that does, to the end of the chain, the picture is `never` too, and that record has no card. Where the record is
+//      only `about` one, the picture `waits` for one reader: a page of a book about a Companion is mostly text.
+//      A picture of a work of art with a name of the engine's lists `waits` (the wide net), and so does a picture of the kind `image` of before 1900 with
+//      such a name: it is a work of art, or shows one.
 //   2. Human remains only behind a notice and with a blurred preview; a museum may show none at all. A picture that carries `human-remains`, or is the
 //      picture of such an object, `waits` for the review mark of two readers; then it is `veiled`, or `none` where the museum's `pictures.human_remains`
 //      is "none". Human remains are judged by the date of the remains, not of the photograph, in this order:
@@ -15,16 +28,21 @@
 //        b. else it depicts an object or a person dated before 1900: the remains are old, and the picture goes the way above (the mark, then the veil,
 //           or `none`), also when it is a photograph of 2015. A place, a building, an event, a story or a topic never proves that remains are old; nor
 //           does a person without a year of death, unless born more than 120 years before 1900;
+//           The words of the modern dead (point 3) are asked here too, unless the old object or person carries the flag `human-remains` itself, or the
+//           picture depicts a person who died before 1900: a coin of 1200 beside the bodies of 1948 says nothing of the bodies;
 //        c. else, a photograph of 1900 or later or without a date (`isPhotograph` below) `waits`, and opens to the veil only by a look of two
 //           readers with the answer `remains-before-1900` and a reason that names the source of the date. A picture that is no photograph (a
 //           drawing, an engraving; a record of the kind `image` whose only years are before 1900), and a photograph of 1890, go the way above.
 //   3. No photograph of the dead, the wounded or the detained of the modern period. A picture is `never` when it carries `modern-dead`, when a reader
-//      refused it, when a word of schema/modern-dead.json stands in the words of a picture of 1900 or later or without a date (in every case but 2b),
-//      and when it shows the remains of an object or a person of 1900 or later (2a: no veil). Every other photograph of 1900 or later, or without a
-//      date, `waits` for a look; a picture of an unknown kind (`image`, or none) that states no year at all is such a photograph. One kind of picture alone is exempt from that last wait: a holder's picture of its own object (`ownObject` below).
+//      refused it, when a word of schema/modern-dead.json stands in the words of a picture of 1900 or later or without a date (in every case but the two
+//      of 2b), and when it shows the remains of an object or a person of 1900 or later (2a: no veil). Every other photograph of 1900 or later, or without
+//      a date, `waits` for a look. A photograph is also a film, a plate, a slide and every other kind that can hold one, and a picture of an unknown kind
+//      (`image`, or none), when it is dated 1900 or later or states no year at all; the kinds that never hold one are `NEVER_A_PHOTOGRAPH`. One kind of
+//      picture alone is exempt from that last wait: a holder's picture of its own object (`ownObject` below), where the holder's own words say what the
+//      object is, and do not say that it is a photograph itself.
 //   4. A protective flag is never removed by the side that would gain. Nothing here reads a flag as proof that a picture is harmless: the marks and the
 //      words stand beside it, a reader is never the importer of the record, and what is "never" opens only to two readers who are not one
-//      (lines.ts). The lock of the flags is flags-lock.ts.
+//      (lines.ts). A fault in a line takes away its power to open, never its power to refuse. The lock of the flags is flags-lock.ts.
 //   5. Pictures of human remains or of holy figures never become preview cards: `card` gives a card only for a record that is under no caution and
 //      whose lead picture is `shown`.
 //
@@ -43,10 +61,13 @@ import { modernDeadWord } from '../../check/depiction-modern.ts';
 import { loadMarks } from '../../ingest/lib/no-depiction.ts';
 import type { Rec } from '../../ingest/lib/types.ts';
 import { indexNames, loadNames, type NameIndex } from '../never-shown/names.ts';
-import { closedRecords, NEVER_FLAGS, type Closed, type Lists } from './closed.ts';
+import { normalise } from '../normalise.ts';
+import { closedRecords, NEVER_FLAGS, showsClosed, showsWords, type Closed, type Lists } from './closed.ts';
 import { isAuthor, twoReaders, type Answer, type Look } from './lines.ts';
 import { narrowNet, textsOf, wideNet } from './nets.ts';
 import { missingFlags } from './word-flags.ts';
+import { MODERN_FROM, yearsOf } from './years.ts';
+export { MODERN_FROM, yearsOf } from './years.ts';
 
 export type One = Pick<Rec, 'id'> & Partial<Pick<Rec, 'kind' | 'label' | 'desc' | 'names' | 'facts' | 'flags' | 'rel' | 'img' | 'ext' | 'x' | 'tie' | 'src' | 'start' | 'end' | 'file' | 'play' | 'page' | 'lic' | 'prov'>>;
 export type State = 'shown' | 'veiled' | 'none' | 'waiting' | 'never';
@@ -91,6 +112,8 @@ export type PictureRule = {
   closed(id: string): Closed | undefined;
   /** True when no picture stands as the picture of this record today: it is never shown, or its pictures wait for a review mark. */
   shut(id: string): boolean;
+  /** True when the record has no preview card whatever its pictures are: it is `shut`, or it shows a record that is never shown. */
+  noCard(id: string): boolean;
   /**
    * The pictures that the page of a record may name, the lead picture first: none for a record that is never shown itself (a person, a record with
    * `no-depiction`). `of` then says how each one stands: the page of an object that bears a depiction of a prophet names its pictures, and each is `never`.
@@ -108,24 +131,21 @@ export type PictureRule = {
   waiting: number;
 };
 
-export const MODERN_FROM = 1900;
-const DATE_FACT = /^(?:date|date taken|date created|created|taken|year|photographed)$/i;
-/** The years that a media record states: its own dates, and a fact that holds a date. */
-export function yearsOf(m: Pick<One, 'start' | 'end' | 'facts'>): { own?: number; latest?: number } {
-  const own = m.end?.y ?? m.start?.y;
-  const stated = (m.facts ?? []).filter((f) => DATE_FACT.test(f.k)).flatMap((f) => [...String(f.v).matchAll(/(?<!\d)(1[0-9]{3}|20[0-9]{2})(?!\d)/g)].map((x) => Number(x[1])));
-  const all = [...(own === undefined ? [] : [own]), ...stated];
-  return { ...(own === undefined ? {} : { own }), ...(all.length ? { latest: Math.max(...all) } : {}) };
-}
 /**
- * True for a photograph: a media record of the kind `photograph`; and one whose kind is not known (`image`, or none) when its latest stated year is
- * 1900 or later, or when it states no year at all. The Commons importer writes the kind `image` for every picture, and about 4 in 100 of its
- * sidecars have no date: such a picture may be a photograph of today. A record of an unknown kind whose only years are before 1900 is no
- * photograph, and neither is a record of a named kind (`drawing`, `map`, `plate`, …), with or without a year.
+ * The kinds of a media record that never hold a photograph: what is drawn, painted, written or cut by hand, a map, a plan, a model and a sound. Every
+ * other kind can hold one: a film is moving photographs, a slide is one, and a plate, a print, a poster or a postcard of 1950 often is one. A kind that a
+ * museum adds counts as one that can, until it stands here.
+ */
+export const NEVER_A_PHOTOGRAPH: readonly string[] = ['drawing', 'sketch', 'painting', 'watercolour', 'miniature', 'engraving', 'etching', 'woodcut', 'lithograph', 'manuscript', 'calligraphy', 'map', 'plan', 'chart', 'diagram', 'model', 'sound'];
+/**
+ * True for a photograph as point 3 means it: a media record of the kind `photograph`; and one of any other kind that can hold a photograph, `image` and no
+ * kind among them, when its latest stated year is 1900 or later, or when it states no year at all. The Commons importer writes the kind `image` for every
+ * picture, and about 4 in 100 of its sidecars have no date: such a picture may be a photograph of today. A record whose only years are before 1900 is no
+ * photograph, unless its kind says so, and neither is a record of a kind of `NEVER_A_PHOTOGRAPH`, with or without a year.
  */
 export function isPhotograph(m: Pick<One, 'kind' | 'start' | 'end' | 'facts'>): boolean {
   if (m.kind === 'photograph') return true;
-  if (m.kind !== undefined && m.kind !== '' && m.kind !== 'image') return false;
+  if (m.kind && NEVER_A_PHOTOGRAPH.includes(m.kind)) return false;
   const { latest } = yearsOf(m);
   return latest === undefined || latest >= MODERN_FROM;
 }
@@ -145,6 +165,30 @@ export const OBJECTS_IMPORTER = /^ingest\/objects-[a-z0-9]+(?:-[a-z0-9]+)*$/;
  * `photograph` and `postcard` for the class `object`; `negative`, `film` and `album` stand here for the day a museum's own schema/kinds.json adds them.
  */
 export const PHOTOGRAPHIC_OBJECT_KINDS: readonly string[] = ['photograph', 'postcard', 'negative', 'film', 'album'];
+/** The facts by which a holder says what an object is (contracts/objects.md, section 3). Without any of them nobody has said that it is no photograph. */
+const SAYS_WHAT = /^(?:medium|classification|object name)$/i;
+/** `technique` says it too, for the holders that write it there; it does not stand in for the three. */
+const SAYS_MORE = /^(?:medium|classification|object name|technique)$/i;
+/**
+ * The words by which a holder calls an object a photograph, a negative, a print from a negative, a postcard, a film, a tintype, a cabinet card or an album:
+ * in English, Dutch and German, the languages of the holders of contracts/objects.md, and in French. The kind of an object does not say it: `objectKind()`
+ * reads the title first, and "Portrait of a man" of the class "Photographs" is a `painting`. Dutch and German write such words together
+ * ("glasnegatief"), so a long word counts inside another one too. Read in the normal form of tools/safety/normalise.ts.
+ */
+export const PHOTOGRAPHIC_WORDS = new RegExp([
+  'photo|fotogra|negati[ve]|album|daguerr?eotyp|ambrotyp|tintyp|ferrotyp|calotyp|kalotyp|talbotyp|cyanotyp|platinotyp|collotyp|autochrom|heliogra|stereogra|stereoscop|stereoview|lichtdruck|lichtdruk|heliotyp',
+  'post ?card|postkart|ansichts?kart|ansichts? ?kaart|briefkaart|cartes? postales?|cabinet ?(?:cards?|kaart|photo)|kabinett?(?:kart|foto|kaart)|cartes? (?:de visite|cabinet)|visitkart|visitekaart|lobby card',
+  '(?<![\\p{L}])(?:silver|platinum|palladium|salt|salted paper|carbon|chromogenic|contact|pigment|c|dye transfer|bromide|collodion|van dyke|color|colour) prints?(?![\\p{L}])|[\\p{L}]*abzuge?(?![\\p{L}])',
+  '(?:zilver|silber|platina?|zout|salz|kool|kohle|pigment|brom[\\p{L}]*) ?dru[ck]k?(?![\\p{L}])',
+  'gelatin|collodi[ou]|kollodi|albumin|tirages? (?:argentiques?|d epoque|moderne)|epreuves? (?:argentiques?|albuminees?|sur papier (?:albumine|sale))|plaques? (?:de|sur) verre|halftone|half tone|snapshot|contactafdruk|kleinbild',
+  '(?<![\\p{L}])(?:[\\p{L}]*fotos?|dias?|diaposit\\p{L}*|(?:lantern ?)?slides?|[\\p{L}]*transparenc(?:y|ies)|[\\p{L}]*films?|filmstre?i[fp]\\p{L}*|filmstill\\p{L}*|motion pictures?|pellicules?|cliches?)(?![\\p{L}])',
+].join('|'), 'u');
+/** True when an object is a photograph by its kind or by the words of its holder, and when no fact says what it is. */
+export function mayBeAPhotograph(o: Pick<One, 'kind' | 'facts'>): boolean {
+  const said = (o.facts ?? []).filter((f) => String(f.v ?? '').trim());
+  if (PHOTOGRAPHIC_OBJECT_KINDS.includes(o.kind ?? '') || !said.some((f) => SAYS_WHAT.test(f.k.trim()))) return true;
+  return said.some((f) => SAYS_MORE.test(f.k.trim()) && PHOTOGRAPHIC_WORDS.test(normalise(String(f.v), { join: true }).text));
+}
 /** The flags that end the exemption of a holder's picture of its own object, on the picture or on an object, carried or owed. */
 const NOT_EXEMPT: readonly string[] = ['human-remains', 'prophet-depiction', 'no-depiction', 'modern-dead', 'image-withheld'];
 /** The longest life: a person without a year of death is dead before 1900 only when born more than this many years before. */
@@ -182,16 +226,25 @@ export function pictureRule(records: Iterable<One>, ctx: Context = {}): PictureR
   const closed = closedRecords(all as Rec[], lists, ctx.clearedPeople);
   const faults: Fault[] = [];
 
-  /** What a picture illustrates: what it depicts, and every record that names it. */
+  /** What a picture illustrates: what it depicts, and every record that names it. What those show in their turn is `shows`, below. */
   const shownBy = new Map<string, Set<One>>();
+  /** What each record shows of a closed one, by its own edges `depicts`, `features` and `about` (closed.ts). */
+  const shows = showsClosed(all as Rec[], closed);
+  /** A record of the museum, and a group of the Companions that the museum has no record of: its id says enough. */
+  const known = (id: string): One | undefined => byId.get(id) ?? (closed.has(id) ? { id } : undefined);
   const illustrates = (media: string, r: One | undefined) => { if (r) shownBy.set(media, (shownBy.get(media) ?? new Set()).add(r)); };
-  for (const r of all) if (r.id.startsWith('media/')) { for (const e of r.rel ?? []) if (e[0] === 'depicts') illustrates(r.id, byId.get(e[1])); } else for (const m of r.img ?? []) illustrates(m, r);
+  for (const r of all) if (r.id.startsWith('media/')) { for (const e of r.rel ?? []) if (e[0] === 'depicts') illustrates(r.id, known(e[1])); } else for (const m of r.img ?? []) illustrates(m, r);
 
   const looks = new Map<string, Look>();
+  /** The pictures that a reader refused. A fault takes from a line the power to open, and never the power to close: a refusal counts here before any fault of its line is looked for. */
+  const refused = new Map<string, Look>();
   const reasons = new Map<string, string[]>();
   for (const l of ctx.looks ?? []) {
     const m = byId.get(l.id);
     if (!m || !l.id.startsWith('media/')) { faults.push({ id: l.id, from: 'line', file: 'content/reviews/media.json', message: `${l.id}: there is no media record with this id: a line answers for a picture of the museum, and for nothing else` }); continue; }
+    if (l.answer.includes('refuse') && !refused.has(l.id)) refused.set(l.id, l);
+    // The faults of such a line are said where it was read (read.ts).
+    if (l.closesOnly) continue;
     const own = [l.reader, ...(l.second ? [l.second.reader] : [])].find((who) => isAuthor(who, m));
     if (own) { faults.push({ id: l.id, from: 'line', file: 'content/reviews/media.json', message: `${l.id}: the reader "${own}" is the importer of the record (${m.prov?.by}): the side that wrote a record does not answer for its picture` }); continue; }
     // One reason for two pictures that show different things is no look at either.
@@ -240,11 +293,15 @@ export function pictureRule(records: Iterable<One>, ctx: Context = {}): PictureR
     const photograph = isPhotograph(m);
 
     const person = of.find((r) => closed.has(r.id));
-    const net = person ? undefined : narrowNet(m as Rec, of as Rec[], index);
-    const candidate = person || net ? undefined : words.find((w) => w.flag === 'prophet-depiction')?.message.replace(/^\S+ should carry the flag prophet-depiction: /, '');
-    const figure = person ? `it is a picture of ${person.id}, ${closed.get(person.id)!.says}` : net ?? candidate;
-    if (look?.answer.includes('refuse')) return { state: 'never', why: 'look', says: `the reader ${look.reader} refused it on ${look.date}`, owes: figure || !photograph ? 'prophet-depiction' : 'modern-dead' };
-    if (figure && !answers(['no-figure'], true)) return { state: 'never', why: person ? 'person' : net ? 'net' : 'candidate', says: `${figure}${late}`, owes: 'prophet-depiction' };
+    // A picture of a painting is a picture of what the painting shows, to the end of the chain (closed.ts); so are the edges of the picture itself.
+    const showing = person ? undefined : [...of, m].map((r) => ({ r, way: shows.get(r.id)?.never })).find((x) => x.way);
+    const shown = showing && (showing.r === m ? (showing.way!.length > 1 ? showsWords(showing.way![0]!, showing.way!.slice(1), closed) : `${showing.way![0]}, ${closed.get(showing.way![0]!)!.says}`) : showsWords(showing.r.id, showing.way!, closed));
+    const net = person || shown ? undefined : narrowNet(m as Rec, of as Rec[], index);
+    const candidate = person || shown || net ? undefined : words.find((w) => w.flag === 'prophet-depiction')?.message.replace(/^\S+ should carry the flag prophet-depiction: /, '');
+    const figure = person ? `it is a picture of ${person.id}, ${closed.get(person.id)!.says}` : shown ? `it is a picture of ${shown}` : net ?? candidate;
+    const no = refused.get(m.id);
+    if (no) return { state: 'never', why: 'look', says: `the reader ${no.reader} refused it on ${no.date}`, owes: figure || !photograph ? 'prophet-depiction' : 'modern-dead' };
+    if (figure && !answers(['no-figure'], true)) return { state: 'never', why: person || shown ? 'person' : net ? 'net' : 'candidate', says: `${figure}${late}`, owes: 'prophet-depiction' };
     // Human remains are judged by the date of the remains, not of the photograph (point 2 in the head).
     // a. The remains of an object or a person of 1900 or later: never, whatever else the picture depicts.
     const modern = remains ? of.find(ofModernPeriod) : undefined;
@@ -254,8 +311,10 @@ export function pictureRule(records: Iterable<One>, ctx: Context = {}): PictureR
     // c. Else a photograph of 1900 or later, or without a date, opens only by the look of two readers who say where the date of the remains comes from.
     const undated = remains && !oldRemains && photograph && isModern(m);
     const dated = undated && answers(['remains-before-1900'], true);
-    // The picture of old human remains keeps its own flag and its notice: its words are not asked again where its object or person is dated before the modern period.
-    const old = oldRemains && flags.includes('human-remains');
+    // The picture of old human remains keeps its own flag and its notice, and its words are not asked again: where the old object or person carries the flag
+    // `human-remains` itself, and where the picture depicts a person who died before 1900. A coin of 1200 beside the bodies of 1948 says nothing of them.
+    const depicts = new Set((m.rel ?? []).filter((e) => e[0] === 'depicts').map((e) => e[1]));
+    const old = flags.includes('human-remains') && of.some((r) => beforeModernPeriod(r) && (r.flags?.includes('human-remains') || (r.id.startsWith('person/') && depicts.has(r.id))));
     const dead = isModern(m) && !old ? textsOf(m as Rec).map((t) => modernDeadWord(t.text)).find(Boolean) : undefined;
     if (dead && !answers(['no-people', 'people-alive-and-free'], true)) return { state: 'never', why: 'words', says: `"${dead}" stands in its words, and it is dated 1900 or later, or not at all: no photograph of the dead, the wounded or the detained of the modern period is shown${late}`, owes: 'modern-dead' };
 
@@ -267,12 +326,19 @@ export function pictureRule(records: Iterable<One>, ctx: Context = {}): PictureR
     if (waits && !seen(m, open)) return { state: 'waiting', why: 'flag', says: `the picture carries the flag ${waits} and no review mark` };
     const shut = of.find((r) => r.flags?.includes('image-withheld') && !marked(r));
     if (shut) return { state: 'waiting', why: 'person', says: `it is a picture of ${shut.id}, whose pictures wait for a review mark` };
+    // A page of a book about a Companion is mostly text: one reader says whether it shows a figure.
+    const about = [...of, m].map((r) => ({ r, about: shows.get(r.id)?.about })).find((x) => x.about);
+    if (about && !answers(['no-figure'], false)) {
+      const { id, of: by } = about.about!;
+      const what = about.r === m ? (by === m.id ? 'it' : `it shows ${by}, which`) : `it is a picture of ${about.r.id}, ${by === about.r.id ? 'which' : `which shows ${by}, which`}`;
+      return { state: 'waiting', why: 'person', says: `${what} is about ${id}, ${closed.get(id)!.says}: it waits for a look (no-figure or refuse)${late}` };
+    }
     const wide = wideNet(m as Rec, of as Rec[], index);
     if (wide && !answers(['no-figure'], false)) return { state: 'waiting', why: 'net', says: `${wide}: it waits for a look${late}` };
     // The last wait. Not for old human remains, which stand behind their veil, and not for a holder's picture of its own object.
-    const depicted = (m.rel ?? []).filter((e) => e[0] === 'depicts').map((e) => (e[1].startsWith('object/') ? byId.get(e[1]) : undefined));
+    const objects = [...new Set([...depicts, ...of.filter((r) => !r.id.startsWith('story/')).map((r) => r.id)])].map((id) => (id.startsWith('object/') ? byId.get(id) : undefined));
     const carriesOrOwes = (r: One): boolean => NOT_EXEMPT.some((f) => r.flags?.includes(f) || (owed.get(r.id) ?? []).some((w) => w.flag === f));
-    const ownObject = OBJECTS_IMPORTER.test(m.prov?.by ?? '') && depicted.length > 0 && depicted.every((o) => o !== undefined && !PHOTOGRAPHIC_OBJECT_KINDS.includes(o.kind ?? '') && !carriesOrOwes(o)) && !carriesOrOwes(m);
+    const ownObject = OBJECTS_IMPORTER.test(m.prov?.by ?? '') && depicts.size > 0 && objects.every((o) => o !== undefined && !mayBeAPhotograph(o) && !carriesOrOwes(o)) && !carriesOrOwes(m);
     if (photograph && isModern(m) && !oldRemains && !dated && !ownObject && !answers(['no-people', 'people-alive-and-free'], false)) return { state: 'waiting', why: 'photograph', says: `it is a photograph of 1900 or later, or without a date: it waits for a look (no-people, people-alive-and-free or refuse)${late}` };
     return remains ? { state: 'veiled', why: 'flag', says: 'it shows human remains and stands behind its notice' } : { state: 'shown', says: '' };
   };
@@ -301,11 +367,12 @@ export function pictureRule(records: Iterable<One>, ctx: Context = {}): PictureR
   const NONE: Verdict = { state: 'never', why: 'flag', says: 'no media record of the museum has this id', make: false };
   const of = (id: string): Verdict => verdicts.get(id) ?? NONE;
   const shut = (id: string): boolean => { const r = byId.get(id); return closed.has(id) || Boolean(r && !id.startsWith('media/') && r.flags?.includes('image-withheld') && !marked(r)); };
+  const noCard = (id: string): boolean => shut(id) || Boolean(shows.get(id)?.never);
   const pictures = (rec: Pick<One, 'id' | 'img'>): string[] => (closed.get(rec.id)?.quiet ? [] : rec.img ?? []);
   return {
-    of, closed: (id) => closed.get(id), shut, pictures, held, faults, unflagged, waiting,
+    of, closed: (id) => closed.get(id), shut, noCard, pictures, held, faults, unflagged, waiting,
     card(rec) {
-      if (underCaution(rec) || shut(rec.id)) return undefined;
+      if (underCaution(rec) || noCard(rec.id)) return undefined;
       // The lead picture is the first that the record names: where that one is not shown, the record has no card, and no later picture takes its place.
       const lead = rec.img?.[0];
       const m = lead ? byId.get(lead) : undefined;

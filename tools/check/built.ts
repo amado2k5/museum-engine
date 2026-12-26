@@ -162,10 +162,10 @@ export function pageProblems(file: string, html: string, origin: string): string
  */
 export type PictureRules = Map<string, 'hidden' | 'veiled' | 'waits' | 'person'>;
 
-export function pictureRules(by: { rule: Pick<PictureRule, 'of' | 'shut'>; recs: Iterable<One> } = museumRule()): PictureRules {
+export function pictureRules(by: { rule: Pick<PictureRule, 'of' | 'noCard'>; recs: Iterable<One> } = museumRule()): PictureRules {
   const rules: PictureRules = new Map();
   for (const r of by.recs) {
-    if (!r.id.startsWith('media/')) { if (underCaution(r) || by.rule.shut(r.id)) rules.set(`card:${r.id}`, 'hidden'); continue; }
+    if (!r.id.startsWith('media/')) { if (underCaution(r) || by.rule.noCard(r.id)) rules.set(`card:${r.id}`, 'hidden'); continue; }
     const base = baseOf(r);
     if (!base) continue;
     // The rule of the pictures says how each one stands (tools/safety/pictures/rule.ts): the flag of the picture is one reason among several.

@@ -9,7 +9,7 @@ import { blockedIn, isScanned, SAFETY_EXEMPT, safetyProblems, stringsOf } from '
 import { BLOCKED, findBlocked, NON_MATCHES } from '../tools/safety/blocked.ts';
 import { lineAt, normalise, readings } from '../tools/safety/normalise.ts';
 
-const number = (label: string) => BLOCKED.findIndex((b) => b.label === label) + 1 || assert.fail(`no entry ${label}`);
+const number = (label: string) => BLOCKED.findIndex((b) => b.label === label) + 1 || assert.fail('a test names an entry that the list does not have');
 const entries = (text: string) => findBlocked(text).map((h) => h.entry);
 
 test('the lists are present, and an entry keeps its number', () => {
@@ -96,11 +96,11 @@ test('the usual names in the other languages, one or more for each group that ha
     'Palestinian Islamic Jihad': ['Filistin İslami Cihad', 'Jihad islamique palestinien', 'Jihad Islam Palestina', 'فلسطینی اسلامی جہاد', 'سرايا القدس'], 'Hizb ut-Tahrir': ['Hizbut Tahrir Indonesia', "Hizb-ut Tahrir'in", 'حزب التحریر'],
     'Hizbul Mujahideen': ['حزب المجاہدین'], 'Lebanese Muslim Brotherhood': ['Frères musulmans libanais'], 'Turkistan Islamic Party': ['Türkistan İslam Partisi', 'ترکستان اسلامی پارٹی'], Fatemiyoun: ['لشکر فاطمیون'], Amaq: ['وكالة أعماق', "l'agence Amaq", 'Amak Ajansı'],
     'Jaish-e-Mohammed': ['جیشِ محمد', 'Ceyş-i Muhammed'], 'Dabiq (magazine)': ['*Dabiq*', 'مجلة دابق', 'majalah Dabiq'],
-  })) for (const text of all) assert.ok(entries(text).includes(number(label)), `${label}: form ${all.indexOf(text) + 1}`);
+  })) for (const text of all) assert.ok(entries(text).includes(number(label)), `entry ${number(label)}, form ${all.indexOf(text) + 1}`);
 });
 
 test('a dotted or spaced acronym, and a name inside prefixes and suffixes of its language', () => {
-  for (const text of ['I.S.I.S.', 'the I S I S flag', 'وداعش', 'لداعش', 'بالحوثيين', 'Ha\u200bmas', "Hamas's", 'Hamas’ın', '*Hamas*', '"Hamas"', '//hamas.example.org/']) assert.ok(entries(text).length > 0, text);
+  for (const [i, text] of ['I.S.I.S.', 'the I S I S flag', 'وداعش', 'لداعش', 'بالحوثيين', 'Ha\u200bmas', "Hamas's", 'Hamas’ın', '*Hamas*', '"Hamas"', '//hamas.example.org/'].entries()) assert.ok(entries(text).length > 0, `form ${i + 1}`);
 });
 
 test('words that only look like a name are not caught', () => {

@@ -48,6 +48,10 @@ jobs:
       - name: Install the dependencies
         run: npm ci --no-audit --no-fund
 
+      # The check `addresses` compares the records with the published version: no address may be lost.
+      - name: Fetch the published version
+        run: git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main
+
       - name: Run the types, the tests, the checks and the build
         run: npm run ci
 

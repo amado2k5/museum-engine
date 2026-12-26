@@ -44,9 +44,11 @@ export function emitMeta(store: Store, out: Out, info: MetaInfo): void {
   const { title, tagline } = config();
   const kin = family();
   const classes = Object.entries(store.schema.classes).filter(([cls, c]) => c.page && n(cls));
-  // The classes with addresses of their own (`standsFor` of the museum), each with its first record.
+  // The classes that have records at addresses of their own (`standsFor` of the museum), each with the first of them.
   const moved = [...store.byId.values()].filter((r) => !r.low && r.url !== classAddress(r.id));
   const placed = new Map(moved.toReversed().map((r) => [r.cls, r]));
+  // A class can have records at both: it leaves the list of the classes only when every one of its pages has moved.
+  const stays = new Set([...store.byId.values()].filter((r) => !r.low && r.url === classAddress(r.id)).map((r) => r.cls));
   // A page is named only where the build made it: a museum decides which pages it has.
   const has = (url: string) => out.has(`${url.slice(1)}index.html`);
   const about = ([['/about/data/', 'Download the records'], ['/about/cite/', 'How to cite'], ['/about/sources/', 'Sources'], ['/about/licences/', 'Licences and credits'],
@@ -60,8 +62,8 @@ export function emitMeta(store: Store, out: Out, info: MetaInfo): void {
 ${info.llms ? `${info.llms.trim()}\n` : classes.map(([cls, c]) => `- ${index[cls] ? `[${capital(c.plural)}](${at}${index[cls]})` : capital(c.plural)}: ${num(n(cls))}`).join('\n') + '\n'}
 ## Addresses
 
-- A record is at \`${at}/<class>/<slug>/\`. Classes: ${classes.filter(([cls]) => !placed.has(cls)).map(([cls]) => pathOf(cls)).join(', ')}.
-${[...placed].map(([cls, r]) => `- The class ${pathOf(cls)} has addresses of its own, such as ${at}${r.url}; \`${at}/${pathOf(cls)}/<slug>/\` leads there.\n`).join('')}
+- A record is at \`${at}/<class>/<slug>/\`. Classes: ${classes.filter(([cls]) => stays.has(cls) || !placed.has(cls)).map(([cls]) => pathOf(cls)).join(', ')}.
+${[...placed].map(([cls, r]) => `- ${stays.has(cls) ? 'Some records' : 'The records'} of the class ${pathOf(cls)} have addresses of their own, such as ${at}${r.url}; \`${at}${classAddress(r.id)}\` leads there.\n`).join('')}
 ## Open data
 
 - The records are JSON Lines, one file for each class; the terms of each file are in ${at}/data/index.json.

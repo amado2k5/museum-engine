@@ -463,7 +463,8 @@ messages of the build; the reference theme's own page texts, which no museum may
 - `figureParts()` gives a figure as parts in one of three states. `withheld` holds the notice alone. `veiled` holds the notice, the preview and
   the way to the picture as one piece, and no address of the file beside it. `figure()` is made of these parts, with the markup that it had.
 - `standsFor` in `site/museum.ts` (decision E16) gives a class addresses of the museum's own. The museum writes the page at `r.url`; links, the search, the sitemap
-  and `llms.txt` use that address, and `/<class>/<slug>/` gets a row in `_meta/redirects.json`. Testland shows its areas at `/shire/<slug>/`. This answers open point 2.
+  and `llms.txt` use that address, and `/<class>/<slug>/` gets a row in `_meta/redirects.json`. Where the function gives `null` or nothing, the record keeps its page under the class and gets no row.
+  Testland shows all its areas at `/shire/<slug>/`, and of its topics only the kind `script` at `/script/<slug>/`. This answers open point 2.
   `loadMuseum()` puts the rule in force, so a tool that calls `load()` without it sees the addresses of the classes.
 - The check `built` finds the page of a person who is never shown by the address of the class. Until it reads the own address, `standsFor` refuses a
   record with `no-depiction` or `image-withheld`, and the build stops.

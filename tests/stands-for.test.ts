@@ -5,7 +5,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { build } from '../site/build.ts';
+import { build, loadMuseum } from '../site/build.ts';
 import { addressOf, classAddress, idOfAddress, placeOwn, useStandsFor } from '../site/lib/address.ts';
 import { Notes, prose } from '../site/lib/prose.ts';
 import { load } from '../site/lib/store.ts';
@@ -35,18 +35,48 @@ test('the link, the redirect and the sitemap agree on the own address of a recor
   assert.doesNotMatch(sitemap, /\/area\//);
   assert.doesNotMatch(pages, /["/]\/?area\/test-/, 'no link takes the way through the redirect');
   const llms = read('llms.txt');
-  assert.match(llms, /The class area has addresses of its own, such as \S+\/shire\/test-north\//);
+  assert.match(llms, /The records of the class area have addresses of their own, such as \S+\/shire\/test-north\//);
   assert.doesNotMatch(/Classes: .*/.exec(llms)![0], /\barea\b/);
+});
+
+test('a record for which the function gives nothing keeps its page under the class, and gets no redirect', () => {
+  const store = load();
+  const map = (JSON.parse(read('_meta/redirects.json')) as { map: Record<string, string> }).map;
+  const sitemap = read('sitemaps/pages-01.xml');
+  const pages = files.map((f) => read(f)).join('\n');
+  for (const [id, url] of [['topic/test-script', '/script/test-script/'], ['topic/test-craft', '/topic/test-craft/']] as const) {
+    assert.equal(store.byId.get(id)!.url, url);
+    assert.ok(files.includes(join(url.slice(1), 'index.html')));
+    assert.ok(sitemap.includes(`${url}</loc>`));
+    assert.ok(pages.includes(`href="${url}"`));
+  }
+  assert.equal(map['/topic/test-script/'], '/script/test-script/');
+  assert.ok(!('/topic/test-craft/' in map));
+  assert.ok(!files.includes(join('topic', 'test-script', 'index.html')));
+  assert.ok(!pages.includes('/topic/test-script/'));
+  const llms = read('llms.txt');
+  assert.match(/Classes: .*/.exec(llms)![0], /\btopic\b/);
+  assert.match(llms, /Some records of the class topic have addresses of their own, such as \S+\/script\/test-script\//);
+  for (const nothing of [null, undefined]) {
+    const r = { id: 'topic/a', cls: 'topic', url: '/topic/a/' };
+    useStandsFor({ topic: () => nothing });
+    placeOwn([r]);
+    assert.equal(r.url, '/topic/a/');
+  }
 });
 
 test('the search knows the class of an own address', () => {
   const index = JSON.parse(read('search/index.json')) as Index;
   useRules(index.rules);
+  assert.equal(classOf('/script/test-script/'), 'topic');
+  assert.equal(classOf('/topic/test-craft/'), 'topic');
   assert.equal(classOf('/shire/test-north/'), 'area');
   assert.ok(files.length);
 });
 
-test('an address leads to the record from both sides, and a text that names the class address links straight to the page', () => {
+test('an address leads to the record from both sides, and a text that names the class address links straight to the page', async () => {
+  await loadMuseum();
+  load();
   assert.equal(addressOf('area/test-north'), '/shire/test-north/');
   assert.equal(classAddress('area/test-north'), '/area/test-north/');
   for (const url of ['/shire/test-north/', '/area/test-north/', '/shire/test-north/#a-x']) assert.equal(idOfAddress(url), 'area/test-north');

@@ -38,7 +38,7 @@ export function classAddress(id: string): string {
 // A museum can show a class through a structure of its own (decision E16): its areas as islands at `/island/java/`. The
 // record then has its one page there, and the address under the class leads to it (`standsFor` in site/kit/museum.ts).
 type Placed = { id: string; cls: string; low?: boolean; flags?: string[]; url: string };
-type StandsFor = Readonly<Record<string, (r: never) => string>>;
+type StandsFor = Readonly<Record<string, (r: never) => string | null | undefined>>;
 let standsFor: StandsFor = {};
 let own = new Map<string, string>();
 let owner = new Map<string, string>();
@@ -57,6 +57,8 @@ export function placeOwn(recs: Iterable<Placed>): void {
     const at = Object.hasOwn(standsFor, r.cls) ? standsFor[r.cls] : undefined;
     if (!at || r.low) continue;
     const url = at(r as never);
+    // The museum shows this record under its class, like any other.
+    if (url === null || url === undefined) continue;
     const stop = (why: string): never => { throw new Error(`site/museum.ts: standsFor gives ${r.id} the address "${url}", ${why}`); };
     if (typeof url !== 'string' || !/^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*\/)+$/.test(url)) stop('which is not lower-case words with hyphens between slashes');
     if (owner.has(url)) stop(`which is already the address of ${owner.get(url)}`);

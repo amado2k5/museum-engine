@@ -68,8 +68,10 @@ test('1: the two edges are followed through objects and works to the end, and a 
   assert.equal(state(circle([])), 'shown');
   assert.equal(state(circle([['depicts', 'person/closed']])), 'never');
   assert.equal(state([rec('object/a', edges(['depicts', 'object/a'])), pic(edges(['depicts', 'object/a']))]), 'shown', 'a record that shows itself');
-  // A place or an event on the way ends the chain: a picture of a town is no picture of what happened there.
-  assert.equal(state([closed, rec('event/e', edges(['features', 'person/closed'])), rec('object/a', edges(['depicts', 'event/e'])), pic(edges(['depicts', 'object/a']))]), 'shown');
+  // An event on the way does not end the chain: a painting of a battle shows who fought in it (tests/picture-third-review.test.ts). A place does: a
+  // picture of a town is no picture of what happened there.
+  assert.equal(state([closed, rec('event/e', edges(['features', 'person/closed'])), rec('object/a', edges(['depicts', 'event/e'])), pic(edges(['depicts', 'object/a']))]), 'never');
+  assert.equal(state([closed, rec('place/e', edges(['features', 'person/closed'])), rec('object/a', edges(['depicts', 'place/e'])), pic(edges(['depicts', 'object/a']))]), 'shown');
 });
 
 test('1: an edge `about` to a closed record makes the picture wait for one reader (no-figure)', () => {

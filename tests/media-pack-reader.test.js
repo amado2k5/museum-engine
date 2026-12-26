@@ -49,9 +49,9 @@ test('the publisher reads every member of a pack that the pack writer made', { s
 const INDEX = join(ROOT, 'derived', 'media');
 
 test('the publisher reads the pack index in git', { skip: skip || (existsSync(join(INDEX, 'packs.json')) ? false : 'derived/media/packs.json is not in git yet: the media set writes the index of the packs') }, async () => {
-  // loadMediaIndex refuses a key that is not a plain key under egypt/media/, a pack that packs.json does not
+  // loadMediaIndex refuses a key that is not a plain key under the media folder of a museum, a pack that packs.json does not
   // list, and a key that comes twice.
-  const index = await loadMediaIndex(INDEX);
+  const index = await loadMediaIndex(INDEX, 'turkey');
   assert.ok(index.files.size > 0);
   const count = new Map();
   for (const [k, entry] of index.files) {

@@ -7,7 +7,7 @@ import { createReadStream, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
 import { Readable } from 'node:stream';
-import { MEDIA_PREFIX, META_PREFIX, SITE_PREFIX, TILES_PREFIX } from '../../workers/site/src/route.js';
+import { layout } from '../../workers/site/src/route.js';
 
 const etagOf = (bytes) => `"${createHash('md5').update(bytes).digest('hex')}"`;
 
@@ -58,26 +58,28 @@ export function memoryBucket(initial = {}) {
  *   <slug>/_meta/redirects.json   <dist>/_meta/redirects.json
  *   <slug>/media/<path>           <media>/<path>         (when a media folder is given)
  *   <slug>/tiles/<path>           <tiles>/<path>         (when a tiles folder is given)
+ * `prefix` is the folder of the museum in the bucket ("<slug>/").
  * A file is read from disk on every call, so a new build is seen at once.
  */
-export function folderBucket({ dist, media = null, tiles = null }) {
+export function folderBucket({ prefix: museum, dist, media = null, tiles = null }) {
+  const at = layout(museum);
   const roots = [
-    [SITE_PREFIX, dist],
-    [MEDIA_PREFIX, media],
-    [TILES_PREFIX, tiles],
+    [at.site, dist],
+    [at.media, media],
+    [at.tiles, tiles],
   ].filter(([, dir]) => dir).map(([prefix, dir]) => [prefix, resolve(dir)]);
   const etags = new Map();
 
   /** The file that holds a key, or null. A key can never name a file outside its folder. */
   function fileOf(key) {
     let file = null;
-    if (key === `${META_PREFIX}redirects.json`) file = resolve(dist, '_meta', 'redirects.json');
+    if (key === at.redirects) file = resolve(dist, '_meta', 'redirects.json');
     else {
       for (const [prefix, root] of roots) {
         if (!key.startsWith(prefix)) continue;
         const rest = key.slice(prefix.length);
         // The build's own notes are not part of the site.
-        if (prefix === SITE_PREFIX && (rest === '_meta' || rest.startsWith('_meta/'))) return null;
+        if (prefix === at.site && (rest === '_meta' || rest.startsWith('_meta/'))) return null;
         const candidate = resolve(root, rest);
         if (candidate !== root && candidate.startsWith(root + sep)) file = candidate;
         break;

@@ -26,6 +26,7 @@ import { pipeline } from 'node:stream/promises';
 import { forget } from '../../workers/site/src/handler.js';
 import worker from '../../workers/site/src/index.js';
 import { isMain, parseArgs } from '../deploy/lib/args.mjs';
+import { country } from '../lib/config.mjs';
 import { folderBucket } from './bucket.mjs';
 
 const isLoopback = (url) => url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
@@ -43,11 +44,11 @@ function graphBinding(origin) {
 }
 
 /**
- * The server, not yet listening. `bucket` replaces the folders (for tests); `remember` keeps the Worker's memory
+ * The server, not yet listening. `prefix` is the folder of the museum in the bucket. `bucket` replaces the folders (for tests); `remember` keeps the Worker's memory
  * between requests, as production does.
  */
-export function createDevServer({ dist, media = null, tiles = null, robots = 'allow', indexNowKey = '', graph = null, bucket = null, remember = false, log = null } = {}) {
-  const env = { SITE_BUCKET: bucket ?? folderBucket({ dist, media, tiles }), ROBOTS: robots };
+export function createDevServer({ prefix = `${country().slug}/`, dist, media = null, tiles = null, robots = 'allow', indexNowKey = '', graph = null, bucket = null, remember = false, log = null } = {}) {
+  const env = { SITE_BUCKET: bucket ?? folderBucket({ prefix, dist, media, tiles }), PREFIX: prefix, ROBOTS: robots };
   if (indexNowKey) env.INDEXNOW_KEY = indexNowKey;
   if (graph) env.GRAPH = graphBinding(graph);
   const pending = new Set();

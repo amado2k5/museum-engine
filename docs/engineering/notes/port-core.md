@@ -28,15 +28,15 @@ Read from the runs of 26 December 2026 on this branch.
 | Run | Result |
 |---|---|
 | typecheck | passes |
-| `npm test` | 956 tests: 947 pass, 0 fail, 9 skipped |
+| `npm test` | 957 tests: 947 pass, 0 fail, 10 skipped |
 | `fixture:check` | 30 of 30 pass |
 | `fixture:build` | 115 pages, 251 files; two builds are the same byte for byte (`diff -r`) |
 | `check:launch` | 4 of 4 pass |
 | `check:browser` | no problem: Chromium 161, 20 pages × 14 sizes, 2 scripted pages × 3 states |
 | `check:built`, this branch alone | **10 of 11 pass. `manifest` fails**, because `tools/deploy/manifest.mjs` belongs to the deploy set |
-| `check:built`, with Morocco's `tools/deploy/manifest.mjs` put in place (not committed) | 11 of 11 pass |
+| this branch merged with `set-03-engine-deploy` at `c5baa7a` (a trial on this machine, not pushed) | no conflict; typecheck passes; `check:built` 11 of 11; `serve` answers; 1,223 tests: 1,216 pass, 0 fail, 7 skipped |
 
-The skipped tests: two wait for `tools/deploy/`; three need material that is not in the repository (a clone of
+The skipped tests: three wait for `tools/deploy/` and `workers/site/`; three need material that is not in the repository (a clone of
 islam.museum, the harvested labels, the list of honorific names); four read the records of a museum and run in the second
 test museum, which has none. `npm run ci` ends with `check:built`, so it fails until the deploy set is merged.
 
@@ -115,7 +115,7 @@ Tests from both sides: `figure`, `no-depiction`, `media-review`, `check-media-re
 | `unflaggedProphet` in `tools/check/records.ts` | `tools/ingest/lib/no-depiction.ts` |
 
 New: `bin/museum.ts`, `site/lib/{floor,search-rules}.ts`, `site/reference/`, `tools/lib/floors.ts`, `tools/fonts/ranges.ts`,
-the checks `claims, scripts, positions, floor, ledes, engine-pin, own-design, registry, depiction, coverage,
+`tests/serve.test.js`, the checks `claims, scripts, positions, floor, ledes, engine-pin, own-design, registry, depiction, coverage,
 places-complete, focus-ring`, `fixture/`, `tests/fixtures/many/`.
 
 ## 7. What did not come over
@@ -187,7 +187,7 @@ The word "frozen" is gone.
 
 ## 10. Open points
 
-1. `check:built` needs the deploy set for `manifest`. The final layout of `tools/deploy/` was not run together with this branch.
+1. `check:built` needs the deploy set for `manifest`. Merge this branch after `set-03-engine-deploy`, or accept a red `npm run ci` in between.
 2. `tools/maps/tile-list.mjs` has no owner in the new engine.
 3. The task names `Claude Fable 5.2` for the commit line. The model that did this work is Claude Opus 5.6.
 4. My readings, to confirm: a date `ka` holds the year itself (`-300000`); a withdrawn manifest line has `_withdrawn`;

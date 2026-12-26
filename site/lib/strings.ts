@@ -11,6 +11,9 @@ const read = (root: string): Record<string, string> => {
 };
 const table: Record<string, string> = { ...read(ENGINE), ...read(ROOT) };
 
+/** Every string as the museum prints it, for the checks. */
+export const strings: Readonly<Record<string, string>> = table;
+
 /** The string for a key, with `{0}`, `{1}` replaced. A missing key stops the build. */
 export function t(key: string, ...args: (string | number)[]): string {
   const s = table[key];

@@ -7,8 +7,6 @@ dist/
 *.tsbuildinfo
 __pycache__/
 .venv/
-# Font sources are fetched by tools/fonts; only subsets are committed.
-/site/fonts/src/
 # Local environment files never enter git.
 .env
 .env.*

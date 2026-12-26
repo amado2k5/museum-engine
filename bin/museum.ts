@@ -1,0 +1,105 @@
+#!/usr/bin/env node
+// The one command of a museum. It works on the museum that MUSEUM_ROOT names, or on the nearest folder with a museum.json.
+import '../tools/safety/guard.ts';
+
+const HELP = `museum <command>
+
+  build            builds the site into dist/
+      --out <folder>          another folder
+      --only <class>[,…]      record pages of these classes only, without the search
+      --limit <n>             the first n records of each class
+      --sample <n>            every page family, with the n most important records of each class
+      --with <id>[,…]         records that a sample makes in any case
+      --assets                only the styles, scripts and static files, on top of the last build
+  check [name …]   checks the records, the sources and the texts (all, or the named checks)
+  check:built      checks the built site in dist/ (--dist <folder> for another)
+  check:browser    opens one page of every family in a browser (needs a build)
+  check:launch     checks that the museum is full enough to open (--list: prints the open points and never fails)
+  addresses:lock   writes site/addresses.lock from the build: the addresses of all pages that are not of a record
+  serve            shows the built site on this machine (--port, --media, --tiles; see tools/dev/serve.mjs)
+
+Work on the engine and a museum at once: MUSEUM_ENGINE_DEV=1. Install the browser of check:browser with
+PLAYWRIGHT_SKIP_BROWSER_GC=1 npx playwright install chromium (without the variable, the installer removes the
+browsers of other projects).`;
+
+const [command, ...rest] = process.argv.slice(2);
+
+function fail(message: string): never { console.error(message); process.exit(2); }
+
+/** Reads `--name value` and `--flag`. A flag that the command does not know stops it: a mistyped flag must not run the whole build. */
+function flags(args: string[], withValue: string[], alone: string[] = []): { values: Record<string, string>; on: Set<string>; words: string[] } {
+  const values: Record<string, string> = {};
+  const on = new Set<string>();
+  const words: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]!;
+    if (!a.startsWith('--')) { words.push(a); continue; }
+    const name = a.slice(2);
+    if (alone.includes(name)) on.add(name);
+    else if (withValue.includes(name)) { const v = args[++i]; if (v === undefined || v.startsWith('--')) fail(`--${name} needs a value`); values[name] = v; }
+    else fail(`Unknown flag ${a}. Run "museum" for the list.`);
+  }
+  return { values, on, words };
+}
+const whole = (name: string, v: string | undefined): number | undefined => {
+  if (v === undefined) return undefined;
+  if (!/^[1-9]\d*$/.test(v)) fail(`--${name} must be a whole number above 0, not "${v}"`);
+  return Number(v);
+};
+const list = (v: string | undefined) => v?.split(',').filter(Boolean);
+
+try {
+  switch (command) {
+    case 'build': {
+      const { values: v, on, words } = flags(rest, ['out', 'only', 'limit', 'sample', 'with'], ['assets']);
+      if (words.length) fail(`"build" takes no word: ${words.join(' ')}`);
+      const only = list(v.only);
+      const also = list(v.with);
+      const limit = whole('limit', v.limit);
+      const sample = whole('sample', v.sample);
+      const { build } = await import('../site/build.ts');
+      await build({ ...(v.out ? { out: v.out } : {}), ...(only ? { only } : {}), ...(also ? { with: also } : {}), ...(limit ? { limit } : {}), ...(sample ? { sample } : {}), assets: on.has('assets') });
+      break;
+    }
+    case 'check': case 'check:built': case 'check:launch': {
+      const { values, on, words } = flags(rest, command === 'check:built' ? ['dist'] : [], command === 'check:launch' ? ['list'] : []);
+      if (values.dist) process.env.MUSEUM_DIST = values.dist;
+      const { listLaunchPoints, runChecks } = await import('../tools/check/run.ts');
+      if (on.has('list')) {
+        if (words.length) fail(`"check:launch --list" takes no name: ${words.join(' ')}`);
+        await listLaunchPoints();
+        break;
+      }
+      process.exitCode = await runChecks(command === 'check' ? 'sources' : command === 'check:built' ? 'built' : 'launch', words);
+      break;
+    }
+    case 'check:browser': {
+      const { runBrowser } = await import('../tools/check/browser.ts');
+      process.exitCode = await runBrowser(rest);
+      break;
+    }
+    case 'addresses:lock': {
+      if (rest.length) fail(`"addresses:lock" takes no word: ${rest.join(' ')}`);
+      const { writeLock } = await import('../tools/check/addresses.ts');
+      process.exitCode = writeLock();
+      break;
+    }
+    case 'serve': {
+      const { join } = await import('node:path');
+      const { ENGINE, ROOT } = await import('../tools/lib/paths.ts');
+      const args = rest.includes('--dist') ? rest : ['--dist', join(ROOT, 'dist'), ...rest];
+      // In this process, so that the server stops with the command.
+      const { pathToFileURL } = await import('node:url');
+      await (await import(pathToFileURL(join(ENGINE, 'tools', 'dev', 'serve.mjs')).href) as { main(argv: string[]): Promise<void> }).main(args);
+      break;
+    }
+    case undefined: case 'help': case '--help':
+      console.log(HELP);
+      break;
+    default:
+      fail(`Unknown command "${command}".\n\n${HELP}`);
+  }
+} catch (error) {
+  console.error(process.env.MUSEUM_DEBUG ? error : (error as Error).message);
+  process.exitCode = 1;
+}

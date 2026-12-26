@@ -1,7 +1,7 @@
 // The types of tools/lib/config.mjs, for the TypeScript tools.
 
-/** One script that a museum shows as text. `id` is the ISO 15924 code in lower case (site/lib/scripts.ts). */
-export type ScriptUse = { id: string; lang: string; font?: string; note?: string };
+/** One script that a museum shows as text. `id` is the ISO 15924 code in lower case (site/lib/scripts.ts), or `latn`. `letters`: for `latn` alone, the letters that the museum sets in a second Latin typeface. */
+export type ScriptUse = { id: string; lang: string; font?: string; letters?: string; note?: string };
 
 export type Country = { slug: string; name: string; wikidata: string; iso: string };
 
@@ -16,8 +16,9 @@ export type MuseumConfig = {
   tagline: string;
   themes: { dark: string; light: string };
   scripts: ScriptUse[];
-  map: { frame: [number, number, number, number]; known?: { north_of?: [string, string]; east_of?: [string, string] } };
-  graph?: { instance?: string; budget?: Record<string, number> };
+  map: { frame: [number, number, number, number]; known?: { north_of?: [string, string]; east_of?: [string, string] }; /** Records that lie outside the frame because they are abroad. */ outside?: string[] };
+  graph?: { budget?: Record<string, number> };
+  /** The numbers that only the museum can state; the names are those of FLOORS. */
   floors?: Record<string, number>;
   data_licence?: string;
   text_licence?: string;
@@ -55,6 +56,7 @@ export const OWNER: string;
 export const BUCKETS: Readonly<{ production: string; uat: string }>;
 export const CLOSED_PREFIXES: readonly string[];
 export const MUSEUMS: Readonly<Record<string, Readonly<Country & { order?: number; live?: boolean }>>>;
+export const FLOORS: Readonly<Record<string, 'count' | 'share'>>;
 export function museumRoot(from?: string): string;
 export function checkConfig(raw: unknown): MuseumConfig;
 export function config(): MuseumConfig;

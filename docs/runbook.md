@@ -1,0 +1,296 @@
+# Runbook: taking a museum live
+
+The steps of the founder, once, in order, for any museum of the engine. `<slug>` is the museum (`turkey`), `<COUNTRY>`
+the same word in capitals (`TURKEY`). How each part works is in
+[04-hosting-and-deploy.md](engineering/04-hosting-and-deploy.md).
+
+**Only the founder starts the deploy, media and graph-sync workflows. Plan-only runs and dry runs are included.**
+Everybody else prepares a run, says which workflow and which value for each field, and asks. That the secrets work is
+no permission to start anything.
+
+**Where to click**: the repository `amado2k5/<slug>-museum` on GitHub → *Actions* → the workflow by its name → *Run
+workflow* → branch `main` → the fields → the green button. A run is good when every step has a green mark and the
+summary says what is written below.
+
+## Before anything: the protected folders
+
+The clean-up script of the main site, `scripts/r2-cleanup.mjs` in `amado2k5/islam-museum`, works on the same bucket. It
+keeps the folders on its list and can delete files older than 30 days in any other folder.
+
+1. **Before the first deploy of any museum, read that script on `main` and confirm that the folder of the museum is on
+   its list.** If it is missing, stop and tell the founder. Nothing is uploaded until it is there.
+2. **Never run that script with its dry run switched off until its list has every sister folder**: `egypt`, `morocco`,
+   `turkey`, `iraq`, `syria`, `indonesia`, `pakistan`, `yemen`, `sudan`, `algeria`.
+
+The deploy and media workflows ask this by themselves, plan-only runs included: they read the list of that script on
+`main` before any write, and stop when the folder of the museum is not on it, or when the list cannot be read. So does
+`museum check:launch`. All eight folders were on the list on 26 December 2026. No pull request is opened from here.
+
+## The order of a first launch
+
+Media, then the graph, then the site; UAT before production. Each step needs the one before it.
+
+### 1. The museum is ready in git
+
+- `museum.json` names the museum, the pin of the engine and the `floors`: `min_pages`, `max_writes`, `min_nodes`.
+- `site/promises.json` says what the museum promises its visitors.
+- `.gitignore` lets `museum.json` in and keeps `/.engine` out (`museum-template/gitignore-additions`).
+- The caller workflows are on `main`, and **Validate** is green there: five from `museum-template/.github/workflows/`, and
+  three that `node tools/workflows/callers.mjs <slug> <folder>` of the engine writes.
+
+### 2. The secrets
+
+| Secret | In `amado2k5/<slug>-museum` | In `amado2k5/museum-engine` |
+|---|---|---|
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | yes | yes |
+| `<COUNTRY>_INDEXNOW_KEY` (one value for the family) | its own | all eight |
+| `NEO4J_URI`, `NEO4J_USERNAME`, `NEO4J_PASSWORD`, `NEO4J_DATABASE` | yes, its own database | never |
+
+Start **Cloudflare secrets check**, then **Neo4j connection check**, both without fields. Green means that each secret
+is set and works for reading. Neither prints a secret or a part of an address.
+
+No part of the connection is ever written down: not in `museum.json`, not in a file of the repository, not in a summary. A
+`museum.json` with `graph.instance` stops the deploy: remove the field. Whether the four secrets are those of this museum,
+the deploy asks the database itself, before it publishes anything. It prints only `the graph belongs to this museum: yes`
+or `no`. A database that no sync has loaded yet, or that is paused, cannot say, and the deploy goes on with a notice.
+
+**Keep the graph database awake** runs once a day by its timer, and may be started by hand. AuraDB Free pauses a database
+after 72 hours without a query and deletes it after 30 days paused.
+
+If a run says `<repository>: the secret X is not set`, although the secret is there, the caller could not pass it on.
+Tell the engineer: the callers must then name each secret instead of `secrets: inherit`.
+
+### 3. Review the pictures
+
+**Before the first media upload, look at every picture that will go up**: depiction rules, licences, wrong subjects. No
+tool of the engine deletes a file of the bucket, so a picture that should not be there is much more work afterwards
+(see "A picture must go").
+
+The check `depiction` stops at every picture whose words name a prophet, a Companion or a member of the Prophet's household, at every
+icon, miniature, wall painting, mosaic and wayang figure whatever its title says, and at every picture of 1900 or later whose words
+speak of the dead, the wounded or the detained (`schema/modern-dead.json`). Either the picture is withheld (the flag `prophet-depiction`),
+or two readers looked at it and wrote that down in `content/reviews/media.json` of the museum:
+
+```json
+{ "v": 1, "reviewed": [{ "id": "media/…", "reader": "who looked, or the model with its version", "date": "2026-12-26",
+  "reason": "The door of the mosque with a line of calligraphy; no person is in the picture.",
+  "saw": "the SHA-256 of the file that the reader looked at, as derived/media/ gives it",
+  "second": { "reader": "somebody else", "date": "2026-12-26" } }] }
+```
+
+The reason has 30 characters and five words or more. Two lines may have the same reason only when both show one building or one object.
+When the file changes, the line no longer holds. A person with a picture whose name, Wikidata id or words are those of somebody who is never
+shown needs the flag `no-depiction`, or the same line under `cleared` of the museum's `schema/no-depiction.json`. The entries `clear` and
+`seen` of `schema/media-review/` need `saw` and `second` too, and a `clear` also `reader` and `date`.
+
+### 4. The media release is public
+
+The packs and the tile archives are files of the release `media-packs` of the museum's repository. Publish the release:
+GitHub answers 404 for every file of a draft.
+
+### 5. Media
+
+Workflow **Media**, branch `main`, four runs:
+
+| Run | `environment` | `plan_only` | `max_writes` |
+|---|---|---|---|
+| a | `uat` | on | empty |
+| b | `uat` | off | the number of Class A operations that run a printed, or a little more |
+| c | `production` | on | empty |
+| d | `production` | off | the number that run c printed |
+
+A plan prints the files, the bytes and the operations and writes nothing. A real run is green when both uploads end with
+a saved manifest. For scale: 88,259 files (8.3 GB) of the Egypt museum took 24 minutes.
+
+### 6. The graph
+
+Workflow **Neo4j sync**, branch `main`: first `dry_run` on, `allow_large_delete` off, `min_nodes` empty. Read the plan: a
+first sync adds everything and removes nothing. Then the same with `dry_run` off. A second real run writes nothing,
+which proves the first. The site can be deployed while the database is empty; the smoke test then prints a warning.
+
+### 7. UAT
+
+Workflow **Deploy UAT**: first `plan_only` on, the other fields empty or off. Take the exact values from its summary, then
+`plan_only` off and `max_writes` as the plan says.
+
+- The deploy creates the subdomain and its certificate as a Custom Domain. **Nobody adds a DNS record.** The configuration
+  has `workers_dev = false` and `preview_urls = false`: the museum answers at its own name only.
+- The first smoke test may wait up to 600 seconds for the certificate. One first certificate took less than 13 seconds.
+- Green: the summary has a deploy record with "Smoke test: passed". Look at `https://uat-<slug>.islam.museum` on a phone and
+  on a wide screen. Search engines are kept out: `X-Robots-Tag: noindex, nofollow`.
+
+### 8. Production
+
+Workflow **Deploy production**, branch `main`. First `plan_only` on. Its launch check lists every point that still stands
+between the museum and its opening; a real run stops while one is open. Then `plan_only` off, `max_writes` as the plan
+says, `allow_deletes` off, `announce_all` off (a first deploy tells IndexNow of every page by itself).
+
+For scale: the first deploy of Egypt needed 150,628 operations and 1,145 seconds.
+
+### 9. What to look at after the first production deploy
+
+The smoke test has asked for all of this. Look once with your own eyes:
+
+- `https://<slug>.islam.museum/` and one page of each kind;
+- `/robots.txt`: `User-agent: *`, nothing disallowed, and the address of the sitemap;
+- `/sitemap.xml`, and one sitemap that it names; give the address to the search consoles;
+- `/llms.txt`;
+- the header `X-Robots-Tag: all` on a page (developer tools → network);
+- the last step, **Tell IndexNow which pages changed**. A new host may be answered with 403 first; the tool asks again. A
+  warning there does not matter to the visitor: start a later deploy with `announce_all`.
+
+### 10. The second, small deploy
+
+**The deploy path of a museum counts as proved only after a second deploy.** Change one sentence on one page, merge it, and
+start **Deploy production** with `plan_only` on, then off. Compare:
+
+| | It must be |
+|---|---|
+| Files written | the pages that changed, the sitemap or search files that name them, nothing more |
+| Files deleted | 0 |
+| Class A operations | the files written and a few saves of the manifests |
+| The page in a browser | the new sentence, at the latest 300 seconds after the deploy |
+| A stylesheet and a script | "every … of this build" green in the smoke test |
+
+A second deploy that writes thousands of files means that the build is not the same twice. Do not deploy again; find the
+cause.
+
+## The fields of each workflow
+
+To be filled for each museum **from a plan-only run on `main`**, never from another museum. Write the filled table into the
+museum's own repository.
+
+| Workflow | Branch | Field | Value |
+|---|---|---|---|
+| Media | `main` | `environment` | `uat`, then `production` |
+| | | `plan_only` | on, then off |
+| | | `max_writes` | *to be read from the plan-only run* |
+| Neo4j sync | `main` | `dry_run` | on, then off |
+| | | `allow_large_delete` | off |
+| | | `min_nodes` | empty (`floors.min_nodes`) |
+| Deploy UAT | `main` | `plan_only` | on, then off |
+| | | `max_writes` | *to be read from the plan-only run* |
+| | | `allow_deletes` | off |
+| Deploy production | `main` | `plan_only` | on, then off |
+| | | `max_writes` | *to be read from the plan-only run* |
+| | | `allow_deletes` | off |
+| | | `announce_all` | off; on after a deploy whose smoke test failed |
+| Deploy countries (in the engine) | `main` | `countries` | `<slug>,<slug>` |
+| | | `environment` | `uat` or `production` |
+| | | `media` | off |
+| | | `plan_only` | on, then off |
+| | | `max_writes` | empty (`floors.max_writes` of each museum) |
+
+## R2 writes are shared
+
+About one million Class A operations a month are free **for the whole family**, not for each museum. One full rewrite of a
+museum the size of Egypt is about 147,000 (Egypt wrote 146,803 files in one deploy). Media uploads and UAT count too: UAT
+and production together write a museum twice.
+
+Rules of spacing:
+
+- No more than one first deploy, or one full rewrite, a day.
+- Before each, add up the operations of the month so far (Cloudflare dashboard → R2 → metrics) and the number of the plan.
+  Keep a fifth of the million free for repairs. If the sum does not fit, wait for the next month.
+- A change of the frame of every page (header, footer) is a full rewrite. Collect such changes.
+
+| Museum | First-deploy writes (from the plan-only run) | Proposed day |
+|---|---|---|
+| turkey | to be read from the plan-only run | |
+| iraq | to be read from the plan-only run | |
+| syria | to be read from the plan-only run | |
+| indonesia | to be read from the plan-only run | |
+| pakistan | to be read from the plan-only run | |
+| yemen | to be read from the plan-only run | |
+| sudan | to be read from the plan-only run | |
+| algeria | to be read from the plan-only run | |
+
+## When a run fails
+
+| What the run says | What to do |
+|---|---|
+| `… may not start this workflow` / `only from main` | start it as the owner, from `main` |
+| `<repository>: the secret X is not set` | set it in that repository |
+| `museum.json names the museum …, whose repository is …` | `museum.json` was copied from a sister: correct it |
+| the checks, the tests or the build | nothing was written; correct the cause on a branch |
+| `the number … is not known` | write it under `floors` in `museum.json`, or fill in the field |
+| a file of the smoke test is not in the commit | run the tool that the message names, commit, start again |
+| the launch check | close the points it lists |
+| media or tiles are missing in the bucket | start **Media** for that environment, then the deploy again |
+| `refused` by the publisher | nothing was written; if the number is expected, start again with the field that it names |
+| `is not a manifest of version 1` | stop; an object under `<slug>/_meta/` is not what the tool wrote |
+| stopped while uploading | start the same workflow again: it goes on where it stopped |
+| Wrangler | the files are published; read the message, start the deploy again |
+| **the smoke test** | the files are published and IndexNow was told nothing. Correct the cause and **start the next deploy with `announce_all` on** |
+| `the edge still gives an old copy` after 600 seconds | the clock of the Worker must prevent this: treat it as a defect |
+| `the graph belongs to this museum: no`, `carries the stamp of another museum` | the four `NEO4J_` secrets are those of another museum: set this museum's own in its repository |
+| `The graph database could not be asked` | a `NEO4J_` secret is missing or misspelled, or the user name or the password is wrong |
+| `museum.json holds graph.instance` | remove the field from `museum.json` |
+| `is not on the list SEPARATE` | stop: the clean-up of the main site would delete this museum. The founder adds the folder there first |
+| `it is not known whether the folder … is safe` | GitHub did not give the script, or its form has changed: start again later, then tell the engineer |
+| `are in the bucket with other bytes` | a picture or a tile archive changed under an old name: give it a new name in its list and where it is used |
+| `blocked entry N` | the text names a listed organisation. The number is the place in the list of `tools/safety/blocked.ts`; take the name out of the file and line that are given |
+| `needs the flag no-depiction`, `Withhold it` | see "Review the pictures" |
+
+## Roll back
+
+There is no button. Revert the change on `main` through a pull request and start **Deploy production**. If the earlier
+build lacks more than 2% of the live files, the run asks for `allow_deletes`. Media are never deleted, so an earlier build
+finds its pictures. For a fault of the engine, revert the commit that moved the pin.
+
+## A picture must go
+
+Hiding a picture on the pages does not delete it: the publisher never deletes media, and its address still answers.
+
+1. Take the picture off the pages and out of the media index, merge, and deploy.
+2. Open the summary of that run, "Media that no page names". It lists the objects of the picture (every size) and their
+   addresses. The step runs in a plan-only run too. The list also has sizes that no page happens to use: delete what
+   belongs to the picture.
+3. In the Cloudflare dashboard → R2 → the bucket, delete those objects under `<slug>/media/`. Do it in
+   `islam-museum-search` **and** in `islam-museum-uat`. This cannot be undone; the pack still has the file.
+4. In the dashboard → the zone → Caching → *Custom purge*, purge the listed addresses. The edge keeps a picture for a year
+   otherwise. No workflow can do this: their token may not purge.
+5. Open an address: it must be a 404. A browser that saw the picture may keep its own copy.
+6. Take the picture out of the release `media-packs` too if it must not be public at all: the release is public.
+
+The media manifest still says that the bucket holds the deleted files. To bring a picture back later, give it a **new name**.
+
+## Several museums at once
+
+Workflow **Deploy countries** in `amado2k5/museum-engine`: `countries` = `turkey,iraq`, `environment`, `plan_only` first.
+Two run at a time, and one that fails does not stop the others. It is for museums that are live already:
+
+- **The first deploy of a museum is started in its own repository.** The engine has no Neo4j secret, so this workflow
+  leaves the graph Worker as it is, and a site Worker cannot be bound to a graph Worker that does not exist yet.
+- Do not start it while a deploy runs in the repository of one of the museums: the two runs would not wait for each other.
+- `media` uploads the missing media of each museum first. If one upload fails, no museum is deployed; start again without
+  that museum.
+
+**The graph workflows of a museum are started in the museum's repository.** That is the rule. To start them from the
+engine would need a fine-grained token with `actions: write` on the eight repositories. Only the founder can create one,
+and nothing here needs it.
+
+## One zone for all
+
+DNS, cache rules and script settings of `islam.museum` hold for every museum at once. They are the founder's. No tool
+changes them, and a change made for one museum is a change for all.
+
+## Phase B: from the ground work to a launch
+
+Another session owns all downloading and all text recognition. The engine has no tool for either.
+
+1. **Import what the manifests hold.** Read the state of the country in
+   `/Volumes/LaCie/country-museums/HARVEST-STATUS.md`: NOT STARTED, GROWING, FINAL or HANDED OVER.
+2. Build, check and review with what is there. A country that is GROWING may be built, and is not finished.
+3. **When the file says FINAL, import a second time**, and check again.
+4. Pack the media, review the pictures (step 3 above), and go through the launch.
+
+## The machine
+
+- One full build at a time. The Mac is shared.
+- `PLAYWRIGHT_SKIP_BROWSER_GC=1` wherever a browser is installed. Without it the installer removes the browsers of other
+  projects.
+- Each session writes only into its own scratch folder.
+- **Look inside a disk or a folder in one command, and eject or delete it in a later one**, after reading what the first
+  one showed. Another session may be using it.
+- Commit and push small pieces often.

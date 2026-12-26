@@ -2,10 +2,10 @@
 // folder, the Worker names, the hosts, the name of the IndexNow secret, the rate-limit namespace and the heartbeat.
 // A wrong value here would let one museum overwrite another, so nothing in this table may repeat.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { BUCKETS, CLOSED_PREFIXES, ENGINE, MUSEUMS, checkConfig, family, hosting, ownsKey } from '../tools/lib/config.mjs';
+import { BUCKETS, CLOSED_PREFIXES, ENGINE, FLOORS, MUSEUMS, checkConfig, family, hosting, ownsKey } from '../tools/lib/config.mjs';
 
 const REGISTRY = JSON.parse(readFileSync(join(ENGINE, 'registry', 'countries.json'), 'utf8'));
 const EIGHT = ['turkey', 'iraq', 'syria', 'indonesia', 'pakistan', 'yemen', 'sudan', 'algeria'];
@@ -92,6 +92,50 @@ test('museum.json cannot name a museum into another museum\'s place', () => {
   assert.throws(() => checkConfig({ ...good, lang: 'ar' }), /English/);
   assert.throws(() => checkConfig({ ...good, map: { frame: [49, 29, 38, 38] } }), /frame/);
   assert.throws(() => checkConfig({ ...good, engine: {} }), /engine/);
+});
+
+const HOME = { country: { slug: 'iraq', name: 'Iraq', wikidata: 'Q796', iso: 'IQ' }, engine: { ref: 'v0.1.0' }, lang: 'en', title: 't', short_title: 's', tagline: 'g', themes: { dark: 'd', light: 'l' }, scripts: [{ id: 'arab', lang: 'ar' }], map: { frame: [38, 29, 49, 38] } };
+const withMap = (outside) => checkConfig({ ...HOME, map: { ...HOME.map, outside } });
+const withLetters = (letters, id = 'latn') => checkConfig({ ...HOME, scripts: [...HOME.scripts, { id, lang: 'x-Latn', letters }] });
+const withFloors = (floors) => checkConfig({ ...HOME, floors });
+
+test('map.outside is a list of record ids, each once', () => {
+  assert.deepEqual(withMap(['place/a-town', 'monument/b2']).map.outside, ['place/a-town', 'monument/b2']);
+  assert.deepEqual(withMap([]).map.outside, []);
+  for (const bad of ['place/a-town', { a: 1 }, null]) assert.throws(() => withMap(bad), /"map\.outside" must be a list/, JSON.stringify(bad));
+  for (const bad of ['a-town', 'Place/a', 'place/', '/place/a/', 'place/a/b', 7, null]) assert.throws(() => withMap([bad]), /is no record id/, JSON.stringify(bad));
+  assert.throws(() => withMap(['place/a', 'place/a']), /twice/);
+});
+
+test('letters belong to the script latn alone, and are Latin letters outside a to z', () => {
+  assert.equal(withLetters('ɣḍṭʷʿ\u0323').scripts[1].letters, 'ɣḍṭʷʿ\u0323');
+  assert.throws(() => withLetters('ɣ', 'grek'), /"latn" alone/);
+  for (const bad of ['', 7, null, ['ɣ']]) assert.throws(() => withLetters(bad), /one or more letters/, JSON.stringify(bad));
+  for (const bad of ['ɣ ', 'aɣ', 'γ', 'ɣ,ḍ', 'ɣ]', '1']) assert.throws(() => withLetters(bad), /Latin letters outside a–z/, bad);
+  assert.throws(() => withLetters('ɣɣ'), /twice/);
+});
+
+test('floors have the names that a tool reads, and numbers that can be a floor', () => {
+  assert.deepEqual(withFloors({ min_pages: 5, major_accounts: 0.5 }).floors, { min_pages: 5, major_accounts: 0.5 });
+  for (const name of ['min_page', 'Stories', 'constructor']) assert.throws(() => withFloors({ [name]: 1 }), new RegExp(`"floors\\.${name}" is no floor.*min_pages`), name);
+  for (const bad of [-1, 1.5, '5', null]) assert.throws(() => withFloors({ stories: bad }), /a whole number/, JSON.stringify(bad));
+  for (const bad of [-0.1, 1.1, 20, '1']) assert.throws(() => withFloors({ cornerstone_accounts: bad }), /a share from 0 to 1/, JSON.stringify(bad));
+  for (const bad of [[], 5, null]) assert.throws(() => withFloors(bad), /"floors" must be an object/, JSON.stringify(bad));
+});
+
+test('the list of floors names every number that a tool asks for, and no other', () => {
+  const asked = new Set();
+  const walk = (dir) => { for (const e of readdirSync(join(ENGINE, dir), { withFileTypes: true })) {
+    if (e.isDirectory()) walk(join(dir, e.name));
+    else if (/\.(ts|mjs|js)$/.test(e.name)) {
+      const text = readFileSync(join(ENGINE, dir, e.name), 'utf8');
+      for (const m of text.matchAll(/\b(?:floorNumber|floor)\('([a-z_]+)'|numberOf\([^\n]*?, '([a-z_]+)', museum\)|\['([a-z_]+)', '[12]', '[a-z]+ records'\]/g)) asked.add(m[1] ?? m[2] ?? m[3]);
+      const ways = /export type Ways = \{([^}]+)\}/.exec(text);
+      for (const m of ways?.[1].matchAll(/([a-z_]+): number/g) ?? []) asked.add(m[1]);
+    }
+  } };
+  for (const dir of ['tools', 'site']) walk(dir);
+  assert.deepEqual([...asked].sort(), Object.keys(FLOORS).sort());
 });
 
 test('a museum links only to sisters that are live', () => {

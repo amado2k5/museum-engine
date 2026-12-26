@@ -69,7 +69,7 @@ export function searchPage(ctx: Ctx): void {
   ctx.page('/search/', frame(store, { url: '/search/', title: t('search.title'), scripts: ['/assets/search.js'] }, h`${crumbs([])}<h1>${t('search.title')}</h1><p class="lede">${t('search.page.lede')}</p>
 <form action="/search/" role="search"><label for="q">${t('search.title')}</label> <input id="q" name="q" type="search" autocomplete="off" spellcheck="false"> <button type="submit">${t('find.button')}</button></form>
 <noscript><p class="m-notice">${t('search.page.noscript')}</p></noscript>
-<p id="find-status" class="status" role="status" data-fills="search"></p><div id="results" data-fills="search" data-strings="${JSON.stringify(words)}"></div>
+<p id="find-status" class="status" data-fills="search" role="status"></p><div id="results" data-fills="search" data-strings="${JSON.stringify(words)}"></div>
 <section aria-labelledby="h-az"><h2 id="h-az">${t('search.page.az')}</h2><p>${t('search.page.az.lede')}</p>${classLinks(store)}</section>`), { family: 'search' });
 }
 

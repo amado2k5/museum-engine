@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { recordLine, unfitDescription } from '../tools/ingest/lib/jsonl.ts';
-import { guardNames, holdsInsult, related, wordHash } from '../tools/ingest/lib/names-guard.ts';
+import { guardNames, holdsInsult, related, wordHash, words } from '../tools/ingest/lib/names-guard.ts';
 import { ROOT } from '../tools/lib/paths.ts';
 import type { Rec } from '../tools/ingest/lib/types.ts';
 
@@ -46,6 +46,31 @@ test('the words of the list are found in a name, also with vowel marks and besid
   // The words themselves do not stand in the repository: the test takes a harmless word and its hash.
   assert.equal(wordHash('الكِتاب'), wordHash('الكتاب'));
   assert.ok(!holdsInsult('محمد عبد الوهاب', true));
+});
+
+test('a name is cut into its words in every script, and no letter is lost', () => {
+  for (const [name, want] of [
+    ['Şükrü Saraçoğlu', ['şükrü', 'saraçoğlu']], ['Işık Yıldız', ['işık', 'yıldız']], ['İnönü', ['inönü']],
+    ['خواجہ معین الدین چشتی', ['خواجہ', 'معین', 'الدین', 'چشتی']], ['ڈاکٹر شاہ نواز بھٹو', ['ڈاکٹر', 'شاہ', 'نواز', 'بھٹو']],
+    ['Şêx Mehmûd Berzencî', ['şêx', 'mehmûd', 'berzencî']], ['شێخ مەحموودی حەفید', ['شێخ', 'مەحموودی', 'حەفید']],
+    ['Pangeran Diponegoro', ['pangeran', 'diponegoro']], ["Syafi'i Ma'arif", ['syafi', 'ma', 'arif']],
+    ['ꦱꦸꦭ꧀ꦠꦤ꧀ ꦲꦒꦸꦁ', ['ꦱꦸꦭ꧀ꦠꦤ꧀', 'ꦲꦒꦸꦁ']], ['مُحَمَّد بن القاسم', ['محمد', 'بن', 'القاسم']],
+  ] as const) assert.deepEqual(words(name), want, name);
+  // One letter as one character, and as a letter with its mark.
+  assert.deepEqual(words('Şükrü'.normalize('NFD')), words('Şükrü'));
+});
+
+test('an insult is found beside a name of any script, and no name loses its form', () => {
+  // "zzinsult" is the one word of Testland's list.
+  for (const name of ['Şükrü', 'خواجہ', 'شێخ', 'Şêx', 'Soekarno', 'ꦱꦸꦭ꧀ꦠꦤ꧀', 'محمد']) {
+    assert.ok(holdsInsult(`${name} zzinsult`), name);
+    assert.ok(!holdsInsult(name, true), name);
+  }
+  // A longer word that holds the word is another word: before, a Turkish letter cut it out.
+  assert.ok(!holdsInsult('şzzinsultğ'));
+  const names = ['نواز شریف', 'میاں نواز شریف', 'نواز شريف'];
+  assert.deepEqual(person(names), names);
+  assert.ok(related('شێخ مەحموود', 'شيخ محمود'));
 });
 
 test('a description in Arabic letters, or one that calls a home a slum, is not shown', () => {

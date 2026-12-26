@@ -374,7 +374,7 @@ A join is refused: the same title with two authors; the same title and author wi
 ## 6. What is left out, and why
 
 - Withdrawn lines, lines without a finished file, lines whose class the gate does not copy.
-- A line that the **hard block** refuses. The block reads titles, authors, publishers and addresses, **at the door**. A test over all lines found one line of Turkey (`aco`, `book-pdf`) and three of Indonesia (`brin`, `file`). The importer also gives the gate the author, the publisher and the place from the *file* before it makes a record. A report says "an entry of the list" and its number, never the name.
+- A line that the **hard block** refuses. The block reads titles, authors, publishers and addresses, **at the door**. A test over all lines found one line of Turkey (`aco`, `book-pdf`) and three of Indonesia (`brin`, `file`). Both were false matches, and the founder freed them on 26 December 2026 (entries 72 and 33, each a narrow exception in `tools/safety/blocked.ts`). The reader after that finds no entry in any manifest of Turkey or of Indonesia (53 files of Turkey and 31 of Indonesia, read on that day). The importer also gives the gate the author, the publisher and the place from the *file* before it makes a record. A report says "an entry of the list" and its number, never the name.
 - Scans and their pages: never copied. The record leads to the holder.
 - Portraits and plates in the books. They belong to `media`, with a review.
 - Tables of contents of FRUS, `_selection*.json`, `.bib` files, README files.

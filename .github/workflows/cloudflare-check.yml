@@ -1,0 +1,76 @@
+# Reusable: checks that the Cloudflare, R2 and IndexNow secrets of a repository work. Every call is a read.
+#
+# What the founder's token can and cannot do (26 December 2026): it has the "Edit Cloudflare Workers"
+# permissions with its zone limited to islam.museum. It cannot purge the cache and cannot edit DNS records.
+# The R2 keys read and write objects in islam-museum-search and islam-museum-uat only. This check asks for
+# nothing beyond that, and the engine's deploy tools must not either.
+#
+# It prints no secret: only "set" or "MISSING", a status word and counts.
+name: cloudflare-check
+
+on:
+  workflow_call:
+    inputs:
+      museum:
+        description: The museum's slug, for example turkey
+        required: true
+        type: string
+      indexnow_secret:
+        description: The name of the museum's IndexNow secret, for example TURKEY_INDEXNOW_KEY
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      museum:
+        description: The museum's slug (the engine repository holds every museum's IndexNow secret)
+        required: true
+        type: string
+        default: turkey
+      indexnow_secret:
+        description: The name of that museum's IndexNow secret
+        required: true
+        type: string
+        default: TURKEY_INDEXNOW_KEY
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Cloudflare, R2 and IndexNow secrets (${{ inputs.museum }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      INDEXNOW: ${{ secrets[inputs.indexnow_secret] }}
+      MUSEUM: ${{ inputs.museum }}
+    steps:
+      - name: All secrets present
+        run: |
+          for v in CF_TOKEN CF_ACCOUNT AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY INDEXNOW; do
+            [ -n "${!v}" ] && echo "$v: set" || { echo "$v: MISSING"; exit 1; }
+          done
+          # An IndexNow key is 8 to 128 characters of a-z, A-Z, 0-9 and "-". Say only whether it fits.
+          if printf '%s' "$INDEXNOW" | grep -Eq '^[A-Za-z0-9-]{8,128}$'; then echo "IndexNow key: well formed"; else echo "IndexNow key: not well formed"; exit 1; fi
+      - name: The API token is active
+        run: |
+          s=$(curl -s -H "Authorization: Bearer $CF_TOKEN" https://api.cloudflare.com/client/v4/user/tokens/verify | jq -r '.result.status // "invalid"')
+          echo "token status: $s"; [ "$s" = active ]
+      - name: The API token reaches the account (Workers, R2 buckets)
+        run: |
+          api() { curl -s -H "Authorization: Bearer $CF_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/$1"; }
+          w=$(api workers/scripts | jq -r 'if .success then (.result|length|tostring) else "error" end'); echo "Workers scripts visible: $w"
+          b=$(api r2/buckets | jq -r 'if .success then ([.result.buckets[].name] | map(select(. == "islam-museum-search" or . == "islam-museum-uat")) | length | tostring) else "error" end'); echo "Of the two museum buckets, visible: $b"
+          case "$w$b" in *error*) exit 1;; esac
+          [ "$b" = 2 ]
+      - name: The R2 keys can list the museum's own folder in both buckets
+        run: |
+          ep="https://$CF_ACCOUNT.r2.cloudflarestorage.com"
+          for b in islam-museum-search islam-museum-uat; do
+            n=$(aws s3api list-objects-v2 --bucket "$b" --prefix "$MUSEUM/" --max-keys 1 --endpoint-url "$ep" --query 'KeyCount' --output text)
+            echo "$b, folder $MUSEUM/: listed (objects on the first page of one: $n)"
+          done

@@ -72,10 +72,11 @@ try {
     }
     case 'serve': {
       const { join } = await import('node:path');
-      const { spawnSync } = await import('node:child_process');
       const { ENGINE, ROOT } = await import('../tools/lib/paths.ts');
       const args = rest.includes('--dist') ? rest : ['--dist', join(ROOT, 'dist'), ...rest];
-      process.exitCode = spawnSync(process.execPath, [join(ENGINE, 'tools', 'dev', 'serve.mjs'), ...args], { stdio: 'inherit' }).status ?? 1;
+      // In this process, so that the server stops with the command.
+      const { pathToFileURL } = await import('node:url');
+      await (await import(pathToFileURL(join(ENGINE, 'tools', 'dev', 'serve.mjs')).href) as { main(argv: string[]): Promise<void> }).main(args);
       break;
     }
     case undefined: case 'help': case '--help':

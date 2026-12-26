@@ -26,7 +26,7 @@ import { pipeline } from 'node:stream/promises';
 import { forget } from '../../workers/site/src/handler.js';
 import worker from '../../workers/site/src/index.js';
 import { isMain, parseArgs } from '../deploy/lib/args.mjs';
-import { country } from '../lib/config.mjs';
+import { hosting } from '../lib/config.mjs';
 import { folderBucket } from './bucket.mjs';
 
 const isLoopback = (url) => url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
@@ -44,11 +44,13 @@ function graphBinding(origin) {
 }
 
 /**
- * The server, not yet listening. `prefix` is the folder of the museum in the bucket. `bucket` replaces the folders (for tests); `remember` keeps the Worker's memory
- * between requests, as production does.
+ * The server, not yet listening. The museum is the one of this process, or `slug`: the Worker gets its folder (PREFIX) and
+ * its host (HOST) from hosting(slug), as the deployed Worker does. `bucket` replaces the folders (for tests); `remember`
+ * keeps the Worker's memory between requests, as production does.
  */
-export function createDevServer({ prefix = `${country().slug}/`, dist, media = null, tiles = null, robots = 'allow', indexNowKey = '', graph = null, bucket = null, remember = false, log = null } = {}) {
-  const env = { SITE_BUCKET: bucket ?? folderBucket({ prefix, dist, media, tiles }), PREFIX: prefix, ROBOTS: robots };
+export function createDevServer({ slug, dist, media = null, tiles = null, robots = 'allow', indexNowKey = '', graph = null, bucket = null, remember = false, log = null } = {}) {
+  const { prefix, host } = hosting(slug).environments[robots === 'noindex' ? 'uat' : 'production'];
+  const env = { SITE_BUCKET: bucket ?? folderBucket({ prefix, dist, media, tiles }), PREFIX: prefix, HOST: host, ROBOTS: robots };
   if (indexNowKey) env.INDEXNOW_KEY = indexNowKey;
   if (graph) env.GRAPH = graphBinding(graph);
   const pending = new Set();
@@ -91,9 +93,10 @@ export function listen(options = {}) {
 
 const USAGE = 'usage: node tools/dev/serve.mjs --dist <folder> [--port 4321] [--media <folder>] [--tiles <folder>] [--robots allow|noindex] [--indexnow-key <key>] [--graph <origin>] [--quiet]';
 
-if (isMain(import.meta.url)) {
+/** The command: reads its options, starts the server in this process and says where it is. */
+export async function main(argv) {
   try {
-    const options = parseArgs(process.argv.slice(2), { values: ['dist', 'port', 'media', 'tiles', 'robots', 'indexnow-key', 'graph'], flags: ['quiet'] });
+    const options = parseArgs(argv, { values: ['dist', 'port', 'media', 'tiles', 'robots', 'indexnow-key', 'graph'], flags: ['quiet'] });
     const dist = options.dist ?? 'dist';
     for (const [name, dir] of [['dist', dist], ['media', options.media], ['tiles', options.tiles]]) {
       if (dir && !(existsSync(dir) && statSync(dir).isDirectory())) throw new Error(`--${name}: "${dir}" is not a folder`);
@@ -113,3 +116,5 @@ if (isMain(import.meta.url)) {
     process.exit(2);
   }
 }
+
+if (isMain(import.meta.url)) await main(process.argv.slice(2));

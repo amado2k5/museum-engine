@@ -18,7 +18,7 @@ import { country } from '../lib/config.mjs';
 import { ENGINE } from '../lib/paths.ts';
 import { handleRequest } from '../../workers/graph/src/service.js';
 import * as S from '../../workers/graph/src/statements.js';
-import { FakeCache, FakeNeo4j } from '../../tests/graph-fake.ts';
+import { FakeCache, FakeNeo4j } from '../../tests/workers/graph-fake.js';
 
 // A made-up id of an instance and a host that begins with it, as the host of an instance does: the Worker refuses
 // an address that does not begin with its GRAPH_INSTANCE.

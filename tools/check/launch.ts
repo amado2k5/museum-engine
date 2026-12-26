@@ -15,10 +15,12 @@
 //   second-reader     every page under an editorial frame and every tension card has been read by a second reader, so that the build holds it
 //   own-voice         no label of a record of the museum's own waits for a decision on a word that carries a judgment
 //   protected-folder  islam.museum's cleanup of the shared buckets spares the folder of the museum (it asks GitHub)
+import { flagsLockCheck } from '../safety/pictures/flags-lock.ts';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { hasPage } from '../../site/lib/floor.ts';
 import { picturesOf } from '../../site/lib/labels.ts';
+import { ruleOf } from '../../site/lib/rule.ts';
 import { scriptsIn } from '../../site/lib/scripts.ts';
 import { load, type R, type Store } from '../../site/lib/store.ts';
 import { projectData } from '../graph/project.ts';
@@ -61,7 +63,7 @@ export function coverageOf(store: Store, account: (r: R) => Text | undefined = a
     if (['media', 'source'].includes(cls)) continue;
     const own = out.classes[cls] = empty();
     for (const r of list) {
-      const has = { records: true, pages: hasPage(store, r), accounts: cls === 'story' || Boolean(account(r)), pictures: picturesOf(r).some((id) => Boolean(store.byId.get(id)?.file)) };
+      const has = { records: true, pages: hasPage(store, r), accounts: cls === 'story' || Boolean(account(r)), pictures: picturesOf(store, r).some((id) => Boolean(store.byId.get(id)?.file) && ['shown', 'veiled'].includes(ruleOf(store).of(id).state)) };
       const groups: Share[] = [own];
       if (!['period', 'area', 'story', 'holder'].includes(cls)) {
         groups.push(out.importance[String(r.imp ?? 3) as '1' | '2' | '3']);
@@ -183,4 +185,4 @@ export const readyCheck: Check = {
   },
 };
 
-export const LAUNCH: Check[] = [verifiedCheck, coverageCheck, placesCheck, readyCheck, registryLaunchCheck, secondReaderLaunchCheck, ownVoiceLaunchCheck, protectedFolderCheck];
+export const LAUNCH: Check[] = [flagsLockCheck, verifiedCheck, coverageCheck, placesCheck, readyCheck, registryLaunchCheck, secondReaderLaunchCheck, ownVoiceLaunchCheck, protectedFolderCheck];

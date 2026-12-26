@@ -3,6 +3,7 @@
 // own (browser.ts). A check passes when it reports no problem. Checks are never weakened to pass: fix the cause.
 import { accounts, textlinks } from './accounts.ts';
 import { addressesCheck } from './addresses.ts';
+import { flagsCheck } from '../safety/pictures/flags-lock.ts';
 import { BUILT } from './built.ts';
 import { cites } from './cites.ts';
 import { claimsCheck } from './claims.ts';
@@ -41,7 +42,7 @@ export type CheckSet = 'sources' | 'built' | 'launch';
 /** Fast checks first, so that a defect is reported in seconds. */
 export const CHECKS: Record<CheckSet, Check[]> = {
   sources: [hygiene, encoding, enginePinCheck, ownDesignCheck, safetyCheck, honorificsCheck, quranCheck, idsCheck, addressesCheck, gapsCheck, closedCheck,
-    schemaCheck, sourcesCheck, valuesCheck, rawCheck, livesCheck, licences, originalsCheck, depictionCheck, reviewed, cites, accounts, textlinks, doclinks,
+    schemaCheck, sourcesCheck, valuesCheck, rawCheck, livesCheck, licences, originalsCheck, depictionCheck, flagsCheck, reviewed, cites, accounts, textlinks, doclinks,
     contrastCheck, fingerprintCheck, scriptsCheck, positionsCheck, floorCheck, ledesCheck, claimsCheck, classPathsCheck, registryCheck, ownVoiceCheck,
     framesCheck, secondReaderCheck, graphCheck],
   built: [...BUILT, paintedCheck, fontsCheck, searchCheck, textCheck],

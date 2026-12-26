@@ -29,6 +29,7 @@ const HELP = `museum <command>
       --whole                 without a build: every character of the ranges of each face, for the first build
       --dist <folder>         the built pages, when they are not in dist/
   addresses:lock   writes site/addresses.lock from the build: the addresses of all pages that are not of a record
+  flags:lock       writes schema/flags.lock.json: every record with each protective flag that it carries (the file only grows)
   serve            shows the built site on this machine (--port, --media, --tiles; see tools/dev/serve.mjs)
 
 Work on the engine and a museum at once: MUSEUM_ENGINE_DEV=1. Install the browser of check:browser with
@@ -129,6 +130,12 @@ try {
       if (rest.length) fail(`"addresses:lock" takes no word: ${rest.join(' ')}`);
       const { writeLock } = await import('../tools/check/addresses.ts');
       process.exitCode = writeLock();
+      break;
+    }
+    case 'flags:lock': {
+      if (rest.length) fail(`"flags:lock" takes no word: ${rest.join(' ')}`);
+      const { writeFlagsLock } = await import('../tools/safety/pictures/flags-lock.ts');
+      process.exitCode = writeFlagsLock();
       break;
     }
     case 'serve': {

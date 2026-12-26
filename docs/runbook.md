@@ -211,7 +211,9 @@ after that, US$4.50 for each million. Storage: 10 GB-month free, then US$0.015 f
 
 - No more than one first deploy, or one full rewrite, a day.
 - Before each, add up the operations of the month so far (Cloudflare dashboard → R2 → metrics) and the number of the plan.
-  Keep a fifth of the million free for repairs. If the sum does not fit, wait for the next month, or accept the price.
+  Keep a fifth of the million free for repairs. The founder accepted the price of the eight first full deploys on
+  26 December 2026 (the table below). For any other full rewrite that does not fit, wait for the next month or ask the
+  founder.
 - A change of the frame of every page (header, footer) is a full rewrite. Collect such changes.
 - The plan-only run of a deploy prints the number of writes. Read it before you start the real run.
 
@@ -242,9 +244,9 @@ UAT and production together, pictures not counted.
 
 | Way | What it means |
 |---|---|
-| Free tier only | 800,000 writes a month can be used (a fifth stays free). That is **two full first deploys a month**: the eight take four months, in the order of the table above. Egypt's and Morocco's own deploys come out of the same 800,000 |
-| Paid in one month | Eight museums are about 2,350,000 writes. The first million is free; the rest is about 1,350,000, about **US$6**, once. Pictures and repairs can bring it to about US$10. Billing is the founder's decision |
-| UAT smaller | A UAT that holds one in ten pages of a museum halves the writes. The engine does not have this today: it would be a work order |
+| **Paid in one month (decided)** | Eight museums are about 2,350,000 writes. The first million is free; the rest is about 1,350,000, about **US$6**, once. Pictures and repairs can bring it to about US$10. **The founder decided this on 26 December 2026:** the eight full first deploys may run in one month, one a day |
+| Free tier only (not chosen) | 800,000 writes a month can be used (a fifth stays free). That is two full first deploys a month: the eight would take four months |
+| UAT smaller (not chosen) | A UAT that holds one in ten pages of a museum halves the writes. The engine does not have this |
 
 The table of each museum's real numbers is kept here, filled from its plan-only runs:
 
@@ -326,9 +328,24 @@ Two run at a time, and one that fails does not stop the others. It is for museum
 - `media` uploads the missing media of each museum first. If one upload fails, no museum is deployed; start again without
   that museum.
 
-**The graph workflows of a museum are started in the museum's repository.** That is the rule. To start them from the
-engine would need a fine-grained token with `actions: write` on the eight repositories. Only the founder can create one,
-and nothing here needs it.
+**The graph workflows of a museum are started in the museum's repository.** That is the rule today. To start them from
+the engine needs a fine-grained token with `actions: write` on the eight repositories. The founder decided on
+26 December 2026 to create one, so that one run can deploy a list of museums with their graphs. Until the token is a
+secret of this repository, nothing changes: the list deploy leaves the graph as it is, and says so.
+
+### The token for the graph step (the founder's own steps)
+
+1. GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token.
+2. Resource owner: `amado2k5`. Repository access: "Only select repositories", and choose the eight museum
+   repositories (`turkey-museum`, `iraq-museum`, `syria-museum`, `indonesia-museum`, `pakistan-museum`,
+   `yemen-museum`, `sudan-museum`, `algeria-museum`). Not the engine, not islam.museum, not Egypt, not Morocco.
+3. Repository permissions: **Actions: Read and write**. Metadata: Read-only (GitHub adds it). Nothing else.
+4. Expiry: 90 days. Put the day into the calendar; an expired token makes the graph step say so and stop.
+5. In `amado2k5/museum-engine` → Settings → Secrets and variables → Actions → New repository secret: the name is
+   `MUSEUMS_ACTIONS_TOKEN`, the value is the token. No agent sees, prints or asks for the value.
+
+What the token can do: start, cancel and read workflow runs in those eight repositories, and nothing else. It cannot
+read or change code, secrets or settings. The step that uses it is the job `graph` of `deploy-countries.yml`.
 
 ## One zone for all
 

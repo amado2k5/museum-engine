@@ -134,10 +134,9 @@ A set ends with: commit, push, pull request, CI, fix, merge, a journal entry, an
 Asked once, in the conversation, on 26 December. The work goes on with the stricter reading of each.
 
 1. The one organisation that is missing from the blocked list that Egypt copied (Egypt open point 7).
-2. Movements whose legal status changed lately: the group that led Syria's change of government in December 2024
-   and its leader (blocked on islam.museum's list; the Syria museum names neither until the founder says
-   otherwise), and the PKK (not on islam.museum's list; the Turkey museum does not name it until the founder says
-   otherwise).
+2. Decided on 26 December 2026 (decision E25): the Syria museum names neither the group that led the change of
+   government in December 2024 nor its leader, and refers to the head of state by office; the Turkey museum does
+   not name the Kurdish armed group.
 
 3. The first commit of the four empty repositories (Pakistan, Yemen, Sudan, Algeria): the keep-awake job needs a
    workflow file on the default branch, so the builder makes a first commit that holds only the three callers.
@@ -150,4 +149,5 @@ Asked once, in the conversation, on 26 December. The work goes on with the stric
 | Egypt's handover (commission, section 5.1a) | Applied in the contract (commit `d4ea088`); see `docs/engineering/01-pitfalls.md`. |
 | The secrets are set | Do not wait or ask for them. The four `NEO4J_*` secrets exist only in each museum's own repository: the graph sync, the graph Worker's secrets and the keep-awake job run there. The engine's workflow for a list of museums deploys the site and the media only (decision E10). The Cloudflare token cannot purge the cache or edit DNS; the R2 keys read and write objects in the two buckets only (decision E11). Each museum serves the IndexNow key file on its own subdomain. Never print, log or commit a secret or a part of one; never open the founder's key folder. Working secrets are not permission to deploy. |
 | Who harvests | The ground-work session owns every download and all OCR. `HARVEST-STATUS.md` is the only signal: GROWING, FINAL, NOT STARTED, HANDED OVER. This build owns ingestion, the engine, the prose and the sites. A missing source becomes one line in `/Volumes/LaCie/country-museums/harvest-requests/<country>.md`. Never stop, restart or edit a ground-work job. Fetch and merge `main` before every push to a museum repository. One importer for all eight, driven by the manifests (decision E12). Pakistan, Yemen, Sudan and Algeria are designed from general knowledge and single cited pages; their data-dependent choices stay open and are named (decision E15). |
+| The founder's decisions on the open questions | 24 questions on names, false matches of the hard block, licences, R2 writes, a token and the registry were answered. Decision E25 lists each answer and the file where it is written. Two narrow exceptions of the hard block are in force (entries 72 and 33). Each museum's frames state the decided names; no page of modern history waits for the founder any more. |
 | Egypt's lessons, second note | The folder guard (right); every stylesheet and script in the smoke test; a check that no neighbour covers a focus ring; pictures reviewed before the first upload and a list of hidden media for the founder to delete; one work order for the eight doors on islam.museum, tested on `/` (Arabic) and `/en/`; on this Mac, look inside a disk in one command and eject it in a later one. Before the first deploy of a museum, read `scripts/r2-cleanup.mjs` on islam.museum's `main` and confirm that the museum's folder is on its list; the Egypt session adds the eight folders, this build opens no pull request there. |

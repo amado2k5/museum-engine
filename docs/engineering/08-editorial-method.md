@@ -103,7 +103,8 @@ In a museum of this engine:
   museum's frames ask the founder whether a name may be used, the name stays out until he answers.
 - **Words that only look like a listed name stay free.** The check matches whole words and keeps islam.museum's list
   of non-matches. Each museum adds its own with a test: "Muhamasheen" in Yemen, "crisis", the plain word for
-  "students" in Urdu, Pashto and Persian, "an Islamic state" as a common noun.
+  "students" in Urdu, Pashto and Persian, "an Islamic state" as a common noun, the name of the Ottoman fiscal
+  calendar after its years.
 - `check hard-block` reads every record, page, caption, source title and address in every language of the list. It
   prints the file and the line, never the matched name. A hit is repaired by rewriting or leaving out. Nobody adds an
   exception or weakens a pattern: that is the founder's decision alone.

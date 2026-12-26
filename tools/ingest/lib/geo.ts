@@ -1,11 +1,11 @@
 // Where a place is: its region and its province or prefecture.
 //
-// The geometry comes from schema/geo/ (see the README there for sources and licences). Every function that
+// The geometry is the museum's: schema/geo/regions.json and schema/geo/provinces.json, with their sources and licences. Every function that
 // computes is pure: it takes the geometry as an argument. `loadDivisions` reads the files once.
 //
 // Coordinates: the files hold [longitude, latitude] pairs (GeoJSON order). The functions of this module take
 // latitude first, then longitude, as the gazetteer and the records do. The order is named at every place where
-// the two meet, and tests/geo.test.ts asks two known places in each direction.
+// the two meet, and tests/ingest-modules.test.ts asks one place in each direction.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from '../../lib/paths.ts';

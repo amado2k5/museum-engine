@@ -434,3 +434,120 @@ size only where the file is on the machine; the note counts the ones that it did
 
 **The browser.** axe measures the contrast of rendered text in both themes (`look` in `tools/check/browser.ts`). It does not measure the
 3 : 1 of controls and marks; `site/design.json` is the only place where that is checked.
+
+## 15. Repairs after the review (kit, search and ingest)
+
+### 15a. Words
+
+Every word that the kit prints is a string of `site/strings/en.json`, and the museum's own `site/strings/en.json` can replace each:
+eras, month names, "c.", centuries, bounds (`date.*`), chapters without a first or a last year (`chapter.*`), positions (`geo.*`),
+notes (`src.*`), offices, holdings, the terms of the data, the formula after a Companion (`hon.companion.*`), and the signs in numbers
+(`number.group`, `number.decimal`). Four families of keys are optional and have no row in the engine's file:
+
+| Key | Says | Without it |
+|---|---|---|
+| `kind.<class>.<kind>`, `kind.<class>.<kind>.plural` | the name of a kind | `schema/kinds.json` |
+| `relation.<predicate>`, `relation.<predicate>.in` | the name of a connection, from both ends | `schema/predicates.json` |
+| `licence.<class>` | the name of a licence | `schema/licences.json` |
+| `rec.fact.<key>`, `family.<slug>` | the name of a fact; of a sister museum | the word of the record; the registry |
+
+The names of the classes come from the museum's `schema/classes.json`. `tests/own-words.test.ts` proves it: a museum with a mark for every
+string, whose pages hold no Latin word. What stays English: `llms.txt`, `robots.txt` and `data/index.json`, which programs read; the error
+messages of the build; the reference theme's own page texts, which no museum may use. The joining signs (", ", ": ", " · ") are the kit's.
+
+### 15b. Order, figures, own addresses
+
+- `connections(store, r, { cap, order })`, and `groupOrder` for `recordView`, `chapterView`, `areaView` and `crossingView`. An entry is the key of
+  a group (`o-born_in`), `units`, or the id of a class. Without an order: the units of government, the places in them, then the classes as the
+  museum's `schema/classes.json` names them, then the others as the engine names them.
+- `figureParts()` gives a figure as parts in one of three states. `withheld` holds the notice alone. `veiled` holds the notice, the preview and
+  the way to the picture as one piece, and no address of the file beside it. `figure()` is made of these parts, with the markup that it had.
+- `standsFor` in `site/museum.ts` (decision E16) gives a class addresses of the museum's own. The museum writes the page at `r.url`; links, the search, the sitemap
+  and `llms.txt` use that address, and `/<class>/<slug>/` gets a row in `_meta/redirects.json`. Testland shows its areas at `/shire/<slug>/`. This answers open point 2.
+  `loadMuseum()` puts the rule in force, so a tool that calls `load()` without it sees the addresses of the classes.
+- The check `built` finds the page of a person who is never shown by the address of the class. Until it reads the own address, `standsFor` refuses a
+  record with `no-depiction` or `image-withheld`, and the build stops.
+- An own address must come from what does not change. When a slug changes, `/<class>/<old>/` leads on by itself; the old own address does not.
+
+### 15c. Search
+
+`schema/search.json` takes the place of `schema/search-folds.json` (the build stops at the old name). The engine folds only case, the accents of Latin, Greek and Cyrillic letters,
+the vowel marks of Arabic and the tatweel, and the forms of alef, yeh and teh marbuta. Every other fold is a pair or a group of the museum:
+
+- a group of plain Latin letters (`["ş","sh"]`, `["oe","u"]`) joins similar spellings, which are asked when few names answer the query as typed;
+- a group with a letter of another kind (`["ک","ك"]`) makes the letters one in every name;
+- `""` in a group says that its letters can be left out; `^` and `$` hold a spelling to the start or the end of a word; a group of one (`["gh"]`) keeps letters together;
+- `article` is the article that is joined to a word (`{"word": "ال", "after": "وبك"}`).
+
+Groups that share a spelling are one group. The earlier Arabic, French, Hebrew, Syriac and Egyptological folds stand in `fixture/schema/search.json`; a museum copies the rows that its names need.
+A mark after a letter of Javanese, Balinese, Devanagari or another such script stays.
+
+### 15d. What became data of the museum
+
+| File of the museum | Holds | Without it |
+|---|---|---|
+| `schema/values.json` | occupations, offices and titles of its own harvest | the engine's list alone; an unread value stops the ingest |
+| `schema/name-spellings.json` | `particles` and `same`: words of names that say nothing, and spellings that are one | only "the" and "Saint"/"St" |
+| `schema/house-style.json` | `proper`: peoples and lands with a capital | Arab, Arabic, Roman, Byzantine, Islamic, Christian, Jewish |
+| `schema/living.json`, `long_ago` | offices and dynasties that no living person has ("satrap", "Ptolem*") | more people count as living, which is the safe side |
+| `schema/commons-grounds.json`, `local` | more names of states in "PD <country>" ("Dutch East Indies") | every country of the world, from the platform's table of regions |
+
+The last row is no empty default: the list is a rule of care, so it grew from 30 names to every country. This answers open point 18.
+
+Removed from the engine's `schema/values.json` (commit 7cac32a shows each value; a museum that meets one reads it and adds it to its own file):
+
+- 16 occupations: Aliyah Bet activist, Almeh, communard, Fan-bearer on the Right Side of the King, French resistance fighter, garibaldino, hakawati, High Priest of Israel, matenagir,
+  meddah, Meshulach, Officer of the French Navy, parliamentary assistant (UK), scholar of al-Azhar, seren, Zionist activist;
+- 520 offices of one state, town, church, house or body, such as "Mayor of Châteauneuf-le-Rouge", the ambassadors of one country to another, the members of the numbered British parliaments,
+  "Beylerbey of Damascus", "Governor of Gezira", "Minister of Culture of Syria". Offices of the United Nations and of bodies of many states stay;
+- 43 titles of one place or family, such as "Earl of Cromer" and "Count of Edessa";
+- the ten rows of `as` that led to one of these, or that named a mayor in France. No row of `out` was removed.
+
+### 15e. The ingest libraries that nothing calls yet
+
+No entry point of the engine reaches these modules on 26 December 2026. "Yes": the importer must call it, or a rule of care is lost.
+
+| Module | What it does | Rule of care | Importer must call it |
+|---|---|---|---|
+| `commons-media` | record, caption and licence of a Commons picture | no copy on the law of one country alone, without a version, or made by an AI tool; flags for remains and prophets | yes |
+| `commons-places` | whether a Commons picture was made in the country | a picture from abroad is not shown as one of the country | yes |
+| `documents` | records for reports, laws and treaties | each document with its licence and the ground for it | yes, for documents |
+| `example-of` | links an object to the page of its kind of thing | a word with a doubt makes no link. Its one subject (tiraz) is still in the code | no |
+| `formerids` | turns an id that left into an alias | an address never dies | yes |
+| `geo` | province and region of a point | whole degrees are no position; a moved point says so; no statement about a border | yes, for places |
+| `hijri-text` | writes "AH" after a bare Hijri year | a Hijri year is not read as a common one; a doubtful one stays | yes, for texts of islam.museum |
+| `holders` | kind of a collection; key of an inventory number | none | yes, for objects |
+| `kinship` | adoption and doubt of a parent | "possibly the father" is not printed as the father | yes |
+| `labelonly` | records known by their label alone | a listed organisation makes no record; no date is read out of a description | yes, if the museum has `schema/label-records.json` |
+| `later-date` | dates of later objects, in words | a part of a century is never worked out | yes, for objects |
+| `library` | titles, volumes and licence of scans | of two licence statements the stricter counts | yes, for books |
+| `licence` | licence string to licence class | an unknown licence is never copied | yes |
+| `manifest` | lines of the harvest | a file without a line, or withdrawn, is not taken | yes |
+| `measures` | sizes with their units | an unknown unit or an impossible size gives nothing | yes |
+| `notable` | what "notable work" means | an actor is not called the author | yes |
+| `object-date` | dates of objects | a source's year 0 is no year; the words count before the numbers | yes, for objects |
+| `object-importance` | importance given by hand | each choice has its reason | yes, for objects |
+| `object-kind` | kind of an object from its words | none; what fits nothing is "artefact" | yes, for objects |
+| `odd-facts` | statements that say nothing or something wrong | each office is checked against the years of the life; anachronistic occupations are dropped | yes |
+| `picture-targets` | the image statements of each record | for a person who is never shown every statement is known, so that each is kept away | yes, before `pictures` |
+| `placenames` | compares Arabic and Latin names of places; romaniser | a spelling is taken from a gazetteer, never made by rule. `districtType`, `tidyOad` and the words of units are Egypt's | not before those parts are data |
+| `plain-caption` | caption from a file name | adds nothing that the source does not say | yes, for pictures |
+| `registry` | one permanent id for each entity | an id is never given twice | yes |
+| `resolve` | finds the record that a name means | a name is not a person: several answers link nothing, and only a person who ruled answers for a reign. Years and descriptions are not compared here: the importer must do that before a link | yes |
+| `sentence` | first sentence of a text | none | yes |
+| `states` | the list of states made by hand | a type of Wikidata alone makes no state | yes |
+| `tar` | reads an archive entry by entry | none | only for a harvest in archives |
+| `tellapart` | a word more for records of one label | the label of the source stays among the names | yes |
+| `textids` | the records that the texts name | no rule takes such a record away | yes |
+| `ties` | says why a person from elsewhere is here | each line is tied to the words of its source and to the years of an office | yes |
+| `townfigures` | figures of a town and not of its district | a district's inhabitants are not printed as the town's | yes, for places |
+
+`names-guard`, `house-style` and `living` (insults and obscenity in names; the style; people who may be living) run inside `recordLine` of `jsonl.ts`: the importer has them when it writes each line through that function.
+
+Of the modules without a test, `geo`, `labelonly`, `object-importance` and `picture-targets` are needed and have tests in `tests/ingest-modules.test.ts`, with
+`tar` and `ties`, which had none either. `rawcache` is deleted: it kept a copy of the earlier museum's catalogue files because its disk was slow, and it served a changed file from the old copy.
+
+### 15f. For other files
+
+- `docs/engineering/02-architecture.md` (section 9 and the table of section 15) still names `schema/search-folds.json` and the folds as rows of the engine.
+- `docs/decisions.md` has no E16 yet.

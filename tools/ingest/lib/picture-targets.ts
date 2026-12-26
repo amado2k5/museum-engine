@@ -1,6 +1,5 @@
 // The records that may get pictures, with their image statement (P18) and their Commons category (P373): read by
-// the picture linker (`tools/ingest/pictures.ts`) and by the tool that lists the lead pictures to harvest
-// (`tools/ingest/lead-titles.ts`).
+// the linker of pictures, which comes with the importer.
 //
 // A record of the Wikidata ingest carries the two statements in `x.p18` and `x.commonscat`. A record that names a
 // Wikidata entity and carries neither (the records of islam.museum) gets them from the compact work file of the
@@ -50,7 +49,7 @@ export function loadTargets(also: Set<string> = new Set()): TargetRec[] {
   const entities = new Map<string, WdEntity>();
   const compact = join(WORK, 'wd', 'compact.jsonl');
   if (ask.size) {
-    if (!existsSync(compact)) throw new Error(`${compact} is not there; run tools/ingest/wikidata-compact.ts first`);
+    if (!existsSync(compact)) throw new Error(`${compact} is not there: the importer writes it from the harvest of Wikidata, before the pictures are linked`);
     for (const e of readJsonl<WdEntity>(compact)) if (ask.has(e.q)) entities.set(e.q, e);
   }
   const strings = (xs: unknown[]): string[] => xs.map((x) => val<unknown>(x)).filter((v): v is string => typeof v === 'string' && v !== '');

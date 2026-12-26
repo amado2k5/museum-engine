@@ -1,7 +1,7 @@
 import './lib/many.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { aiMade, authorOf, authorUnknown, captionOf, categoriesOf, commonsFlags, commonsLicence, commonsMediaRecord, creditLine, creditOf, fileTitle, localPd, lookedProblems, originOf, plain, usGroundProblems } from '../tools/ingest/lib/commons-media.ts';
+import { localLaw, aiMade, authorOf, authorUnknown, captionOf, categoriesOf, commonsFlags, commonsLicence, commonsMediaRecord, creditLine, creditOf, fileTitle, localPd, lookedProblems, originOf, plain, usGroundProblems } from '../tools/ingest/lib/commons-media.ts';
 import { museumSchema } from '../tools/lib/schema.ts';
 
 const picture = { base: 'commons/123', w: [400, 960], ow: 1500, oh: 1000, fmt: 'avif' };
@@ -346,4 +346,13 @@ test('a set enters only when the list says that exactly its pictures were looked
   assert.match(lookedProblems(looked, { bonfils: 4 })[0], /has 4 pictures and the list says that 3 were looked at/);
   assert.match(lookedProblems(looked, { bonfils: 2 })[0], /has 2 pictures and the list says that 3/);
   assert.match(lookedProblems(looked, { bonfils: 3, 'history-of-cairo': 10 })[0], /"history-of-cairo" has 10 pictures and the list does not say that anyone looked/);
+});
+
+test('the law of every country alone is no ground for a copy, except that of the United States, and a museum can add a name', () => {
+  const all = localLaw([]);
+  for (const c of ['Egypt', 'France', 'Israel', 'Syria', 'Lebanon', 'Palestine', 'Jordan', 'Iraq', 'Saudi Arabia', 'Tunisia', 'Algeria', 'Morocco', 'Iran', 'Turkey', 'Ottoman', 'Sudan', 'Libya', 'China', 'India', 'Japan',
+    'Russia', 'Italy', 'Germany', 'Sweden', 'New Zealand', 'Australia', 'Canada', 'Indonesia', 'Pakistan', 'Yemen', 'Poland', 'Malaysia', 'Ethiopia', 'UK']) for (const sep of [' ', '-']) assert.ok(all.test(`PD${sep}${c}`), c);
+  for (const c of ['PD US', 'PD-US-expired', 'PD United States', 'PD Old', 'PD-old-100', 'PD-self', 'PD-1996', 'PD-Art', 'PD-USGov', 'PD-Indiana']) assert.ok(!all.test(c), c);
+  assert.ok(!all.test('PD Dutch East Indies'));
+  assert.ok(localLaw(['Dutch East Indies']).test('PD-Dutch East Indies'));
 });

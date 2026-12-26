@@ -20,6 +20,11 @@ export type MuseumConfig = {
   graph?: { budget?: Record<string, number> };
   /** The numbers that only the museum can state; the names are those of FLOORS. */
   floors?: Record<string, number>;
+  /**
+   * How the museum shows human remains: "behind-notice" (the default: a notice and a blurred preview, after the review mark of two readers) or
+   * "none" (no picture flagged `human-remains` is shown, linked, uploaded or put on a card, whatever review lines exist; the record keeps its text).
+   */
+  pictures?: { human_remains?: 'behind-notice' | 'none' };
   /** The folder of the harvest, where it is not on the drive of the harvest. */
   raw?: string;
   data_licence?: string;

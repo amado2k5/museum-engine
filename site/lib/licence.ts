@@ -4,6 +4,7 @@
 // source changes the statement on the day its records arrive.
 import { config } from '../../tools/lib/config.mjs';
 import { withheldOf } from '../../tools/media/lib/withheld.ts';
+import { ruleOf } from './rule.ts';
 import type { R, Store } from './store.ts';
 import { t } from './strings.ts';
 
@@ -87,7 +88,7 @@ export function dataFiles(store: Store): DataFile[] {
   const files: DataFile[] = [];
   filesOf.set(store, files);
   // A picture that no page shows is no line of the open data: the line would give its id, the name of its files and its address.
-  const withheld = withheldOf(store.byId.values());
+  const withheld = withheldOf(store.byId.values(), ruleOf(store));
   for (const cls of [...store.byClass.keys()].sort()) {
     // A story is a text file of content/, and not a line of data/: the data files do not hold it.
     if (cls === 'story') continue;

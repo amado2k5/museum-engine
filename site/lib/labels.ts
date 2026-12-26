@@ -1,6 +1,6 @@
 // The words of a record that the search, the titles, the kit and every template use: its kind, its years, its names,
 // its keeper, and which of its pictures a page may show. Plain text and data, no markup.
-import { waitsForReview } from '../../tools/media/lib/published.ts';
+import { ruleOf } from './rule.ts';
 import { country } from '../../tools/lib/config.mjs';
 import { span } from './dates.ts';
 import { hasString, t } from './strings.ts';
@@ -69,19 +69,20 @@ export function namesInScript(r: Pick<R, 'names'>, id: string): Name[] {
 export const neverShown = (r: Pick<R, 'flags'>): boolean => Boolean(r.flags?.includes('no-depiction'));
 
 /**
- * The pictures of a record that a page may show, the lead picture first. A person who is never shown has none,
- * whatever the record or the picture links say: every template takes the pictures of a record from here.
+ * The pictures of a record that a page may name, the lead picture first. A record that is never shown in a picture has none, whatever the record,
+ * its flags or the picture links say (the rule of the pictures, tools/safety/pictures/rule.ts): every template takes the pictures of a record from here,
+ * and `figureParts` says of each whether it is shown, veiled or withheld.
  */
-export const picturesOf = (r: Pick<R, 'flags' | 'img' | 'x'>): string[] => (neverShown(r) || (r.flags?.includes('image-withheld') && waitsForReview(r)) ? [] : r.img ?? []);
+export const picturesOf = (store: Pick<Store, 'byId'>, r: Pick<R, 'id' | 'img'>): string[] => ruleOf(store).pictures(r);
 
 /** True for a picture that no list, no preview card and no page shows without a notice. */
-export const guarded = (m: Pick<R, 'flags'>): boolean => Boolean(m.flags?.some((f) => f === 'prophet-depiction' || f === 'human-remains' || f === 'no-depiction' || f === 'image-withheld'));
+export const guarded = (m: Pick<R, 'flags'>): boolean => Boolean(m.flags?.some((f) => f === 'prophet-depiction' || f === 'human-remains' || f === 'no-depiction' || f === 'image-withheld' || f === 'modern-dead'));
 
 /** True when a list may show the small picture of a record: it has one, and the picture is neither hidden nor veiled. */
-export function hasThumb(store: Pick<Store, 'byId'>, r: Pick<R, 'flags' | 'img' | 'x'>): boolean {
-  const first = picturesOf(r)[0];
+export function hasThumb(store: Pick<Store, 'byId'>, r: Pick<R, 'id' | 'flags' | 'img' | 'x'>): boolean {
+  const first = picturesOf(store, r)[0];
   const m = first ? store.byId.get(first) : undefined;
-  return Boolean(m?.file) && !guarded(m!);
+  return Boolean(m?.file) && !guarded(m!) && ruleOf(store).of(first!).state === 'shown';
 }
 
 /**

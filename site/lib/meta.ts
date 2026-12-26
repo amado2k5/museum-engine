@@ -1,6 +1,7 @@
 // What the build writes beside the pages: robots.txt, the sitemaps, llms.txt, the redirect table, the open data,
 // and the build report. The manifest is made after this, by tools/deploy/manifest.mjs.
 import { namer, openRecord, withheldOf } from '../../tools/media/lib/withheld.ts';
+import { ruleOf } from './rule.ts';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -113,7 +114,7 @@ ${about.length ? about.join('\n') + '\n' : ''}- Source code and data: https://gi
       for (const line of readFileSync(join(dir, f), 'utf8').split('\n')) if (line) lineOf.set((JSON.parse(line) as { id: string }).id, line);
     }
   }
-  const withheld = withheldOf(store.byId.values());
+  const withheld = withheldOf(store.byId.values(), ruleOf(store));
   const named = namer(withheld, store.byId.values());
   /** A line of data/ as it is, or without the values that name a picture which is withheld. */
   const openLine = (line: string) => {

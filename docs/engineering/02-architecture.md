@@ -220,15 +220,17 @@ its own on it.
 ### 5f. The rule of the pictures
 
 **One function decides whether a picture is shown**: `pictureRule` in `tools/safety/pictures/rule.ts`. Its head names the
-five points of the founder that it enforces. The gate of the import, the checks `depiction`, `licences`, `reviewed` and
-`images`, the build (pages, lists, search, texts, open data, preview cards), the tools that make and pack the files, and
-the upload all ask this function and no other; `tools/safety/pictures/read.ts` reads what it needs from the files of a
+five points of the founder that it enforces. The gate of the import, the linker of the pictures, the checks `depiction`, `licences`, `reviewed` and
+`images`, the build (pages, lists, search, texts, open data, preview cards), `derive.ts` for the pictures of the records,
+`pack.ts`, `share.ts`, `hidden-files.ts` and the upload ask this function. `derive.ts --all` and `av.ts` do not: they make
+looking copies, which a reader needs before anybody can answer for a picture, and `pack.ts` leaves out every file that
+the rule does not let go. `tools/safety/pictures/read.ts` reads what it needs from the files of a
 museum. A picture has one of five states:
 
 | State | What it means | Where the picture stands |
 |---|---|---|
 | `shown` | nothing holds it back | pages, lists, search, open data, cards, the bucket |
-| `veiled` | human remains with the review mark of two readers | behind its notice and a blurred preview only; never in a list, never on a card |
+| `veiled` | human remains with the review mark of two readers | behind its notice and a blurred preview only; never in a list, never on a card. Its line in the open data keeps the words and the sources, holds no base and no address of a file, and says in `notice` that the picture stands behind a notice |
 | `none` | human remains in a museum whose `pictures.human_remains` is `"none"` | nowhere |
 | `waiting` | nobody has looked yet | nowhere; no check fails, and the check `reviewed` counts them |
 | `never` | never shown | nowhere. Where the record does not carry the flag that says so, the check `depiction` fails and `museum build` ends with an error after it has written the pages without the picture |
@@ -238,26 +240,34 @@ What makes a picture `never`:
 - it carries `prophet-depiction` or `modern-dead`;
 - it `depicts`, is the `img` of, or is named by a record that is never shown: **a record of any class** that carries
   `no-depiction`, `prophet-depiction` or `modern-dead`, and a person whom a list of the engine, a statement of the source
-  or membership in the group of the Companions closes, with or without the flag (`closed.ts`);
+  or membership in the group of the Companions closes, with or without the flag, and the groups of the Companions and of
+  the household themselves (`closed.ts`);
+- it shows such a record through what it illustrates: the object or the work behind the picture `depicts` or `features` a
+  record that is never shown, or an object or a work that does, to the end of the chain. The picture owes
+  `prophet-depiction`, and the record in between keeps its page and has no preview card. Two readers may open the picture
+  (`no-figure`). The records that a story names are no such chain;
 - the narrow net catches its words (`nets.ts`, section 7 of `03-data-and-ingest.md`);
-- a word of `schema/modern-dead.json` stands in its words, and it is dated 1900 or later or not at all;
+- a word of `schema/modern-dead.json` stands in its words, and it is dated 1900 or later or not at all (the two exceptions are in case b below);
 - it shows human remains (it carries or owes `human-remains`) and it `depicts`, or is the `img` of, an object or a
   person whose own year (`end`, else `start`) is 1900 or later: no veil, and it owes `modern-dead`. One such record is
   enough, whatever else the picture depicts;
 - a reader refused it (`"answer": "refuse"`).
 
-What makes it `waiting`: the wide net (a work of art with a name of the engine's lists); a photograph of 1900 or later, or
+What makes it `waiting`: the wide net (a work of art with a name of the engine's lists, and a picture of the kind `image`
+of before 1900 with such a name, which needs no word of art); a record behind it that is only `about` a record which is
+never shown (one reader, `no-figure`); a photograph of 1900 or later, or
 without a date; `human-remains` or `image-withheld` without the review mark; human remains that nothing dates. A photograph is a media record of the kind
-`photograph`, or one of the kind `image` or of no kind whose latest year is 1900 or later **or that states no year at
-all**; the year is the record's own date, or a fact that holds a date (a fact can make a picture modern, never old). A
-record of the kind `image` whose only years are before 1900 is no photograph, and neither is one of a named kind
-(`drawing`, `map`, `plate`, …).
+`photograph`, or one of any other kind that can hold a photograph (`image` and no kind, a film, a plate, a slide, a
+poster, …) whose latest year is 1900 or later **or that states no year at all**; the year is the record's own date, or a fact that holds a date (a fact can make a picture modern, never old). A
+record of such a kind whose only years are before 1900 is no photograph, and neither is one of a kind that never holds
+one (`NEVER_A_PHOTOGRAPH`: `drawing`, `engraving`, `map`, `plan`, …). A kind that a museum adds counts as one that can.
 
 **Human remains are judged by the date of the remains, not of the photograph**, in this order. (a) The remains of an
 object or a person of 1900 or later: `never`, as above. (b) Else the picture depicts an object or a person dated before
 1900: the remains are old, and the picture goes the way of old human remains (the review mark of two readers, then
-`veiled`, or `none` by the museum's setting), also when it is a photograph of 2015; the word list of the modern dead is
-not asked of it. A place, a building, an event, a story or a topic never proves that remains are old, and a person
+`veiled`, or `none` by the museum's setting), also when it is a photograph of 2015. The word list of the modern dead is
+asked of it too, unless the old object or person carries `human-remains` itself or the picture `depicts` a person who
+died before 1900: a photograph of 1948 with "massacre" beside a coin of 1200 is `never`. A place, a building, an event, a story or a topic never proves that remains are old, and a person
 without a year of death proves it only when born more than 120 years before 1900. (c) Else a photograph of 1900 or later,
 or without a date, waits, and opens to the veil only by a look of two readers with the answer `remains-before-1900` and
 a reason that names the source of the date; that look stands where the review mark stands in case b. A picture that is
@@ -268,7 +278,10 @@ way of case b.
 the look for people when all of these hold: its record was made by the objects importer (`prov.by` is
 `ingest/objects-<source>`: the constant `OBJECTS_IMPORTER`); it has a `depicts` edge, and every such edge goes to an
 `object/` record of the museum; none of these objects is of a photographic kind (`PHOTOGRAPHIC_OBJECT_KINDS`:
-`photograph` and `postcard` of `schema/kinds.json`, and `negative`, `film` and `album` for a museum's own kinds); and
+`photograph` and `postcard` of `schema/kinds.json`, and `negative`, `film` and `album` for a museum's own kinds); each
+object has at least one of the facts `medium`, `classification` and `object name`, and none of these (nor `technique`)
+holds a word for a photograph, a negative, a print from a negative, a postcard, a film or an album
+(`PHOTOGRAPHIC_WORDS`, in English, Dutch, German and French); no record that is no object names the picture; and
 neither the picture nor an object carries or owes `human-remains`, `prophet-depiction`, `no-depiction`, `modern-dead` or
 `image-withheld`. Nothing else is exempt, and the exemption is from this one wait: the nets, the word list of the modern
 dead and every flag apply to such a picture as to any other. A Commons photograph of an object in the hall of its
@@ -279,20 +292,23 @@ museum is made by another importer and waits.
 `derived/media/` holds it today. The reader is never the importer of the record (`prov.by`). One reader is enough for
 what waits, but for `remains-before-1900`, which asks for two and a reason; what is `never` by a net, a word or a record opens only to two readers who are two (after folding case,
 spaces and punctuation neither name holds the other) with a reason. No line opens a flag. A line for a picture that
-does not exist, or with the hash of another file, is a fault.
+does not exist, or with the hash of another file, is a fault. **A fault takes away the power of a line to open, never its
+power to refuse**: a line with `refuse` closes its picture whatever its fault is, and the fault is reported.
 
 **No link to a picture that is not shown.** The page of the record keeps its words, the name of its holder and the
 holder's home page as plain facts; the notice of a `never`, `waiting` or `none` picture holds no address of the picture
 or of its page at the holder. For human remains behind their notice the link stays inside the notice.
 
-**The lock of the protective flags.** `prophet-depiction`, `no-depiction`, `human-remains`, `contested` and `modern-dead`
-are protective. `museum flags:lock` writes `schema/flags.lock.json`: every record id with each protective flag that it
-carries. The file only grows. The check `flags` fails when a flag of the lock is gone from a record that still exists,
-unless `content/reviews/flags.json` holds a line for that id and that flag (`{ "v": 1, "removed": [{ "id", "flag",
+**The lock of the protective flags.** `prophet-depiction`, `no-depiction`, `human-remains`, `contested`, `modern-dead`
+and `image-withheld` are protective. `museum flags:lock` writes `schema/flags.lock.json`: every record id with each protective flag that it
+carries. The file only grows. The check `flags` fails when a flag of the lock is gone, from its record or together
+with it, unless `content/reviews/flags.json` holds a line for that id and that flag (`{ "v": 1, "removed": [{ "id", "flag",
 "readers": [two], "date", "reason" }] }`): two readers who are two and of whom neither is the author or the importer of
-the record, a day, and a reason of 40 characters or more. A record that left the museum needs no line. The check also
+the record, a day, and a reason of 40 characters or more. For a record that got a new id or left the museum the line
+names the old id. Where no record says who wrote it (`prov`), no reader may bear the name of a tool. The check also
 fails when a record carries a protective flag that the lock does not have, and when the lock has lost a pair that the
-lock of the published version holds. `museum check:launch` fails without a lock.
+lock of the published version holds; where that lock cannot be read it says so, and fails in CI (a repository that never
+published a lock has nothing to compare). `museum check:launch` fails without a lock.
 
 **Nobody of the engine's lists is cleared by a museum.** A line under `cleared` of a museum's `schema/no-depiction.json`
 is sound only for a person record that exists, that no list of the engine names (by name or by identifier), with the hash

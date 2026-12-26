@@ -380,8 +380,8 @@ A record gets two identifiers from the family `wikidata`: `x.p18`, the Commons f
 `linkPictures` also knows the rules `category` and `plate`. **They stay unused:** the tool takes `commonscat` out of every target before the call, passes no plates, and uses the category only for the list above. `depicts` is a new rule beside `p18` in `linkPictures`, and a new word in `Rule` and `RULES`.
 The engine gives a deity, a group, an object and a topic pictures only by hand (`HAND_ONLY`). That stays, also for the two new identifiers.
 
-At most twelve pictures for one record. One picture leads one page only. A picture with the flag `prophet-depiction` or `modern-dead` is never linked, and one with `human-remains` never leads.
-The gate asks the rule of the pictures for every picture and every edge: a picture that `depicts` a record that is never shown (a person, or a record of any class with `no-depiction`, `prophet-depiction` or `modern-dead`) is not written with a file.
+At most twelve pictures for one record. One picture leads one page only. The linker asks the rule of the pictures: a picture that is never shown (by a flag, by a record, by its words or by a refusal) is never linked, a record that the rule closes gets no picture, and a picture with `human-remains` never leads.
+The gate asks the rule of the pictures for every picture and every edge: a picture that `depicts` a record that is never shown (a person, or a record of any class with `no-depiction`, `prophet-depiction` or `modern-dead`), or an object or a work that itself `depicts` or `features` one, is not written with a file. One that `depicts` a record which is only `about` such a record is written, and waits for one reader (`no-figure`).
 
 For `nasa`, `esa`, `dvids`, `gertrude-bell` and `awm` there is no such identifier. A person writes the rows of `depicts` in the settings: `{ "id": "media/bell-11590", "to": "monument/…", "why": "…" }`. An edge to a record that is not there waits for it, and the engine lists it.
 
@@ -466,7 +466,7 @@ All 20 DVIDS pictures of Turkey and all 35 of Iraq are in group E: their record 
 {"id":"media/commons-60330966","group":["D"],"word":"…","title":"…","date":"…","description":"…","categories":["…"],"page":"https://commons.wikimedia.org/…","original":"images/commons/…/….jpg","sha256":"…","class":"…","set":"…","licence":"…"}
 ```
 
-`group` holds all the letters, `word` the words that were found, `original` the manifest path, `sha256` that of the original, `licence` the words of the fact `licence`. The tool of E-14, step 8, adds `saw`. It goes through the hard block like every report. The line of a reader has the form of the engine (`tools/safety/pictures/lines.ts`): `{ "id", "reader", "date", "answer", "saw" }`, and for what is never shown also `"reason"` and `"second": { "reader", "date" }`. `answer` is `no-figure`, `no-people`, `people-alive-and-free` or `refuse`; `reason` says in at least 30 letters and five words what the picture shows. The reader is never the importer of the record.
+`group` holds all the letters, `word` the words that were found, `original` the manifest path, `sha256` that of the original, `licence` the words of the fact `licence`. The tool of E-14, step 8, adds `saw`. It goes through the hard block like every report. The line of a reader has the form of the engine (`tools/safety/pictures/lines.ts`): `{ "id", "reader", "date", "answer", "saw" }`, and for what is never shown also `"reason"` and `"second": { "reader", "date" }`. `answer` is `no-figure`, `no-people`, `people-alive-and-free`, `remains-before-1900` (two readers, with the source of the date in the reason) or `refuse`; `reason` says in at least 30 letters and five words what the picture shows. The reader is never the importer of the record.
 `saw` is the SHA-256 of a **derived** file, not of the original. So the queue needs looking copies: E-14, step 8.
 
 ## 9. What else is left out

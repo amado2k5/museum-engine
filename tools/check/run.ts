@@ -28,6 +28,7 @@ import { idsCheck, safetyCheck, schemaCheck, sourcesCheck } from './records.ts';
 import { scriptsCheck } from './scripts.ts';
 import { searchCheck, textCheck } from './search.ts';
 import { rawCheck, valuesCheck } from './words.ts';
+import { redact } from '../safety/blocked.ts';
 
 export type CheckSet = 'sources' | 'built' | 'launch';
 /** Fast checks first, so that a defect is reported in seconds. */
@@ -39,9 +40,12 @@ export const CHECKS: Record<CheckSet, Check[]> = {
   launch: LAUNCH,
 };
 const MAX_SHOWN = 40;
+/** No line of a check leaves with a name of the hard block: a check quotes the record that it complains of. */
+const redacted = (say: (line: string) => void) => (line: string): void => say(redact(line));
 
 /** Runs the checks of one set, or the named ones of it, and prints the result. Returns the exit code: 0 passed, 1 failed, 2 no such check. */
-export async function runChecks(set: CheckSet, names: readonly string[] = [], print: (line: string) => void = console.log): Promise<number> {
+export async function runChecks(set: CheckSet, names: readonly string[] = [], say: (line: string) => void = console.log): Promise<number> {
+  const print = redacted(say);
   const all = CHECKS[set];
   const unknown = names.filter((w) => !all.some((c) => c.name === w));
   if (unknown.length) {
@@ -70,7 +74,8 @@ export async function runChecks(set: CheckSet, names: readonly string[] = [], pr
 }
 
 /** Prints what the launch checks find, one point on a line, for the summary of a workflow. It says how far the museum is; it does not judge, so nothing here fails. */
-export async function listLaunchPoints(print: (line: string) => void = console.log, checks: readonly Check[] = CHECKS.launch): Promise<number> {
+export async function listLaunchPoints(say: (line: string) => void = console.log, checks: readonly Check[] = CHECKS.launch): Promise<number> {
+  const print = redacted(say);
   let points = 0;
   for (const check of checks) {
     let problems;

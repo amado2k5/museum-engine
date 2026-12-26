@@ -15,6 +15,7 @@ import { createReadStream } from 'node:fs';
 import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { isServableFile, isShadowed } from '../../workers/site/src/route.js';
+import '../safety/guard.ts';
 import { isMain } from './lib/args.mjs';
 import { runPool } from './lib/pool.mjs';
 

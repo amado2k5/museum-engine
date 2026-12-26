@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 // The one command of a museum. It works on the museum that MUSEUM_ROOT names, or on the nearest folder with a museum.json.
+import '../tools/safety/guard.ts';
+
 const HELP = `museum <command>
 
   build            builds the site into dist/

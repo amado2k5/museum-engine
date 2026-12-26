@@ -8,6 +8,8 @@
 // no file of a museum can point a tool at another museum's folder, bucket or host (docs/decisions.md, E4).
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+// Nothing that a tool prints may hold a name of the hard block (docs/decisions.md, E23): the import sets the redactor up.
+import '../safety/guard.ts';
 
 /** The engine checkout. */
 export const ENGINE = resolve(import.meta.dirname, '..', '..');

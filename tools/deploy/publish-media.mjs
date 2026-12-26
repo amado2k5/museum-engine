@@ -28,6 +28,7 @@
 //
 // A name never means other bytes: browsers and the edge keep a media file for a year, so an old and a new picture would
 // both be shown under one address. A changed file is refused, and needs a new name in the index and in its record.
+import { redact } from '../safety/blocked.ts';
 import { createHash } from 'node:crypto';
 import { appendFileSync, createReadStream, createWriteStream } from 'node:fs';
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
@@ -372,7 +373,7 @@ export async function main(argv, { env = process.env, log = console.log, makeSto
   });
   if (env.GITHUB_STEP_SUMMARY) {
     const verdict = result.published ? 'Published.' : result.refused.length ? `A real run would be **refused**: ${result.refused.join('; ')}.` : 'Nothing was written.';
-    appendFileSync(env.GITHUB_STEP_SUMMARY, `\n### Media (${museum.slug}, ${target.name})\n\n\`\`\`\n${formatMediaPlan(result.plan, { slug: museum.slug, environmentName: target.name, bucket: target.bucket }).join('\n')}\n\`\`\`\n\n${verdict}\n`);
+    appendFileSync(env.GITHUB_STEP_SUMMARY, redact(`\n### Media (${museum.slug}, ${target.name})\n\n\`\`\`\n${formatMediaPlan(result.plan, { slug: museum.slug, environmentName: target.name, bucket: target.bucket }).join('\n')}\n\`\`\`\n\n${verdict}\n`));
   }
   return result;
 }

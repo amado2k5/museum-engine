@@ -30,73 +30,9 @@ const kinds = (other: string, change: (d: DesignFile) => void) => { const d = ma
  * What the designs share today and nobody has ruled on. The check fails for each of these in the museum that is named first, and this
  * list allows nothing: it says what is open, so that a new likeness is seen at once. A line goes when the design is changed or a ruling is made.
  */
-const OPEN = `
-algeria | egypt | footer word | Open data
-algeria | egypt | light second ground | #EDE2CC ~ #ECE2CD | 0.5
-algeria | morocco | footer word | Open data
-algeria | morocco | light ground | #FDFCFA ~ #F7F3EA | 3.8
-algeria | morocco | light second ground | #EDE2CC ~ #ECE5D6 | 2.8
-algeria | morocco | own address | land
-algeria | pakistan | light second ground | #EDE2CC ~ #E2D9BE | 3.2
-algeria | turkey | light ground | #FDFCFA ~ #EDF0F1 | 3.4
-indonesia | egypt | footer word | Open data
-indonesia | egypt | header word | People
-indonesia | egypt | light ground | #F8EFD6 ~ #F6EFE0 | 3.6
-indonesia | morocco | dark link | #AEBBFF ~ #8FB8F0 | 7.3
-indonesia | morocco | footer word | Open data
-indonesia | morocco | header word | People
-indonesia | morocco | light link | #2433A0 ~ #1A4E8A | 11.2
-indonesia | pakistan | light ground | #F8EFD6 ~ #E9E1C2 | 3.9
-iraq | egypt | caption of the holder | Held by <holder>, <city> ~ Held by <holder>
-iraq | egypt | duration of a movement | 120 ms
-iraq | egypt | header word | Writing
-iraq | morocco | caption of the holder | Held by <holder>, <city> ~ Held by <holder>
-iraq | morocco | duration of a movement | 120 ms
-pakistan | egypt | dark ground | #121110 ~ #0C0A07 | 1.5
-pakistan | egypt | footer word | Open data
-pakistan | egypt | header word | People
-pakistan | egypt | header word | Places
-pakistan | egypt | light second ground | #E2D9BE ~ #ECE2CD | 3.2
-pakistan | morocco | corners (control, panel, figure) | 0 / 0 / 0
-pakistan | morocco | footer word | Open data
-pakistan | morocco | header word | People
-pakistan | sudan | dark link | #F0909F ~ #EBA9CB | 10.7
-pakistan | sudan | light ground | #E9E1C2 ~ #F1E3BC | 3.0
-sudan | egypt | duration of a movement | 360 ms
-sudan | egypt | footer word | How it was made
-sudan | egypt | footer word | Open data
-sudan | egypt | header word | People
-sudan | morocco | dark ground | #121826 ~ #0F1420 | 1.6
-sudan | morocco | dark second ground | #1B2334 ~ #171D2C | 2.1
-sudan | morocco | duration of a movement | 360 ms
-sudan | morocco | footer word | How it was made
-sudan | morocco | footer word | Open data
-sudan | morocco | header word | People
-syria | egypt | footer word | Open data
-syria | egypt | header word | People
-syria | egypt | header word | Places
-syria | egypt | light ground | #E9E4D8 ~ #F6EFE0 | 2.7
-syria | morocco | footer word | Open data
-syria | morocco | header word | People
-syria | morocco | light ground | #E9E4D8 ~ #F7F3EA | 3.5
-syria | morocco | own address | door
-syria | yemen | light link | #1D6746 ~ #2B6731 | 6.4
-turkey | egypt | curve of a movement | cubic-bezier(0.2,0.7,0.2,1)
-turkey | egypt | footer word | Open data
-turkey | egypt | header word | People
-turkey | egypt | header word | Stories
-turkey | morocco | curve of a movement | cubic-bezier(0.2,0.7,0.2,1)
-turkey | morocco | footer word | Open data
-turkey | morocco | header word | People
-turkey | morocco | header word | Stories
-turkey | morocco | words of the search field | Find a place
-yemen | egypt | footer word | Open data
-yemen | egypt | light ground | #F8EDE4 ~ #F6EFE0 | 3.9
-yemen | morocco | footer word | Open data
-yemen | morocco | light ground | #F8EDE4 ~ #F7F3EA | 3.5
-`.trim().split('\n');
+const OPEN: string[] = [];
 
-test('fingerprint: the ten copies are whole, and what the designs share is the 32 values that were ruled on and the open list', () => {
+test('fingerprint: the ten copies are whole, and what the designs share is the 62 values that were ruled on and the open list', () => {
   assert.deepEqual(faults, []);
   assert.equal(EIGHT.length, 8);
   assert.deepEqual(Object.keys(designs).sort(), [...EIGHT, ...SISTERS].sort());
@@ -110,7 +46,7 @@ test('fingerprint: the ten copies are whole, and what the designs share is the 3
     }
   });
   assert.deepEqual(open.sort(), OPEN);
-  assert.equal(ruled, 32);
+  assert.equal(ruled, 62);
   // A ruling that nothing needs would allow a value before anybody ruled on it.
   assert.equal(used.size, rulings.length);
 });
@@ -149,8 +85,8 @@ test('fingerprint: words and addresses are compared across their kinds', () => {
 test('fingerprint: a colour that is stated twice must be the same colour', () => {
   const said = (change: (d: DesignFile) => void) => { const d = structuredClone(designs.turkey!); change(d); return designFaults(d, 'turkey').join('\n'); };
   assert.equal(said(() => {}), '');
-  assert.match(said((d) => { d.themes.light.ground = '#D0E0F0'; }), /"themes\.light\.tokens\.ground" is #EDF0F1, and "themes\.light\.ground" is #D0E0F0/);
-  assert.match(said((d) => { d.themes.light.ground = d.themes.light.tokens.ground = '#D0E0F0'; }), /the surface "ground" of themes\.light is #EDF0F1/);
+  assert.match(said((d) => { d.themes.light.ground = '#D0E0F0'; }), /"themes\.light\.tokens\.ground" is #E6ECEF, and "themes\.light\.ground" is #D0E0F0/);
+  assert.match(said((d) => { d.themes.light.ground = d.themes.light.tokens.ground = '#D0E0F0'; }), /the surface "ground" of themes\.light is #E6ECEF/);
   assert.match(said((d) => { d.themes.dark.tokens.ground2 = '#000000'; }), /the surface "ground2" of themes\.dark is #20262A/);
   assert.match(said((d) => { d.themes.dark.link = d.themes.dark.tokens.link = '#FFFFFF'; }), /does not name the link #FFFFFF among its text/);
   assert.match(said((d) => { d.themes.dark.surfaces = []; }), /has no surface with the name "ground2"/);
@@ -159,7 +95,7 @@ test('fingerprint: a colour that is stated twice must be the same colour', () =>
 test('fingerprint: a design with nothing in common passes', () => assert.deepEqual(against(() => {}), []));
 
 test('fingerprint: a twin ground is found, and a link is held to a wider distance', () => {
-  assert.match(against((d) => { d.themes.light.ground = '#EDF0F2'; }).find((x) => x.includes('turkey'))!, /^light ground: #EDF0F2 is too near to #EDF0F1 of turkey: the distance is 0\.\d, and it must be 4 or more$/);
+  assert.match(against((d) => { d.themes.light.ground = '#E6ECF0'; }).find((x) => x.includes('turkey'))!, /^light ground: #E6ECF0 is too near to #E6ECEF of turkey: the distance is 0\.\d, and it must be 4 or more$/);
   assert.match(against((d) => { d.themes.dark.link = '#62CBD1'; }).join(), /^dark link: #62CBD1 is too near to #62CBD1 of turkey/);
   // Light is not compared with dark.
   assert.deepEqual(against((d) => { d.themes.light.ground = designs.turkey!.themes.dark.ground; }), []);

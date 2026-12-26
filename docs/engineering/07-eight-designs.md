@@ -180,16 +180,17 @@ These belong to the engine and are the same in every museum. A visitor does not 
 
 | Museum | Its own addresses | Its header words |
 |---|---|---|
-| Turkey | `/level/<level>/`, `/across/<level>/<region>/` | Dig, Levels, Finds, People, Scripts, Stories |
-| Iraq | `/series/<series>/<n>/`, `/seat/<city>/` | Read, Cities, Seats, Things, Scripts, Where am I? |
-| Syria | `/course/<age>/`, `/door/<slug>/` | Ages, Places, Alphabets, Crafts, People |
-| Indonesia | `/voyage/<age>/`, `/island/<island>/` | Islands, Voyages, Things, People, Aksara |
-| Pakistan | `/age/<seal>/`, `/tongue/<language>/` | Places, Ages, People, Things, Tongues, Verse |
-| Yemen | `/height/<zone>/`, `/age/<age>/` | Heights, Ages, Inscriptions, Builders, Trade |
-| Sudan | `/ring/<age>/`, `/toward/<direction>/` | Rings, Directions, People, Things, Tongues |
-| Algeria | `/share/<facet>/`, `/land/<land>/` | Lands, Ages, Peoples, Things, Holders |
+| Turkey | `/level/<slug>/`, `/across/<level>/<region>/`, `/script/<slug>/` | Dig, Levels, Finds, People, Scripts, Stories |
+| Iraq | `/series/<slug>/`, `/seat/<slug>/`, `/script/<slug>/` | Read, Cities, Seats, Peoples, Things, Writing, Where am I? |
+| Syria | `/course/<slug>/`, `/gate/<slug>/`, `/script/<slug>/` | The wall, Places, Alphabets, Crafts, People |
+| Indonesia | `/voyage/<slug>/`, `/island/<slug>/`, `/script/<slug>/` | Islands, Voyages, Things, People, Aksara |
+| Pakistan | `/age/<slug>/`, `/tongue/<slug>/` | Places, Ages, People, Things, Tongues |
+| Yemen | `/height/<slug>/`, `/era/<slug>/` | Heights, Eras, Peoples, Inscriptions, Builders, Trade |
+| Sudan | `/ring/<slug>/`, `/toward/<slug>/`, `/language/<slug>/` | Rings, Directions, People, Things, Languages |
+| Algeria | `/share/<facet>/`, `/region/<slug>/`, `/region/<slug>/<period>/` | Lands, Periods, Peoples, Things, Holders |
 
-No museum has "Today" or "Surprise me", a Room switch, or the footer words of Egypt and Morocco.
+The table is read from the designs in `registry/designs/`. No museum has "Today" or "Surprise me", or a Room switch. Of the footer words of Egypt and Morocco
+only "Open data" is used, by a ruling.
 
 ## 6. Typefaces
 
@@ -266,9 +267,9 @@ corners. The engine compares the eight files pair by pair (work order E-07, buil
   Their designs are in the registry too (`egypt.json`, `morocco.json`, each with the commit and the files it was read from), and a
   ruling for all museums does not open a value of theirs: only one that names the pair does.
 
-The distances in force are the numbers that were ruled on for the older measure, CIE76: 4 for the grounds and 12 for the links. They stand until
-the lead sets them for CIEDE2000. What is shared today without a ruling is listed in `tests/fingerprint.test.ts` (`OPEN`), and the
-check fails for it in the museum.
+The distances are in units of CIEDE2000: a ground or a second ground nearer than 4 to another museum's, or a link nearer than 10, is a
+fault. The lead set these numbers from the table of all pairs of the ten designs. Nothing is shared today without a ruling: the list in
+`tests/fingerprint.test.ts` (`OPEN`) is empty, and a new likeness fails that test and the check in the museum.
 
 A design states a colour by its role, in `tokens` and in a surface; the three must agree. `check painted` then holds the built style
 sheets to them: the custom properties, the background of the page, the colour of a link and the second ground.

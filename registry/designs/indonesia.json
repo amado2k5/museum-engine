@@ -79,12 +79,12 @@
   "reducedMotion": "every movement is replaced by an immediate change",
   "themes": {
     "light": {
-      "ground": "#F8EFD6",
+      "ground": "#FCF2D6",
       "link": "#2433A0",
       "surfaces": [
         {
           "name": "ground",
-          "ground": "#F8EFD6",
+          "ground": "#FCF2D6",
           "text": [
             "#1B2550",
             "#46507A",
@@ -124,7 +124,7 @@
         }
       ],
       "tokens": {
-        "ground": "#F8EFD6",
+        "ground": "#FCF2D6",
         "ground2": "#DEE3C0",
         "ink": "#1B2550",
         "ink2": "#46507A",
@@ -141,7 +141,7 @@
     },
     "dark": {
       "ground": "#10173A",
-      "link": "#AEBBFF",
+      "link": "#BABAFF",
       "surfaces": [
         {
           "name": "ground",
@@ -149,13 +149,13 @@
           "text": [
             "#F1ECDD",
             "#BDBACB",
-            "#AEBBFF",
+            "#BABAFF",
             "#D4B8F7",
             "#D9B38C"
           ],
           "ui": [
             "#7C84AE",
-            "#AEBBFF",
+            "#BABAFF",
             "#F1ECDD"
           ]
         },
@@ -165,12 +165,12 @@
           "text": [
             "#F1ECDD",
             "#BDBACB",
-            "#AEBBFF",
+            "#BABAFF",
             "#D4B8F7",
             "#D9B38C"
           ],
           "ui": [
-            "#AEBBFF"
+            "#BABAFF"
           ]
         },
         {
@@ -190,11 +190,11 @@
         "ink": "#F1ECDD",
         "ink2": "#BDBACB",
         "rule": "#7C84AE",
-        "link": "#AEBBFF",
+        "link": "#BABAFF",
         "visited": "#D4B8F7",
         "accent": "#F0BE3C",
         "onAccent": "#10173A",
-        "focus": "#AEBBFF",
+        "focus": "#BABAFF",
         "second": "#D9B38C",
         "accentEdge": "#F1ECDD",
         "focus_on_accent": "#10173A"

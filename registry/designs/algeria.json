@@ -14,11 +14,11 @@
   ],
   "own": [
     "/share/<facet>/",
-    "/land/<slug>/",
-    "/land/<slug>/<period>/"
+    "/region/<slug>/",
+    "/region/<slug>/<period>/"
   ],
   "standsFor": {
-    "area": "/land/<slug>/"
+    "area": "/region/<slug>/"
   },
   "atClass": {
     "period": [
@@ -89,12 +89,12 @@
   "reducedMotion": "every movement is replaced by an immediate change",
   "themes": {
     "light": {
-      "ground": "#FDFCFA",
+      "ground": "#FEFEFE",
       "link": "#1F1B16",
       "surfaces": [
         {
           "name": "ground",
-          "ground": "#FDFCFA",
+          "ground": "#FEFEFE",
           "text": [
             "#1F1B16",
             "#554E44",
@@ -110,7 +110,7 @@
         },
         {
           "name": "ground2",
-          "ground": "#EDE2CC",
+          "ground": "#EED7B6",
           "text": [
             "#1F1B16",
             "#554E44",
@@ -129,13 +129,13 @@
             "#FFFFFF"
           ],
           "ui": [
-            "#FDFCFA"
+            "#FEFEFE"
           ]
         }
       ],
       "tokens": {
-        "ground": "#FDFCFA",
-        "ground2": "#EDE2CC",
+        "ground": "#FEFEFE",
+        "ground2": "#EED7B6",
         "ink": "#1F1B16",
         "ink2": "#554E44",
         "rule": "#857B68",
@@ -145,7 +145,7 @@
         "accent": "#9E6113",
         "onAccent": "#FFFFFF",
         "focus": "#1F4E8C",
-        "focus_on_accent": "#FDFCFA"
+        "focus_on_accent": "#FEFEFE"
       }
     },
     "dark": {

@@ -29,7 +29,7 @@
   "graph": "/path/",
   "field": "Find a name",
   "words": {
-    "kept": "Held by <holder>, <city>",
+    "kept": "Today at <holder>, <city>",
     "footer": [
       "Colophon of the museum",
       "The code and the records",
@@ -79,7 +79,7 @@
       "what": "the catchline stays where it is, and the text under it is replaced by the next tablet, as a cross-fade"
     },
     "turnOver": {
-      "ms": 120,
+      "ms": 140,
       "easing": "linear",
       "what": "a plain change of face, as a cross-fade"
     }

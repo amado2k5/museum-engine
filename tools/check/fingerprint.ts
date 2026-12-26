@@ -36,8 +36,11 @@ export const DESIGNS = join(ENGINE, 'registry', 'designs');
 /** The museums that came before the eight. */
 export const SISTERS = ['egypt', 'morocco'] as const;
 const isSister = (slug: string) => (SISTERS as readonly string[]).includes(slug);
-/** Two colours that are closer than this are near. The numbers were ruled on for CIE76 and are kept, now in units of CIEDE2000, until the lead sets new ones from the table of all pairs. */
-export const NEAR = { ground: 4, 'second ground': 4, link: 12 } as const;
+/**
+ * Two colours that are closer than this are near, in units of CIEDE2000. The lead set the numbers from the table of all pairs: a ground or a
+ * second ground under 4 is hard to tell from the other on a whole page, and a link under 10 reads as the same hue in a line of text.
+ */
+export const NEAR = { ground: 4, 'second ground': 4, link: 10 } as const;
 export type Part = keyof typeof NEAR;
 
 type SurfaceOf = { name: string; ground: string; text: string[]; ui: string[] };

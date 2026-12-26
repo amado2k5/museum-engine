@@ -21,18 +21,18 @@ test('painted: a sheet that holds the colours of the design passes', () => {
 });
 
 test('painted: a design that says one colour while the styles hold another is found, in every set of a theme', () => {
-  assert.match(said({ light: { ground: '#D0E0F0' } }), /^light: "ground" is #EDF0F1 in the design, and --ground is #d0e0f0 in the built styles\nlight: the page is painted #d0e0f0 by the rule "body", and the design says #EDF0F1$/);
+  assert.match(said({ light: { ground: '#D0E0F0' } }), /^light: "ground" is #E6ECEF in the design, and --ground is #d0e0f0 in the built styles\nlight: the page is painted #d0e0f0 by the rule "body", and the design says #E6ECEF$/);
   assert.match(said({ device: { link: '#ffffff' } }), /dark: "link" is #62CBD1 in the design, and --link is #ffffff/);
   assert.match(said({ choice: { ground2: '#000000' } }), /dark: "ground2" is #20262A in the design, and --ground2 is #000000/);
   // A later rule replaces the first one.
-  assert.match(said({}, 'body{--ground:#ffffff}'), /light: "ground" is #EDF0F1 in the design, and --ground is #ffffff/);
+  assert.match(said({}, 'body{--ground:#ffffff}'), /light: "ground" is #E6ECEF in the design, and --ground is #ffffff/);
   assert.match(paintedFaults(sheet().replaceAll('--mat-tile', '--other'), design).join('\n'), /the colour "matTile" \(#0A6770\), and the built styles have no custom property/);
 });
 
 test('painted: true custom properties that no rule paints with do not pass', () => {
-  assert.match(said({ rest: 'body{background:var(--ink)}a{color:var(--link)}.p{background:var(--ground2)}' }), /light: the page is painted #1b1d1f by the rule "body", and the design says #EDF0F1/);
+  assert.match(said({ rest: 'body{background:var(--ink)}a{color:var(--link)}.p{background:var(--ground2)}' }), /light: the page is painted #1b1d1f by the rule "body", and the design says #E6ECEF/);
   assert.match(said({ rest: 'body{background:var(--ground)}a{color:var(--accent)}.p{background:var(--ground2)}' }), /dark: a link is painted #f07a5e by the rule "a"/);
-  assert.match(said({ rest: 'main{color:var(--ink)}' }), /light: no rule of the built styles paints the page.*\nlight: no rule of the built styles paints a link.*\nlight: no rule of the built styles paints the second ground #E4E6E1/);
+  assert.match(said({ rest: 'main{color:var(--ink)}' }), /light: no rule of the built styles paints the page.*\nlight: no rule of the built styles paints a link.*\nlight: no rule of the built styles paints the second ground #DBDFDB/);
   assert.match(said({}, ':root[data-theme="dark"] body{background:#000}'), /dark: the page is painted #000000 by the rule "body"/);
 });
 

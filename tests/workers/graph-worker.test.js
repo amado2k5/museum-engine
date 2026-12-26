@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { ENDPOINTS, FREE_TIER, NEIGHBOURS_DEFAULT, NEIGHBOURS_MAX, PATH_FETCH, PATH_LIMIT, SEARCH_LIMIT } from '../../workers/graph/src/handlers.js';
 import worker from '../../workers/graph/src/index.js';
-import { GraphUnavailable, SAYS, connect, namesInstance, queryUrl } from '../../workers/graph/src/neo4j.js';
+import { GraphUnavailable, SAYS, connect, queryUrl } from '../../workers/graph/src/neo4j.js';
 import { BadRequest, ID, clamp, oneOf, recordId, searchText } from '../../workers/graph/src/params.js';
 import { PREFIX, cacheKey, cors, endpointOf } from '../../workers/graph/src/route.js';
 import { DEFAULT_CACHE_SECONDS, EDGE_SECONDS, REVISION_MS, forgetRevision, handleRequest, heartbeat } from '../../workers/graph/src/service.js';
@@ -14,9 +14,7 @@ import * as S from '../../workers/graph/src/statements.js';
 import { FakeCache, FakeNeo4j } from './graph-fake.js';
 import { QUESTIONS, fixture } from './graph-fixture.js';
 
-/** The stand-in for the id of an instance, and a host that begins with it as the host of an instance does. */
-const INSTANCE = '0a1b2c3d';
-const HOST = `${INSTANCE}.graph.example.test`;
+const HOST = 'graph.example.test';
 /** The name of the museum in the Worker's configuration. The sync stamps the database with the same name. */
 const MUSEUM = 'testland-museum';
 const SITE = 'https://uat-testland.islam.museum';
@@ -34,7 +32,6 @@ async function world(options = {}) {
   const want = options.empty ? null : await load(fake, fixture());
   const env = {
     MUSEUM, ENVIRONMENT: 'uat', HOST: 'uat-testland.islam.museum', ALLOWED_ORIGINS: 'https://testland.islam.museum,https://uat-testland.islam.museum,localhost', CACHE_SECONDS: '300',
-    GRAPH_INSTANCE: INSTANCE,
     NEO4J_URI: `neo4j+s://${HOST}`, NEO4J_USERNAME: fake.username, NEO4J_PASSWORD: fake.password, NEO4J_DATABASE: fake.database,
   };
   const cache = new FakeCache();
@@ -485,11 +482,14 @@ test('two museums in one account never share a stored answer, even at the same r
   assert.notEqual(ours, theirs);
   // A name cannot write itself into the place of the environment or of the revision.
   assert.notEqual(cacheKey('a/production', 'r1', 'x', 'search', {}), cacheKey('a', 'production', 'r1', 'search', {}));
-  // The same database behind two Workers with two names: each keeps its own answers.
+  // Two databases with the same revision behind two Workers with two names: each keeps its own answers.
   const w = await world();
   await w.get('/search?q=sened');
   const other = { ...w.env, MUSEUM: 'sister-museum' };
+  const stamped = w.fake.meta.get('sync');
+  w.fake.meta.set('sync', { ...stamped, stamp: 'sister-museum' });
   const again = await handleRequest(new Request(`${SITE}/search?q=sened`), other, {}, w.deps);
+  w.fake.meta.set('sync', stamped);
   assert.equal(again.headers.get('x-graph-cache'), 'miss');
   assert.equal((await w.get('/search?q=sened')).headers.get('x-graph-cache'), 'hit');
   assert.deepEqual([...w.cache.store.keys()].map((key) => new URL(key).pathname.split('/')[1]).sort(), ['sister-museum', 'testland-museum']);
@@ -694,67 +694,41 @@ test('the Worker calls the Query API of the host in the secret, with the databas
 
 // ---------- whose database it is ----------
 
-/** Addresses that do not name the stand-in instance. Some only look as if they did. */
-const OTHER_INSTANCES = [
-  'neo4j+s://ffff0000.graph.example.test', 'neo4j+s://FFFF0000.graph.example.test:7687', `neo4j+s://x${INSTANCE}.graph.example.test`,
-  `neo4j+s://${INSTANCE}-2.graph.example.test`, `neo4j+s://${INSTANCE}`, `neo4j+s://${INSTANCE}:7687`, `neo4j+s://other.${INSTANCE}.graph.example.test`,
-  `neo4j+s://${INSTANCE}.x:pw@ffff0000.graph.example.test`, `https://ffff0000.graph.example.test/${INSTANCE}.`, 'http://127.0.0.1:7474', 'http://[::1]:7474',
-];
+const PATHS = ['/search?q=sen', '/neighbours?id=person/sened', '/path?from=person/meret&to=person/sened', '/lineage?id=person/sened', '/provenance?id=object/stela-of-sened', '/health'];
 
-test('the instance of an address is the first part of its host, and nothing else', () => {
-  for (const uri of [`neo4j+s://${HOST}`, `neo4j+s://${HOST}:7687`, `NEO4J+S://${HOST.toUpperCase()}`, `neo4j+s://user:pw@${HOST}`, ` https://${HOST}/ `]) {
-    assert.equal(namesInstance(uri, INSTANCE), true, uri);
-  }
-  for (const uri of [...OTHER_INSTANCES, '', 'not an address', `${INSTANCE}.graph.example.test`]) {
-    assert.equal(namesInstance(uri, INSTANCE), false, uri);
-  }
-  // An id that is not one part of a host name matches nothing: an empty id, or one with a dot, must not open the door.
-  for (const id of ['', ' ', '.', `${INSTANCE}.graph`, 'graph.example', '*', undefined, null]) {
-    assert.equal(namesInstance(`neo4j+s://${HOST}`, id), false, String(id));
-  }
-});
-
-test('a Worker whose address is of another instance asks nothing, answers 503 and writes no heartbeat', async () => {
-  for (const uri of OTHER_INSTANCES) {
+test('a database with the stamp of another museum gives no record: every question answers 503, with one fixed sentence', async () => {
+  for (const stamp of ['another-museum', 'Testland-Museum', '', undefined]) {
     const w = await world();
-    w.env.NEO4J_URI = uri;
+    const sync = { ...w.fake.meta.get('sync') };
+    if (stamp === undefined) delete sync.stamp; else sync.stamp = stamp;
+    w.fake.meta.set('sync', sync);
     const mark = w.mark();
-    const writes = w.fake.writes;
     let seen = '';
-    for (const path of ['/search?q=sen', '/neighbours?id=person/sened', '/path?from=person/meret&to=person/sened', '/lineage?id=person/sened', '/provenance?id=object/stela-of-sened', '/health']) {
+    for (const path of PATHS) {
       const res = await w.get(path, { headers: { origin: 'https://testland.islam.museum' } });
       const text = await res.text();
-      assert.equal(res.status, 503, `${uri} ${path}`);
-      assert.deepEqual(JSON.parse(text), { error: { status: 503, message: "The NEO4J_URI secret does not name this museum's instance." } });
+      assert.equal(res.status, 503, `${stamp} ${path}`);
+      assert.deepEqual(JSON.parse(text), { error: { status: 503, message: 'The graph database carries the stamp of another museum.' } });
       assert.equal(res.headers.get('cache-control'), 'no-store');
       seen += text + JSON.stringify([...res.headers]);
     }
-    const beat = await heartbeat(w.env, w.deps);
-    assert.deepEqual(beat, { ok: false, error: SAYS.notThisMuseum });
-    seen += JSON.stringify(beat);
-    assert.equal(w.sent(mark).length, 0, `${uri}: a request left the Worker`);
-    assert.equal(w.fake.writes, writes);
-    assert.equal(w.fake.meta.has('heartbeat'), false);
+    // The stamp was read, and no record was asked for.
+    assert.deepEqual([...new Set(w.sent(mark).map((c) => c.statement))], [squeeze(S.REVISION), squeeze(S.HEALTH)]);
     assert.equal(w.cache.store.size, 0, 'nothing was stored');
-    // The answer holds no part of the address, nor of the other three secrets.
-    for (const part of [uri, 'ffff0000', 'FFFF0000', 'graph.example', 'example.test', '127.0.0.1', '::1', 'neo4j+s', '7687', '7474', INSTANCE, w.fake.username, w.fake.password, w.fake.database]) {
-      assert.ok(!seen.includes(part), `${uri}: the answer holds "${part}"`);
-    }
+    for (const part of ['another-museum', HOST, 'neo4j+s', w.fake.username, w.fake.password, w.fake.database]) assert.ok(!seen.includes(part), `the answer holds "${part}"`);
   }
+  // A Worker that does not know its own name cannot tell, so it answers nothing.
+  const nameless = await world();
+  delete nameless.env.MUSEUM;
+  assert.equal((await nameless.get('/search?q=sen')).status, 503);
 });
 
-test('a Worker that does not know its instance refuses every connection', async () => {
-  for (const id of [undefined, '', '.', 'ffff0000', `${INSTANCE}.graph`]) {
-    const w = await world();
-    if (id === undefined) delete w.env.GRAPH_INSTANCE; else w.env.GRAPH_INSTANCE = id;
-    const mark = w.mark();
-    const res = await w.get('/search?q=sen');
-    assert.equal(res.status, 503, String(id));
-    assert.equal((await res.json()).error.message, SAYS.notThisMuseum);
-    assert.deepEqual(await heartbeat(w.env, w.deps), { ok: false, error: SAYS.notThisMuseum });
-    assert.equal(w.sent(mark).length, 0);
-    assert.throws(() => connect(w.env, w.deps.fetch), GraphUnavailable);
-  }
+test('a database that changes its stamp is refused, whatever is kept in memory', async () => {
+  const w = await world();
+  assert.equal((await w.get('/search?q=sen')).status, 200);
+  w.fake.meta.set('sync', { ...w.fake.meta.get('sync'), stamp: 'another-museum' });
+  w.clock.now += REVISION_MS + 1;
+  for (let i = 0; i < 2; i++) assert.equal((await w.get('/search?q=sen')).status, 503);
 });
 
 // ---------- the heartbeat ----------

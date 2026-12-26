@@ -7,7 +7,7 @@
 # talks to {{HOST}}.
 #
 # Secrets (never in this file, never in git): NEO4J_URI, NEO4J_USERNAME, NEO4J_PASSWORD, NEO4J_DATABASE. The deploy
-# workflow copies them with `wrangler secret bulk`, on standard input. An Aura database is named after its instance,
+# workflow sets them with `wrangler secret bulk`, on standard input, before it deploys the Worker. An Aura database is named after its instance,
 # so the database name is a secret like the other three. The museum has one instance, so UAT reads the same graph as
 # production; its answers are cached apart, because the cache key holds the environment.
 name = "{{GRAPH_WORKER}}"
@@ -30,15 +30,12 @@ crons = ["{{CRON}}"]
 [vars]
 # The stamp of this museum. It is part of every cache key, so that an answer kept for this museum is never given for
 # another whose Workers run in the same account and on the same zone. It is also the stamp that the sync writes into
-# the database: the heartbeat writes only into a database with this stamp, or with none yet.
+# the database: the Worker answers from, and writes its heartbeat into, a database with this stamp or with none yet.
+# Nothing in this file says which database it is: that is part of the secrets.
 MUSEUM = "{{STAMP}}"
 ENVIRONMENT = "{{ENVIRONMENT}}"
 # The host of the museum, for the address of the page that states the terms of the records.
 HOST = "{{HOST}}"
-# The id of this museum's AuraDB instance: the first part of its host name (`graph.instance` of museum.json). It is
-# public; the four secrets are not. The Worker refuses a NEO4J_URI whose host does not begin with this id, so it never
-# reads or writes the database of another museum, whatever the secrets hold.
-GRAPH_INSTANCE = "{{GRAPH_INSTANCE}}"
 # The origins that may read an answer from another origin, separated by commas. The word `localhost` allows any
 # port of the developer's own computer over http.
 ALLOWED_ORIGINS = "{{ORIGINS}},localhost"

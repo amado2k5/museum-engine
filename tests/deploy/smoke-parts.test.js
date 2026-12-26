@@ -64,10 +64,9 @@ function wholeSite() {
 /** The graph Worker's own code on this machine, over a stand-in database. */
 async function graphService(t, { secrets = true } = {}) {
   const fake = new FakeNeo4j({ statements: S.STATEMENTS, lists: S });
-  // The stand-in id of an instance: the Worker refuses an address that does not begin with its GRAPH_INSTANCE. The
-  // name of the museum is the stamp that the sync below writes: the heartbeat writes only under its own stamp.
-  const uri = 'neo4j+s://0a1b2c3d.graph.local.test';
-  const env = { MUSEUM: 'smoke-parts', ENVIRONMENT: 'test', GRAPH_INSTANCE: '0a1b2c3d', ALLOWED_ORIGINS: 'localhost', CACHE_SECONDS: '0', ...(secrets ? { NEO4J_URI: uri, NEO4J_USERNAME: fake.username, NEO4J_PASSWORD: fake.password, NEO4J_DATABASE: fake.database } : {}) };
+  // The name of the museum is the stamp that the sync below writes: the Worker answers only from its own database.
+  const uri = 'neo4j+s://graph.local.test';
+  const env = { MUSEUM: 'smoke-parts', ENVIRONMENT: 'test', ALLOWED_ORIGINS: 'localhost', CACHE_SECONDS: '0', ...(secrets ? { NEO4J_URI: uri, NEO4J_USERNAME: fake.username, NEO4J_PASSWORD: fake.password, NEO4J_DATABASE: fake.database } : {}) };
   const server = createServer(async (req, res) => {
     forgetRevision();
     const answer = await handleRequest(new Request(`http://127.0.0.1${req.url}`, { method: req.method }), env, {}, { fetch: fake.fetch, cache: null });
@@ -208,17 +207,15 @@ test('an empty or a resting database is a warning; a graph Worker with no connec
   assert.equal(refused.code, 1);
   assert.match(refused.failures.join('\n'), /the database refused the name or the password/);
   assert.doesNotMatch(refused.text, /another/);
-  // The address is of another instance: the Worker asks it nothing, and the deploy is red, not a warning.
+  // The database is another museum's: the deploy is red, not a warning.
   const foreign = await graphService(t);
   await foreign.load();
-  foreign.env.NEO4J_URI = 'neo4j+s://ffff0000.graph.local.test';
-  const calls = foreign.fake.calls.length;
+  foreign.fake.meta.set('sync', { ...foreign.fake.meta.get('sync'), stamp: 'another-museum' });
   const elsewhere = await (await museum(t, { graph: foreign.origin })).run();
   assert.equal(elsewhere.code, 1);
-  assert.match(elsewhere.failures.join('\n'), /the secret NEO4J_URI does not name the instance of this museum, whose id is graph\.instance in museum\.json/);
-  assert.equal(elsewhere.warnings.length, 0, 'a wrong instance is never taken for a resting database');
-  assert.doesNotMatch(elsewhere.text, /ffff0000|graph\.local\.test/);
-  assert.equal(foreign.fake.calls.length, calls, 'no request went to the other instance');
+  assert.match(elsewhere.failures.join('\n'), /the database carries the stamp of another museum/);
+  assert.equal(elsewhere.warnings.length, 0, 'a wrong database is never taken for a resting one');
+  assert.doesNotMatch(elsewhere.text, /another-museum|graph\.local\.test/);
   // The site Worker has no binding.
   const none = await (await museum(t)).run();
   assert.equal(none.code, 1);
@@ -231,7 +228,7 @@ test('an old heartbeat is a warning', async (t) => {
   await graph.beat(() => Date.now() - (HEARTBEAT_HOURS + 1) * 3_600_000);
   const { code, warnings } = await (await museum(t, { graph: graph.origin })).run();
   assert.equal(code, 0);
-  assert.match(warnings.join('\n'), /The last heartbeat of the graph database is of .*Neo4j keep awake/);
+  assert.match(warnings.join('\n'), /The last heartbeat of the graph database is of .*Keep the graph database awake/);
 });
 
 test('a part that the museum does not have is not asked for; nothing else is ever passed over', async (t) => {

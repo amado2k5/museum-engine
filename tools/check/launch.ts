@@ -11,6 +11,7 @@
 //   places-complete   every unit of the administrative list has a page, its names, a position and a line for every chapter
 //   verified          no text still holds a note "verify-at-launch"
 //   ready             the ways into the museum: stories, guides, the media index, the graph, the built home page
+//   protected-folder  islam.museum's cleanup of the shared buckets spares the folder of the museum (it asks GitHub)
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -22,6 +23,7 @@ import { config } from '../lib/config.mjs';
 import { floorNumber } from '../lib/floors.ts';
 import { ENGINE } from '../lib/paths.ts';
 import { museumSchema } from '../lib/schema.ts';
+import { protectedFolderCheck } from '../deploy/protected-folder.mjs';
 import { DIST, ROOT, trackedFiles, type Check, type Problem } from './lib.ts';
 
 export type Text = { words: number; citations: number };
@@ -180,4 +182,4 @@ export const readyCheck: Check = {
   },
 };
 
-export const LAUNCH: Check[] = [verifiedCheck, coverageCheck, placesCheck, readyCheck];
+export const LAUNCH: Check[] = [verifiedCheck, coverageCheck, placesCheck, readyCheck, protectedFolderCheck];

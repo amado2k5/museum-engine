@@ -3,7 +3,7 @@
 // entry module that exports anything else (a number, a text). Everything that a test needs to import is here.
 // See docs/engineering/05-graph.md.
 import { ENDPOINTS, health } from './handlers.js';
-import { GraphUnavailable, SAYS, connect } from './neo4j.js';
+import { GraphUnavailable, SAYS, assertOwn, connect } from './neo4j.js';
 import { BadRequest, NotFound } from './params.js';
 import { PREFIX, cacheKey, cors, endpointOf } from './route.js';
 import { HEARTBEAT, REVISION, STAMP } from './statements.js';
@@ -64,9 +64,12 @@ async function graphOf(env, deps) {
   if (memo.graph && memo.key === key && now - memo.at < REVISION_MS) return memo.graph;
   try {
     const [row] = await connect(env, deps.fetch).run(REVISION, {});
+    assertOwn(row, env);
     if (!row?.rev) throw new GraphUnavailable('The graph database is empty: no sync has run yet.');
     memo = { at: now, key, graph: { rev: String(row.rev), commit: row.commit ?? null, at: row.at ?? null } };
   } catch (e) {
+    // The database of another museum is no outage: nothing that is kept may hide it.
+    if (e?.message === SAYS.otherStamp) forgetRevision();
     if (!(memo.graph && memo.key === key)) throw e;
     memo = { ...memo, at: now };
   }
@@ -169,9 +172,8 @@ export async function handleRequest(request, env, ctx, deps = {}) {
 /**
  * The daily write that keeps the instance active. Returns what happened; it never throws.
  *
- * It writes only into this museum's database. Two things are checked first. `connect` refuses an address that does
- * not name this museum's instance. Then the stamp of the last sync is read: a database that the sync of another
- * museum stamped gets no mark. The stamp of this museum is its name, the variable MUSEUM (`<slug>-museum`, the
+ * It writes only into this museum's database. The stamp of the last sync is read first: a database that the sync of
+ * another museum stamped gets no mark. The stamp of this museum is its name, the variable MUSEUM (`<slug>-museum`, the
  * name of the site Worker of production, which wrangler-config.mjs writes and the sync stamps). A database with no stamp yet, before the
  * first sync, is allowed: the instance must stay awake until the first load.
  */
@@ -179,7 +181,7 @@ export async function heartbeat(env, deps = {}) {
   try {
     const db = connect(env, deps.fetch ?? ((url, init) => fetch(url, init)));
     const [meta] = await db.run(STAMP, {});
-    if (meta?.found === true && (!env.MUSEUM || meta.stamp !== env.MUSEUM)) throw new GraphUnavailable(SAYS.otherStamp);
+    assertOwn(meta, env);
     const at = new Date((deps.now ?? Date.now)()).toISOString();
     const [row] = await db.run(HEARTBEAT, { at });
     return { ok: true, at: row?.at ?? null };

@@ -246,7 +246,7 @@ export async function partChecks({ promises, get, build = null, archives = [], m
     const rests = !answers && DATABASE_RESTS.includes(said);
     const why = {
       [SAYS.notConfigured]: 'the graph Worker has no connection to its database: one of the secrets NEO4J_URI, NEO4J_USERNAME, NEO4J_PASSWORD, NEO4J_DATABASE is missing from it',
-      [SAYS.notThisMuseum]: 'the graph Worker refuses its connection: the secret NEO4J_URI does not name the instance of this museum, whose id is graph.instance in museum.json. The Worker asked the database nothing',
+      [SAYS.otherStamp]: 'the database carries the stamp of another museum: the four NEO4J_ secrets of the repository are those of another museum. The Worker gave no record of it',
       [SAYS.refused]: 'the database refused the name or the password: the four NEO4J_ secrets of the repository do not belong to this instance',
       'The graph service is not connected.': 'the site Worker has no binding to the graph Worker',
     }[said] ?? `HTTP ${health.status}, ${said ?? 'not an answer of the graph service'}`;
@@ -256,13 +256,13 @@ export async function partChecks({ promises, get, build = null, archives = [], m
         const edges = question.value?.counts?.edges ?? 0;
         check(`the graph service: a fixed question is answered (${GRAPH_QUESTION})`, question.status === 200 && question.value?.record?.id === record && edges > 0, `HTTP ${question.status}, ${question.value?.error?.message ?? `${edges} links`}`);
         const beat = Date.parse(health.value.heartbeat?.at ?? '');
-        if (now() - beat > HEARTBEAT_HOURS * 3_600_000) warnings.push(`The last heartbeat of the graph database is of ${health.value.heartbeat.at}. A Free instance pauses after 72 hours without activity: look at the runs of the workflow "Neo4j keep awake".`);
+        if (now() - beat > HEARTBEAT_HOURS * 3_600_000) warnings.push(`The last heartbeat of the graph database is of ${health.value.heartbeat.at}. A Free instance pauses after 72 hours without activity: look at the runs of the workflow "Keep the graph database awake".`);
       } else {
         // The page shows its sentence for a resting service only when a question gets no success and no "not found".
         check('the graph service: while the database rests, a question gets the answer that it rests', question.status === 503 || question.status === 504, `HTTP ${question.status}`);
         warnings.push(answers
-          ? 'THE GRAPH DATABASE IS EMPTY: no sync has run yet. The Connections explorer says that the graph service is resting; every other page is complete. Start the workflow "Neo4j sync" on main with "Dry run" off. No new deploy is needed.'
-          : `THE GRAPH DATABASE IS RESTING ("${said}"). The Connections explorer says so; every other page is complete. An AuraDB Free instance pauses after 72 hours without activity: open the Aura console, press the resume button of the instance, and open /api/graph/health. No new deploy is needed.`);
+          ? 'THE GRAPH DATABASE IS EMPTY: no sync has run yet. A page that asks the graph says that the service is resting; every other page is complete. Start the workflow "Neo4j sync" on main with "Dry run" off. No new deploy is needed.'
+          : `THE GRAPH DATABASE IS RESTING ("${said}"). A page that asks the graph says so; every other page is complete. An AuraDB Free instance pauses after 72 hours without activity: open the Aura console, press the resume button of the instance, and open /api/graph/health. No new deploy is needed.`);
       }
     }
   }

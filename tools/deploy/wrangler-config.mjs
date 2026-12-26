@@ -4,12 +4,11 @@
 // file that somebody copied would carry the names, the timers and the counters of the museum it was copied from.
 //
 //   node tools/deploy/wrangler-config.mjs --environment <production|uat> --worker <site|graph> --out <file>
-//        [--country <slug>] [--graph-instance <id>] [--allow-empty-graph-instance]
+//        [--country <slug>]
 //
-// The museum is the one of museum.json, or --country; when both are there they must agree.
-// The id of the graph database is the one value that cannot be computed. It is `graph.instance` of museum.json, or
-// --graph-instance; when both are there they must agree. The graph Worker refuses every database without it, so the
-// tool stops when it is empty, unless --allow-empty-graph-instance is given (for a test on this machine).
+// The museum is the one of museum.json, or --country; when both are there they must agree. Every value of the file is
+// computed from the slug. The connection to the graph database is in the secrets of the Worker and nowhere else: a
+// museum.json that names an instance of a database is refused, because a part of an address is a part of a secret.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ENGINE, ZONE } from '../lib/config.mjs';
@@ -17,19 +16,19 @@ import { isMain, parseArgs } from './lib/args.mjs';
 import { hosting, museumOf } from './lib/environments.mjs';
 
 export const WORKERS = Object.freeze(['site', 'graph']);
-const INSTANCE = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const usage = (message) => Object.assign(new Error(message), { usage: true });
 
+/** Refuses a museum.json that names a database. The message does not repeat the value. */
+export function assertNoInstance(config) {
+  if (config?.graph && Object.hasOwn(config.graph, 'instance')) throw new Error('museum.json holds graph.instance, which is a part of a secret address (decision E14): remove it, and commit the file without it');
+}
+
 /** The text of the configuration file. `main` of the file is the full path of the Worker in this engine. */
-export function wranglerConfig({ slug, environmentName, worker, graphInstance = '', allowEmptyGraphInstance = false }) {
+export function wranglerConfig({ slug, environmentName, worker }) {
   if (!WORKERS.includes(worker)) throw usage(`--worker is ${WORKERS.join(' or ')}, not "${worker}"`);
   const museum = hosting(slug);
   if (!Object.hasOwn(museum.environments, environmentName)) throw usage(`--environment is ${Object.keys(museum.environments).join(' or ')}, not "${environmentName}"`);
   const env = museum.environments[environmentName];
-  if (graphInstance !== '' && !INSTANCE.test(graphInstance)) throw new Error('the id of the graph database is the first part of its host name: lower-case letters, digits and dashes');
-  if (worker === 'graph' && graphInstance === '' && !allowEmptyGraphInstance) {
-    throw new Error(`${museum.repository}: the id of the graph database is not known. It is the first part of the host name in NEO4J_URI (the Aura console shows it): write it in museum.json as "graph": { "instance": "<id>" }`);
-  }
   const values = {
     SLUG: slug,
     ENVIRONMENT: env.name,
@@ -45,7 +44,6 @@ export function wranglerConfig({ slug, environmentName, worker, graphInstance = 
     CRON: env.heartbeatCron,
     RATE_LIMIT_NAMESPACE: env.rateLimitNamespace,
     ORIGINS: Object.values(museum.environments).map((e) => e.origin).join(','),
-    GRAPH_INSTANCE: graphInstance,
     MAIN: join(ENGINE, 'workers', worker, 'src', 'index.js'),
   };
   const template = readFileSync(join(ENGINE, 'workers', worker, 'wrangler.template.toml'), 'utf8');
@@ -57,19 +55,14 @@ export function wranglerConfig({ slug, environmentName, worker, graphInstance = 
   });
 }
 
-const USAGE = 'usage: node tools/deploy/wrangler-config.mjs --environment <production|uat> --worker <site|graph> --out <file> [--country <slug>] [--graph-instance <id>] [--allow-empty-graph-instance]';
+const USAGE = 'usage: node tools/deploy/wrangler-config.mjs --environment <production|uat> --worker <site|graph> --out <file> [--country <slug>]';
 
 export function main(argv, { log = console.log } = {}) {
-  const options = parseArgs(argv, { values: ['country', 'environment', 'worker', 'out', 'graph-instance'], flags: ['allow-empty-graph-instance'] });
+  const options = parseArgs(argv, { values: ['country', 'environment', 'worker', 'out'] });
   for (const name of ['environment', 'worker', 'out']) if (!options[name]) throw usage(`--${name} is needed`);
   const { slug, config } = museumOf(options.country);
-  const written = config?.graph?.instance ?? '';
-  const given = options['graph-instance'] ?? '';
-  if (written && given && written !== given) throw usage(`--graph-instance says "${given}", and graph.instance of museum.json says "${written}": they must agree`);
-  writeFileSync(options.out, wranglerConfig({
-    slug, environmentName: options.environment, worker: options.worker, graphInstance: given || written,
-    allowEmptyGraphInstance: Boolean(options['allow-empty-graph-instance']),
-  }));
+  assertNoInstance(config);
+  writeFileSync(options.out, wranglerConfig({ slug, environmentName: options.environment, worker: options.worker }));
   log(`${options.out}: the ${options.worker} Worker of ${slug}, ${options.environment}`);
 }
 

@@ -9,15 +9,13 @@ import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { main, wranglerConfig } from '../../tools/deploy/wrangler-config.mjs';
+import { assertNoInstance, main, wranglerConfig } from '../../tools/deploy/wrangler-config.mjs';
 import { CLOSED_PREFIXES, MUSEUMS } from '../../tools/lib/config.mjs';
 import { MUSEUM, SLUG } from './helpers.js';
 
 const EIGHT = ['turkey', 'iraq', 'syria', 'indonesia', 'pakistan', 'yemen', 'sudan', 'algeria'];
-/** An invented id for each museum: the real ones are in the museums' own repositories. */
-const instanceOf = (slug) => `id-${slug}`;
 /** What the two older museums hold in the same account. No file of this engine may ever carry one of these. */
-const TAKEN = { namespaces: ['7311', '7312', '7321', '7322'], crons: ['23 4 * * *', '53 4 * * *'], instances: ['e2acaa1c'] };
+const TAKEN = { namespaces: ['7311', '7312', '7321', '7322'], crons: ['23 4 * * *', '53 4 * * *'] };
 
 /** The values of a configuration file that a museum is known by, read without a TOML library. */
 function factsOf(text) {
@@ -37,10 +35,10 @@ function factsOf(text) {
     workersDev: value(/^workers_dev = (\w+)$/m),
     previewUrls: value(/^preview_urls = (\w+)$/m),
     PREFIX: variable('PREFIX'), HOST: variable('HOST'), ROBOTS: variable('ROBOTS'), MUSEUM: variable('MUSEUM'), ENVIRONMENT: variable('ENVIRONMENT'),
-    GRAPH_INSTANCE: variable('GRAPH_INSTANCE'), ALLOWED_ORIGINS: variable('ALLOWED_ORIGINS'),
+    ALLOWED_ORIGINS: variable('ALLOWED_ORIGINS'),
   };
 }
-const filesOf = (slug, environmentName) => Object.fromEntries(['site', 'graph'].map((worker) => [worker, wranglerConfig({ slug, environmentName, worker, graphInstance: worker === 'graph' ? instanceOf(slug) : '' })]));
+const filesOf = (slug, environmentName) => Object.fromEntries(['site', 'graph'].map((worker) => [worker, wranglerConfig({ slug, environmentName, worker})]));
 
 test('the eight museums of the registry are the eight of this test', () => {
   assert.deepEqual(Object.keys(MUSEUMS).filter((slug) => slug !== SLUG), EIGHT);
@@ -63,14 +61,13 @@ test('every museum, both environments, both Workers: each value is the one of th
       assert.equal(site.PREFIX, `${slug}/`, label);
       assert.equal(site.ROBOTS, robots, label);
       assert.equal(site.service, `${slug}-museum-graph${suffix}`, label);
-      assert.deepEqual([site.cron, site.namespace, site.GRAPH_INSTANCE], [null, null, null], label);
+      assert.deepEqual([site.cron, site.namespace], [null, null], label);
 
       const graph = factsOf(texts.graph);
       assert.equal(graph.name, `${slug}-museum-graph${suffix}`, label);
       assert.equal(graph.MUSEUM, `${slug}-museum`, label);
       assert.equal(graph.ENVIRONMENT, environmentName, label);
       assert.equal(graph.HOST, host, label);
-      assert.equal(graph.GRAPH_INSTANCE, instanceOf(slug), label);
       assert.equal(graph.cron, `${(minute + order) % 60} 4 * * *`, label);
       assert.equal(graph.namespace, String(7300 + order * 10 + n), label);
       assert.equal(graph.ALLOWED_ORIGINS, `https://${slug}.islam.museum,https://uat-${slug}.islam.museum,localhost`, label);
@@ -85,7 +82,7 @@ test('every museum, both environments, both Workers: each value is the one of th
         // One public address: no workers.dev address and no preview addresses.
         assert.deepEqual([facts.workersDev, facts.previewUrls], ['false', 'false'], label);
         // No key, no account and no connection is ever in a file.
-        assert.doesNotMatch(facts.lines, /INDEXNOW_KEY|NEO4J_|account_id|api_token|[0-9a-f]{32}/i, label);
+        assert.doesNotMatch(facts.lines, /INDEXNOW_KEY|NEO4J_|INSTANCE|account_id|api_token|[0-9a-f]{32}/i, label);
         assert.doesNotMatch(texts[worker], /\{\{|\}\}/, label);
         // The file says which workflow deploys it.
         assert.ok(texts[worker].includes(environmentName === 'uat' ? 'deploy-uat.yml' : 'deploy.yml'), label);
@@ -116,44 +113,39 @@ test('no value repeats in the family, and none belongs to a museum with an engin
       claim('folder and bucket', `${site.bucket}/${site.PREFIX}`, who);
       assert.ok(!TAKEN.namespaces.includes(graph.namespace), who);
       assert.ok(!TAKEN.crons.includes(graph.cron), who);
-      assert.ok(!TAKEN.instances.includes(graph.GRAPH_INSTANCE), who);
       // No file names another museum anywhere, comments included.
       for (const text of Object.values(texts)) {
         for (const other of [...EIGHT.filter((s) => s !== slug), SLUG, ...CLOSED_PREFIXES.map((p) => p.slice(0, -1))]) assert.doesNotMatch(text, new RegExp(`\\b${other}\\b`, 'i'), `${who} names ${other}`);
       }
     }
     claim('stamp', factsOf(both[0][1].graph).MUSEUM, slug);
-    claim('graph database', factsOf(both[0][1].graph).GRAPH_INSTANCE, slug);
   }
-  assert.equal(seen.size, 8 * (2 * 6 + 2));
+  assert.equal(seen.size, 8 * (2 * 6 + 1));
 });
 
 test('egypt and morocco are refused, and so is every other name', () => {
   for (const slug of ['egypt', 'morocco', 'atlantis', '', 'Turkey', '../egypt', 'constructor']) {
-    for (const worker of ['site', 'graph']) assert.throws(() => wranglerConfig({ slug, environmentName: 'uat', worker, graphInstance: 'abc' }), Error, `${slug} ${worker}`);
+    for (const worker of ['site', 'graph']) assert.throws(() => wranglerConfig({ slug, environmentName: 'uat', worker }), Error, `${slug} ${worker}`);
   }
   assert.throws(() => wranglerConfig({ slug: 'turkey', environmentName: 'staging', worker: 'site' }), /--environment is production or uat/);
   assert.throws(() => wranglerConfig({ slug: 'turkey', environmentName: 'uat', worker: 'other' }), /--worker is site or graph/);
 });
 
-test('the graph Worker of a museum whose database is not known is not written', async (t) => {
-  assert.throws(() => wranglerConfig({ slug: 'syria', environmentName: 'uat', worker: 'graph' }), /amado2k5\/syria-museum: the id of the graph database is not known.*"graph": \{ "instance"/);
-  assert.equal(factsOf(wranglerConfig({ slug: 'syria', environmentName: 'uat', worker: 'graph', allowEmptyGraphInstance: true })).GRAPH_INSTANCE, '');
-  // The site Worker needs no database.
-  assert.ok(wranglerConfig({ slug: 'syria', environmentName: 'uat', worker: 'site' }));
-  for (const id of ['a.b', 'A1', 'a"b', 'a\nb', '-a', 'neo4j+s://x']) assert.throws(() => wranglerConfig({ slug: 'syria', environmentName: 'uat', worker: 'graph', graphInstance: id }), /first part of its host name/, id);
-
+test('the command: inside a museum, and never with a part of the address of a database', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'museum-wrangler-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const out = join(dir, 'graph.toml');
   const run = (...more) => main(['--environment', 'uat', '--worker', 'graph', '--out', out, ...more], { log: () => {} });
-  // Inside a museum the id is the one of museum.json, and an option that says another is refused.
   run();
-  assert.equal(factsOf(await readFile(out, 'utf8')).GRAPH_INSTANCE, '0a1b2c3d');
-  run('--graph-instance', '0a1b2c3d');
-  assert.throws(() => run('--graph-instance', 'ffff0000'), /they must agree/);
+  assert.equal(factsOf(await readFile(out, 'utf8')).MUSEUM, `${SLUG}-museum`);
   assert.throws(() => run('--country', 'turkey'), /they must agree/);
+  assert.throws(() => run('--graph-instance', 'x'), Error);
   assert.throws(() => main(['--environment', 'uat', '--worker', 'graph']), /--out is needed/);
+  // Decision E14: a museum.json that names an instance is refused, and the message does not repeat it.
+  for (const graph of [{ instance: 'abcd1234' }, { instance: '' }]) {
+    assert.throws(() => assertNoInstance({ graph }), (error) => /decision E14/.test(error.message) && !error.message.includes('abcd1234'));
+  }
+  for (const config of [{}, { graph: {} }, null]) assert.doesNotThrow(() => assertNoInstance(config));
 });
 
 test('the command writes the file for a museum named with --country, from the engine', async (t) => {

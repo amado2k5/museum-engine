@@ -172,6 +172,11 @@ jobs:
           if [ -n "$COUNTRY" ]; then args+=(--country "$COUNTRY"); fi
           node .engine/tools/deploy/facts.mjs "${args[@]}"
 
+      # islam.museum cleans the same buckets. Its script must spare the folder of this museum, or the files would be deleted
+      # some weeks later. When its list cannot be read, the run stops.
+      - name: Check that the cleanup of islam.museum spares the folder of the museum
+        run: node .engine/tools/deploy/protected-folder.mjs
+
       # The tests of the engine ran when this version of it was made. These are the museum's own.
       - name: Run the tests of the museum
         run: |
@@ -179,6 +184,7 @@ jobs:
           if [ -d tests ]; then node --test "tests/**/*.test.{js,mjs,ts}"; else echo "The museum has no tests of its own."; fi
 
       # A few files, so it comes first: a release that is still a draft stops the run here, within a minute.
+      # Each of the two uploads is held to max_writes.
       - name: Upload the land under the atlas (or print the plan)
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -186,10 +192,12 @@ jobs:
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           ENVIRONMENT: ${{ inputs.environment }}
           PLAN_ONLY: ${{ inputs.plan_only }}
+          MAX_WRITES: ${{ inputs.max_writes }}
         run: |
           set -euo pipefail
           args=(--environment "$ENVIRONMENT" --list derived/tiles/tiles.json)
           args+=(--commit "$(git rev-parse HEAD)" --time "$(date -u +%Y-%m-%dT%H:%M:%SZ)")
+          if [ -n "$MAX_WRITES" ]; then args+=(--max-writes "$MAX_WRITES"); fi
           if [ "$PLAN_ONLY" = "true" ]; then args+=(--plan-only); fi
           node .engine/tools/deploy/publish-tiles.mjs "${args[@]}"
 

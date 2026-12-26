@@ -4,8 +4,10 @@
 // left one museum out would look finished.
 //
 //   node tools/deploy/countries.mjs --countries turkey,iraq
+//   node tools/deploy/countries.mjs --country turkey --indexnow-secret TURKEY_INDEXNOW_KEY
 //
-// The output `matrix` (GITHUB_OUTPUT) is a JSON list of { country, upper, repository }.
+// The output `matrix` (GITHUB_OUTPUT) is a JSON list of { country, upper, repository }. With --country it is one museum,
+// for the check of the secrets: the output is `country`, and the name of the secret must be that museum's own.
 import { appendFileSync } from 'node:fs';
 import { MUSEUMS } from '../lib/config.mjs';
 import { isMain, parseArgs } from './lib/args.mjs';
@@ -24,8 +26,24 @@ export function matrixOf(text) {
   return slugs.map((slug) => ({ country: slug, upper: slug.toUpperCase(), repository: hosting(slug).repository }));
 }
 
+/** The slug of one museum of the registry, spelled exactly, with the name of its own IndexNow secret. */
+export function oneMuseum(slug, indexnowSecret) {
+  const [one, ...more] = matrixOf(slug);
+  if (more.length || one.country !== slug) throw new Error(`name one museum by its slug, not ${JSON.stringify(slug)}`);
+  const own = hosting(slug).indexnowSecret;
+  if (indexnowSecret !== own) throw new Error(`the IndexNow secret of ${slug} is ${own}: no other secret is read`);
+  return slug;
+}
+
 export function main(argv, { env = process.env, log = console.log } = {}) {
-  const matrix = matrixOf(parseArgs(argv, { values: ['countries'] }).countries);
+  const options = parseArgs(argv, { values: ['countries', 'country', 'indexnow-secret'] });
+  if (options.country !== undefined) {
+    const country = oneMuseum(options.country, options['indexnow-secret']);
+    log(`museum: ${country}`);
+    if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `country=${country}\n`);
+    return country;
+  }
+  const matrix = matrixOf(options.countries);
   log(`${matrix.length} museum(s): ${matrix.map((one) => one.repository).join(', ')}`);
   if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `matrix=${JSON.stringify(matrix)}\n`);
   return matrix;

@@ -206,6 +206,22 @@ jobs:
           if [ -n "$COUNTRY" ]; then args+=(--country "$COUNTRY"); fi
           node .engine/tools/deploy/facts.mjs "${args[@]}"
 
+      # islam.museum cleans the same buckets. Its script must spare the folder of this museum, or the files would be deleted
+      # some weeks later. When its list cannot be read, the run stops.
+      - name: Check that the cleanup of islam.museum spares the folder of the museum
+        run: node .engine/tools/deploy/protected-folder.mjs
+
+      # The connection must be the one of this museum. The database is asked for the stamp of its last sync, and the answer
+      # is yes or no: no address and no name is printed. An empty or paused database cannot say, and does not stop a deploy.
+      - name: Check that the graph database belongs to this museum
+        if: ${{ github.repository != 'amado2k5/museum-engine' }}
+        env:
+          NEO4J_URI: ${{ secrets.NEO4J_URI }}
+          NEO4J_USERNAME: ${{ secrets.NEO4J_USERNAME }}
+          NEO4J_PASSWORD: ${{ secrets.NEO4J_PASSWORD }}
+          NEO4J_DATABASE: ${{ secrets.NEO4J_DATABASE }}
+        run: node .engine/tools/deploy/graph-stamp.mjs
+
       # Every museum serves its key file on its own host. The value goes from the secret to the Worker, never to a file.
       - name: Check that the IndexNow key is set
         env:
@@ -215,6 +231,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "$INDEXNOW_KEY" ]; then echo "::error::$GH_REPO: the secret ${UPPER}_INDEXNOW_KEY is not set"; exit 1; fi
+          if ! printf '%s' "$INDEXNOW_KEY" | grep -qE '^[A-Za-z0-9-]{8,128}$'; then echo "::error::$GH_REPO: the secret ${UPPER}_INDEXNOW_KEY is not a key that IndexNow takes: 8 to 128 letters, digits and dashes"; exit 1; fi
 
       # The smoke test at the end reads the promises of the museum, the list of the tile archives and the index of the
       # media from the commit. Without one of them it fails after everything is published. So the run stops here. In a
@@ -276,6 +293,16 @@ jobs:
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: node .engine/tools/deploy/hidden-media.mjs --environment production --dist dist
 
+      # Both Workers are configured and bundled here, before anything is published: a mistake in one of them stops the run
+      # while the host still shows the old version. A dry run asks Cloudflare nothing.
+      - name: Write the configuration of both Workers, and bundle them without a deploy
+        run: |
+          set -euo pipefail
+          for worker in graph site; do
+            node .engine/tools/deploy/wrangler-config.mjs --environment production --worker "$worker" --out "$RUNNER_TEMP/$worker.toml"
+            .engine/node_modules/.bin/wrangler deploy --dry-run --outdir "$RUNNER_TEMP/bundle-$worker" --config "$RUNNER_TEMP/$worker.toml"
+          done
+
       - name: Publish the changed files to R2 (or print the plan)
         id: publish
         env:
@@ -303,20 +330,9 @@ jobs:
           MUSEUM_REPOSITORY: ${{ inputs.repository || github.repository }}
         run: echo "::notice::The graph Worker and its connection were not touched. They are deployed from $MUSEUM_REPOSITORY, which alone holds the connection."
 
-      # The graph Worker comes before the site Worker, which binds it by name: a binding to a Worker that
-      # does not exist makes the deploy of the site Worker fail. It has no address of its own.
-      - name: Deploy the graph Worker
-        if: ${{ !inputs.plan_only && github.repository != 'amado2k5/museum-engine' }}
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          set -euo pipefail
-          node .engine/tools/deploy/wrangler-config.mjs --environment production --worker graph --out "$RUNNER_TEMP/graph.toml"
-          .engine/node_modules/.bin/wrangler deploy --config "$RUNNER_TEMP/graph.toml"
-
       # The four values go to Wrangler as JSON on standard input: never on a command line, never in a file.
-      # The state of the database does not matter here: a deploy passes while it is empty or paused.
+      # They are set before the deploy, so that no version of the Worker ever runs without them. For a Worker that does not
+      # exist yet, `wrangler secret bulk` makes an empty one first: outside a terminal its question is answered with yes.
       - name: Set the graph Worker's secrets (the Neo4j connection)
         if: ${{ !inputs.plan_only && github.repository != 'amado2k5/museum-engine' }}
         env:
@@ -331,11 +347,17 @@ jobs:
           node -e 'process.stdout.write(JSON.stringify({ NEO4J_URI: process.env.NEO4J_URI, NEO4J_USERNAME: process.env.NEO4J_USERNAME, NEO4J_PASSWORD: process.env.NEO4J_PASSWORD, NEO4J_DATABASE: process.env.NEO4J_DATABASE }))' \
             | .engine/node_modules/.bin/wrangler secret bulk --config "$RUNNER_TEMP/graph.toml"
 
-      - name: Write the configuration of the site Worker
-        if: ${{ !inputs.plan_only }}
-        run: node .engine/tools/deploy/wrangler-config.mjs --environment production --worker site --out "$RUNNER_TEMP/site.toml"
+      # The graph Worker comes before the site Worker, which binds it by name: a binding to a Worker that
+      # does not exist makes the deploy of the site Worker fail. It has no address of its own.
+      - name: Deploy the graph Worker
+        if: ${{ !inputs.plan_only && github.repository != 'amado2k5/museum-engine' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: .engine/node_modules/.bin/wrangler deploy --config "$RUNNER_TEMP/graph.toml"
 
-      # The key goes to Wrangler as JSON on standard input: never on a command line, never in a file.
+      # The key goes to Wrangler as JSON on standard input: never on a command line, never in a file. It is set before the
+      # deploy, like the connection of the graph Worker: the first version that answers a visitor has its key.
       - name: Set the site Worker's secret (the IndexNow key)
         if: ${{ !inputs.plan_only }}
         env:

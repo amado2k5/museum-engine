@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
+import { oneMuseum } from '../../tools/deploy/countries.mjs';
 import { CLOSED_PREFIXES, MUSEUMS } from '../../tools/lib/config.mjs';
 import { SLUG } from './helpers.js';
 
@@ -100,6 +101,7 @@ for (const file of OWN) {
         assert.ok([
           /^for name in [A-Z0-9_ ]+; do$/, /^if \[ -z "\$\{!name\}" \]; then echo "::error::\$GH_REPO: the secret \$name is not set"; missing=1; fi$/,
           /^if \[ -z "\$INDEXNOW_KEY" \]; then echo "::error::\$GH_REPO: the secret \$\{UPPER\}_INDEXNOW_KEY is not set"; exit 1; fi$/,
+          /^if ! printf '%s' "\$INDEXNOW_KEY" \| grep -qE '\^\[A-Za-z0-9-\]\{8,128\}\$'; then echo "::error::\$GH_REPO: the secret \$\{UPPER\}_INDEXNOW_KEY is not a key that IndexNow takes: 8 to 128 letters, digits and dashes"; exit 1; fi$/,
           /^node -e 'process\.stdout\.write\(JSON\.stringify\(\{ (([A-Z0-9_]+): process\.env\.\2(, )?)+ \}\)\)' \\$/,
         ].some((shape) => shape.test(line)), `${step.name}: ${line}`);
       }
@@ -154,17 +156,82 @@ test('the inputs of the reusable workflows', () => {
 
 const GUARDED = [...CALLED, 'deploy-countries.yml'];
 
-test('no secret stands on the command line of curl, in any workflow: a header with a secret comes on standard input', () => {
-  const secret = /Authorization|Bearer|\$\{?[A-Z_]*(?:TOKEN|SECRET|PASSWORD|KEY)\b|\$\{\{\s*secrets/;
-  let calls = 0;
-  for (const [file, text] of Object.entries({ ...EVERY, ...CALLERS })) {
-    for (const line of bare(text).replaceAll('\\\n', ' ').split('\n')) for (const [, call] of line.matchAll(/\bcurl\b([^|]*)/g)) {
-      calls++;
-      assert.doesNotMatch(call, secret, `${file}: ${line.trim()}`);
-    }
+/** The commands of a script, split where the shell splits them. Quoted text stays whole. */
+function commandsOf(script) {
+  const text = script.replaceAll('\\\n', ' ').split('\n').filter((line) => !line.trim().startsWith('#')).join('\n');
+  const out = [];
+  let quote = '';
+  let word = '';
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quote) {
+      if (c === quote) quote = '';
+      // A command inside "$( … )" is a command of its own.
+      else if (quote === '"' && c === '$' && text[i + 1] === '(') { out.push(word); word = ''; quote = ''; i++; continue; }
+      word += c;
+    } else if (c === '\\') { word += c + (text[++i] ?? ''); } else if (c === "'" || c === '"') { quote = c; word += c; } else if (/[|;&\n(){}]/.test(c) && !(c === '{' && text[i - 1] === '$') && !(c === '}' && /\$\{[^}]*$/.test(word))) { out.push(word); word = ''; } else word += c;
   }
-  assert.equal(calls, EVERY['cloudflare-check.yml'].match(/^[^#\n]*\bcurl -s -H @- /gm).length, 'the two calls of the Cloudflare check');
-  assert.ok(calls > 0);
+  return [...out, word].map((command) => command.trim().replace(/^(?:(?:if|then|else|elif|do|while|until|!|time)\s+)+/, '')).filter(Boolean);
+}
+/** What is a part of the shell itself: its arguments are on no command line that another process can read. */
+const BUILTIN = /^(?:printf|\[|\[\[|test|case|export|local|[A-Za-z_][A-Za-z0-9_]*\+?=)(?:\s|\(|$|["'$A-Za-z0-9])/;
+
+/** The commands of a workflow that carry a secret among their arguments. */
+function exposed(text) {
+  // The variables that hold a secret, under whatever name, and those that are made from one.
+  const holders = new Set([...bare(text).matchAll(/^\s+([A-Za-z_][A-Za-z0-9_]*): .*\bsecrets\s*[.[]/gm)].map((m) => m[1]));
+  const uses = (command) => [...holders].some((name) => new RegExp(`\\$(?:${name}\\b|\\{#?${name}\\b)`).test(command.replace(/'[^']*'/g, '')));
+  const scripts = [...bare(text).matchAll(/^( *)(?:- )?run: (?:[|>]-?\n((?:\1 .*\n|\n)+)|(.+)$)/gm)].map((m) => m[2] ?? m[3]);
+  const commands = scripts.flatMap(commandsOf);
+  for (let size = -1; size !== holders.size;) {
+    size = holders.size;
+    for (const command of commands) { const made = /^(?:export |local )?([A-Za-z_][A-Za-z0-9_]*)=/.exec(command)?.[1]; if (made && uses(command)) holders.add(made); }
+  }
+  // An expression inside a script is put into the text of the script, so it is wrong in every command.
+  return [...scripts.filter((script) => /\$\{\{[^}]*\bsecrets\b/.test(script)), ...commands.filter((command) => uses(command) && !BUILTIN.test(command))];
+}
+
+test('no secret stands on any command line, in any workflow and in the template of a museum', () => {
+  let held = 0;
+  for (const [file, text] of [...Object.entries(EVERY), ...Object.entries(CALLERS).map(([name, t]) => [`museum-template/${name}`, t])]) {
+    assert.deepEqual(exposed(text), [], file);
+    held += [...bare(text).matchAll(/^\s+[A-Za-z_][A-Za-z0-9_]*: .*\bsecrets\s*[.[]/gm)].length;
+    // curl reads its address and its headers from standard input.
+    for (const script of bare(text).split('\n')) for (const [call] of script.matchAll(/\bcurl\b[^|;}]*/g)) assert.match(call.trim(), /^curl -s --config -$/, file);
+    // The connection of a database is in no file, no output and no summary.
+    for (const line of bare(text).split('\n')) if (/GITHUB_(OUTPUT|ENV|STEP_SUMMARY)|>>? /.test(line)) assert.doesNotMatch(line, /\$\{?(NEO4J_|INDEXNOW|CLOUDFLARE_|R2_|AWS_)/, `${file}: ${line.trim()}`);
+  }
+  assert.ok(held > 40);
+  // The test finds what it looks for: each secret by its own name, under another name, inside another value, and in a pipe.
+  const flow = (name, script) => `jobs:\n  a:\n    steps:\n      - name: x\n        env:\n          HELD: \${{ secrets.${name} }}\n          ${name}: \${{ secrets.${name} }}\n        run: |\n${script.split('\n').map((l) => `          ${l}`).join('\n')}\n`;
+  for (const name of new Set(Object.values(SECRETS).flat())) {
+    for (const bad of [`curl -s "https://example.org/$${name}/x"`, `curl -H "Authorization: Bearer \${${name}}" x`, 'aws s3 ls --endpoint-url "https://$HELD.example.org"', `ep="https://$${name}.example.org"\naws s3 ls --endpoint-url "$ep"`, `x=$(tool --key "$${name}" | jq .)`, `if ! tool $HELD; then exit 1; fi`, `echo "$${name}"`, `tool \${{ secrets.${name} }}`, `true && \\\n  tool \\\n  --key=$${name}`]) {
+      assert.notDeepEqual(exposed(flow(name, bad)), [], bad);
+    }
+    for (const good of [`if [ -z "$${name}" ]; then echo "$name is not set"; fi`, `printf 'header = "%s"' "$${name}" | curl -s --config -`, `export AWS_ENDPOINT_URL="https://$${name}.example.org"\naws s3 ls`, `node -e 'process.stdout.write(process.env.${name})' | tool`]) assert.deepEqual(exposed(flow(name, good)), [], good);
+  }
+});
+
+test('cloudflare-check.yml: only a museum of the registry, with its own secret, before any call', () => {
+  const steps = stepsOf(EVERY['cloudflare-check.yml']);
+  assert.deepEqual(steps.slice(0, 3).map((s) => s.name), ['Check out the engine', 'Set up Node', 'Only a museum of the registry, with its own secret']);
+  assert.equal(steps[2].run, 'node .engine/tools/deploy/countries.mjs --country "$MUSEUM" --indexnow-secret "$INDEXNOW_SECRET"');
+  // No secret is in reach of the steps before the guard, and the bucket is asked for the name that the guard gave.
+  for (const step of steps.slice(0, 3)) assert.doesNotMatch(step.text, /secrets[.[]/, step.name);
+  assert.doesNotMatch(bare(EVERY['cloudflare-check.yml']).slice(0, bare(EVERY['cloudflare-check.yml']).indexOf('\n    steps:\n')), /secrets[.[]/);
+  assert.match(steps.at(-1).text, /\n {10}MUSEUM: \$\{\{ steps\.museum\.outputs\.country \}\}\n/);
+  for (const step of steps.slice(3)) assert.doesNotMatch(step.text, /inputs\.museum/, step.name);
+  assert.equal(oneMuseum('turkey', 'TURKEY_INDEXNOW_KEY'), 'turkey');
+  for (const slug of ['', ' turkey', 'turkey,iraq', 'Turkey', 'turkey/', '../egypt', 'egypt', 'testland', 'constructor', 'turkey turkey']) assert.throws(() => oneMuseum(slug, 'TURKEY_INDEXNOW_KEY'), Error, slug);
+  for (const secret of ['CLOUDFLARE_API_TOKEN', 'IRAQ_INDEXNOW_KEY', '', undefined]) assert.throws(() => oneMuseum('turkey', secret), /is TURKEY_INDEXNOW_KEY: no other secret is read/, String(secret));
+});
+
+test('a Python package is installed with an exact version and its hash, from the file in the engine', () => {
+  const installs = Object.entries({ ...EVERY, ...CALLERS }).flatMap(([file, text]) => bare(text).split('\n').filter((line) => /\bpip3?"? install\b|\bpipx\b|\buv\b/.test(line)).map((line) => [file, line.trim()]));
+  assert.deepEqual(installs, [['neo4j-check.yml', '"$RUNNER_TEMP/venv/bin/pip" install --quiet --require-hashes --only-binary :all: -r .engine/tools/deploy/neo4j-requirements.txt']]);
+  const lines = readFileSync(new URL('../../tools/deploy/neo4j-requirements.txt', import.meta.url), 'utf8').split('\n').filter((line) => line && !line.startsWith('#'));
+  assert.deepEqual(lines.map((line) => line.split('==')[0]), ['neo4j', 'pytz']);
+  for (const line of lines) assert.match(line, /^[a-z0-9]+==\d+(\.\d+)+ --hash=sha256:[0-9a-f]{64}$/);
 });
 
 test('the first step lets only the owner or an admin go on, with the same script everywhere', () => {
@@ -285,14 +352,16 @@ const BEFORE = (prod) => [
   `Only the repository owner or an admin may start this workflow${prod ? ', and only from main' : ''}`,
   'Check that the secrets are set', 'Check that the secrets of the graph database are set',
   'Check out the museum', 'Read which engine the museum is pinned to', 'Check out the engine', 'Set up Node', 'Install the dependencies of the engine', 'Read the facts of the museum',
+  'Check that the cleanup of islam.museum spares the folder of the museum', 'Check that the graph database belongs to this museum',
   ...(prod ? ['Check that the IndexNow key is set'] : []),
   'Check that the commit holds the files that the smoke test reads', 'Fetch the published version', 'Run the checks of the records and the sources', 'Run the tests of the museum',
   'Build the site', 'Run the checks of the built site', prod ? 'Run the launch check' : 'List what stands between the museum and its launch',
   'Check that every media file of the index is in the bucket', 'Check that the land under the atlas is in the bucket', 'List the media that no page names any more',
+  'Write the configuration of both Workers, and bundle them without a deploy',
 ];
 const PUBLISH = 'Publish the changed files to R2 (or print the plan)';
 const AFTER = (prod) => [
-  'Say that the graph Worker is left as it is', 'Deploy the graph Worker', "Set the graph Worker's secrets (the Neo4j connection)", 'Write the configuration of the site Worker',
+  'Say that the graph Worker is left as it is', "Set the graph Worker's secrets (the Neo4j connection)", 'Deploy the graph Worker',
   ...(prod ? ["Set the site Worker's secret (the IndexNow key)"] : []),
   'Deploy the site Worker', 'Smoke test the live site', 'Write the deploy record to the run summary', ...(prod ? ['Tell IndexNow which pages changed'] : []),
 ];
@@ -323,12 +392,22 @@ for (const [file, name] of [['deploy.yml', 'production'], ['deploy-uat.yml', 'ua
     assert.match(run(steps, 'Smoke test the live site'), new RegExp(`args=\\(--environment ${name} --dist dist --wait-seconds 600\\)\\n\\s+args\\+=\\(--changed "\\$RUNNER_TEMP/changed-pages\\.txt" --media-index derived/media\\)\\n\\s+node \\.engine/tools/deploy/smoke\\.mjs "\\$\\{args\\[@\\]\\}"$`));
   });
 
-  test(`${file}: both Workers get a configuration written in the run, the graph Worker first`, () => {
-    assert.match(run(steps, 'Deploy the graph Worker'), new RegExp(`node \\.engine/tools/deploy/wrangler-config\\.mjs --environment ${name} --worker graph --out "\\$RUNNER_TEMP/graph\\.toml"\\n\\s+\\.engine/node_modules/\\.bin/wrangler deploy --config "\\$RUNNER_TEMP/graph\\.toml"$`));
+  test(`${file}: both Workers are configured and bundled before anything is published, and each has its secrets before its deploy`, () => {
+    const names = steps.map((s) => s.name);
+    const configure = 'Write the configuration of both Workers, and bundle them without a deploy';
+    assert.match(run(steps, configure), new RegExp(`for worker in graph site; do\\n\\s+node \\.engine/tools/deploy/wrangler-config\\.mjs --environment ${name} --worker "\\$worker" --out "\\$RUNNER_TEMP/\\$worker\\.toml"\\n\\s+\\.engine/node_modules/\\.bin/wrangler deploy --dry-run --outdir "\\$RUNNER_TEMP/bundle-\\$worker" --config "\\$RUNNER_TEMP/\\$worker\\.toml"\\n\\s+done$`));
+    // The dry run is the only deploy without a secret in its step, and no configuration is written after the publisher.
+    for (const step of steps.slice(publish)) assert.doesNotMatch(step.run, /wrangler-config|--dry-run/, step.name);
+    for (const step of ['Check that the cleanup of islam.museum spares the folder of the museum', 'Check that the graph database belongs to this museum', configure]) {
+      assert.ok(names.indexOf(step) < publish, step);
+      assert.equal(steps.find((s) => s.name === step).goesOn, null, step);
+    }
     assert.match(run(steps, "Set the graph Worker's secrets (the Neo4j connection)"), /\\\n\s+\| \.engine\/node_modules\/\.bin\/wrangler secret bulk --config "\$RUNNER_TEMP\/graph\.toml"$/);
-    assert.equal(run(steps, 'Write the configuration of the site Worker'), `node .engine/tools/deploy/wrangler-config.mjs --environment ${name} --worker site --out "$RUNNER_TEMP/site.toml"`);
+    assert.equal(run(steps, 'Deploy the graph Worker'), '.engine/node_modules/.bin/wrangler deploy --config "$RUNNER_TEMP/graph.toml"');
     assert.equal(run(steps, 'Deploy the site Worker'), '.engine/node_modules/.bin/wrangler deploy --config "$RUNNER_TEMP/site.toml"');
-    assert.doesNotMatch(text, /allow-empty-graph-instance/);
+    // A Worker that is deployed before its secrets runs without them for a while: on the first deploy, for a visitor to see.
+    const orders = [["Set the graph Worker's secrets (the Neo4j connection)", 'Deploy the graph Worker'], ['Deploy the graph Worker', 'Deploy the site Worker'], ...(prod ? [["Set the site Worker's secret (the IndexNow key)", 'Deploy the site Worker']] : [])];
+    for (const [first, then] of orders) assert.ok(names.indexOf(first) > publish && names.indexOf(first) < names.indexOf(then), `${first}, then ${then}`);
     // The connection is not in the engine's repository: a run from there leaves the graph Worker alone, and says so.
     for (const step of ['Deploy the graph Worker', "Set the graph Worker's secrets (the Neo4j connection)"]) assert.equal(steps.find((s) => s.name === step).if, REAL_IN_MUSEUM);
     assert.equal(steps.find((s) => s.name === 'Say that the graph Worker is left as it is').if, "${{ !inputs.plan_only && github.repository == 'amado2k5/museum-engine' }}");
@@ -337,7 +416,7 @@ for (const [file, name] of [['deploy.yml', 'production'], ['deploy-uat.yml', 'ua
   test(`${file}: a plan-only run stops after the plan, and only it goes on past a missing file`, () => {
     for (const step of steps.slice(publish + 1)) assert.ok(step.if?.startsWith(REAL.slice(0, -3)), `"${step.name}" would run in a plan-only run`);
     for (const step of steps.slice(0, publish + 1)) {
-      assert.ok(step.if === null || step.name === 'Check that the secrets of the graph database are set', step.name);
+      assert.ok(step.if === null || ['Check that the secrets of the graph database are set', 'Check that the graph database belongs to this museum'].includes(step.name), step.name);
       // Before the publisher nothing writes to Cloudflare: only the check for its presence sees the token.
       if (step.name !== 'Check that the secrets are set') assert.doesNotMatch(step.text, /CLOUDFLARE_API_TOKEN/, step.name);
     }
@@ -364,9 +443,14 @@ test('deploy-uat.yml: UAT is never announced and has no IndexNow key; deploy.yml
 test('media.yml: the two uploads, the land first, and no Cloudflare token', () => {
   const text = EVERY['media.yml'];
   const steps = stepsOf(text);
-  assert.deepEqual(steps.slice(-3).map((s) => s.name), ['Run the tests of the museum', 'Upload the land under the atlas (or print the plan)', 'Upload the media that the bucket does not hold (or print the plan)']);
+  assert.deepEqual(steps.slice(-4).map((s) => s.name), ['Check that the cleanup of islam.museum spares the folder of the museum', 'Run the tests of the museum', 'Upload the land under the atlas (or print the plan)', 'Upload the media that the bucket does not hold (or print the plan)']);
   assert.match(steps.at(-2).run, /args=\(--environment "\$ENVIRONMENT" --list derived\/tiles\/tiles\.json\)[\s\S]*if \[ "\$PLAN_ONLY" = "true" \]; then args\+=\(--plan-only\); fi\n\s+node \.engine\/tools\/deploy\/publish-tiles\.mjs "\$\{args\[@\]\}"$/);
   assert.match(steps.at(-1).run, /args=\(--environment "\$ENVIRONMENT" --index derived\/media\)[\s\S]*if \[ "\$PLAN_ONLY" = "true" \]; then args\+=\(--plan-only\); fi\n\s+node \.engine\/tools\/deploy\/publish-media\.mjs "\$\{args\[@\]\}"$/);
+  // Both uploads are held to the write budget of the run.
+  for (const step of steps.slice(-2)) {
+    assert.match(step.text, /\n {10}MAX_WRITES: \$\{\{ inputs\.max_writes \}\}\n/, step.name);
+    assert.match(step.run, /if \[ -n "\$MAX_WRITES" \]; then args\+=\(--max-writes "\$MAX_WRITES"\); fi\n/, step.name);
+  }
   assert.doesNotMatch(text, /CLOUDFLARE_API_TOKEN|wrangler/);
   assert.match(text, /\n  group: media-\$\{\{ inputs\.country \|\| github\.event\.repository\.name \}\}-\$\{\{ inputs\.environment \}\}\n  cancel-in-progress: false/);
 });

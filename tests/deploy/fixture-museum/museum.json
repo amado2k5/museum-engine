@@ -8,6 +8,5 @@
   "themes": { "dark": "night", "light": "day" },
   "map": { "frame": [-10, -10, 10, 10] },
   "scripts": [],
-  "graph": { "instance": "0a1b2c3d" },
   "floors": { "min_pages": 5, "max_writes": 500, "min_nodes": 3 }
 }

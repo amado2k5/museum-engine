@@ -39,10 +39,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Check out the engine
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: amado2k5/museum-engine
+          path: .engine
+      # Exact versions with their hashes. This job holds the connection of the database, so no other file may enter it.
       - name: Install the driver
         run: |
+          set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install --quiet "neo4j>=5.20,<6"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet --require-hashes --only-binary :all: -r .engine/tools/deploy/neo4j-requirements.txt
       - name: Connect, count nodes and relationships
         env:
           NEO4J_URI: ${{ secrets.NEO4J_URI }}

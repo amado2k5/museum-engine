@@ -13,9 +13,8 @@ name: Neo4j sync
 # It has no timer. A timer is a decision of the owner, and it needs a change of this file and of its tests
 # (tests/deploy/workflows.test.js).
 #
-# The four secrets are read from the environment of one step and are never printed. The sync refuses an address that
-# does not name this museum's instance (graph.instance of museum.json), and a database that carries the stamp of
-# another museum.
+# The four secrets are read from the environment of one step and are never printed, and no part of one is in museum.json.
+# The sync refuses a database that carries the stamp of another museum.
 
 on:
   workflow_call:

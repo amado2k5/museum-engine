@@ -153,12 +153,12 @@ export class FakeNeo4j {
     switch (name) {
       case 'REVISION': {
         const m = this.meta.get('sync');
-        return [{ rev: m?.rev ?? null, commit: m?.commit ?? null, at: m?.at ?? null }];
+        return [{ found: Boolean(m), stamp: m?.stamp ?? null, rev: m?.rev ?? null, commit: m?.commit ?? null, at: m?.at ?? null }];
       }
       case 'HEALTH': {
         const m = this.meta.get('sync');
         return [{
-          nodes: this.nodes.size + this.meta.size + this.foreign, rels: this.rels.length, commit: m?.commit ?? null, rev: m?.rev ?? null,
+          nodes: this.nodes.size + this.meta.size + this.foreign, rels: this.rels.length, found: Boolean(m), stamp: m?.stamp ?? null, commit: m?.commit ?? null, rev: m?.rev ?? null,
           synced: m?.at ?? null, records: m?.nodes ?? null, edges: m?.rels ?? null, heartbeat: this.meta.get('heartbeat')?.at ?? null,
         }];
       }

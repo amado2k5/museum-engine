@@ -114,11 +114,8 @@ before(async () => {
       { configPath: configs.production.site, secrets: { INDEXNOW_KEY: KEY } },
       { configPath: configs.uat.site },
       // Production has the four secrets of its database. UAT has none: a deploy whose secrets did not arrive.
-      // The graph Worker refuses an address that does not begin with the id of its instance (GRAPH_INSTANCE in its
-      // configuration file). The stand-in database is at 127.0.0.1, so in this test the id is the first part of that
-      // address. Every other variable is the one of the file.
       {
-        configPath: configs.production.graph, vars: { GRAPH_INSTANCE: '127' },
+        configPath: configs.production.graph,
         secrets: { NEO4J_URI: `http://127.0.0.1:${databaseServer.address().port}`, NEO4J_USERNAME: database.username, NEO4J_PASSWORD: database.password, NEO4J_DATABASE: database.database },
       },
       { configPath: configs.uat.graph },
@@ -144,7 +141,7 @@ const inRuntime = (name, path, init = {}) => handles[name].handle.fetch(`${handl
 const inNode = (name, bucket, path, init = {}) => {
   forget();
   // The graph Worker's own code behind the binding, with the variables of its configuration file and no secret.
-  const vars = { MUSEUM: STAMP, ENVIRONMENT: name, HOST: ENVIRONMENTS[name].host, GRAPH_INSTANCE: '0a1b2c3d', ALLOWED_ORIGINS: 'https://testland.islam.museum,https://uat-testland.islam.museum,localhost', CACHE_SECONDS: '300' };
+  const vars = { MUSEUM: STAMP, ENVIRONMENT: name, HOST: ENVIRONMENTS[name].host, ALLOWED_ORIGINS: 'https://testland.islam.museum,https://uat-testland.islam.museum,localhost', CACHE_SECONDS: '300' };
   const GRAPH = { fetch: (request) => graphWorker.fetch(request, vars, { waitUntil() {} }) };
   const { prefix: PREFIX, host: HOST, robots: ROBOTS } = ENVIRONMENTS[name];
   const env = { SITE_BUCKET: bucket, GRAPH, PREFIX, HOST, ROBOTS, ...(name === 'production' ? { INDEXNOW_KEY: KEY } : {}) };

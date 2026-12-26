@@ -15,8 +15,15 @@ export const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{
 const plain = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 /** A name, or a model with its version: three letters or more, and not one letter again and again. */
 export const isReader = (v: unknown): v is string => typeof v === 'string' && (v.match(/\p{L}/gu) ?? []).length >= 3 && new Set((v.match(/\p{L}/gu) ?? []).map((c) => c.toLowerCase())).size >= 2;
-/** True when two lines name one reader: the letter case and the signs do not count. */
-export const sameReader = (a: string, b: string): boolean => plain(a) === plain(b);
+/**
+ * True when two names are one reader: after folding case, spaces and punctuation, one holds the other. "Test Agent" and "Test Agent, second pass"
+ * are one reader, and so are a model and the same model with a longer version.
+ */
+export function sameReader(a: string, b: string): boolean {
+  const fold = (s: string) => plain(s).replaceAll(' ', '');
+  const [x, y] = [fold(a), fold(b)];
+  return x === '' || y === '' || x.includes(y) || y.includes(x);
+}
 /** A reason: 30 characters, five words, and not one word again and again. */
 export function isReason(v: unknown): v is string {
   if (typeof v !== 'string' || v.trim().length < 30) return false;
@@ -36,12 +43,14 @@ export function lineFaults(line: { reader?: unknown; date?: unknown; reason?: un
   const second = line.second as Partial<Second> | null | undefined;
   if (!second || typeof second !== 'object' || !isReader(second.reader) || !isDay(second.date)) out.push('"second" must name a second reader and the day of the second look');
   else {
-    if (typeof line.reader === 'string' && sameReader(second.reader, line.reader)) out.push('"second" must be another reader than the first');
+    if (typeof line.reader === 'string' && sameReader(second.reader, line.reader)) out.push('"second" must be another reader than the first: after folding case, spaces and punctuation, neither name may hold the other');
     if (isDay(line.date) && second.date < line.date) out.push('the second look is dated before the first');
   }
   return out;
 }
 
+/** The fault of a line whose picture has no file yet. */
+export const NO_FILE = 'the picture has no file in derived/media/, so nobody can compare what the reader saw';
 /** The pictures of a line, each with the hashes of its published files. A picture without a file has an empty list. */
 export type Files = (id: string) => readonly (readonly string[])[];
 /**
@@ -54,7 +63,7 @@ export function listFaults(lines: readonly ReviewLine[], files: Files, shows: (i
     const out: string[] = [];
     const saw = new Set(sawOf(l.saw));
     for (const hashes of files(l.id)) {
-      if (!hashes.length) out.push('the picture has no file in derived/media/, so nobody can compare what the reader saw');
+      if (!hashes.length) out.push(NO_FILE);
       else if (!hashes.some((h) => saw.has(h))) out.push('"saw" is the hash of no file of the picture: the file has changed since the look, or the reader looked at another one; it needs a new review');
     }
     const key = plain(l.reason);

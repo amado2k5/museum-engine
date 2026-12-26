@@ -70,6 +70,11 @@ test('engine-pin: the checkout and every workflow follow the version of museum.j
   const flow = (ref: string) => `jobs:\n  build:\n    uses: amado2k5/museum-engine/.github/workflows/build.yml@${ref}\n`;
   for (const ref of [pin.ref, pin.sha]) assert.deepEqual(workflowFaults(flow(ref), pin), []);
   assert.deepEqual(workflowFaults(flow('main'), pin).map((x) => x.line), [3]);
+  // The checks and the keep-awake job follow the main branch (decision E13).
+  for (const f of ['cloudflare-check.yml', 'neo4j-check.yml', 'keep-awake.yml']) {
+    assert.deepEqual(workflowFaults(flow('main').replace('build.yml', f), pin), [], f);
+    assert.match(workflowFaults(flow('v1.2.0').replace('build.yml', f), pin)[0]!.message, /follows the main branch/);
+  }
 });
 
 test('own-design: a museum neither copies nor names the reference theme', () => {

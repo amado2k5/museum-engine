@@ -15,13 +15,19 @@ import { records, ROOT, trackedFiles, read, isText, type Check, type Problem } f
 const TEST_REF = 'v0.0.0-test';
 const TEST_MUSEUM = 'testland';
 
-/** The lines of a workflow that call the engine at another version than the pin. */
+/** The callers that hold no build logic and write nothing: they follow the engine's main branch, so that a repair reaches every museum at once (docs/decisions.md, E13; tools/workflows/callers.mjs writes them). */
+const ON_MAIN = new Set(['cloudflare-check.yml', 'neo4j-check.yml', 'keep-awake.yml']);
+
+/** The lines of a workflow that call the engine at another version than the pin, or a check of E13 at another version than `main`. */
 export function workflowFaults(text: string, pin: { ref: string; sha?: string }): { line: number; message: string }[] {
   const out: { line: number; message: string }[] = [];
-  const call = new RegExp(`uses:\\s*['"]?${OWNER}/museum-engine/[^@\\s'"]+@([^\\s'"#]+)`);
+  const call = new RegExp(`uses:\\s*['"]?${OWNER}/museum-engine/([^@\\s'"]+)@([^\\s'"#]+)`);
   text.split('\n').forEach((line, i) => {
-    const ref = call.exec(line)?.[1];
-    if (ref && ref !== pin.ref && ref !== pin.sha) out.push({ line: i + 1, message: `the workflow calls the engine at ${ref}, and museum.json names ${pin.ref}` });
+    const [, path = '', ref] = call.exec(line) ?? [];
+    if (!ref) return;
+    if (ON_MAIN.has(path.slice(path.lastIndexOf('/') + 1))) {
+      if (ref !== 'main') out.push({ line: i + 1, message: `the workflow calls ${path} at ${ref}: this one follows the main branch of the engine` });
+    } else if (ref !== pin.ref && ref !== pin.sha) out.push({ line: i + 1, message: `the workflow calls the engine at ${ref}, and museum.json names ${pin.ref}` });
   });
   return out;
 }

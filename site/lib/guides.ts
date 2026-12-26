@@ -114,7 +114,7 @@ export function firstNames(store: Store, source: FirstSource[] = file().first): 
     }).filter((l): l is Shown => Boolean(l));
     for (const w of row.words) {
       if (out[norm(w)]) faults.push(`the famous name "${w}" stands twice`);
-      if (links.length || !row.to.length) out[norm(w)] = links;
+      if (!row.to.length || !row.to.every((id) => waits(store, id))) out[norm(w)] = links;
     }
   }
   if (faults.length) throw new Error(`schema/search-guides.json, first:\n  ${faults.join('\n  ')}`);

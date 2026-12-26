@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { blockedIn, isScanned, SAFETY_EXEMPT, safetyProblems, stringsOf } from '../tools/check/hard-block.ts';
-import { BLOCKED, findBlocked, NON_MATCHES } from '../tools/safety/blocked.ts';
+import { blockedIn, SAFETY_EXEMPT, safetyProblems, stringsOf, textOfBytes } from '../tools/check/hard-block.ts';
+import { BLOCKED, findBlocked, findBlockedTitle, NON_MATCHES } from '../tools/safety/blocked.ts';
 import { lineAt, normalise, readings } from '../tools/safety/normalise.ts';
 
 const number = (label: string) => BLOCKED.findIndex((b) => b.label === label) + 1 || assert.fail('a test names an entry that the list does not have');
@@ -14,7 +14,8 @@ const entries = (text: string) => findBlocked(text).map((h) => h.entry);
 
 test('the lists are present, and an entry keeps its number', () => {
   assert.equal(BLOCKED.length, 82);
-  assert.ok(NON_MATCHES.length >= 20);
+  // Nobody adds a non-match but the founder. Each one has a test below, in both directions.
+  assert.equal(NON_MATCHES.length, 19);
   assert.equal(new Set(BLOCKED.map((b) => b.label)).size, BLOCKED.length);
   assert.deepEqual(['ISIL', 'Taliban', 'al-Manar TV'].map(number), [1, 23, 82]);
 });
@@ -140,12 +141,169 @@ test('every string of a record is read, and two fields are never read as one', (
   assert.deepEqual(stringsOf({ a: ['b', { c: 'd' }], e: 1 }), ['a', 'b', 'c', 'd', 'e']);
 });
 
-test('every folder that a museum publishes or keeps is read; only the patterns and their tests are exempt', () => {
-  for (const f of ['museum.json', 'data/person/a.jsonl', 'content/en/a.md', 'site/a.ts', 'schema/a.json', 'docs/a.md', 'docs/lessons/a.md', 'docs/engineering/a.md', 'changelog.d/a.md', 'workers/a.js']) {
-    assert.ok(isScanned(f), f);
-    assert.equal(safetyProblems([f], () => 'x Boko Haram').length, 1, f);
-  }
+test('every file that is text is read, whatever its folder and its extension; the bytes decide', () => {
+  const files = ['museum.json', 'README.md', 'LICENSE', '.gitignore', 'data/person/a.jsonl', 'content/en/a.md', 'content/en/a.mdx', 'site/a.ts', 'site/a.tsx', 'site/site.webmanifest', 'site/a.vtt', 'site/a.srt', 'schema/a.json',
+    'docs/a.md', 'changelog.d/a.md', 'workers/a.js', 'derived/coverage.json', 'derived/places.geojson', 'derived/a.ndjson', 'tools/a.py', 'tests/a.test.ts', 'tests/safety.test.ts', 'tools/safety/blocked.ts', '.github/workflows/a.yml', 'package.json'];
+  for (const f of files) assert.equal(safetyProblems([f], () => 'x Boko Haram').length, 1, f);
+  // Only the files of the engine that hold the list on purpose are exempt, and only where the engine is read: a museum has none.
   assert.deepEqual([...SAFETY_EXEMPT], ['tools/safety/blocked.ts', 'tests/safety.test.ts']);
+  assert.equal(safetyProblems(files, () => 'x Boko Haram', SAFETY_EXEMPT).length, files.length - 2);
+  const bytes = (s: string) => new TextEncoder().encode(s);
+  assert.equal(textOfBytes(bytes('WEBVTT\n\nBoko')), 'WEBVTT\n\nBoko');
+  assert.equal(textOfBytes(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 13])), undefined);
+  assert.equal(textOfBytes(new Uint8Array([0xff, 0xfe, 0x42, 0, 0x6f, 0])), 'Bo');
+  assert.equal(textOfBytes(new Uint8Array([0xfe, 0xff, 0, 0x42, 0, 0x6f])), 'Bo');
+});
+
+test('captions, lines of JSON under any name, and JSON under any name', () => {
+  const n = number('Boko Haram');
+  assert.deepEqual(blockedIn('site/a.vtt', 'WEBVTT\n\n00:01.000 --> 00:02.000\n<v Speaker>Boko\nHaram</v>'), [{ line: 4, entry: n }]);
+  assert.deepEqual(blockedIn('site/a.srt', '1\r\n00:00:01,000 --> 00:00:02,000\r\nBo-\r\nko Haram\r\n'), [{ line: 3, entry: n }]);
+  const escaped = '{"a":"\\u062f\\u0627\\u0639\\u0634"}';
+  assert.deepEqual(blockedIn('derived/a.ndjson', `{"a":"x"}\n${escaped}\n`), [{ line: 2, entry: number('ISIL') }]);
+  assert.deepEqual(blockedIn('derived/a', `{\n"b":1,\n"c":${escaped}\n}`).map((p) => p.entry), [number('ISIL')]);
+  assert.deepEqual(blockedIn('derived/a.geojson', '{"features":[{"properties":{"name":"Boko\\nHaram"}}]}').map((p) => p.entry), [n]);
+  assert.deepEqual(blockedIn('site/a.ts', "const a = '\\u062f\\u0627\\u0639\\u0634';").map((p) => p.entry), [number('ISIL')]);
+});
+
+/** Each row: the number of an entry, and texts that must be caught as that entry. */
+const caught = (rows: Record<number, string[]>, what: string) => {
+  for (const [entry, texts] of Object.entries(rows)) texts.forEach((text, i) => assert.ok(entries(text).includes(Number(entry)), `${what}: entry ${entry}, form ${i + 1}`));
+};
+
+test('the open ends are closed: words after a name do not free it', () => {
+  caught({
+    1: ['He said that the Islamic State in the city of Mosul fell.', 'the Islamic State is the group that', 'the Islamic State as a group', 'the Islamic State and its fighters', 'the Islamic State (group)', 'the Islamic State [sic]', 'the Islamic State of the early years', 'The origins of the Islamic State in Iraq', 'Origins of the Islamic State in Iraq', 'the Islamic State of Afghanistan Taliban'],
+    3: ['The network (al-Qaida) and its money', 'The network (Al-Qaeda)', 'the group [al Qaida]', '(القاعدہ)'],
+    18: ['the movement (Hamas) and'], 20: ['the party (Hezbollah) and'], 23: ['the movement (Taliban) and'], 21: ["Kata'ib Hizb Allah"],
+  }, 'open ends');
+});
+
+test('an Arabic name after every joined particle, also where lam takes the alef of the article', () => {
+  // Each name begins with the article. The particles: waw, fa, ba, kaf, lam, and two of them.
+  const names: Record<number, string> = { 9: 'الجماعة الإسلامية المسلحة', 14: 'الشباب المجاهدين', 30: 'المجاهدين الهنود', 39: 'الجهاد الإسلامي في فلسطين', 44: 'الموقعون بالدماء', 45: 'الجماعة الإسلامية المصرية', 46: 'الاتحاد الإسلامي الصومالي', 48: 'الجهاد الإسلامي المصري',
+    51: 'الحركة الإسلامية لتركستان الشرقية', 52: 'الحزب الإسلامي التركستاني', 57: 'الصندوق الدولي لإغاثة المنكوبين والمحتاجين', 58: 'الحركة الإسلامية الأوزبكية', 64: 'الإخوان المسلمين في لبنان', 65: 'الحوثيين', 66: 'الحرس الثوري', 70: 'الإخوان المسلمين في السودان' };
+  for (const [entry, name] of Object.entries(names)) {
+    const rest = name.slice(2);
+    for (const p of ['', 'و', 'ف', 'ب', 'ك', 'وب', 'فب', 'وك']) assert.ok(entries(`قال ${p}${name} اليوم`).includes(Number(entry)), `entry ${entry} after "${p}"`);
+    for (const p of ['لل', 'ولل', 'فلل']) assert.ok(entries(`قال ${p}${rest} اليوم`).includes(Number(entry)), `entry ${entry} after "${p}"`);
+  }
+  caught({ 1: ['لتنظيم الدولة', 'للدولة الإسلامية في العراق'], 13: ['لأبي سياف'], 18: ['لحركة حماس'] }, 'particles');
+  // "To God" and "for the youth" are no names.
+  for (const free of ['الحمد لله رب العالمين', 'للشباب', 'للقاعدة', 'للمرابطين', 'حزب لله']) assert.deepEqual(entries(free), [], free);
+});
+
+test('an address in Urdu, Persian or Arabic, percent-encoded', () => {
+  const wiki = (lang: string, title: string) => `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(title.replaceAll(' ', '_'))}`;
+  caught({
+    1: [wiki('ar', 'الدولة الإسلامية (تنظيم)'), wiki('ur', 'دولت اسلامیہ')], 3: [wiki('ur', 'القاعدہ'), wiki('ar', 'القاعدة'), wiki('ar', 'القاعدة (تنظيم)'), wiki('fa', 'القاعده')], 7: [wiki('ur', 'تحریک طالبان پاکستان')], 14: [wiki('ar', 'الشباب (حركة)')],
+    18: [wiki('ar', 'حماس'), wiki('ur', 'حماس'), 'https://ar.wikipedia.org/w/index.php?title=' + encodeURIComponent('حماس')], 20: [wiki('ar', 'حزب الله'), wiki('fa', 'حزب الله (لبنان)'), wiki('ur', 'حزب اللہ')], 23: [wiki('ar', 'طالبان'), wiki('ur', 'طالبان'), wiki('fa', 'طالبان (گروه)')],
+    24: [wiki('ur', 'لشکر طیبہ')], 25: [wiki('ur', 'لشکر جھنگوی')], 26: [wiki('ur', 'جیش محمد'), wiki('ar', 'جيش محمد'), 'x جیشِ محمد y'], 29: [wiki('ur', 'حزب المجاہدین')], 65: [wiki('ar', 'أنصار الله (اليمن)'), wiki('ar', 'الحوثيون')], 72: [wiki('ar', 'رومية (مجلة)')], 73: [wiki('ar', 'دابق (مجلة)')],
+    82: [wiki('ar', 'قناة المنار')],
+  }, 'address');
+  // The bare words stay free in prose and in a longer title.
+  for (const free of ['طالبان', 'كان حماس الشباب كبيرا', 'حماس', wiki('ar', 'طالبان علم'), wiki('ar', 'المرابطون'), wiki('ar', 'الفاطميون'), wiki('ar', 'ديوان الحماسة'), wiki('ur', 'طالبان علم'), 'الطلاب/طالبان']) assert.deepEqual(entries(free), [], free);
+});
+
+test('a source whose title is exactly the article of an organisation is caught; the same words in prose are free', () => {
+  const titles: Record<number, string[]> = { 1: ['الدولة الإسلامية'], 3: ['القاعدة', 'القاعدة (تنظيم)', 'القاعده'], 14: ['الشباب (حركة)'], 18: ['حماس', 'حماس (حركة)'], 20: ['حزب الله', 'حزب اللہ', 'حزب الله (لبنان)'], 23: ['طالبان', 'طالبان (گروه)'], 26: ['جيش محمد'], 65: ['أنصار الله (اليمن)'] };
+  for (const [entry, all] of Object.entries(titles)) for (const title of all) {
+    assert.ok(findBlockedTitle(title).some((h) => h.entry === Number(entry)), `entry ${entry}`);
+    for (const value of [{ id: 'source/x', label: title }, { id: 'source/x', label: 'X', names: [{ t: title, lang: 'ar' }] }, { cites: [{ title, url: 'https://example.org/1' }] }]) {
+      assert.deepEqual(blockedIn('data/source/a.jsonl', JSON.stringify(value)).map((p) => p.entry), [Number(entry)], `entry ${entry}`);
+      assert.deepEqual(blockedIn('schema/sources.json', JSON.stringify(value, null, 1)).map((p) => p.entry), [Number(entry)], `entry ${entry}`);
+    }
+  }
+  assert.deepEqual(blockedIn('data/topic/a.jsonl', JSON.stringify({ id: 'topic/x', label: 'X', desc: 'طالبان', names: [{ t: 'طالبان', lang: 'ur' }] })), []);
+  assert.deepEqual(findBlockedTitle('ديوان حماس الشباب'), []);
+});
+
+test('the title of an article in Latin letters, with a qualifier in brackets', () => {
+  caught({
+    1: ['Islamic_State_(group)', 'https://en.wikipedia.org/wiki/Islamic_State'], 3: ['https://en.wikipedia.org/wiki/Al-Qaeda'], 11: ['MUJAO_(group)'], 14: ['Al-Shabaab_(militant_group)', 'Al-Shabab (militant group)', 'Al-Shabab_(jihadist_group)'], 18: ['https://en.wikipedia.org/wiki/Hamas', 'Hamas_(movement)'],
+    20: ['https://en.wikipedia.org/wiki/Hezbollah', 'Hizbullah_(Lebanon)'], 23: ['https://en.wikipedia.org/wiki/Taliban'], 31: ['Jemaah_Islamiyah_(organisation)', "Jama'ah_Islamiyah_(Indonesia)", "Jama'ah Islamiyah (Southeast Asia)"], 36: ['Ansaru_(group)'], 43: ['Al-Mourabitoun_(militant_group)'], 65: ['Ansar_Allah_(Yemen)'],
+    68: ['Ansar_al-Islam_(Iraq)'], 71: ['Amaq_(news_agency)', 'Amaq_News_Agency'], 72: ['Rumiyah_(magazine)', 'Rumiyya (magazine)'], 73: ['Dabiq_(magazine)', 'Dabiq (magazine)', 'https://en.wikipedia.org/wiki/Dabiq_(magazine)', '<i>Dabiq</i>', '<em class="t">Dabiq</em>'], 74: ['As-Sahab_(media)', 'As-Sahab'], 81: ['Al-Aqsa_(TV_channel) Al-Aqsa TV'],
+  }, 'qualifier');
+  assert.deepEqual(entries('Dabiq_(town)'), []);
+});
+
+test('an acronym in small letters, as a whole token of an id, a slug or an address', () => {
+  const all: Record<number, string> = { 1: 'isil', 2: 'iswap', 4: 'aqap', 5: 'aqim', 6: 'aqis', 7: 'ttp', 8: 'jnim', 10: 'hasm', 11: 'mujao', 16: 'hts', 33: 'jmb', 39: 'pij', 48: 'eij', 51: 'etim', 66: 'irgc' };
+  for (const [entry, a] of Object.entries(all)) {
+    for (const text of [`topic/${a}`, `${a}-flag`, `flag-of-${a}`, `https://example.org/tag/${a}`, `https://example.org/${a}_attack.html`, `https://example.org/?q=${a}&n=1`, `https://${a}.example.org/`, `a_${a}_b`]) assert.ok(entries(text).includes(Number(entry)), `entry ${entry}: ${text.replace(a, '…')}`);
+    assert.deepEqual(blockedIn('data/a.jsonl', JSON.stringify({ slug: a })).map((p) => p.entry), [Number(entry)], `entry ${entry}, a slug alone`);
+    if (entry !== '66') assert.deepEqual(entries(`the ${a} was there`), [], `entry ${entry} in prose`);
+  }
+  caught({ 1: ['isis-attack', 'topic/isis', 'https://example.org/2015/isis-attacks-the-city', 'isid-lideri', 'deas-saldirisi', 'islamic-state-group'], 9: ['gia-algeria', 'topic/gia', 'groupe-gia'] }, 'slug');
+  // Common words, and letters inside other words and sums.
+  for (const free of ['dais-of-the-mosque', 'the-dais', 'citta-gia-romana', 'crisis-of-1840', 'http-server', 'basis_of_law', 'sha512-AbCttpQ==', 'photosynthesis/isisx', 'ahts-2']) assert.deepEqual(entries(free), [], free);
+});
+
+test('an ending of Turkish or Indonesian without an apostrophe, and an English plural', () => {
+  const endings = ['in', 'i', 'lar', 'a', 'dan', 'la', 'li', 'nya', 'lah', 's'];
+  const names: Record<number, string> = { 12: 'Boko Haram', 13: 'Ebu Seyyaf', 14: 'Al-Shabaab', 15: 'Nusra Front', 20: 'Hizbullah', 21: 'Kataib Hezbollah', 23: 'Taliban', 24: 'Lashkar-e-Taiba', 27: 'Haqqani Network', 31: 'Jemaah Islamiyah', 37: 'Ansar Bayt al-Maqdis', 47: 'Caucasus Emirate', 67: 'Hizbut Tahrir', 68: 'Ansar al-Islam' };
+  for (const [entry, name] of Object.entries(names)) for (const e of endings) assert.ok(entries(`${name}${e} x`).includes(Number(entry)), `entry ${entry} with "${e}"`);
+  caught({
+    1: ['IŞİDin', 'IŞİDli', 'DEAŞlı', 'ISISnya'], 3: ['El Kaidenin', 'El-Kaideye', 'Elkaideden', 'El Kaideci', 'Al-Qaidanya', 'al-Qaidas'], 7: ['TTPnin'], 16: ['HTŞnin', 'HTSnin'], 18: ['Hamasın', 'Hamaslı', 'Hamastan', 'Hamasçı', 'Hamasnya', 'Hamaslah'], 20: ['Hizbullahın', 'Hizbullahçı', 'Hizbullahnya', 'Hezbollahs'],
+    23: ['Talibanın', 'Talibanlar', 'Talibannya', 'Talebans', 'Talibans'], 66: ['Pasdarans'],
+  }, 'ending');
+  // Other words that begin with the letters of a name.
+  for (const free of ['Hamasa', 'the Sahabi as-Sahabi', 'as-Sahaba', 'Sepahi', 'Sepahan', 'Mukarram Talebani', 'the houses', 'the Islamic States of the age']) assert.deepEqual(entries(free), [], free);
+});
+
+test('letters of Cyrillic and Greek that look like Latin ones', () => {
+  caught({
+    1: ['ІЅІЅ', 'ISІS', 'Ιslamic State', 'dаesh'], 3: ['al-Qаeda', 'Αl-Qaida'], 4: ['АQАР'], 12: ['Bоkо Hаrаm', 'Βοko Haram'], 14: ['al-Shаbaab'], 16: ['НТЅ'], 18: ['Hаmаs', 'Нamas', 'hamаs-flag'], 20: ['Неzbоllаh', 'Hezbοllah'], 23: ['Тaliban', 'Τaliban', 'tаlibаn'], 24: ['Lаshkar-e-Taiba'], 28: ['Hаrkat-ul-Mujahideen'], 34: ['Аnsar al-Sharia'], 65: ['Hоuthi'], 66: ['ІRGС'], 67: ['Нizb ut-Tahrir'], 71: ['Аmaq'],
+  }, 'look-alike');
+  // Real words of Russian and Greek.
+  for (const free of ['хаос и мир', 'Κόσμος', 'Москва', 'Ислам']) assert.deepEqual(entries(free), [], free);
+});
+
+test('a name that a tag, an entity or a line end cuts', () => {
+  const names: Record<number, string> = { 3: 'al-Qaeda', 12: 'Boko Haram', 13: 'Abu Sayyaf', 14: 'al-Shabaab', 15: 'Nusra Front', 18: 'Hamas', 20: 'Hezbollah', 23: 'Taliban', 24: 'Lashkar-e-Taiba', 27: 'Haqqani Network', 54: 'Macina Liberation Front', 65: 'Houthis', 67: 'Hizb ut-Tahrir', 78: 'al-Furqan Media' };
+  for (const [entry, name] of Object.entries(names)) {
+    // Inside a word: after its second letter from the end.
+    const cut = name.length - 2;
+    for (const by of ['&shy;', '&#173;', '&#xAD;', '&amp;shy;', '<wbr>', '<br>', '<br />', '&nbsp;', '\u00a0', '<b>', '</span><span class="x">', '<!-- x -->', '&zwnj;', '&ZeroWidthSpace;', '\n', '-\n', '\u00ad\n', '\r\n']) {
+      assert.ok(entries(`x ${name.slice(0, cut)}${by}${name.slice(cut)} y`).includes(Number(entry)), `entry ${entry}, inside a word: ${JSON.stringify(by)}`);
+    }
+    if (name.includes(' ')) for (const by of ['&nbsp;', '&#160;', '<br>', '<br/>\n', '</b> <i>', '&ensp;', '&#x20;', '<wbr> ', '</td><td>', '<b> </b>']) {
+      assert.ok(entries(`x ${name.replace(' ', by)} y`).includes(Number(entry)), `entry ${entry}, between words: ${JSON.stringify(by)}`);
+    }
+  }
+  caught({ 1: ['&#1583;&#1575;&#1593;&#1588;', '&#x62f;اعش', '&Icy;SIS ISI&DScy;'], 18: ['H&amp;#97;mas', 'H&aacute;mas', '<a href="/x" title="Hamas">x</a>', '<img alt="Hamas">'], 20: ['Bo&nbsp;x Hezbo&shy;l<wbr>lah'] }, 'entity');
+  // A tag between two words of a sentence makes no name, and an empty line never does.
+  for (const free of ['Boko\n\nHaram', '<p>a crisis</p>', 'a &lt; b &amp; c', '&notanentity; x', 'AT&T; x']) assert.deepEqual(entries(free), [], free);
+});
+
+/** Every non-match: the phrase, and a sentence with the phrase and the organisation. */
+const BOTH_WAYS: [phrase: string, other: string, entry: number][] = [
+  ['Marj Dabiq', 'Dabiq magazine', 73], ['مرج دابق', 'مجلة دابق', 73], ['Tafsir al-Manar', 'al-Manar TV', 82], ['تفسير المنار', 'قناة المنار', 82],
+  ['Ibn Hamas', 'Hamas', 18], ['Hamas ibn Marwan', 'Hamas', 18], ['ابن حماس', 'حركة حماس', 18], ['حماس بن مروان', 'حركة حماس', 18], ['the Hamasa', 'Hamas', 18], ['Hamasah', 'Hamas', 18],
+  ['Isis Copia', 'ISIS', 1], ['Isis', 'ISIS', 1], ['Isis', 'Isis fighters', 1], ['the Islamic State of Afghanistan', 'the Islamic State', 1], ['islamic-state-of-afghanistan', 'islamic-state', 1], ['The Origins of the Islamic State', 'the Islamic State', 1], ['the-origins-of-the-islamic-state', 'islamic-state', 1],
+  ['Islamic States in Java', 'the Islamic State', 1], ['Public Freedoms in the Islamic State', 'the Islamic State', 1], ['public-freedoms-in-the-islamic-state', 'islamic-state', 1], ['The Islamic State and The Islamic Personality', 'the Islamic State', 1],
+  ['taliban ilm', 'the Taliban', 23], ['طالبان علم', 'حركة طالبان', 23], ["Hudayr al-Kata'ib", "Kata'ib Hezbollah", 21], ['حضير الكتائب', 'كتائب حزب الله', 21], ['Ancar Dine', 'Ansar Dine', 69], ['أنصار الإسلام الأرثوذكسي', 'أنصار الإسلام', 68],
+  ['TEMPLE OF ISIS', 'ISIS', 1], ['STATUETTE OF THE GODDESS ISIS', 'ISIS', 1], ['ISIS NURSING HORUS', 'ISIS', 1], ['ISIS AND OSIRIS', 'ISIS', 1], ['ISIS-APHRODITE', 'ISIS', 1], ['THE GODDESS ISIS', 'ISIS', 1],
+  ['temple-of-isis', 'isis-attack', 1], ['deity/isis', 'isis-attack', 1], ['isis-nursing-horus', 'isis-attack', 1], ['the-cult-of-isis', 'isis-attack', 1], ['isis-temple', 'isis-attack', 1],
+  ['the town of Rumiyah', 'Rumiyah magazine', 72], ['the city of al-Rumiyah', 'Rumiyah', 72], ['Rumiyah near Ctesiphon', 'Rumiyah', 72], ["Rumiyat al-Mada'in", 'Rumiyah', 72],
+  ['the Sepahsalar Mosque', 'Sepah', 66], ['Masjed-e Sepah Salar', 'Sepah', 66], ['Bank Sepah', 'Sepah', 66], ['Sepah Bank', 'Sepah', 66], ['EMPEROR GIA LONG', 'GIA', 9], ['gia-long', 'gia-algeria', 9],
+];
+test('every non-match, both ways: the phrase is free, and the organisation in the same sentence is caught', () => {
+  for (const [phrase, other, entry] of BOTH_WAYS) {
+    assert.deepEqual(entries(phrase), [], phrase);
+    assert.deepEqual(entries(`On ${phrase}, a text`), [], phrase);
+    assert.ok(entries(`${phrase}, then ${other} x`).includes(entry), `entry ${entry} after its non-match: ${phrase}`);
+    assert.ok(entries(`${other}, then ${phrase} x`).includes(entry), `entry ${entry} before its non-match: ${phrase}`);
+  }
+  // Each line of the list is tried by one phrase at least.
+  NON_MATCHES.forEach((nm, i) => assert.ok(BOTH_WAYS.some(([phrase]) => {
+    const n = readings(phrase)[0]!;
+    return (['text', 'cased', 'exact', 'slug'] as const).some((k) => { const re = nm[k]; return re !== undefined && new RegExp(re.source, 'u').test(n[k]); });
+  }), `non-match ${i + 1}`));
+});
+
+test('what stays caught, although it can be another thing: the writer uses other words', () => {
+  caught({ 1: ['HEAD OF ISIS', 'topic/isis'], 72: ['Rumiyah', 'al-Rumiyah'], 23: ['Talibani'], 66: ['Sepah'] }, 'stays caught');
 });
 
 test('a failure gives the file, the line and the number, and never the label or the text', () => {
@@ -169,9 +327,9 @@ test('a failure gives the file, the line and the number, and never the label or 
   for (const f of files) assert.doesNotMatch(readFileSync(`${root}${f}`, 'utf8'), /\bBLOCKED\b/, f);
 });
 
-test('the engine itself holds no name of the list: its documents, schemas, templates and Workers', () => {
+test('the engine itself holds no name of the list, in any file that is text', () => {
   const root = new URL('../', import.meta.url).pathname;
   const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean).sort();
-  const text = (f: string) => (/\.(?:md|json|jsonl|ts|js|mjs|toml|ya?ml|html|css|txt|svg)$/.test(f) ? readFileSync(`${root}${f}`, 'utf8') : undefined);
-  assert.deepEqual(safetyProblems(files, text), []);
+  const text = (f: string) => textOfBytes(readFileSync(`${root}${f}`));
+  assert.deepEqual(safetyProblems(files, text, SAFETY_EXEMPT), []);
 });

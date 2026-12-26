@@ -23,7 +23,7 @@
    "id": "tension/test-first-building",
    "reader": "Test Reader One",
    "date": "2026-12-26",
-   "saw": "13e81a2b4c9ecff94f2d3691a2e69b7f104650f1529c4866e97c77d4021e728c",
+   "saw": "c70dadb0bb092753df8002b0b1e9f5e307c100664472a0067c00df79d0f453a3",
    "answers": {
     "left_out": "nothing-serious",
     "labels": "right-and-in-order",

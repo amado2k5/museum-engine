@@ -11,7 +11,7 @@ export type Second = { reader: string; date: string };
 export type ReviewLine = { id: string; reader: string; date: string; reason: string; saw: string | string[]; second: Second };
 
 const SHA = /^[0-9a-f]{64}$/;
-const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
+export const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
 const plain = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 /** A name, or a model with its version: three letters or more, and not one letter again and again. */
 export const isReader = (v: unknown): v is string => typeof v === 'string' && (v.match(/\p{L}/gu) ?? []).length >= 3 && new Set((v.match(/\p{L}/gu) ?? []).map((c) => c.toLowerCase())).size >= 2;

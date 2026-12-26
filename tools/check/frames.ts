@@ -12,11 +12,12 @@
 // A word of a frame is named by its number in the list and never printed, and no text of the page is repeated: what a check prints is public.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { formOf, frameOf, hasViews, needsFrame, orderOf, PERSPECTIVES_FILE, perspectives, splitViews, stepOf, tensions, TENSIONS, textFile, textOf, unframedPages, type Frame, type Matter, type Perspectives, type Tension } from '../../site/lib/frames.ts';
+import { formOf, frameOf, hasViews, needsFrame, orderOf, painfulEvent, PERSPECTIVES_FILE, perspectives, splitViews, stepOf, tensions, TENSIONS, textFile, textOf, unframedPages, type Frame, type Matter, type Perspectives, type Tension } from '../../site/lib/frames.ts';
 import { kindLabel } from '../../site/lib/labels.ts';
 import { splitFront } from '../../site/lib/prose.ts';
 import { schemaWords } from '../../site/lib/store.ts';
 import { loadStories, type Story } from '../../site/lib/story.ts';
+import { isDay } from '../safety/never-shown/review-line.ts';
 import { isSlug } from '../ingest/lib/slug.ts';
 import type { Rec } from '../ingest/lib/types.ts';
 import { ENGINE } from '../lib/paths.ts';
@@ -124,8 +125,9 @@ export function storySays(s: Story): Said[] {
 export function tensionFaults(card: unknown, labels: ReadonlySet<string>, sources: ReadonlySet<string>): string[] {
   const c = card as Partial<Tension> | null;
   if (typeof c !== 'object' || c === null || Array.isArray(c)) return ['the card is no JSON object'];
-  const out = Object.keys(c).filter((k) => !['question', 'agreed', 'open', 'readings'].includes(k)).map((k) => `"${k}" is no key of a card`);
-  for (const k of ['question', 'agreed', 'open'] as const) if (typeof c[k] !== 'string' || !c[k]!.trim()) out.push(`"${k}" must be a text`);
+  const out = Object.keys(c).filter((k) => !['by', 'written', 'question', 'agreed', 'open', 'readings'].includes(k)).map((k) => `"${k}" is no key of a card`);
+  for (const k of ['by', 'question', 'agreed', 'open'] as const) if (typeof c[k] !== 'string' || !c[k]!.trim()) out.push(`"${k}" must be a text`);
+  if (!isDay(c.written)) out.push('"written" must be the day on which the card was written (2026-12-26)');
   const readings: unknown[] = Array.isArray(c.readings) ? c.readings : [];
   if (readings.length < 2) out.push('"readings" must hold two readings or more');
   readings.forEach((x, i) => {
@@ -157,7 +159,7 @@ export const framesCheck: Check = {
       seen.add(rec.id);
       if (rec.id.startsWith('source/')) sources.add(rec.id);
       const f = frameOf(rec.id);
-      if (needsFrame(rec)) need.push({ file, line, rec });
+      if (needsFrame(rec) || painfulEvent(rec)) need.push({ file, line, rec });
       if (f) framed.set(rec.id, { file, line, rec });
       if (rec.x?.frame !== f?.frame) problems.push({ file, line, message: f ? `${rec.id} stands under the frame "${f.frame}", and the record does not carry it ("x.frame")` : `${rec.id} carries a frame ("x.frame"), and ${PERSPECTIVES_FILE} has none for it` });
     }
@@ -189,7 +191,7 @@ export const framesCheck: Check = {
       const at = need.find((x) => x.rec.id === id);
       problems.push({ file: at?.file ?? textFile(id), ...(at ? { line: at.line } : {}), message: at
         ? `${id} tells of mass violence, a forced movement or contested matter (its kind or its flag), and the museum has a text of its own on it (${text}): it needs a frame in ${PERSPECTIVES_FILE}, and is left out of the build until it has one`
-        : `${id} tells of ${text.replace(/^the record /, '').replace(', which it names', '')}, which needs a frame: the story or the record must stand under one in ${PERSPECTIVES_FILE}, and both are left out of the build until then` });
+        : `${id} tells of ${text.replace(/^the record /, '').replace(', which it names', '')}, a painful or contested event: the story must stand under a frame in ${PERSPECTIVES_FILE}, and is left out of the build until it does` });
     }
     const cards = tensions();
     for (const [slug, card] of cards) {

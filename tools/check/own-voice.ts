@@ -111,12 +111,14 @@ export function* writtenVoice(): Generator<Said> {
   for (const [slug, c] of tensions()) for (const k of ['question', 'agreed', 'open'] as const) if (typeof c[k] === 'string') yield { file: `${TENSIONS}/${slug}.json`, what: `"${k}" of the card`, text: ownWords(c[k]) };
 }
 
+/** The classes whose label is a title that somebody else gave: a book, a work, a picture. */
+const TITLED = new Set(['source', 'work', 'media']);
 export type Label = { id: string; label: string; file: string; line: number };
-/** The labels of the museum's own records that hold a word of the lists and are no settled name: those of a page that has a frame or needs one (`now`), and the others (`waiting`). */
+/** The labels of the museum's own records that hold a word of the lists and are no settled name (the title of a source, a work or a picture is its author's word): those of a page that has a frame or needs one (`now`), and the others (`waiting`). */
 export function labelFaults(recs: Iterable<{ rec: Rec; file: string; line: number }>, list: OwnVoice, unframed: (recs: Rec[]) => { has: (id: string) => boolean } = unframedPages, framed: (id: string) => boolean = (id) => Boolean(frameOf(id))): { now: Label[]; waiting: Label[] } {
   const re = wordRe(listed(list));
   const hits: { rec: Rec; at: Label }[] = [];
-  for (const { rec, file, line } of recs) if (rec.own !== 'im' && re.test(withoutNames(rec.label, list.names))) hits.push({ rec, at: { id: rec.id, label: rec.label, file, line } });
+  for (const { rec, file, line } of recs) if (rec.own !== 'im' && !TITLED.has(rec.id.slice(0, rec.id.indexOf('/'))) && re.test(withoutNames(rec.label, list.names))) hits.push({ rec, at: { id: rec.id, label: rec.label, file, line } });
   const need = unframed(hits.map((x) => x.rec).filter((r) => needsFrame(r)));
   const isNow = (id: string) => framed(id) || need.has(id);
   return { now: hits.filter((x) => isNow(x.rec.id)).map((x) => x.at), waiting: hits.filter((x) => !isNow(x.rec.id)).map((x) => x.at).sort((a, b) => (a.id < b.id ? -1 : 1)) };

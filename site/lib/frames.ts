@@ -111,38 +111,49 @@ export const textOf = (id: string): string | undefined => { const f = join(ROOT,
 
 // ---- What needs a frame -----------------------------------------------------------------------------------------
 
-/** A story as a file: its id, its title, its text, and the records that it names, by a directive or by a link of any form. */
-export type StoryFile = { id: string; title: string; text: string; names: ReadonlySet<string> };
+/** A story as a file: its id, its title, its text, and the records that it names, by a directive or by a link of any form; `told` are those of the directives alone. */
+export type StoryFile = { id: string; title: string; text: string; names: ReadonlySet<string>; told: ReadonlySet<string> };
 export function storyFile(slug: string, text: string): StoryFile {
   const names = new Set<string>();
   for (const m of text.matchAll(/^::\s*(?:see|place|period|picture)\s+(.*)$/gm)) for (const id of m[1]!.split(',')) if (id.trim()) names.add(id.trim());
+  const told = new Set(names);
   // An address at a host of the museum is an address of the museum; one at any other host is not.
   const here = text.replace(/https?:\/\/([^/\s)>]+)[^\s)>]*/gi, (whole, host: string) => (ownHosts().includes(host.toLowerCase()) ? ` ${whole.slice(whole.indexOf(host) + host.length)}` : ' '));
   for (const m of here.matchAll(/(?<![\w-])\/[a-z0-9-]+\/[a-z0-9-]+(?=[/\s)>"'?#]|$)/gm)) { const id = idOfAddress(`${m[0]}/`); if (id) names.add(id); }
-  return { id: `story/${slug}`, title: /^title:\s*(.+?)\s*$/m.exec(text)?.[1] ?? slug, text, names };
+  return { id: `story/${slug}`, title: /^title:\s*(.+?)\s*$/m.exec(text)?.[1] ?? slug, text, names, told };
 }
 export function storyFiles(): StoryFile[] {
   const dir = join(ROOT, 'content', 'en', 'story');
   return existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.md') && !f.startsWith('.')).sort().map((f) => storyFile(f.slice(0, -3), readFileSync(join(dir, f), 'utf8'))) : [];
 }
 
+type Matters = Pick<Rec, 'id' | 'kind' | 'flags'>;
+const isEvent = (id: string): boolean => id.startsWith('event/');
+const painful = (rec: Matters, need: Perspectives['needs_frame']): boolean => (isEvent(rec.id) && need.kinds.includes(rec.kind)) || Boolean(rec.flags?.some((f) => need.flags.includes(f)));
 /** True for a record of the museum's own that tells of mass violence, of a forced movement, or of contested matter. A record copied from islam.museum has that museum's words. */
-export function needsFrame(rec: Pick<Rec, 'id' | 'kind' | 'flags' | 'own'>, need = perspectives().needs_frame): boolean {
-  return rec.own !== 'im' && ((rec.id.startsWith('event/') && need.kinds.includes(rec.kind)) || Boolean(rec.flags?.some((f) => need.flags.includes(f))));
-}
+export const needsFrame = (rec: Matters & Pick<Rec, 'own'>, need = perspectives().needs_frame): boolean => rec.own !== 'im' && painful(rec, need);
+/** True for an event of that kind, whoever owns the record: a story that tells of it is the museum's own text. A place or a person puts no story under a frame. */
+export const painfulEvent = (rec: Matters, need = perspectives().needs_frame): boolean => isEvent(rec.id) && painful(rec, need);
 /**
- * The pages that need a frame and have none, each with the text that asks for it: a record that needs one and has a text of the museum (a file, a summary,
- * a story that names it), and such a story itself. A story under a frame of its own may name a record that has no text.
+ * The pages that need a frame and have none, each with the text that asks for it.
+ * - A story that names a painful event in a directive (`:: see`), whoever owns the event and whether or not the event has a frame.
+ * - A record of the museum's own that needs one and has a text of the museum: a file, a summary, or, for an event, a story without a frame that names it in any
+ *   way; that story goes with it. A story under a frame of its own may name a record that has no text.
  */
 export function unframedPages(recs: Iterable<Rec>, stories: readonly StoryFile[] = storyFiles(), p: Pick<Perspectives, 'frames' | 'needs_frame'> = perspectives(), hasText = (id: string) => existsSync(join(ROOT, textFile(id)))): Map<string, string> {
   const out = new Map<string, string>();
+  const open = stories.filter((s) => !Object.hasOwn(p.frames, s.id));
   for (const r of recs) {
-    if (r.id.startsWith('story/') || Object.hasOwn(p.frames, r.id) || !needsFrame(r, p.needs_frame)) continue;
-    const told = stories.filter((s) => s.names.has(r.id) && !Object.hasOwn(p.frames, s.id));
+    if (r.id.startsWith('story/') || !painful(r, p.needs_frame)) continue;
+    const event = isEvent(r.id);
+    const why = `the record ${r.id}, which it names`;
+    if (event) for (const s of open) if (s.told.has(r.id)) out.set(s.id, why);
+    if (r.own === 'im' || Object.hasOwn(p.frames, r.id)) continue;
+    const told = event ? open.filter((s) => s.names.has(r.id)) : [];
     const text = hasText(r.id) ? textFile(r.id) : String(r.x?.summary ?? '').trim() ? 'its summary' : told[0] ? textFile(told[0].id) : undefined;
     if (!text) continue;
     out.set(r.id, text);
-    for (const s of told) out.set(s.id, `the record ${r.id}, which it names`);
+    for (const s of told) out.set(s.id, why);
   }
   return out;
 }
@@ -182,7 +193,10 @@ function printedKind(rec: Pick<Rec, 'id' | 'kind'>): string {
 function pictureLines(id: string, m: Rec | undefined): string[] {
   if (!m) return [`- ${named(id, m)}`];
   const more = m as Rec & Record<string, unknown>;
-  const said: [string, unknown][] = [['alt text and description', m.desc ?? m.label], ['other titles', m.names?.map((n) => n.t).join('; ')], ['file', more.file], ['file of the record', m.x?.base], ['film, sound or model', more.play],
+  // The hash of the picture where the record holds one: another picture under the old name is then another text.
+  const hash = m.x?.sha256;
+  const file: [string, unknown][] = typeof hash === 'string' && hash ? [['file, by its SHA-256', hash]] : [['file, by its name and size alone (the record holds no hash)', more.file ?? m.x?.base]];
+  const said: [string, unknown][] = [['alt text and description', m.desc ?? m.label], ['other titles', m.names?.map((n) => n.t).join('; ')], ...file, ['film, sound or model', more.play],
     ['credit', more.credit], ['licence', [more.lic, ...(m.facts ?? []).filter((f) => f.k === 'licence').map((f) => f.v), m.x?.licence_url].filter(Boolean).join('; ')],
     ['page', more.page], ['original', m.src[0]?.url], ['flags', m.flags?.join(', ')]];
   return [`- ${named(id, m)}`, ...said.filter(([, v]) => v).map(([k, v]) => `  ${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`)];
@@ -259,11 +273,17 @@ export function authorsOf(text: string | undefined): Authors {
   const days = [/^written:\s*(\S+)/m.exec(front)?.[1], ...revised.map((m) => m[2])].filter((d): d is string => Boolean(d)).sort();
   return { by: [...front.matchAll(/^by:\s*(.+?)\s*$/gm), ...revised].map((m) => m[1]!), since: days.at(-1) ?? '' };
 }
+/** The writers of a page, from its file, or of a tension card, from the card. */
+const writersOf = (id: string): Authors => {
+  if (!id.startsWith('tension/')) return authorsOf(textOf(id));
+  const c = tensions().get(id.slice('tension/'.length));
+  return { by: typeof c?.by === 'string' ? [c.by] : [], since: typeof c?.written === 'string' ? c.written : '' };
+};
 /** The latest day that it is anywhere on the earth: a reader east of the machine that checks is not in the future. */
 const today = (): string => new Date(Date.now() + 14 * 3_600_000).toISOString().slice(0, 10);
 
 /** Reads the list: the sound lines, and one sentence for each mistake. A line with a mistake lets no page through. Pure, but for the texts that `authors` reads. */
-export function parsePageReviews(text: string | undefined, authors: (id: string) => Authors = (id) => authorsOf(textOf(id)), day = today(), review = perspectives().review): { entries: PageReview[]; problems: string[] } {
+export function parsePageReviews(text: string | undefined, authors: (id: string) => Authors = writersOf, day = today(), review = perspectives().review): { entries: PageReview[]; problems: string[] } {
   if (text === undefined) return { entries: [], problems: [] };
   let value: { v?: unknown; reviewed?: unknown } | null;
   try { value = JSON.parse(text); } catch { return { entries: [], problems: ['the file is not JSON'] }; }
@@ -345,8 +365,8 @@ export function leaveOutUnread<T extends Rec>(byId: Map<string, T>, links: () =>
 
 // ---- The tension cards ------------------------------------------------------------------------------------------
 
-/** One fact that is read in two ways or more (section 8). No reading is marked as right, and the form has no key for it. */
-export type Tension = { question: string; agreed: string; open: string; readings: { label: string; says: string; sources: string[] }[] };
+/** One fact that is read in two ways or more (section 8), with its writer and the day. No reading is marked as right, and the form has no key for it. */
+export type Tension = { by: string; written: string; question: string; agreed: string; open: string; readings: { label: string; says: string; sources: string[] }[] };
 export const TENSIONS = 'content/tensions';
 /** All cards of the museum by slug, in the order of the names of their files. A page asks `openTensions`. */
 export function tensions(): Map<string, Tension> {
@@ -357,7 +377,7 @@ export function tensions(): Map<string, Tension> {
 
 /** The text of a card as a reader gets it, with the titles of its sources. */
 export function cardText(slug: string, c: Tension, rec: Around['rec']): string {
-  return [`Card: ${cardId(slug)}`, `Question: ${c.question}`, `Agreed: ${c.agreed}`, `Open: ${c.open}`, '',
+  return [`Card: ${cardId(slug)}`, `Written: ${c.by}, ${c.written}`, `Question: ${c.question}`, `Agreed: ${c.agreed}`, `Open: ${c.open}`, '',
     ...(c.readings ?? []).flatMap((r) => [`${r.label}: ${r.says}`, ...(r.sources ?? []).map((id) => `- ${named(id, rec(id))}`), ''])].join('\n');
 }
 /** The id by which content/reviews/pages.json names a card. */

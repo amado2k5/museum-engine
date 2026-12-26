@@ -72,6 +72,8 @@ evidence.
   and 712", not a title with one of those words. The museum's strings and its `schema/periods.json` are checked for
   them.
 - No adjectives of feeling: tragic, barbaric, heroic, glorious, shameful.
+- The title of a source, a book, a work or a picture is its author's own word and not the museum's voice. It stays as it
+  is, also with a word of these lists.
 - A name of a place or a people is the one its people use, with the other names beside it on first mention.
 - The dead are counted and, where a published list exists, named from it. A private living person is named only
   where a published source names them in that role.
@@ -128,7 +130,8 @@ In a museum of this engine:
 
 Where one fact is read in two ways, a small card states it. It is data, in `content/tensions/<slug>.json`:
 
-    { "question": "…", "agreed": "…", "open": "…",
+    { "by": "<the writer>", "written": "2026-12-26",
+      "question": "…", "agreed": "…", "open": "…",
       "readings": [ { "label": "<a label of the closed list>", "says": "…", "sources": ["<source id>"] } ] }
 
 The kit draws it (`tensionView`); each museum gives it its own look. A card has at least two readings, each with a
@@ -166,11 +169,13 @@ question in Turkey. The sentences are in each museum's frames, in a section with
   kinds of section 2. A museum's file of the same name holds `labels`, its closed list, and `frames`: for the id of each
   framed record or story its `frame` (the slug that the record carries in `x.frame`), `kind`, `order` (only where the
   kind may have several), `labels` in their order (two or more), `left_to_others` (the words of section 5 for this page) and `way_out`.
-- **What needs a frame** (`needs_frame` of the engine's list): an event of the kind `massacre`, `expulsion` or `famine`,
-  and any record with the flag `contested`. As soon as the museum has a text of its own on such a record (a text file, a
-  summary, or a story that names it), the record needs a frame. Without one, `frames` fails, and the record and the
-  story are left out of the build. The story may stand under the frame in place of the record. A record copied from
-  islam.museum (`own: "im"`) needs none.
+- **What needs a frame** (`needs_frame` of the engine's list): an event of the kind `massacre`, `expulsion`, `famine` or
+  `persecution`, and any record with the flag `contested`. Without the frame, `frames` fails and the page is left out of the build.
+  - A record of the museum's own needs it as soon as the museum has a text on it: a text file, a summary, or, for an
+    event, a story without a frame that names it. A record copied from islam.museum (`own: "im"`) needs none.
+  - A story needs a frame of its own when one of its directives (`:: see`) names such an event, whoever owns the event
+    and also when the event has a frame. A contested place or person does not ask for it. A link in the prose alone does
+    so only while an event of the museum's own has no frame.
 - **The text.** `02-architecture.md`, section 5e: the agreed core, then `:: view <label>` for each account.
 - **The kit** (`site/kit/frames.ts`): `frameView`, `tensionView` and `quietNotice`; `recordView` gives a framed record
   `frame` and `quiet` in the place of `account`. `tensionView` gives nothing for a card that waits for its reader. The museum's template styles them.
@@ -183,19 +188,19 @@ question in Turkey. The sentences are in each museum's frames, in a section with
   quotations; the question, the agreed part and the open part of a card. A description that is the text of a source
   (`x.ds`), and the words of the holder of a picture, are not the museum's. The only exception is a settled name in the
   museum's `names`, with its reason.
-- **Labels.** The label of a record of the museum's own that holds such a word fails at once when its page has a frame or
+- **Labels.** The label of a record of the museum's own, other than a source, a work or a picture, that holds such a word fails at once when its page has a frame or
   needs one. Any other waits: `node tools/check/own-voice.ts` writes the list `reports/own-voice-labels.md`, `museum check`
   counts it, and `museum check:launch` fails until each has another label or stands in `names`.
 - **`museum check second-reader`**: a line of `content/reviews/pages.json` has `id` (for a card `tension/<slug>`), `reader`,
   `date`, `saw`, `answers` (`left_out`, `labels`, `own_voice`, `hard_block`, `pictures`), `note` (40 characters or more: which
   sources the reader opened) and `second` (`reader`, `date`). Both readers differ from the text's `by` and `revised`, and
-  both days lie between the last change of the text and today. A card names no writer and no day, so there the
-  check cannot compare them.
+  both days lie between the last change of the text and today. A card has its own `by` and
+  `written`, both required.
 - **The text that is read.** `node tools/check/second-reader.ts <id>` prints it with its hash, `saw`: what the page prints of
   its record, with the names of the records that it names and that name it; the caption, alt text, file, credit and
   licence of each picture; the title of each source and the address of each citation; the way out; and the account.
-  A change of any of these makes the line stale, and the check fails. The file of a picture counts by its name and size,
-  not by its bytes. What the build works out for every page alike is not in the text: the chapter, the neighbours in time,
+  A change of any of these makes the line stale, and the check fails. A picture counts by its hash where its record holds
+  one (`x.sha256`), and else by its name and size; the printed text says which. What the build works out for every page alike is not in the text: the chapter, the neighbours in time,
   what lies near, and the books of the library.
 - **A page or a card without a sound line is not in the museum.** It has no page and no stub, and it is in no list,
   index, open data file or graph. A link to it, in whatever form Markdown allows, becomes plain words. A road

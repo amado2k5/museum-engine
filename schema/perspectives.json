@@ -1,5 +1,5 @@
 {
-  "about": "The perspectives of contested and painful history (docs/engineering/08-editorial-method.md, sections 2 to 4). `forms` are the only forms of a label, `orders` the fixed order of the accounts on a page, `kinds` the kinds of frame with the orders that each may have, `needs_frame` the kinds of event (schema/kinds.json) and the flags whose record must stand under a frame when the museum has a text of its own on it, `review` the questions of the second reader with the only answers that let a page through. A museum's own schema/perspectives.json holds `labels`, its closed list of labels, and `frames`: for the id of each framed record or story { \"frame\": the slug that the record carries in x.frame, \"kind\": A to G, \"order\": only where the kind may have several, \"labels\": the labels of the page in their order, \"left_to_others\": the words that the museum's own voice does not use on this page, \"way_out\": the id of the calmer page to which the last line leads }. A museum adds nothing to the other keys.",
+  "about": "The perspectives of contested and painful history (docs/engineering/08-editorial-method.md, sections 2 to 4). `forms` are the only forms of a label, `orders` the fixed order of the accounts on a page, `kinds` the kinds of frame with the orders that each may have, `needs_frame` the kinds of event (schema/kinds.json) and the flags whose record must stand under a frame when the museum has a text of its own on it, and whose event puts a story under a frame when the story names it in a directive, `review` the questions of the second reader with the only answers that let a page through. A museum's own schema/perspectives.json holds `labels`, its closed list of labels, and `frames`: for the id of each framed record or story { \"frame\": the slug that the record carries in x.frame, \"kind\": A to G, \"order\": only where the kind may have several, \"labels\": the labels of the page in their order, \"left_to_others\": the words that the museum's own voice does not use on this page, \"way_out\": the id of the calmer page to which the last line leads }. A museum adds nothing to the other keys.",
   "forms": {
     "finding": ["Finding of {0}"],
     "consensus": ["Academic consensus"],
@@ -23,7 +23,7 @@
     "F": {"name": "Difference inside Islam", "orders": ["islamic"]},
     "G": {"name": "Collections and remains", "orders": ["modern"]}
   },
-  "needs_frame": {"kinds": ["massacre", "expulsion", "famine"], "flags": ["contested"]},
+  "needs_frame": {"kinds": ["massacre", "expulsion", "famine", "persecution"], "flags": ["contested"]},
   "review": {
     "left_out": {"question": "Is anything serious left out?", "answers": {
       "nothing-serious": "The sources that the reader opened hold nothing serious that the page leaves out.",

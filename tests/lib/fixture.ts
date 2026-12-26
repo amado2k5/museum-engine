@@ -178,6 +178,7 @@ The made-up families remember a banishment, and tell it on the same day each yea
 A made-up stone in the village names the 40 people {cite:test-book p.34}.
 `);
 put('content/tensions/test-first-building.json', `${JSON.stringify({
+  by: 'Test Writer', written: '2026-12-26',
   question: 'Which building of the test museum is the oldest?', agreed: 'The two made-up buildings stand in one town.', open: 'No made-up source dates both of them.',
   readings: [{ label: 'Academic debate', says: 'The temple is older, by the shape of its stones.', sources: ['source/test-book'] }, { label: "The Gammans' own account", says: 'The church is older, by the memory of the families.', sources: ['source/test-dataset', 'source/test-book'] }],
 }, null, 1)}\n`);

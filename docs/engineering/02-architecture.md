@@ -206,7 +206,7 @@ preview card; a story has no such field and takes it from the list. No other fie
 - **A story**: the same in each part that has accounts, as stories already have them.
 
 The core and every account name their sources with `{cite:…}`. A record without a frame may not use `:: view`.
-A massacre, an expulsion, a famine or a record with the flag `contested` needs a frame as soon as the museum has a text of
+A massacre, an expulsion, a famine, a persecution or a record with the flag `contested` needs a frame as soon as the museum has a text of
 its own on it.
 
 ## 6. The base schema, and how a museum adds to it

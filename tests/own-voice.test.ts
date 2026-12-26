@@ -73,7 +73,8 @@ test('every text of the museum itself is read, and accounts, quotations, address
 
 test('a label with such a word fails at once under a frame, and waits for the launch elsewhere', async () => {
   const at = (id: string, label: string, more: object = {}) => ({ file: 'f', line: 1, rec: { id, label, kind: 'x', src: [], ...more } as unknown as Rec });
-  const recs = [at('event/a', 'The Massacre of A'), at('event/b', 'The Conquest of B'), at('event/c', 'Battle of C'), at('event/d', 'The Coup of D', { own: 'im' }), at('event/e', 'The Famine and Coup of E', { kind: 'famine' })];
+  const recs = [at('event/a', 'The Massacre of A'), at('event/b', 'The Conquest of B'), at('event/c', 'Battle of C'), at('event/d', 'The Coup of D', { own: 'im' }), at('event/e', 'The Famine and Coup of E', { kind: 'famine' }),
+    ...['source', 'work', 'media'].map((cls) => at(`${cls}/a`, 'The Conquest of A'))];
   const of = (l = list) => { const { now, waiting } = labelFaults(recs, l, (need) => new Set(need.map((r) => r.id)), (id) => id === 'event/a'); return { now: now.map((x) => x.id), waiting: waiting.map((x) => x.id) }; };
   assert.deepEqual(of(), { now: ['event/a', 'event/e'], waiting: ['event/b'] });
   assert.deepEqual(of({ ...list, names: [{ name: 'The Conquest of B', why: 'x' }] }).waiting, []);

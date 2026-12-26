@@ -348,3 +348,31 @@ to decide. The founder took a second opinion on a brief of all the questions and
 
 **To reverse.** Each line is the founder's. A change is a new decision of the founder, written here with its date
 and in the file that the third column names.
+
+## E26 · The list deploy can start a museum's own graph sync, with a token that reaches only the eight museums (26 December 2026)
+
+**Decided.** The founder decided on 26 December 2026 to create a fine-grained token with Actions: read and write
+on the eight museum repositories only, and to store it as the secret `MUSEUMS_ACTIONS_TOKEN` of the engine's
+repository (E25). `deploy-countries.yml` has an input `graph`, off by default, and a job `graph`. With the input, a
+production run starts `neo4j-sync.yml` on `main` of each museum of the list when every deploy of the list has
+succeeded, waits for its end, and fails when the sync does not end as a success. A plan-only run starts a dry run.
+A UAT run starts no sync. Without the secret the job says so and fails, and no sync is started. E10 stands for the
+rest: the sync runs in the museum's repository with the museum's own secrets, the engine holds no connection to a
+graph database, and the graph Worker and its connection are deployed from the museum's repository. So the first
+deploy of a museum is still started there.
+
+**Why.** One run for a list of museums that are live already, their graphs included (E10, "To reverse"). The token
+reaches the Actions of eight repositories and nothing else: it reads no code and no secret. It can start every
+workflow of a museum that a person can start by hand, not only the sync. So the job is small, and
+`tests/deploy/workflows.test.js` holds each of its rules: the token is in the environment of two steps and of no
+other place in any workflow, no script prints it or holds an expression, the repository is made from a slug of the
+registry, and the workflow file, the branch and the one field `dry_run` are fixed.
+
+**Set aside.** A sync for each museum whose own deploy succeeded. The deploys are one matrix job, and a later job
+reads only the result of the whole matrix; to read the result of one museum, the job would need a permission
+beyond `contents: read`. So one museum that fails keeps every sync of the list from starting. Also set aside: a sync
+after a UAT run. A museum has one graph database, not one for each environment, and the deploy design names no
+environment as its owner.
+
+**To reverse.** Remove the input and the job, and delete the secret and the token. Without the secret nothing in
+the engine can start a workflow of a museum.

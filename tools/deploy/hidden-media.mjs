@@ -14,6 +14,7 @@
 // off the list: the list is for deleting, so a doubt keeps the file.
 // A part of a build would put living pictures on the list. So the tool stops when the build has fewer pages than
 // floors.min_pages of museum.json (or --min-pages).
+import { redact } from '../safety/blocked.ts';
 import { appendFileSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -94,7 +95,7 @@ export async function main(argv, { env = process.env, log = console.log, makeSto
   if (options.out) await writeFile(options.out, hidden.map((one) => `${one.key}\t${one.address}\n`).join(''));
   if (env.GITHUB_STEP_SUMMARY) {
     const table = hidden.slice(0, SHOWN).map((one) => `| \`${one.key}\` | ${one.address} |`).join('\n');
-    appendFileSync(env.GITHUB_STEP_SUMMARY, `\n### Media that no page names (${museum.slug}, ${target.name})\n\n${says}\n${hidden.length ? `\n| Object | Address to purge |\n|---|---|\n${table}\n${hidden.length > SHOWN ? `\nThe first ${SHOWN}. The log of this step has them all.\n` : ''}` : ''}`);
+    appendFileSync(env.GITHUB_STEP_SUMMARY, redact(`\n### Media that no page names (${museum.slug}, ${target.name})\n\n${says}\n${hidden.length ? `\n| Object | Address to purge |\n|---|---|\n${table}\n${hidden.length > SHOWN ? `\nThe first ${SHOWN}. The log of this step has them all.\n` : ''}` : ''}`));
   }
   return { held, hidden };
 }

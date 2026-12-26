@@ -3,6 +3,7 @@
 // data file follow from the data sources that its records name: nothing here is written by hand, and a new
 // source changes the statement on the day its records arrive.
 import { config } from '../../tools/lib/config.mjs';
+import { withheldOf } from '../../tools/media/lib/withheld.ts';
 import type { R, Store } from './store.ts';
 import { t } from './strings.ts';
 
@@ -85,6 +86,8 @@ export function dataFiles(store: Store): DataFile[] {
   if (known) return known;
   const files: DataFile[] = [];
   filesOf.set(store, files);
+  // A picture that no page shows is no line of the open data: the line would give its id, the name of its files and its address.
+  const withheld = withheldOf(store.byId.values());
   for (const cls of [...store.byClass.keys()].sort()) {
     // A story is a text file of content/, and not a line of data/: the data files do not hold it.
     if (cls === 'story') continue;
@@ -92,6 +95,7 @@ export function dataFiles(store: Store): DataFile[] {
     const odbl: DataFile = { cls, name: `${cls}-odbl.jsonl.gz`, terms: 'odbl', licence: 'ODbL 1.0', ids: new Set(), credit: [] };
     const count = new Map<DataFile, Map<R, number>>([[main, new Map()], [odbl, new Map()]]);
     for (const r of store.byClass.get(cls)!) {
+      if (withheld.has(r.id)) continue;
       const terms = termsOf(store, r);
       const f = terms === 'odbl' ? odbl : main;
       f.ids.add(r.id);

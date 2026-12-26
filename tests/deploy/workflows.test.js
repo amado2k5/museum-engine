@@ -443,9 +443,14 @@ test('deploy-uat.yml: UAT is never announced and has no IndexNow key; deploy.yml
 test('media.yml: the two uploads, the land first, and no Cloudflare token', () => {
   const text = EVERY['media.yml'];
   const steps = stepsOf(text);
-  assert.deepEqual(steps.slice(-4).map((s) => s.name), ['Check that the cleanup of islam.museum spares the folder of the museum', 'Run the tests of the museum', 'Upload the land under the atlas (or print the plan)', 'Upload the media that the bucket does not hold (or print the plan)']);
+  assert.deepEqual(steps.slice(-6).map((s) => s.name), ['Check that the cleanup of islam.museum spares the folder of the museum', 'Fetch the published version', 'Run the checks of the records and the sources', 'Run the tests of the museum', 'Upload the land under the atlas (or print the plan)', 'Upload the media that the bucket does not hold (or print the plan)']);
   assert.match(steps.at(-2).run, /args=\(--environment "\$ENVIRONMENT" --list derived\/tiles\/tiles\.json\)[\s\S]*if \[ "\$PLAN_ONLY" = "true" \]; then args\+=\(--plan-only\); fi\n\s+node \.engine\/tools\/deploy\/publish-tiles\.mjs "\$\{args\[@\]\}"$/);
   assert.match(steps.at(-1).run, /args=\(--environment "\$ENVIRONMENT" --index derived\/media\)[\s\S]*if \[ "\$PLAN_ONLY" = "true" \]; then args\+=\(--plan-only\); fi\n\s+node \.engine\/tools\/deploy\/publish-media\.mjs "\$\{args\[@\]\}"$/);
+  // The checks run before the first upload, and nothing lets the run go on after a check that failed.
+  const checks = steps.find((s) => s.name === 'Run the checks of the records and the sources');
+  assert.equal(checks.run, 'node .engine/bin/museum.ts check');
+  assert.doesNotMatch(checks.text, /continue-on-error|\n\s+if:/);
+  assert.ok(steps.findIndex((s) => /publish-(?:tiles|media)\.mjs/.test(s.run ?? '')) > steps.indexOf(checks));
   // Both uploads are held to the write budget of the run.
   for (const step of steps.slice(-2)) {
     assert.match(step.text, /\n {10}MAX_WRITES: \$\{\{ inputs\.max_writes \}\}\n/, step.name);

@@ -14,11 +14,14 @@
 //
 // An entry names a picture (`media/…`) or an object (`object/…`). An entry for an object holds for the object
 // and for every picture of it; an entry for a picture holds for that picture alone and is read after the
-// entries of its object. The files are kept by hand, so `MediaReview` refuses a file that does not have exactly
+// entries of its object. An entry that lets a picture through (`clear`, `seen`) also has `saw`, the hash of the file that was looked at, and
+// `second`, the second reader; a `clear` has the first `reader` and the `date` too. The shape allows them, and the checks `reviewed` and
+// `depiction` ask for them: an entry without them clears nothing there. The files are kept by hand, so `MediaReview` refuses a file that does not have exactly
 // this shape. Every tool that writes object or media records applies the list after its word rules.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from '../../lib/paths.ts';
+import type { ReviewLine } from '../../safety/never-shown/review-line.ts';
 
 export const REVIEW_DIR = join(ROOT, 'schema', 'media-review');
 
@@ -26,16 +29,18 @@ export const REVIEW_DIR = join(ROOT, 'schema', 'media-review');
 export const REVIEW_FLAGS = ['human-remains', 'prophet-depiction'];
 
 export type Looked = { set: string; pictures: number; how: string; at: string };
-export type FlagEntry = { id: string; flag: string; why: string };
+/** What an entry that lets a picture through says besides the reason (tools/safety/never-shown/review-line.ts). */
+type Looks = Partial<Pick<ReviewLine, 'reader' | 'date' | 'saw' | 'second'>>;
+export type FlagEntry = { id: string; flag: string; why: string } & Looks;
 export type DropEntry = { id: string; why: string };
 /** The review mark of one record. */
-export type SeenEntry = { id: string; by: string; at: string; says: string };
+export type SeenEntry = { id: string; by: string; at: string; says: string } & Pick<Looks, 'saw' | 'second'>;
 export type ReviewFile = { seen?: SeenEntry[]; about: string; looked: Looked[]; flag: FlagEntry[]; clear: FlagEntry[]; drop: DropEntry[] };
-export type ReviewEntry = { file: string; list: 'flag' | 'clear' | 'drop'; id: string; flag?: string; why: string };
+export type ReviewEntry = { file: string; list: 'flag' | 'clear' | 'drop'; id: string; flag?: string; why: string } & Looks;
 
 const ID = /^(?:media|object)\/[a-z0-9]+(?:-[a-z0-9]+)+$/;
 const isText = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '' && v === v.trim();
-const keysAre = (o: object, keys: string[]) => Object.keys(o).sort().join(',') === [...keys].sort().join(',');
+const keysAre = (o: object, keys: string[], may: readonly string[] = []) => Object.keys(o).filter((k) => !may.includes(k)).sort().join(',') === [...keys].sort().join(',');
 
 /** What is wrong with the shape of one file of the list. An empty answer means that the file may be used. */
 export function reviewShapeProblems(file: string, data: unknown): string[] {
@@ -59,7 +64,7 @@ export function reviewShapeProblems(file: string, data: unknown): string[] {
   for (const k of ['flag', 'clear'] as const) {
     (d[k] as unknown[]).forEach((e, i) => {
       const at = `${file}: ${k}[${i}]`;
-      if (!e || typeof e !== 'object' || !keysAre(e, ['id', 'flag', 'why'])) return void out.push(`${at}: the keys must be id, flag and why`);
+      if (!e || typeof e !== 'object' || !keysAre(e, ['id', 'flag', 'why'], k === 'clear' ? ['reader', 'date', 'saw', 'second'] : [])) return void out.push(`${at}: the keys must be id, flag and why${k === 'clear' ? ', and reader, date, saw and second' : ''}`);
       const f = e as FlagEntry;
       if (!isText(f.id) || !ID.test(f.id)) out.push(`${at}: "${String(f.id)}" is not the id of a picture or of an object`);
       if (!REVIEW_FLAGS.includes(f.flag)) out.push(`${at}: the flag must be one of ${REVIEW_FLAGS.join(', ')}`);
@@ -68,7 +73,7 @@ export function reviewShapeProblems(file: string, data: unknown): string[] {
   }
   ((d.seen ?? []) as unknown[]).forEach((e, i) => {
     const at = `${file}: seen[${i}]`;
-    if (!e || typeof e !== 'object' || !keysAre(e, ['id', 'by', 'at', 'says'])) return void out.push(`${at}: the keys must be id, by, at and says`);
+    if (!e || typeof e !== 'object' || !keysAre(e, ['id', 'by', 'at', 'says'], ['saw', 'second'])) return void out.push(`${at}: the keys must be id, by, at and says, and saw and second`);
     const s = e as SeenEntry;
     if (!isText(s.id) || !/^[a-z]+\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s.id)) out.push(`${at}: "${String(s.id)}" is not the id of a record`);
     if (!isText(s.by)) out.push(`${at}: "by" must name who or what looked`);
@@ -108,6 +113,7 @@ export class MediaReview {
   private drops = new Map<string, string>();
   /** The review marks, by the id of the record. */
   readonly seen = new Map<string, SeenEntry>();
+  private marksIn = new Map<string, string>();
   private used = new Set<string>();
 
   /** The list from the parsed files, by file name. Throws when a file has the wrong shape or two entries disagree. */
@@ -133,7 +139,7 @@ export class MediaReview {
         this.cleared.set(e.id, (this.cleared.get(e.id) ?? new Set()).add(e.flag));
         this.entries.push({ file, list: 'clear', ...e });
       }
-      for (const e of d.seen ?? []) { once(`${e.id} seen`, `the review mark of ${e.id}`); this.seen.set(e.id, e); }
+      for (const e of d.seen ?? []) { once(`${e.id} seen`, `the review mark of ${e.id}`); this.seen.set(e.id, e); this.marksIn.set(e.id, file); }
       for (const e of d.drop) {
         once(`${e.id} drop`, `the drop of ${e.id}`);
         this.drops.set(e.id, e.why);
@@ -156,6 +162,9 @@ export class MediaReview {
     }
     return new MediaReview(files);
   }
+
+  /** The file of the list that holds the review mark of a record. */
+  fileOf(id: string): string { return this.marksIn.get(id) ?? ''; }
 
   /** The reason why the list leaves this record out, or undefined. */
   dropped(id: string): string | undefined {

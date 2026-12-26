@@ -1,6 +1,7 @@
 // The sync, against the stand-in database of the graph Worker's tests, and then the Worker's own questions on what it left
 // there. No test connects to a database: the HTTP client has tests of its own (neo4j.test.js).
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -268,4 +269,14 @@ test('the test museum, loaded by the sync, has an answer for every question of t
   // Every statement of the Worker but the ones for a museum as an end of a path, the weak search and the heartbeat was sent.
   const sent = new Set(fake.calls.map((c) => c.statement));
   for (const [name, text] of Object.entries(S.STATEMENTS)) if (!['PATH_HOLDER', 'PATH_ANY', 'LINEAGE_FORWARD', 'STAMP', 'HEARTBEAT'].includes(name)) assert.ok(sent.has(text.replace(/\s+/g, ' ').trim()), name);
+});
+
+test('an error that nothing caught prints one fixed line, also past the output guard of the tools', () => {
+  const sync = new URL('../../tools/graph/sync.ts', import.meta.url).href;
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;
+  for (const body of ['setTimeout(() => { throw new Error("secret-host"); });', 'Promise.reject(new Error("secret-host"));']) {
+    const r = spawnSync(process.execPath, ['--input-type=module', '-e', `import { staySilent } from ${JSON.stringify(sync)};\nstaySilent();\n${body}`], { encoding: 'utf8', env });
+    assert.deepEqual([r.status, r.stdout, r.stderr], [1, '', '::error::the sync failed\n'], body);
+  }
 });

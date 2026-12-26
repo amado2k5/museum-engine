@@ -134,12 +134,12 @@ The record is Egypt's and Morocco's, unchanged, so their ingest library reads an
 | `stops[]` | For a route: ordered stops, each a record id or a named point, with its source |
 | `ext` | Identifiers in other systems (`wikidata`, `pleiades`, `geonames`, `viaf`, `im` for islam.museum, …) |
 | `img[]` | Media record ids; the first is the lead picture |
-| `src[]` | The sources of the record. Every fact, name and edge points to one by index. At least one is required |
+| `src[]` | The sources of the record. Every fact, name, edge, stop and date points to one by index, and so do the fields in `x.s`; only a record with one source may leave the index out. At least one is required |
 | `prov` | Which tool or model wrote the record, and its version |
 | `own` | `"im"` when islam.museum owns the record; `"<slug>"` when a sister museum is its home (section 5d). Such a record is never edited here |
 | `imp` | Importance: 1 cornerstone, 2 major, 3 the rest |
 | `flags[]` | Handling flags from `schema/flags.json` |
-| `x` | Values of the ingest that only tools read (the administrative unit key of a place, for example) |
+| `x` | Values of the ingest that only tools read (the administrative unit key of a place, for example), and two texts that pages print: `summary` and `chapter_lines`. `x.s` holds the source index of the fields without a place for one: `desc`, `tie`, `geo`, `ext`, `summary`, `chapter_lines` |
 
 **JSON Lines in shards**: `data/<class>/<source>-<nn>.jsonl`, about 8 MB at most, sorted by id; a record's shard
 is fixed by a hash of its id.
@@ -217,7 +217,7 @@ templates read.
 | `schema/graph.json` | `steps`: the order in which the records are loaded into the graph, most important first (`05-graph.md`, section 3) | `graph`, `museum graph:plan`, the sync |
 | `schema/own-voice.json` | only where a settled name holds a word that the museum's own voice does not use: the name and the reason | `own-voice` |
 | `site/strings/en.json` | the museum's own words. It must give neutral names to the kinds `conquest`, `massacre`, `occupation` and `revolution` of an event (`kind.event.<kind>` and `kind.event.<kind>.plural`) | `own-voice`, the build |
-| `content/reviews/media.json` | the pictures that look like a depiction and are none: who looked, on which day, and why | `depiction`, `reviewed` |
+| `content/reviews/media.json` | the pictures that a rule of care holds back and that may be shown: who looked, on which day, at which file, why, and the second reader | `depiction`, `reviewed` |
 
 ## 7. The generator
 

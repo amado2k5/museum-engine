@@ -21,7 +21,7 @@ const mediaKey = (k) => tool.mediaKey(k, SLUG);
 const loadMediaIndex = (dir) => tool.loadMediaIndex(dir, SLUG);
 const formatMediaPlan = (plan, options) => tool.formatMediaPlan(plan, { slug: SLUG, ...options });
 const mediaRefusals = (plan, options) => tool.mediaRefusals(plan, { slug: SLUG, ...options });
-const publishMedia = (options) => tool.publishMedia({ maxWrites: 100_000, ...options });
+const publishMedia = (options) => tool.publishMedia({ maxWrites: 100_000, whyNot: () => undefined, ...options });
 const packUrl = (name) => tool.packUrl(name, { repository, release: mediaRelease });
 const releaseDownloader = (options) => tool.releaseDownloader({ slug: SLUG, ...options });
 const quiet = { log: () => {}, pause: async () => {}, sameKeySpacingMs: 0 };
@@ -432,11 +432,42 @@ test('the command line reads derived/media by default and goes to the bucket of 
   const fx = await mediaFixture(t);
   const s3 = fakeS3();
   const makeStore = (target) => testStore(s3, { bucket: target.bucket });
-  const result = await main(['--environment', 'production', '--index', fx.index, '--max-writes', '100'], { env: {}, log: () => {}, makeStore, download: fx.download });
+  const result = await main(['--environment', 'production', '--index', fx.index, '--max-writes', '100'], { env: {}, log: () => {}, makeStore, download: fx.download, whyNot: () => undefined });
   assert.equal(result.published, true);
   assert.ok(s3.objects.has('islam-museum-search/testland/media/met/1-960.avif'));
   assert.ok(![...s3.objects.keys()].some((key) => key.startsWith('islam-museum-uat/')));
   for (const argv of [[], ['--environment', 'staging'], ['--environment', 'uat', '--delete'], ['--environment', 'uat', '--max-writes', 'x', '--index', fx.index]]) {
     await assert.rejects(main(argv, { env: {}, log: () => {}, makeStore, download: fx.download }), (error) => error.usage === true, argv.join(' '));
   }
+});
+
+test('a file goes to the bucket only when the records allow it: the others are left out, with the reason, and nothing is deleted', async (t) => {
+  const fx = await mediaFixture(t);
+  const s3 = fakeS3();
+  const lines = [];
+  const rule = (k) => (k.startsWith('met/1-') ? 'media/met-1: the picture carries the flag prophet-depiction' : k === 'sound/adhan.mp3' ? 'no media record names it' : undefined);
+  const index = await loadMediaIndex(fx.index);
+  const result = await publishMedia({ store: testStore(s3), index, download: fx.download, whyNot: rule, ...quiet, log: (line) => lines.push(line) });
+  const media = [...s3.objects.keys()].filter((k) => k.includes('/media/')).sort();
+  assert.deepEqual(media, ['bm/7-960.webp', 'met/2-960.avif', 'models/astrolabe.glb'].map((k) => `${B}/testland/media/${k}`));
+  assert.deepEqual(result.plan.leftOut.map((x) => x.k).sort(), ['met/1-480.avif', 'met/1-960.avif', 'sound/adhan.mp3']);
+  assert.match(lines.join('\n'), /LEFT OUT: 3 file\(s\)[\s\S]*met\/1-960\.avif: media\/met-1: the picture carries the flag prophet-depiction[\s\S]*sound\/adhan\.mp3: no media record names it/);
+  // Complete means: every file that may be there is there.
+  await publishMedia({ store: testStore(s3), index, download: fx.download, whyNot: rule, requireComplete: true, ...quiet });
+  // A picture that is flagged later stays in the bucket, and the plan says that a person must take it away.
+  const later = [];
+  await publishMedia({ store: testStore(s3), index, download: fx.download, whyNot: () => 'withheld', ...quiet, log: (line) => later.push(line) });
+  assert.match(later.join('\n'), /ATTENTION: 3 of them are in the bucket already\. This tool never deletes/);
+  assert.equal([...s3.objects.keys()].filter((k) => k.includes('/media/')).length, 3);
+  await assert.rejects(tool.publishMedia({ store: testStore(s3), index, download: fx.download, maxWrites: 100, ...quiet }), /whyNot is missing/);
+});
+
+test('the command line asks the records of the museum: a museum without records uploads nothing', async (t) => {
+  const fx = await mediaFixture(t);
+  const s3 = fakeS3();
+  const result = await main(['--environment', 'uat', '--index', fx.index, '--max-writes', '100'], { env: {}, log: () => {}, makeStore: (target) => testStore(s3, { bucket: target.bucket }), download: fx.download });
+  assert.equal(result.plan.writes, 0);
+  assert.equal(result.plan.leftOut.length, 6);
+  assert.ok(result.plan.leftOut.every((x) => x.why === 'no media record names it'));
+  assert.equal([...s3.objects.keys()].filter((k) => k.includes('/media/')).length, 0);
 });

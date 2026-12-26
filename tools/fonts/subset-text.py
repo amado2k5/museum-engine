@@ -42,7 +42,7 @@ from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
-from museum import ENGINE, ROOT  # noqa: E402
+from museum import ENGINE, ROOT, guarded  # noqa: E402
 
 SRC = ROOT / "site" / "fonts" / "src"
 OUT = ROOT / "site" / "fonts" / "text"
@@ -214,4 +214,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(guarded(main))

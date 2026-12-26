@@ -17,7 +17,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
-from museum import COUNTRY, ROOT, RAW, WORK, schema_file  # noqa: E402
+from museum import COUNTRY, ROOT, RAW, WORK, guarded, schema_file  # noqa: E402,F401
 
 DATA = ROOT / 'data'
 CONTENT = ROOT / 'content'

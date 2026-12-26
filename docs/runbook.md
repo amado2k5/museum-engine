@@ -66,17 +66,22 @@ Tell the engineer: the callers must then name each secret instead of `secrets: i
 tool of the engine deletes a file of the bucket, so a picture that should not be there is much more work afterwards
 (see "A picture must go").
 
-The check `depiction` stops at every picture whose title, caption or category names a prophet, a Companion or a member of
-the Prophet's household. Either the picture is withheld (the flag `prophet-depiction`), or a person looked at it and wrote
-that down in `content/reviews/media.json` of the museum:
+The check `depiction` stops at every picture whose words name a prophet, a Companion or a member of the Prophet's household, at every
+icon, miniature, wall painting, mosaic and wayang figure whatever its title says, and at every picture of 1900 or later whose words
+speak of the dead, the wounded or the detained (`schema/modern-dead.json`). Either the picture is withheld (the flag `prophet-depiction`),
+or two readers looked at it and wrote that down in `content/reviews/media.json` of the museum:
 
 ```json
-{ "v": 1, "reviewed": [{ "id": "media/…", "reviewer": "…", "date": "2026-12-26",
-  "reason": "a photograph of the mosque, not a depiction" }] }
+{ "v": 1, "reviewed": [{ "id": "media/…", "reader": "who looked, or the model with its version", "date": "2026-12-26",
+  "reason": "The door of the mosque with a line of calligraphy; no person is in the picture.",
+  "saw": "the SHA-256 of the file that the reader looked at, as derived/media/ gives it",
+  "second": { "reader": "somebody else", "date": "2026-12-26" } }] }
 ```
 
-A person with a picture whose record has such a word needs the flag `no-depiction`, or a line with a reason under
-`cleared` of the museum's `schema/no-depiction.json`.
+The reason has 30 characters and five words or more. Two lines may have the same reason only when both show one building or one object.
+When the file changes, the line no longer holds. A person with a picture whose name, Wikidata id or words are those of somebody who is never
+shown needs the flag `no-depiction`, or the same line under `cleared` of the museum's `schema/no-depiction.json`. The entries `clear` and
+`seen` of `schema/media-review/` need `saw` and `second` too, and a `clear` also `reader` and `date`.
 
 ### 4. The media release is public
 

@@ -240,7 +240,7 @@ export function langCodes(raw: string | undefined): string[] {
 }
 
 // Licence classes from the most open to the least. A book takes the least open class of its volumes.
-const RANK = ['pd', 'cc0', 'official', 'cc-by', 'cc-by-sa', 'ogl', 'odbl', 'open-attribution', 'read-only', 'nc',
+const RANK = ['pd', 'cc0', 'official', 'cc-by', 'cc-by-sa', 'ogl', 'us-gov', 'odbl', 'open-attribution', 'no-known-restrictions', 'read-only', 'nc',
   'link-only', 'unknown'];
 const rank = (cls: string): number => { const i = RANK.indexOf(cls); return i === -1 ? RANK.length : i; };
 

@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { isMain, parseArgs } from '../deploy/lib/args.mjs';
 import { country } from '../lib/config.mjs';
 import { ROOT } from '../lib/paths.ts';
+import { redact } from '../safety/blocked.ts';
 import { graphSchema, projectData, type GraphSchema, type Projection, type Size, type StepCount } from './project.ts';
 
 export const PLAN_FILE = 'derived/graph-plan.json';
@@ -92,7 +93,7 @@ export function run(argv: string[], log: (line: string) => void = console.log): 
   const { plan } = planData();
   const text = planText(plan);
   log(text);
-  if (summary) appendFileSync(summary, `${text}\n`);
+  if (summary) appendFileSync(summary, redact(`${text}\n`));
   mkdirSync(join(ROOT, 'derived'), { recursive: true });
   writeFileSync(join(ROOT, PLAN_FILE), `${JSON.stringify(plan, null, 1)}\n`);
   const faults = planFaults(plan);

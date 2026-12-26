@@ -591,6 +591,86 @@ Of the modules without a test, `geo`, `labelonly`, `object-importance` and `pict
   `docs/runbook.md` still name the field: they refuse it. Section 9b of this file held a part of such an address, and it is taken out.
 - **Comments that name a document of a sister museum** (`docs/engineering/10-library-and-citations.md`, `13-media.md`) came with the port; the engine has no such file.
 
+## Second review: pictures
+
+26 December 2026, on pull request 7. Where this section differs from the ones above, it is right.
+
+- **Who is never shown.** `schema/never-shown-names.json` holds 702 persons and 2,153 names, made by `tools/safety/never-shown/build.ts` from
+  commit `dd36d8908e15967c3c6641aad2968990a322bd81` of islam.museum. It is made again with a newer checkout; nobody edits it. The tool reads YAML with
+  Python and PyYAML, which only the machine that makes the list needs. The check `depiction` compares the Wikidata id, the id at islam.museum and whole
+  names. A birth after 800, or lives a century apart, make two persons of one name; an id is never ruled out by a year.
+- **To correct in islam.museum:** `person/al-qasim-ibn-muhammad` is the eldest son of the Prophet and carries the years 1559 to 1620, which are those of
+  a namesake. The tool leaves out years after which nobody of the list can have lived, because they would rule out the right person.
+- **Words.** `depiction-words.ts` reads the first caliphs, the ten, the Ansar, the scribes, the apostles and the names of the household in the seven languages.
+  "Ansari", "Muhajir", "apostle", "rasul" and "patriarch" count unless the years are after 800; an office of a church is free. The name of a prophet is a
+  ruler's own only with years after 800 and an office. "Author of a life of the Prophet" is free; "poet of the Prophet" and "student of the
+  Prophet" are Companions. In Turkish and Urdu the grammar is not read, so such an author is caught and a reader clears the record.
+- **Pictures.** The names of the objects, works, events, subjects and groups that a picture illustrates count as its own words. A building or a place
+  may bear a holy name; an icon, a miniature, a fresco, a wall painting, a mosaic, a devotional print or a wayang figure needs a review line always. The media
+  kinds of `schema/kinds.json` have no such kind, so it is read from the words and from the kind of the object.
+- **Review lines.** `tools/safety/never-shown/review-line.ts` is the one form: two readers, a day each, a reason, the hash of the file. It holds for
+  `content/reviews/media.json` (`reader` in the place of `reviewer`), for `cleared`, and for `clear` and `seen` of `schema/media-review/`. A media record has no hash of its
+  own: the hash is compared with the files of the picture in `derived/media/`, without the blurred preview. A check cannot know that
+  a reader is real or really looked.
+- **The modern dead.** `schema/modern-dead.json` belongs to the engine; a museum clears a picture, never a word. An undated picture is asked too.
+- **Nothing leaves.** `tools/media/lib/withheld.ts` says which pictures are withheld. The open data has no line for them, and no other line names them; the
+  check `images` reads every text file of the build, the packed data included.
+- **The upload.** `media.yml` runs `museum check` first. `publish-media.mjs` asks the records again and lists each file that it leaves out; a
+  file that is in the bucket already stays there until a person takes it away.
+
+## Second review: hard block, licences, sources
+
+26 December 2026, on pull request 7. Where this section differs from the ones above, it is right. Entries of the hard block are named by their
+number in `tools/safety/blocked.ts`.
+
+### The hard block
+
+- **What is read.** Every file that git tracks and whose bytes are text, in the engine and in a museum, whatever its folder or extension; `derived/`,
+  captions and scripts too. JSON is known by its content. Two files of the engine are left out, by name: `tools/safety/blocked.ts` and `tests/safety.test.ts`.
+  A museum has no exemption.
+- **Non-matches.** Each removes one exact, complete phrase. The two open ones are gone. `tests/safety.test.ts` tries each both ways and counts them.
+- **How it reads.** Percent-encoding, entities and escapes are decoded and the text is normalised before any pattern sees it. Every joined Arabic particle is read,
+  also lam with the article; so are endings without an apostrophe, Cyrillic and Greek letters that look like Latin ones, and names that a tag, an entity or a
+  line end cuts. An acronym in small letters counts as a whole part of an id, a slug or an address, and stays free in prose. For
+  entries 3, 18, 20 and 23 the bare Arabic word is free in prose; as a whole part of an address or as the whole title of a source it is caught.
+- **What is printed.** `tools/safety/guard.ts` stands before stdout and stderr of every tool, check and build, `redact` before the step summaries, and
+  `guarded` in `tools/lib/museum.py` before the Python tools. A name becomes `[blocked entry N]`.
+- **Set free,** each with a test: the goddess in capitals in a label, in the listed phrases (1); the medieval personal name (18); the town, when the words say that it is one or name
+  its neighbour (72); the mosque and the bank (66); the emperor in capitals (9).
+- **Stays caught, because freeing it opens a hole:** the goddess in small letters alone as an id or a part of an address, and "head of" or "cult of" before the capitals (1);
+  the town's bare name in Latin letters, which is also a Turkish calendar word and a personal name (72); the surname with a final -i in its common spelling (23);
+  the legal maxim in Latin letters (3); the bare capitals outside the emperor's name (9). Write other words.
+- **Free, though it could be the organisation:** two acronyms that are common words in small letters (1, 9) stand free in a slug without a second word that tells.
+- **To do in the museums.** The harvest scripts of Iraq, Syria and Turkey hold lists of these names as filters, and a few research notes name them. Their `safety` check
+  fails until the scripts call `findBlocked` and the notes are rewritten.
+
+### Licences
+
+- `normaliseLicence` reads what restricts first (non-commercial, no derivatives, reserved, in copyright, fair use, unknown, "may be", not public domain), in
+  English and French, and only then what is open. What it cannot read is `unknown`. It knows the wordings of Flickr, Wikimedia Commons, Europeana and rightsstatements.org.
+- "No known copyright restrictions" is a class of its own that no tool copies, also when Commons shortens it to "No restrictions". `toDecide` in
+  `tools/ingest/lib/commons-media.ts` lists the files for a person.
+- The check `schema` compares every statement that a record keeps (the facts on the licence, the rights and the terms; `x.licence_url`, `x.terms`, `x.basis`, `x.rights`) with its class, and the versions
+  of two Creative Commons statements with each other.
+- Only the engine names classes with `copy: true`. A museum's own `schema/licences.json` adds classes with `copy: false`, and `law` and `law_source` for `official`; the load stops at anything else.
+- `odbl` is for data (`data: true`, `copy: false`). A media record under it fails.
+- `open-attribution` covered two data files of Unicode in the earlier museum (Egypt), under the "Unicode License V3"; its note named the Copernicus data as an example.
+  It is kept for the two licences that `schema/licences.json` names, the Unicode one and the legal notice on Copernicus Sentinel data: both allow any use and changes, with a
+  notice or a credit. Other Copernicus licences, such as the one of the elevation model, have duties of their own and read as `unknown`.
+
+### Sources
+
+- A source record needs a title that is no placeholder, in any language it has, and one of: an address; a holder with a shelf mark (the facts `holder` and `shelf mark`, or the edge
+  `held_by`); an author or issuing body with a year. The rules are in `tools/check/source-records.ts`. In Egypt's data 23 books have no address: each needs one of the other two.
+- With two sources or more, `desc`, `geo`, `ext` and `tie` name theirs in `x.s`, for example `"s": {"desc": 0, "geo": 1, "ext": {"wikidata": 0}}`. A field may have a
+  list of numbers, and `ext` and `chapter_lines` one for each part.
+- `tie` is the printed line that says what ties a person or thing from elsewhere to the country. It states a fact, so the rule holds for it.
+- `x` holds what tools need (keys, distances, sizes), which states nothing on a page, with two exceptions that a page prints: `summary` and `chapter_lines`. The rule holds for
+  both. A summary with `{cite:…}` markers names its sources there.
+- `x.ds` and `x.gs` of the older records still count for `desc` and `geo`. `x.ds` says more than a number: the description is the source's own text, and the page credits it. A
+  description that the museum wrote uses `x.s.desc`.
+- `tools/ingest/base.ts` writes these numbers for chapters whose years come from sources; it did not before, and the check would have failed them.
+
 ## Set 4: graph tools
 
 26 December 2026. `docs/engineering/05-graph.md`, section 9, says where the code differs from the design.
@@ -607,3 +687,5 @@ Of the modules without a test, `geo`, `labelonly`, `object-importance` and `pict
 - **`tools/dev/graph-local.mjs`** runs the Worker in workerd and no longer in Node, asks each question once, and stops there with `--once`.
 - **The options of the sync** are `--plan-only` (the default) and `--write`; the older `--dry-run`, which read the database, is gone.
 - `site/lib/place-in-time.ts` was a part of `site/lib/store.ts`. The graph needs it without `markdown-it`: the job of the sync installs nothing.
+- **Two redactors.** The names of the hard block leave every line through `tools/safety/guard.ts`, and the summaries through `redact`. The guard prints
+  the text of an error that nothing caught; the sync takes that listener away (`staySilent` in `sync.ts`), because such a text can name the host (E14).

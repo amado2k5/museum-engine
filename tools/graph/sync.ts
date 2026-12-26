@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { isMain, parseArgs, wholeNumber } from '../deploy/lib/args.mjs';
 import { country, hosting } from '../lib/config.mjs';
 import { ENGINE } from '../lib/paths.ts';
+import { redact } from '../safety/blocked.ts';
 import { connect, kindOf, type GraphClient } from './neo4j.ts';
 import { planData, planFaults, planText } from './plan.ts';
 import type { GraphSchema, NodeRow, Projection, RelRow } from './project.ts';
@@ -152,8 +153,8 @@ export async function main(argv: string[], { env = process.env, log = console.lo
     if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(a.at ?? '')) usage('--write needs --at, the time of the run as YYYY-MM-DDTHH:MM:SSZ');
     if (!/^[0-9a-f]{40}$/.test(a.commit ?? '')) usage('--write needs --commit, the full commit of the records');
   }
-  const say = (line: string): void => { log(line); if (a.summary) appendFileSync(a.summary, `${line}\n\n`); };
-  const stop = (message: string): number => { log(`::error::${message}`); if (a.summary) appendFileSync(a.summary, `Stopped: ${message}\n`); return 1; };
+  const say = (line: string): void => { log(line); if (a.summary) appendFileSync(a.summary, redact(`${line}\n\n`)); };
+  const stop = (message: string): number => { log(`::error::${message}`); if (a.summary) appendFileSync(a.summary, redact(`Stopped: ${message}\n`)); return 1; };
 
   const { plan, projection, schema } = planData();
   say(planText(plan));
@@ -174,10 +175,14 @@ export async function main(argv: string[], { env = process.env, log = console.lo
   }
 }
 
-if (isMain(import.meta.url)) {
-  // Whatever escapes, its text stays here: it could name the host.
+/** Whatever escapes, its text stays here: it could name the host. The guard of every tool (tools/safety/guard.ts) prints such a text, so its listener goes. */
+export function staySilent(): void {
   const quiet = (): never => { console.error('::error::the sync failed'); process.exit(1); };
-  process.on('uncaughtException', quiet).on('unhandledRejection', quiet);
+  for (const event of ['uncaughtException', 'unhandledRejection']) process.removeAllListeners(event).on(event, quiet);
+}
+
+if (isMain(import.meta.url)) {
+  staySilent();
   try {
     process.exitCode = await main(process.argv.slice(2));
   } catch (error) {

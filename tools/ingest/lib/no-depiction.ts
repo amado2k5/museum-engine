@@ -9,6 +9,7 @@
 import { fixesFile } from './fixes.ts';
 import type { Rec } from './types.ts';
 import { schema } from '../../lib/schema.ts';
+import { lineFaults, type ReviewLine } from '../../safety/never-shown/review-line.ts';
 
 export const NO_DEPICTION = 'no-depiction';
 
@@ -22,8 +23,8 @@ export type Marks = {
   records: { id: string; wikidata?: string; label: string; why: string }[];
   /** Named by the Wikidata id alone: the entity may have no record yet, and the record gets the flag when it is made. */
   entities: { wikidata: string; label: string; why: string }[];
-  /** Persons whose words mislead ("companion" of a modern order), by the id of the record, each decided by a person who gives the reason. */
-  cleared?: { id: string; why: string }[];
+  /** Persons whose words or name mislead ("companion" of a modern order), by the id of the record. Each line names two readers and the reason; an incomplete one clears nothing. */
+  cleared?: (Partial<ReviewLine> & { id: string })[];
 };
 
 export function loadMarks(): Marks {
@@ -157,7 +158,7 @@ export function personMark(rec: Pick<Rec, 'id' | 'label' | 'desc' | 'names' | 'f
 export function flagBeforeRules(rec: Record<string, unknown>, marks: Marks = loadMarks()): void {
   if (!String(rec.id).startsWith('person/')) return;
   const flags = Array.isArray(rec.flags) ? rec.flags as string[] : [];
-  if (flags.includes(NO_DEPICTION) || marks.cleared?.some((c) => c.id === rec.id)) return;
+  if (flags.includes(NO_DEPICTION) || marks.cleared?.some((c) => c.id === rec.id && !lineFaults(c, true).length)) return;
   if (personMark(rec as unknown as Rec, marks)) rec.flags = [...flags, NO_DEPICTION].sort();
 }
 

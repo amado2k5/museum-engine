@@ -10,6 +10,7 @@ import { belowFloor, rawLede } from '../tools/check/floor.ts';
 import { classPathFaults, homeSlugs, pinFaults, readSubjects, registryFaults, subjectFaults, takenFromReference, workflowFaults } from '../tools/check/museum.ts';
 import { heaps, knownFaults, positionFault, type Placed } from '../tools/check/positions.ts';
 import { CALENDARS, dateProblem, officialFaults, sourceFaults } from '../tools/check/records.ts';
+import { sourceRecordFaults } from '../tools/check/source-records.ts';
 import type { Rec } from '../tools/ingest/lib/types.ts';
 import { mergeSchema, schema } from '../tools/lib/schema.ts';
 import { hasString } from '../site/lib/strings.ts';
@@ -289,6 +290,44 @@ test('sources: a statement leaves out its source only when the record has exactl
   assert.equal(sourceFaults(rec(['source/a', 'source/b'], 2), known).length, 6);
   assert.match(sourceFaults(rec(['source/a', 'source/c'], 0), known).join(), /source\/c does not exist/);
   assert.match(sourceFaults(rec([]), known).join(), /no source/);
+});
+
+test('sources: the description, the position, the identifiers, the tie and the texts in x follow the same rule', () => {
+  const known = new Set(['source/a', 'source/b']);
+  const rec = (n: number, x: Record<string, unknown> = {}): Rec => ({ id: 'place/x', kind: 'town', label: 'X', desc: 'A town.', tie: 'It traded with Testland.', geo: [1, 2], ext: { wikidata: 'Q1', geonames: '2' },
+    x: { summary: 'A long text.', chapter_lines: { 'period/one': 'A line.' }, unit: 'u', ...x }, src: ['source/a', 'source/b'].slice(0, n).map((id) => ({ id })), prov: { by: 'test', v: 1 } });
+  assert.deepEqual(sourceFaults(rec(1), known), []);
+  const open = sourceFaults(rec(2), known);
+  assert.deepEqual(open.map((m) => /: the (\w+)(?: "tie"| "ext"| of the chapters)? names no source/.exec(m)?.[1]), ['description', 'line', 'position', 'identifiers', 'summary', 'lines']);
+  const all = { desc: 0, tie: 1, geo: 1, ext: 0, summary: 0, chapter_lines: 1 };
+  assert.deepEqual(sourceFaults(rec(2, { s: all }), known), []);
+  // One number for each identifier and each line, a sentence from two sources, and the two older keys.
+  assert.deepEqual(sourceFaults(rec(2, { s: { ...all, desc: [0, 1], ext: { wikidata: 0, geonames: 1 }, chapter_lines: { 'period/one': 0 } } }), known), []);
+  assert.deepEqual(sourceFaults(rec(2, { ds: 0, gs: 1, s: { tie: 1, ext: 0, summary: 0, chapter_lines: 1 } }), known), []);
+  // The markers in a summary name its sources.
+  assert.deepEqual(sourceFaults(rec(2, { summary: 'A text {cite:a p.1}.', s: { ...all, summary: undefined } }), known), []);
+  for (const [s, says] of [
+    [{ ...all, desc: 2 }, /the description points to source 2/], [{ ...all, desc: [0, 5] }, /the description points to source 5/], [{ ...all, desc: [] }, /the description points to source/], [{ ...all, geo: '1' }, /the position points to source 1/],
+    [{ ...all, ext: { wikidata: 0 } }, /"geonames", names no source/], [{ ...all, ext: { wikidata: 0, geonames: 1, viaf: 1 } }, /"viaf", which the record does not have/], [{ ...all, label: 0 }, /x\.s names the field "label"/], [3, /x\.s is no list/],
+  ] as const) assert.match(sourceFaults(rec(2, { s }), known).join('\n'), says);
+  // A number is held to the list in a record with one source, too.
+  assert.match(sourceFaults(rec(1, { s: { desc: 1 } }), known).join(), /points to source 1, and the record has 1/);
+});
+
+test('sources: a source record has a title, and a way to find the source again', () => {
+  const rec = (more: Partial<Rec>): Rec => ({ id: 'source/x', kind: 'book', label: 'A History of Testland', src: [{ id: 'source/x' }], prov: { by: 'test', v: 1 }, page: 'https://book.example/', ...more });
+  assert.deepEqual(sourceRecordFaults(rec({})), []);
+  for (const label of ['', ' ', '—', '1234', '12/3', 'Untitled', '[untitled]', 'Untitled 3', 'Unknown', 'n/a', 'N.A.', 'Sans titre', 'Sans-titre', 'Inconnu', 'بدون عنوان', 'بِدُون عُنوان', 'غير معروف', 'مجهول', '١٢٣', 'İsimsiz', 'Başlıksız', 'BAŞLIKSIZ', 'Adsız', 'Bilinmiyor', 'Tanpa judul', 'بی عنوان', 'بی‌عنوان', 'نامعلوم', 'Без названия', 'Неизвестный', 'Ohne Titel', 'Sin título', 'Senza titolo', 'ללא כותרת', 'Χωρίς τίτλο']) {
+    assert.match(sourceRecordFaults(rec({ label })).join(), /is no title/, JSON.stringify(label));
+    if (label.trim()) assert.match(sourceRecordFaults(rec({ names: [{ t: label, lang: 'x' }] })).join(), /is no title; leave it out/, JSON.stringify(label));
+  }
+  for (const label of ['The Unknown Soldier', '1001 Nights', 'الأعلام', 'المجهول في التاريخ', 'Unknown Egypt', 'Title Deeds of Testland', '1984: a novel', 'تاريخ']) assert.deepEqual(sourceRecordFaults(rec({ label })), [], label);
+  const bare = (more: Partial<Rec>) => sourceRecordFaults(rec({ page: undefined, ...more }));
+  const facts = (...f: [string, string | number][]) => ({ facts: f.map(([k, v]) => ({ k, v })) });
+  for (const good of [{ src: [{ id: 'source/x', url: 'https://book.example/1' }] }, facts(['holder', 'Test Library'], ['shelf mark', 'Or. 12']), facts(['archive', 'Test Archive'], ['call number', 17]), { ...facts(['shelf mark', 'Or. 12']), rel: [['held_by', 'holder/test']] as Rec['rel'] },
+    facts(['author', 'A. Writer'], ['year', 1920]), facts(['publisher', 'Test Press'], ['year', '1920–1925']), { ...facts(['author', 'A. Writer']), start: { y: 1920 } }]) assert.deepEqual(bare(good as Partial<Rec>), [], JSON.stringify(good));
+  for (const poor of [{}, { page: '' }, { page: 'book.example' }, { page: 'file:///a.pdf' }, { page: 'http://localhost/a' }, { src: [{ id: 'source/other', url: 'https://other.example/' }] }, facts(['holder', 'Test Library']), facts(['shelf mark', 'Or. 12']), facts(['holder', 'unknown'], ['shelf mark', 'Or. 12']), facts(['holder', 'Test Library'], ['shelf mark', 'n/a']),
+    facts(['author', 'A. Writer']), facts(['year', 1920]), facts(['author', 'Unknown'], ['year', 1920]), facts(['author', 'A. Writer'], ['year', 'unknown'])]) assert.match(bare(poor as Partial<Rec>).join(), /nobody can find this source again/, JSON.stringify(poor));
 });
 
 test('schema: a date names only a calendar that the engine can show', () => {

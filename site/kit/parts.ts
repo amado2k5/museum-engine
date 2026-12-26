@@ -115,40 +115,82 @@ export type FigureOpts = {
 };
 
 /**
- * A picture with the room kept for it, its alt text, its caption, its credit and its licence. Two rules live here and in
- * no template:
- * - a depiction of a prophet or of a Companion is never shown. The notice stands in its place, whatever else the record
+ * What a museum lays out as a figure. Three states, and a museum must handle each:
+ * - `shown`: `image` is the picture alone and `full` the address of its largest file; `player` is the film, the sound or the
+ *   model (a film brings its first picture with it, so it has no `image`);
+ * - `veiled`: the picture stands behind a notice. `veil` is the notice, the blurred preview and the way to the picture in one
+ *   piece, because none of them may stand without the others;
+ * - `withheld`: there is no picture, no caption and no address of a file. `notice` stands in its place.
+ */
+export type FigureParts =
+  | ({ state: 'shown'; image?: Raw; full?: string; player?: Raw } & Caption)
+  | ({ state: 'veiled'; veil: Raw } & Omit<Caption, 'original'>)
+  | { state: 'withheld'; notice: Raw };
+type Caption = {
+  caption: string; alt: string;
+  /** Who made the picture and who holds it. A page that shows the picture must show this and the licence. */
+  credit: string;
+  licence?: { label: string; url?: string };
+  /** The page of the picture at its holder. */
+  page?: string;
+  /** The original file. */
+  original?: string;
+  /** The credit, the licence and the two addresses as one line, as `credit()` writes it. */
+  creditLine: Raw;
+};
+
+/**
+ * The parts of a figure. Two rules live here and in no template:
+ * - a depiction of a prophet or of a Companion is never returned. The notice stands in its place, whatever else the record
  *   says; on the page of a person who is never shown there is no picture at all;
  * - human remains stand behind a notice and a blurred preview of 64 pixels. The visitor opens the notice (`<details>`,
  *   so it works without a script) and then asks for the sharp picture. The sharp picture is a link and not an `<img>`:
  *   a browser fetches an `<img>` inside a closed `<details>` when scripts are off.
  */
-export function figure(store: Pick<Store, 'byId' | 'schema'>, mediaId: string, o: FigureOpts = {}): Raw | '' {
-  if (o.of && neverShown(o.of)) return '';
+export function figureParts(store: Pick<Store, 'byId' | 'schema'>, mediaId: string, o: FigureOpts = {}): FigureParts | undefined {
+  if (o.of && neverShown(o.of)) return undefined;
   // islam.museum withholds the pictures of this record, and nobody has looked yet.
-  if (o.of?.flags?.includes('image-withheld') && waitsForReview(o.of)) return withheld(undefined, 'notHere.review');
+  if (o.of?.flags?.includes('image-withheld') && waitsForReview(o.of)) return { state: 'withheld', notice: withheld(undefined, 'notHere.review') };
   const m = store.byId.get(mediaId);
-  if (!m) return '';
+  if (!m) return undefined;
   // This test comes before every other, so that a record with a file by mistake shows nothing either.
-  if (m.flags?.includes('prophet-depiction') || neverShown(m)) return withheld(m.page);
+  if (m.flags?.includes('prophet-depiction') || neverShown(m)) return { state: 'withheld', notice: withheld(m.page) };
   // Human remains, and what islam.museum withholds, wait until somebody has looked and the list names who and when.
-  if (waitsForReview(m)) return withheld(m.page, 'notHere.review');
+  if (waitsForReview(m)) return { state: 'withheld', notice: withheld(m.page, 'notHere.review') };
   // A class of licence that the museum may not copy gives no picture: the check `licences` reports the record.
-  if (m.lic && store.schema.licences[m.lic]?.copy === false) return '';
+  if (m.lic && store.schema.licences[m.lic]?.copy === false) return undefined;
   const f = m.file;
-  const says = o.words?.says ?? m.label;
   const alt = o.words?.alt ?? m.desc ?? m.label;
-  const caption = h`<figcaption><span class="m-cap">${says}</span> ${credit(store, m)}</figcaption>`;
-  if (!f) { const p = m.flags?.includes('human-remains') ? '' : player(m, undefined, 0.5625); return p ? h`<figure class="m-fig">${p}${caption}</figure>` : ''; }
+  const licence = captionLicence(m, store.schema.licences);
+  const original = originalFile(m);
+  const caption: Caption = {
+    caption: o.words?.says ?? m.label, alt, credit: m.credit ?? '', ...(licence ? { licence } : {}), ...(m.page ? { page: m.page } : {}),
+    ...(original ? { original } : {}), creditLine: credit(store, m),
+  };
+  const remains = m.flags?.includes('human-remains');
+  if (!f) { const p = remains ? '' : player(m, undefined, 0.5625); return p ? { state: 'shown', player: p, ...caption } : undefined; }
   const ratio = f.ow && f.oh ? f.oh / f.ow : 0.75;
   const src = (w: number) => `/media/${f.base}-${w}.${f.fmt}`;
-  const largest = f.w.at(-1)!;
-  const mid = f.w.find((w) => w >= 960) ?? largest;
+  const mid = f.w.find((w) => w >= 960) ?? f.w.at(-1)!;
   const high = Math.round(mid * ratio);
-  if (m.flags?.includes('human-remains')) {
-    return h`<figure class="m-fig m-veil"><details><summary><img class="m-veil-img" src="/media/${f.base}-veil.${f.fmt}" width="64" height="${Math.round(64 * ratio)}" alt=""> <span>${t('veil.summary')}</span></summary><p class="m-veil-open"><a href="${src(mid)}" data-w="${mid}" data-h="${high}" data-alt="${alt}">${t('veil.open')}</a></p></details><p class="m-veil-note">${t('veil.note')}</p>${caption}</figure>`;
+  if (remains) {
+    // The address of the original is no field here: a template cannot show the picture without its notice by mistake.
+    const { original: _sharp, ...rest } = caption;
+    return { state: 'veiled', veil: h`<details><summary><img class="m-veil-img" src="/media/${f.base}-veil.${f.fmt}" width="64" height="${Math.round(64 * ratio)}" alt=""> <span>${t('veil.summary')}</span></summary><p class="m-veil-open"><a href="${src(mid)}" data-w="${mid}" data-h="${high}" data-alt="${alt}">${t('veil.open')}</a></p></details><p class="m-veil-note">${t('veil.note')}</p>`, ...rest };
   }
-  const img = h`<img src="${src(mid)}" srcset="${f.w.map((w) => `${src(w)} ${w}w`).join(', ')}" sizes="${o.sizes ?? '(min-width: 60em) 46rem, 100vw'}" width="${mid}" height="${high}" alt="${alt}"${raw(o.lead ? ' fetchpriority="high"' : ' loading="lazy"')} decoding="async">`;
   const play = player(m, src(mid), ratio);
-  return h`<figure class="m-fig${o.lead ? ' m-lead' : ''}">${m.kind === 'film' && play ? play : h`<a href="${src(largest)}">${img}</a>${play}`}${caption}</figure>`;
+  if (m.kind === 'film' && play) return { state: 'shown', player: play, ...caption };
+  const image = h`<img src="${src(mid)}" srcset="${f.w.map((w) => `${src(w)} ${w}w`).join(', ')}" sizes="${o.sizes ?? '(min-width: 60em) 46rem, 100vw'}" width="${mid}" height="${high}" alt="${alt}"${raw(o.lead ? ' fetchpriority="high"' : ' loading="lazy"')} decoding="async">`;
+  return { state: 'shown', image, full: src(f.w.at(-1)!), ...(play ? { player: play } : {}), ...caption };
+}
+
+/** The parts of a figure in the plain markup of the reference theme, for a museum that has no layout of its own for them. */
+export function figure(store: Pick<Store, 'byId' | 'schema'>, mediaId: string, o: FigureOpts = {}): Raw | '' {
+  const p = figureParts(store, mediaId, o);
+  if (!p) return '';
+  if (p.state === 'withheld') return p.notice;
+  const caption = h`<figcaption><span class="m-cap">${p.caption}</span> ${p.creditLine}</figcaption>`;
+  if (p.state === 'veiled') return h`<figure class="m-fig m-veil">${p.veil}${caption}</figure>`;
+  const lead = o.lead && store.byId.get(mediaId)?.file ? ' m-lead' : '';
+  return h`<figure class="m-fig${lead}">${p.image ? h`<a href="${p.full!}">${p.image}</a>` : ''}${p.player ?? ''}${caption}</figure>`;
 }

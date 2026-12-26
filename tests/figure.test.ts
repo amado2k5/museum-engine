@@ -182,3 +182,49 @@ test('no review mark opens the depiction of a holy figure, not even beside anoth
   }
   assert.equal(figure(oneStore(picture()), 'media/met-1', { of: { flags: ['no-depiction'], ...SEEN } }), '');
 });
+
+// ── The parts of a figure, which a museum lays out itself ─────────────────────────────────────────────────
+import { figureParts, type FigureParts } from '../site/kit/parts.ts';
+import { connections } from '../site/kit/views.ts';
+
+test('a museum gets the picture, the caption, the credit and the licence as parts, and figure() is made of them', () => {
+  const store = storeOf([PICTURE]);
+  const p = figureParts(store, 'media/commons-7') as Extract<FigureParts, { state: 'shown' }>;
+  assert.equal(p.state, 'shown');
+  assert.match(p.image!.s, /^<img src="\/media\/commons\/7-960\.avif"/);
+  assert.deepEqual([p.full, p.caption, p.alt, p.credit, p.licence?.label], ['/media/commons/7-960.avif', 'A portrait', 'A portrait of a man.', 'A painter, public domain, via Wikimedia Commons', 'Public domain']);
+  const whole = html(figure(store, 'media/commons-7'));
+  assert.ok(whole.includes(p.image!.s) && whole.includes(p.creditLine.s));
+});
+
+test('a withheld picture is never returned, in any part', () => {
+  for (const flags of [['prophet-depiction'], ['no-depiction'], ['human-remains'], ['image-withheld']]) {
+    const p = figureParts(storeOf([{ ...PICTURE, flags }]), 'media/commons-7')!;
+    assert.deepEqual(Object.keys(p).sort(), ['notice', 'state'], flags[0]);
+    assert.doesNotMatch(JSON.stringify(p), /commons\/7|<img/, flags[0]);
+  }
+  assert.equal(figureParts(storeOf([PICTURE]), 'media/commons-7', { of: { flags: ['no-depiction'] } }), undefined);
+});
+
+test('a picture behind a notice always carries its notice, and no part gives its sharp file alone', () => {
+  const p = figureParts(storeOf([{ ...PICTURE, flags: ['human-remains'], x: { reviewed: { by: 'A reader', at: '2026-12-24' } } }]), 'media/commons-7')!;
+  assert.equal(p.state, 'veiled');
+  const { veil, ...rest } = p as Extract<FigureParts, { state: 'veiled' }>;
+  for (const part of ['<details>', 'm-veil-note', '-veil.avif']) assert.ok(veil.s.includes(part), part);
+  assert.doesNotMatch(JSON.stringify(rest), /\/media\//);
+  assert.ok(!('image' in p) && !('full' in p) && !('original' in p));
+});
+
+test('the museum gives the order of the groups of connections; without one the order of its classes counts', () => {
+  const store = storeOf([
+    { id: 'place/a', kind: 'town', label: 'A' }, { id: 'person/b', kind: 'person', label: 'B', rel: [['born_in', 'place/a']] }, { id: 'person/c', kind: 'person', label: 'C', rel: [['died_in', 'place/a']] },
+    { id: 'object/d', kind: 'object', label: 'D', rel: [['found_at', 'place/a']] }, { id: 'event/e', kind: 'battle', label: 'E', rel: [['occurred_at', 'place/a']] },
+  ]);
+  for (const r of store.byId.values()) for (const e of r.rel ?? []) store.byId.get(e[1])!.inb.push([e[0], r.id, e[2]]);
+  const a = store.byId.get('place/a')!;
+  const keys = (order?: string[]) => connections(store, a, order ? { order } : {}).map((g) => g.key);
+  // Testland has no schema/classes.json: the order is that of the engine's file.
+  assert.deepEqual(keys(), ['i-occurred_at-event', 'i-born_in-person', 'i-died_in-person', 'i-found_at-object']);
+  assert.deepEqual(keys(['object', 'person', 'event']), ['i-found_at-object', 'i-born_in-person', 'i-died_in-person', 'i-occurred_at-event']);
+  assert.deepEqual(keys(['i-died_in-person', 'event']), ['i-died_in-person', 'i-occurred_at-event', 'i-born_in-person', 'i-found_at-object']);
+});

@@ -36,7 +36,7 @@ const { figure } = await import('../site/kit/parts.ts');
 const { chapterYears, homeOf, listView } = await import('../site/kit/views.ts');
 const { recordPage } = await import('../site/reference/record.ts');
 const { rows } = await import('../site/reference/lists.ts');
-const { schemaWords } = await import('../site/lib/store.ts');
+const { classOrder, schemaWords } = await import('../site/lib/store.ts');
 const { hintOf } = await import('../site/lib/search.ts');
 const { plain, Notes } = await import('../site/lib/prose.ts');
 type R = import('../site/lib/store.ts').R;
@@ -116,6 +116,16 @@ test('a list, a picture, a hint of the search and the lines about the holdings h
   assert.deepEqual(left(holdingsLine(store) + keepersLine(store).s), []);
   assert.deepEqual(left(homeOf({ id: 'person/one', own: 'egypt' })!.name), []);
   assert.deepEqual(left(plain('Текст. {cite:quran 12:21-29} Ещё. {cite:one v.3} {cite:one p.4}', new Notes()).s), []);
+});
+
+test('the classes stand in the order of the museum: its schema/classes.json first, then the classes that it does not name', () => {
+  const file = join(root, 'schema', 'classes.json');
+  const before = readFileSync(file, 'utf8');
+  writeFileSync(file, JSON.stringify({ classes: { topic: {}, person: {} } }));
+  const order = classOrder();
+  writeFileSync(file, before);
+  assert.deepEqual(order.slice(0, 4), ['topic', 'person', 'period', 'state']);
+  assert.deepEqual(order.toSorted(), Object.keys(read('schema/classes.json').classes).toSorted());
 });
 
 test('no date holds a word of the engine: its era, its month, its century, its doubt', () => {

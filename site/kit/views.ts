@@ -18,7 +18,7 @@ import { licenceOf } from '../lib/licence.ts';
 import { accountSection, locWords, Notes, opensWith, plain, stripCites } from '../lib/prose.ts';
 import { partAt } from '../lib/source-parts.ts';
 import { volumeAndPage } from '../lib/scan.ts';
-import { byImportance, byName, byTime, STORY_CLASSES, type Area, type LibraryHit, type R, type Store } from '../lib/store.ts';
+import { byImportance, byName, byTime, classOrder, STORY_CLASSES, type Area, type LibraryHit, type R, type Store } from '../lib/store.ts';
 import { hasString, t } from '../lib/strings.ts';
 import { partsOf } from '../lib/texts.ts';
 import { citedName, fullName } from '../lib/titles.ts';
@@ -136,13 +136,30 @@ export function sourceRows(store: Store, notes: Notes): SourceRow[] {
 
 /** Links whose name says already what stands at the other end. */
 const ALONE = new Set(['born_in', 'died_in', 'buried_in', 'lived_in', 'worked_in', 'travelled_to', 'educated_at', 'occurred_at', 'near', 'found_at', 'made_in', 'minted_at', 'signed_at', 'ruler_of', 'member_of']);
-/** The order of the groups on the page of a place, by the class of what they hold. */
-const PLACE_ORDER = ['monument', 'object', 'person', 'group', 'event', 'place', 'route', 'holder', 'work', 'state', 'topic'];
+/**
+ * The place of each group in an order. An entry of the order is the key of one group ("o-born_in", "i-places"), the word
+ * "units" for the units of government inside a unit, or the id of a class for every group that holds its records. The
+ * key of a group counts before its class. A group that no entry names stands at the end, and groups of one entry
+ * keep the order in which the record states them.
+ */
+function placeIn(order: readonly string[], key: string, cls: string): number {
+  const at = [key, ...(key.startsWith('i-unit-') ? ['units'] : []), cls].map((x) => order.indexOf(x)).find((i) => i >= 0);
+  return at ?? order.length;
+}
+/** The order of a museum that states none: the units of government, the places in them, then the classes in the order of schema/classes.json. */
+const defaultOrder = (): string[] => ['units', 'i-places', ...classOrder()];
 /** Classes that gather many kinds of record: their groups are named by what the records are. */
 const GATHERS = new Set(['place', 'holder', 'state', 'topic', 'area']);
 
-/** The related records of a record, in groups: its own edges first, then the edges that point to it. */
-export function connections(store: Store, r: R, cap = GROUP_CAP): Group[] {
+export type GroupOpts = {
+  /** How many records a group shows on the page itself. */
+  cap?: number;
+  /** The order of the groups: keys of groups, "units", and ids of classes. Without it, the order of the classes in schema/classes.json. */
+  order?: readonly string[];
+};
+/** The related records of a record, in groups: its own edges and the edges that point to it, in the order that the museum gives. */
+export function connections(store: Store, r: R, o: GroupOpts = {}): Group[] {
+  const cap = o.cap ?? GROUP_CAP;
   const groups = new Map<string, Omit<Group, 'shown' | 'rest' | 'url'> & { all?: true }>();
   const add = (key: string, title: string, id: string, cert?: unknown, all?: true) => {
     const x = store.byId.get(id);
@@ -177,9 +194,11 @@ export function connections(store: Store, r: R, cap = GROUP_CAP): Group[] {
     const title = !many ? p.in : r.cls === 'place' && e[0] === 'located_in' ? t('rec.group.here', capital(plural)) : ALONE.has(e[0]) ? p.in : `${p.in}: ${plural}`;
     add(`i-${e[0]}${many ? `-${x.cls}` : ''}`, title, e[1], e[2]?.cert);
   }
-  const first = (g: { key: string }) => (g.key.startsWith('i-unit-') ? -(levels.get(g.key.slice(7)) ?? 0) : g.key === 'i-places' ? 1
-    : r.cls !== 'place' ? 2 : g.key.startsWith('o-') ? 20 : 2 + ((PLACE_ORDER.indexOf(g.key.split('-').pop()!) + 1) || 12));
-  return [...groups.values()].sort((a, b) => first(a) - first(b)).map(({ all, ...g }) => {
+  const order = o.order ?? defaultOrder();
+  const at = new Map([...groups.values()].map((g) => [g.key, placeIn(order, g.key, g.list[0]!.cls)]));
+  // Among the units the widest level stands first.
+  const level = (g: { key: string }) => (g.key.startsWith('i-unit-') ? levels.get(g.key.slice(7)) ?? 0 : 0);
+  return [...groups.values()].sort((a, b) => at.get(a.key)! - at.get(b.key)! || level(b) - level(a)).map(({ all, ...g }) => {
     g.list.sort(all ? byName : byImportance);
     // The units of a unit are what a visitor of its page looks for: the page shows them up to the length of a list page.
     const shown = g.list.slice(0, all ? PER_PAGE : cap);
@@ -392,6 +411,8 @@ export type RecordOpts = {
   /** Shows what is near a record with a sure position: within so many kilometres, so many at most. */
   near?: { km: number; most: number };
   groupCap?: number; galleryCap?: number;
+  /** The order of the groups of connections (`order` of `connections`), and of the classes in a chapter or an area. */
+  groupOrder?: readonly string[];
 };
 
 /** Everything that the page of one record has to say. It hands the prose of the account to the text search of the build. */
@@ -459,7 +480,7 @@ export function recordView(store: Store, r: R, o: RecordOpts = {}): RecordView {
     ...(chapter ? { chapter } : {}), ...(area ? { area } : {}), desc: repeated ? '' : desc, tie: r.tie ?? '',
     forms: plateOf(names), names, ...(account ? { account } : {}), dates, facts, ...(position ? { position } : {}),
     pictures: { ...(pictures[0] ? { lead: pictures[0] } : {}), more: pictures.slice(1, 1 + (o.galleryCap ?? GALLERY_CAP)) }, ...(card ? { card } : {}),
-    groups: connections(store, r, o.groupCap), stops, near: o.near ? nearOf(store, r, o.near) : [],
+    groups: connections(store, r, { ...(o.groupCap === undefined ? {} : { cap: o.groupCap }), ...(o.groupOrder ? { order: o.groupOrder } : {}) }), stops, near: o.near ? nearOf(store, r, o.near) : [],
     through: r.cls === 'place' && area ? store.chapters.map((c) => ({ chapter: c, years: chapterYears(c), count: store.inCrossing.get(`${area.id}|${c.id}`)?.length ?? 0 })) : [],
     within, ...(earlier ? { earlier } : {}), ...(later ? { later } : {}), ...(!earlier && !later && index ? { way: listWay(store, r, index) } : {}),
     books: booksOf(store, r), ids: identifiers(r), ...(home ? { home } : {}), credits,
@@ -543,13 +564,15 @@ export function azView(store: Store, o: { base: string; items: readonly R[]; fea
 
 /** The records of one class in a chapter, an area or a crossing: all of them, and the best known as rows. */
 export type ClassGroup = { cls: string; label: string; list: R[]; rows: Row[] };
-function classGroups(store: Store, list: readonly R[], most: number): ClassGroup[] {
-  return STORY_CLASSES.flatMap((cls) => {
+function classGroups(store: Store, list: readonly R[], o: AxisOpts): ClassGroup[] {
+  const most = o.most ?? GROUP_CAP;
+  const order = o.groupOrder ?? classOrder();
+  return STORY_CLASSES.toSorted((a, b) => placeIn(order, a, a) - placeIn(order, b, b)).flatMap((cls) => {
     const own = list.filter((r) => r.cls === cls);
     return own.length ? [{ cls, label: capital(store.schema.classes[cls]?.plural ?? cls), list: own, rows: own.slice(0, most).map((r) => rowOf(store, r)) }] : [];
   });
 }
-export type AxisOpts = { most?: number };
+export type AxisOpts = { most?: number; groupOrder?: readonly string[] };
 export type ChapterView = { chapter: Chapter; years: string; record?: RecordView; total: number; groups: ClassGroup[]; areas: { area: Area; count: number }[]; earlier?: Chapter; later?: Chapter };
 
 /** One chapter of the museum: its record, what it holds by class, and how much of it lies in each area. */
@@ -558,7 +581,7 @@ export function chapterView(store: Store, c: Chapter, o: AxisOpts & RecordOpts =
   const i = store.chapters.indexOf(c);
   const rec = store.byId.get(c.id);
   return {
-    chapter: c, years: chapterYears(c), ...(rec ? { record: recordView(store, rec, o) } : {}), total: list.length, groups: classGroups(store, list, o.most ?? GROUP_CAP),
+    chapter: c, years: chapterYears(c), ...(rec ? { record: recordView(store, rec, o) } : {}), total: list.length, groups: classGroups(store, list, o),
     areas: store.areas.map((area) => ({ area, count: store.inCrossing.get(`${area.id}|${c.id}`)?.length ?? 0 })),
     ...(i > 0 ? { earlier: store.chapters[i - 1]! } : {}), ...(i < store.chapters.length - 1 ? { later: store.chapters[i + 1]! } : {}),
   };
@@ -574,7 +597,7 @@ export function areaView(store: Store, a: Area, o: AxisOpts & RecordOpts = {}): 
   const kinds = new Set(store.admin.levels.map((l) => l.kind));
   const key = store.admin.unit_key;
   return {
-    area: a, ...(rec ? { record: recordView(store, rec, o) } : {}), total: list.length, groups: classGroups(store, list, o.most ?? GROUP_CAP),
+    area: a, ...(rec ? { record: recordView(store, rec, o) } : {}), total: list.length, groups: classGroups(store, list, o),
     chapters: store.chapters.map((c) => ({ chapter: c, years: chapterYears(c), count: store.inCrossing.get(`${a.id}|${c.id}`)?.length ?? 0 })),
     units: list.filter((r) => r.cls === 'place' && kinds.has(r.kind) && key !== undefined && a.units.includes(String(r.x?.[key]))).sort(byName).map((r) => rowOf(store, r)),
     ...(i > 0 ? { before: store.areas[i - 1]! } : {}), ...(i < store.areas.length - 1 ? { after: store.areas[i + 1]! } : {}),
@@ -585,7 +608,7 @@ export type CrossingView = { area: Area; chapter: Chapter; years: string; total:
 /** One area in one chapter. */
 export function crossingView(store: Store, area: Area, chapter: Chapter, o: AxisOpts = {}): CrossingView {
   const list = store.inCrossing.get(`${area.id}|${chapter.id}`) ?? [];
-  return { area, chapter, years: chapterYears(chapter), total: list.length, groups: classGroups(store, list, o.most ?? GROUP_CAP) };
+  return { area, chapter, years: chapterYears(chapter), total: list.length, groups: classGroups(store, list, o) };
 }
 
 export type TimelineView = { chapter: Chapter; years: string; rows: Row[]; rest: number }[];

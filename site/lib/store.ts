@@ -113,6 +113,13 @@ export function byTime(a: R, b: R): number {
   return (a.ty ?? 1e9) - (b.ty ?? 1e9) || byName(a, b);
 }
 
+/** The classes in the order of the museum: those that its schema/classes.json names, as it names them, then the others as the engine names them. */
+export function classOrder(): string[] {
+  const file = join(ROOT, 'schema', 'classes.json');
+  const own = existsSync(file) ? Object.keys((JSON.parse(readFileSync(file, 'utf8')) as { classes?: object }).classes ?? {}) : [];
+  return [...new Set([...own, ...Object.keys(schema('classes').classes)])];
+}
+
 // Classes that are part of the story (they appear in chapters, areas and crossings).
 export const STORY_CLASSES = ['state', 'person', 'place', 'monument', 'object', 'event', 'work', 'topic', 'group', 'route'];
 /** Whether the first and the last date of a record lie in two chapters. */

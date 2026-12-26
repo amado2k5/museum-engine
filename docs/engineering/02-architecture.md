@@ -103,7 +103,7 @@ deploy (`tools/deploy/graph-stamp.mjs`) and the graph Worker refuse a database t
 every file whose `unicode-range` holds a character of the page, in every weight and style.
 
 A museum may keep keys of its own in `museum.json` for its templates (its name in its scripts, the names of its
-navigation). The engine reads only the keys of `MuseumConfig`.
+navigation). `raw`, the whole path of the folder of the harvest, is needed only where it is not on the drive of the harvest. The engine reads only the keys of `MuseumConfig`.
 
 ## 5. The data model
 
@@ -364,7 +364,7 @@ and `museum check:launch`. None is ever weakened to pass. `museum check:records`
 read the records and need no package: the workflow `neo4j-sync` waits for it before it writes.
 
 Records and sources: `hygiene`, `encoding`, `engine-pin`, `own-design`, `safety`, `honorifics`, `quran`, `ids`,
-`addresses`, `gaps`, `closed`, `schema`, `sources`, `values`, `rawtext`, `lives`, `licences`, `depiction`,
+`addresses`, `gaps`, `closed`, `schema`, `sources`, `values`, `rawtext`, `lives`, `licences`, `originals`, `depiction`,
 `reviewed`, `cites`, `accounts`, `textlinks`, `doclinks`, `contrast`, `fingerprint` (the design shares no value with
 another museum's copy in `registry/designs/`, Egypt and Morocco included, except by a ruling; on a release of the engine the museum's own copy must be
 its design), `scripts`, `positions`, `floor`, `ledes`,
@@ -467,19 +467,32 @@ graph sync, plan-only runs included.
 
 ## 14. Ingest
 
-`tools/ingest/lib/` is the library every ingester uses: the id registry (a re-run never changes a slug), the
-shard writer, the name guard, the tie rule, the licence gate, the date readers, the depiction marks, the picture
-checks. An ingester is deterministic and names itself in `prov`.
+The contract is `03-data-and-ingest.md`. What exists:
 
-**Ingest contracts** (`contracts/`): for each family of source, one file that gives the exact input paths, the
-exact shape of the records it becomes, the rules, and a worked example from a thin slice. Phase B writes each
-ingester from its contract without a decision of its own. Ingesters of families that several museums share
-(Wikidata, the gazetteer, islam.museum's records, the Met, Cleveland, Commons, the library) live in the engine and
-read their settings from the museum's `ingest/*.json`. Ingesters of sources that one museum has (Oracc for Iraq,
-the Ugarit texts for Syria) live in that museum.
+| Part | Where |
+|---|---|
+| The command | `museum ingest [step …] --on <day>`, `--plan`, `--quick`, `--raw <folder>`, `--blocked-report <file>`; `tools/ingest/run.ts`. It runs the steps of the museum's `ingest/order.json`, keeps a stamp of the inputs of each in `ingest/stamps.json`, and ends with `museum check`. A step that refused a file for its hash or its size gets no stamp, so the next run looks again |
+| The harvest | the folder of `--raw` or `MUSEUM_RAW`, else `"raw"` in `museum.json`, else `/Volumes/LaCie/<slug>-museum-raw` (`tools/lib/paths.ts`). `tools/media/derive.ts` reads the originals of the imported pictures there |
+| The one reader of the manifests | `tools/ingest/lib/manifest.ts`; `node tools/ingest/manifest.ts --raw <folder>` prints its counts. Every import writes `ingest/reports/manifest.md` from it |
+| The ledger | `tools/ingest/lib/ledger.ts`; `ingest/ledger/<source>.jsonl` of the museum. A line holds the path, its `sha256`, `class` and `statement` (the hash of the licence statement), the importer, `made` (the records that it gave something to) and `cites` (the rows of `src` that stand for it in each) |
+| What waits | `ingest/state.json`: edges and pictures that name a record which is not there yet (`tools/ingest/lib/shards.ts`), so that one run and two give the same bytes |
+| The licence classes of the manifests | `schema/manifest-classes.json`, `tools/ingest/lib/licence-class.ts`. A museum cannot change them. `us-gov` keeps a class of its own in `schema/licences.json`; it is not `official` |
+| The gate | `tools/ingest/lib/gate.ts`: the only way for an import to write a record. It has the key of the shard writer, keeps the records and the ledger private, and applies the rules of section 7 of the contract. From a line of a link-only class it takes facts and a link, never a text, a credit line or a picture. `tools/ingest/lib/ways.ts` refuses an importer of a museum that has another way to a file |
+| The reports | `tools/ingest/lib/reports.ts`: every row passes the hard block before it is written into the repository |
+| Importers | `tools/ingest/base.ts` (the lists that the museum writes by hand), `tools/ingest/selected.ts` (chosen records) |
+| Contracts | `contracts/README.md`, `contracts/selected.md` |
+
+The rest of `tools/ingest/lib/` is the library that the importers use: the id registry (a re-run never changes a slug), the
+tie rule, the date readers, the depiction marks, the picture checks. An importer is deterministic and names itself in `prov`.
+
+**The importers of whole families are not written yet.** Each gets its contract first (`contracts/<family>.md`): the exact input
+paths, the exact shape of the records, the rules, and a worked example from a thin slice. Importers of families that several
+museums share (Wikidata, the gazetteer, islam.museum's records, open collections, Commons, the library) live in the engine and
+read their settings from the museum's `ingest/*.json`. Importers of sources that one museum has (Oracc for Iraq, the Ugarit
+texts for Syria) live in `tools/ingest/` of that museum and use the same gate.
 
 The order of the first run decides who gets the plain slug: base lists → places → islam.museum's records →
-Wikidata → objects → Commons → routes → library.
+Wikidata → objects → media → routes → library. `ingest/order.json` names the stage of each step, and another order is refused.
 
 ## 15. What a copied engine carries without the old country's name
 

@@ -6,6 +6,12 @@
    "pictures": 4,
    "how": "Made up: no picture exists.",
    "at": "2026-12-26"
+  },
+  {
+   "set": "selected-first",
+   "pictures": 1,
+   "how": "Made up: a plain ground without a figure.",
+   "at": "2026-12-26"
   }
  ],
  "flag": [],

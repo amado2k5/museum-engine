@@ -12,11 +12,18 @@
 //   node tools/media/derive.ts --workers 3     pictures in work at a time: 1 to 4, 4 unless given
 //   node tools/media/derive.ts --sets <set>,<set>             only the media records of these Commons sets (`x.set`)
 //   node tools/media/derive.ts --family later                 only the pictures of one family of packs
+//   node tools/media/derive.ts --raw <folder>                 the harvest, in the place of "raw" in museum.json
+//
+// The original of an imported picture is found by its manifest path (`x.original`), below the raw folder that `museum ingest` reads,
+// and must have the hash that the ledger holds. When the original changed, the files are made again. Every other
+// original comes from the probe index.
+import '../lib/raw-flag.ts';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import sharp, { type Sharp } from 'sharp';
 import { RAW, WORK } from '../lib/paths.ts';
 import { ENCODE, FORMAT, MAX_PIXELS, VEIL } from './lib/format.ts';
+import { ledgerOriginals, MADE_FROM, madeFrom, readOriginal, type LedgerOriginal } from './lib/ledger-originals.ts';
 import { SOURCES } from './lib/originals.ts';
 import { familyNamed, familyOfKey, type Family } from './lib/pack-family.ts';
 import { FAILED_FILE, loadProbe, MEDIA_WORK, usablePictures } from './lib/probe.ts';
@@ -59,7 +66,7 @@ sharp.concurrency(1);
 sharp.cache(false);
 export const MEDIA_OUT = join(WORK, 'media');
 
-type Job = { base: string; path: string; widths: number[]; veil: boolean };
+type Job = { base: string; path: string; widths: number[]; veil: boolean; original?: LedgerOriginal };
 
 function jobs(): Job[] {
   const args = ARGS;
@@ -72,6 +79,7 @@ function jobs(): Job[] {
     return out;
   }
   const probe = loadProbe();
+  const imported = ledgerOriginals();
   const licences = schema('licences').classes;
   for (const rec of openMedia()) {
     // A picture flagged `prophet-depiction` has no file and is never made; a picture that waits for its review is not made yet.
@@ -81,8 +89,10 @@ function jobs(): Job[] {
     if (!rec.lic || !licences[rec.lic]?.copy) continue;
     if (FAMILY && familyOfKey(`${rec.file.base}-0`) !== FAMILY) continue;
     if (SETS_WANTED && !SETS_WANTED.has(String((rec.x as { set?: unknown } | undefined)?.set))) continue;
+    const original = imported.get(originalOf(rec)!);
+    if (original) { out.push({ base: rec.file.base, path: original.path, widths: rec.file.w, veil: Boolean(rec.flags?.includes('human-remains')), original }); continue; }
     const p = probe.get(originalOf(rec)!);
-    if (!p) { fail(rec.file.base, 'the original is not in the probe index'); continue; }
+    if (!p) { fail(rec.file.base, 'the original is neither in the ledger nor in the probe index'); continue; }
     out.push({ base: rec.file.base, path: p.path, widths: rec.file.w, veil: Boolean(rec.flags?.includes('human-remains')) });
   }
   return out;
@@ -106,11 +116,13 @@ async function write(pipeline: Sharp, file: string): Promise<number> {
 async function derive(job: Job): Promise<void> {
   const targets = job.widths.map((w) => ({ w, file: join(MEDIA_OUT, fileKey(job.base, w, FORMAT)) }));
   const veilFile = join(MEDIA_OUT, fileKey(job.base, 'veil', FORMAT));
-  const missing = targets.filter((t) => !have(t.file));
-  const needVeil = job.veil && !have(veilFile);
+  // Files that were made from another original, or from one that nobody noted, are made again.
+  const stale = job.original !== undefined && MADE.get(job.base) !== job.original.sha256;
+  const missing = targets.filter((t) => stale || !have(t.file));
+  const needVeil = job.veil && (stale || !have(veilFile));
   if (!missing.length && !needVeil) { skipped++; return; }
   mkdirSync(dirname(veilFile), { recursive: true });
-  const input = readFileSync(join(RAW, job.path));
+  const input = job.original ? readOriginal(job.original) : readFileSync(join(RAW, job.path));
   // `rotate()` applies the EXIF orientation. With no `keepMetadata`, sharp converts to sRGB through the embedded
   // colour profile and writes no metadata. A transparent picture is put on white: a plate must stay readable on
   // the dark theme.
@@ -124,8 +136,10 @@ async function derive(job: Job): Promise<void> {
     await write(open().resize({ width: VEIL_WIDTH }).blur(VEIL.sigma).avif({ quality: VEIL.quality, effort: VEIL.effort }), veilFile);
     made++;
   }
+  if (job.original) appendFileSync(MADE_FROM, JSON.stringify({ base: job.base, sha256: job.original.sha256 }) + '\n');
 }
 
+const MADE = madeFrom();
 let made = 0;
 let madeBytes = 0;
 let skipped = 0;

@@ -1,0 +1,35 @@
+# The checks of the engine itself. Set 1 holds the configuration tests only; the set that brings the generator and
+# the test museum widens this file to the whole chain (`npm run ci`).
+name: engine-ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: engine-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Refuse files that macOS adds
+        run: |
+          if git ls-files | grep -E '(^|/)\._|(^|/)\.DS_Store$'; then
+            echo "::error::A file that macOS adds is tracked."; exit 1
+          fi
+      - name: Test the configuration of every museum
+        run: MUSEUM_ROOT=fixture node --test tests/config.test.js

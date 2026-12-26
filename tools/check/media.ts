@@ -233,9 +233,9 @@ export const licences: Check = {
       // Every person, event and monument of the first rank has a picture, or a reason why there is none.
       const waiting = new Set(readWaiting().chosen.map((e) => e.id));
       const first = [...FIRST.values()].flatMap((ids) => [...ids]).filter((id) => linkable.has(id));
-      ofRefused.push(...firstRankProblems(first, (id) => withPicture.has(id), (id) => linkable.get(id)!.includes('no-depiction'), none, waiting).map((message) => ({ file: REFUSED_FILE, message })));
+      ofRefused.push(...firstRankProblems(first, (id) => withPicture.has(id), (id) => linkable.get(id)!.includes('no-depiction') || Boolean(museumRule().rule.closed(id)), none, waiting).map((message) => ({ file: REFUSED_FILE, message })));
     } catch (e) { ofRefused.push({ file: REFUSED_FILE, message: (e as Error).message }); }
-    const ofLinks: Problem[] = [...ofRefused, ...linkProblems(links, (id) => linkable.get(id), (id) => flagsOfMedia.get(id), refused, added)];
+    const ofLinks: Problem[] = [...ofRefused, ...linkProblems(links, (id) => linkable.get(id), (id) => flagsOfMedia.get(id), refused, added, museumRule().rule)];
     for (const l of links) pictures.push({ file: l.file, line: l.line, id: l.id, img: l.img, flags: linkable.get(l.id) ?? [], x: framed.get(l.id) });
     // A story is a file of content/ and shows the card of its first picture, as a record does.
     for (const s of loadStories()) { const r = storyRecord(s, () => true) as unknown as Rec; if (r.img?.length) pictures.push({ file: s.file, line: 1, id: r.id, img: r.img, flags: [], x: r.x }); }

@@ -155,13 +155,15 @@ test('human remains never lead: they come last, and a record with nothing else g
 });
 
 test('an event or a work whose name is a scene of a prophet gets no picture; a building with such a name does', () => {
-  const pictures = [pic(1, { categories: ['The Finding of Moses'] }), pic(2, { categories: ['Mosque of the Prophet Daniel'] })];
+  // The first picture says nothing of the scene; the third is in its category, and the rule of the pictures alone keeps it from every record.
+  const pictures = [pic(1, { titles: ['File:Reeds by the river.jpg'] }), pic(2, { categories: ['Mosque of the Prophet Daniel'] }), pic(3, { categories: ['The Finding of Moses', 'Reeds'] })];
   const { links, left } = linkPictures(pictures, [
-    target('work/the-finding-of-moses', { label: 'The Finding of Moses', commonscat: 'The Finding of Moses' }),
+    target('work/the-finding-of-moses', { label: 'The Finding of Moses', p18: ['Reeds by the river.jpg'], commonscat: 'The Finding of Moses' }), target('place/reeds', { commonscat: 'Reeds' }),
     target('monument/mosque-of-the-prophet-daniel', { label: 'Mosque of the Prophet Daniel', commonscat: 'Mosque of the Prophet Daniel' }),
   ]);
   assert.deepEqual(links.map((l) => l.id), ['monument/mosque-of-the-prophet-daniel']);
-  assert.match(left[0].why, /scene of a prophet/);
+  assert.match(left.find((x) => x.id === 'work/the-finding-of-moses')!.why, /scene of a prophet/);
+  assert.match(left.find((x) => x.id === 'media/commons-3')!.why, /^the rule of the pictures never shows it: /);
 });
 
 test('the second copy of a picture is left out: the same scan twice, and a cropped copy', () => {

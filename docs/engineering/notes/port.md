@@ -32,7 +32,7 @@ Read from the runs of 26 December 2026 on the joined branch, on the Mac, Node 25
 | Run | Result |
 |---|---|
 | typecheck | passes |
-| `npm test` | 1,290 tests: 1,287 pass, 0 fail, 3 skipped |
+| `npm test` | 1,292 tests: 1,289 pass, 0 fail, 3 skipped |
 | `fixture:check` | 31 of 31 pass |
 | `fixture:build` | 118 pages, 260 files; two builds are the same byte for byte (`diff -r`) |
 | `check:built` | 11 of 11 pass |
@@ -298,6 +298,10 @@ At the joint of the two sets:
   checks them. The list `FLOORS` is compared with what the tools ask for.
 - `cloudflare-check.yml` had the API token on curl's command line. The header now comes on standard input, and
   `tests/deploy/workflows.test.js` holds this for every workflow.
+- `validate.yml` and `deploy-uat.yml` called `tools/check/launch.ts --list`, which is no command in the port: it printed
+  nothing and ended green, so the list of open points in the summary was always empty. The command is now
+  `museum check:launch --list`. A test asks for every tool that a workflow calls.
+- Engine CI did not fetch the published version, which the check `addresses` compares with. GitHub's first run found it.
 - `tools/dev/graph-local.mjs` named the old place of the stand-in database.
 - A museum could rename the class word of an address, and links from other museums would break. The check `class-paths`
   fails on it. A class that a museum adds keeps its own word.
@@ -341,30 +345,34 @@ withdrawal. The branches `withdraw-ans-smithsonian` (Turkey) and `withdraw-ans` 
    sentence from the lead.
 2. `/island/<island>/` of Indonesia (charter, section 5) is a page of its own structure. The records of its areas stand at
    `/area/<slug>/`.
-3. `neo4j-sync.yml` calls `.engine/tools/graph/sync.ts`, which comes with a later set. Until then it fails in its last step.
+3. **`docs/engineering/06-registry.md` (section 3) gives another form of `registry/subjects.json` than the check reads.** There
+   `id` is the slug alone with the class in `class`, and a home may be `islam`, `egypt`, `morocco` or none. The check
+   `registry` compares `id` with whole record ids (`state/ottoman-empire`), and records say `own: "im"`. With the form of
+   that document the check would find nothing and pass. Settle the form before the file is written.
+4. `neo4j-sync.yml` calls `.engine/tools/graph/sync.ts`, which comes with a later set. Until then it fails in its last step.
    `tools/dev/graph-local.mjs`, the part of the check `ready` that counts nodes, and the tests named in section 8 wait for it too.
-4. GitHub's own behaviour could not be tried: `secrets: inherit` between repositories of a personal account, the dynamic
+5. GitHub's own behaviour could not be tried: `secrets: inherit` between repositories of a personal account, the dynamic
    `secrets[format(…)]`, the matrix of called workflows, the skipped `media` job, the names in the queue. If `inherit`
    does not pass, a run stops in its second step with the name of the missing secret, and the callers then name each one.
-5. The first deploy of a museum cannot start in the engine: the site Worker binds the graph Worker by name, and a run of the
+6. The first deploy of a museum cannot start in the engine: the site Worker binds the graph Worker by name, and a run of the
    engine leaves the graph Worker alone.
-6. Two repositories have two queues (04, section 7), and nothing on GitHub stops a run in both at once. A queue holds one
+7. Two repositories have two queues (04, section 7), and nothing on GitHub stops a run in both at once. A queue holds one
    waiting run; a third replaces the second.
-7. `hidden-media.mjs` keeps a file off its list when its path appears anywhere in the build. A script that builds an
+8. `hidden-media.mjs` keeps a file off its list when its path appears anywhere in the build. A script that builds an
    address of a picture from parts would get that picture listed: write whole paths in the data. It also lists sizes that no page uses.
-8. The media manifest keeps the entry of a file that was deleted by hand, so the same name is not uploaded again.
-9. The `uses:` lines of `museum-template/` name `v0.1.0`, a tag that must exist before a museum calls them.
-10. A museum repository whose `.gitignore` begins with `/*` ignores `museum.json` until it is listed. The same holds for the
+9. The media manifest keeps the entry of a file that was deleted by hand, so the same name is not uploaded again.
+10. The `uses:` lines of `museum-template/` name `v0.1.0`, a tag that must exist before a museum calls them.
+11. A museum repository whose `.gitignore` begins with `/*` ignores `museum.json` until it is listed. The same holds for the
     typefaces in `site/fonts/src/`: they must be in git, with their licences.
-11. `neo4j-check.yml` does not print the id of the database. The founder reads it in the Aura console and it is written in
+12. `neo4j-check.yml` does not print the id of the database. The founder reads it in the Aura console and it is written in
     `museum.json` by hand.
-12. There is no ledger of imported lines yet (E12). The lead designs it.
-13. A record below the floor has no page; its address leads to its row in the A–Z list.
-14. `ledes` finds raw descriptions by their form only. `depiction` sees a Wikidata statement only when it is a fact on the record.
-15. `flagsFor`, `flagsOf` and `imFlags` are library functions. No entry point in the engine calls them: the importer must.
-16. `tools/ingest/quran-*` and `honorifics.ts` read a local clone of islam.museum (`IM_REPO`).
-17. `LONG_AGO` in `living.ts` and `properNames` in `house-style.ts` hold historical words of the wider region.
-18. Films, sounds and models are shown with the browser's own player or a link; there is no 3D viewer. The engine has no
+13. There is no ledger of imported lines yet (E12). The lead designs it.
+14. A record below the floor has no page; its address leads to its row in the A–Z list.
+15. `ledes` finds raw descriptions by their form only. `depiction` sees a Wikidata statement only when it is a fact on the record.
+16. `flagsFor`, `flagsOf` and `imFlags` are library functions. No entry point in the engine calls them: the importer must.
+17. `tools/ingest/quran-*` and `honorifics.ts` read a local clone of islam.museum (`IM_REPO`).
+18. `LONG_AGO` in `living.ts` and `properNames` in `house-style.ts` hold historical words of the wider region.
+19. Films, sounds and models are shown with the browser's own player or a link; there is no 3D viewer. The engine has no
     tool that drafts captions.
-19. In CI, `actionlint` reads the engine's own workflows only. The callers in `museum-template/` are read on a machine that
+20. In CI, `actionlint` reads the engine's own workflows only. The callers in `museum-template/` are read on a machine that
     has `actionlint` (`tests/deploy/workflows.test.js`).

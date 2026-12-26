@@ -67,3 +67,15 @@ export async function runChecks(set: CheckSet, names: readonly string[] = [], pr
   print(failed ? `\n${failed} of ${todo.length} checks failed.` : `\nAll ${todo.length} checks passed.`);
   return failed ? 1 : 0;
 }
+
+/** Prints what the launch checks find, one point on a line, for the summary of a workflow. It says how far the museum is; it does not judge, so nothing here fails. */
+export async function listLaunchPoints(print: (line: string) => void = console.log, checks: readonly Check[] = CHECKS.launch): Promise<number> {
+  let points = 0;
+  for (const check of checks) {
+    let problems;
+    try { problems = await check.run(); } catch (e) { problems = [{ file: 'museum', message: `the check "${check.name}" stopped: ${(e as Error).message}` }]; }
+    for (const p of problems) { points++; print(`- ${p.file}${'line' in p && p.line ? ':' + p.line : ''}: ${p.message}`); }
+  }
+  print(points ? `\n${points} point${points > 1 ? 's' : ''} between this museum and its launch.` : 'Nothing stands between this museum and its launch.');
+  return points;
+}

@@ -119,7 +119,7 @@ jobs:
           {
             echo '### Open points before the launch'
             echo
-            node .engine/tools/check/launch.ts --list
+            node .engine/bin/museum.ts check:launch --list
           } >> "$GITHUB_STEP_SUMMARY"
 
       # The same input must give the same bytes, or a deploy would upload pages that did not change.

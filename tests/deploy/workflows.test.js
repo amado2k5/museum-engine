@@ -381,6 +381,22 @@ test('neo4j-sync.yml: a dry run unless a person cleared the box, a write only on
   assert.doesNotMatch(script, /--min-nodes \d|MIN_NODES=\d/);
 });
 
+test('every tool of the engine that a workflow calls is there, and every command of the museum is one that it knows', () => {
+  const root = new URL('../../', import.meta.url);
+  const known = readFileSync(new URL('bin/museum.ts', root), 'utf8');
+  const missing = new Set();
+  for (const text of Object.values(EVERY)) {
+    for (const [, path, word] of bare(text).matchAll(/\bnode (?:\.engine\/)?((?:bin|tools|site)\/[\w./-]+)(?: ([a-z:]+))?/g)) {
+      if (!existsSync(new URL(path, root))) missing.add(path);
+      else if (path === 'bin/museum.ts') assert.ok(known.includes(`case '${word}'`), word);
+      // A module without a command of its own prints nothing and ends green.
+      else assert.match(readFileSync(new URL(path, root), 'utf8'), /isMain\(import\.meta\.url\)/, path);
+    }
+  }
+  // The graph tools come with a later set. This line fails on the day they are here, and is then taken out.
+  assert.deepEqual([...missing], ['tools/graph/sync.ts']);
+});
+
 test('validate.yml: every check, the tests of the museum, two equal builds, and the browser', () => {
   const steps = stepsOf(EVERY['validate.yml']);
   assert.equal(run(steps, 'Check that the museum and its workflows name one engine'), 'node .engine/bin/museum.ts check engine-pin');
@@ -394,6 +410,13 @@ test('validate.yml: every check, the tests of the museum, two equal builds, and 
     assert.match(install.run, /playwright install --with-deps chromium$/, file);
   }
   assert.equal(run(stepsOf(EVERY['engine-ci.yml']), 'Run the types, the tests, the checks and the build'), 'npm run ci');
+  // The check of the addresses needs the published version, and a checkout of GitHub does not bring it.
+  for (const [file, before] of [['engine-ci.yml', 'Run the types, the tests, the checks and the build'], ['validate.yml', 'Run the checks of the records and the sources']]) {
+    const steps = stepsOf(EVERY[file]);
+    assert.equal(run(steps, 'Fetch the published version'), 'git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main', file);
+    const names = steps.map((s) => s.name);
+    assert.ok(names.indexOf('Fetch the published version') < names.indexOf(before), file);
+  }
 });
 
 test('deploy-countries.yml: one matrix from the registry, two at a time, and no graph', () => {

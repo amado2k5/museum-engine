@@ -12,7 +12,7 @@ const HELP = `museum <command>
   check [name …]   checks the records, the sources and the texts (all, or the named checks)
   check:built      checks the built site in dist/ (--dist <folder> for another)
   check:browser    opens one page of every family in a browser (needs a build)
-  check:launch     checks that the museum is full enough to open
+  check:launch     checks that the museum is full enough to open (--list: prints the open points and never fails)
   serve            shows the built site on this machine (--port, --media, --tiles; see tools/dev/serve.mjs)
 
 Work on the engine and a museum at once: MUSEUM_ENGINE_DEV=1. Install the browser of check:browser with
@@ -59,9 +59,14 @@ try {
       break;
     }
     case 'check': case 'check:built': case 'check:launch': {
-      const { values, words } = flags(rest, command === 'check:built' ? ['dist'] : []);
+      const { values, on, words } = flags(rest, command === 'check:built' ? ['dist'] : [], command === 'check:launch' ? ['list'] : []);
       if (values.dist) process.env.MUSEUM_DIST = values.dist;
-      const { runChecks } = await import('../tools/check/run.ts');
+      const { listLaunchPoints, runChecks } = await import('../tools/check/run.ts');
+      if (on.has('list')) {
+        if (words.length) fail(`"check:launch --list" takes no name: ${words.join(' ')}`);
+        await listLaunchPoints();
+        break;
+      }
       process.exitCode = await runChecks(command === 'check' ? 'sources' : command === 'check:built' ? 'built' : 'launch', words);
       break;
     }

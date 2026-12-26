@@ -227,7 +227,7 @@ jobs:
           {
             echo '### Open points before the launch'
             echo
-            node .engine/tools/check/launch.ts --list
+            node .engine/bin/museum.ts check:launch --list
           } >> "$GITHUB_STEP_SUMMARY"
 
       # Pages name media by address. A page must not go live before its pictures are in the bucket.

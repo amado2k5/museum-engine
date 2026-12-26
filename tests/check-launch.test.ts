@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import type { Check } from '../tools/check/lib.ts';
+import { listLaunchPoints } from '../tools/check/run.ts';
 import { coverageFaults, coverageOf, LAUNCH, measure, MEDIA_PACKS, openNotes, unitFaults, wayFaults, type Coverage } from '../tools/check/launch.ts';
 import { load } from '../site/lib/store.ts';
 import { ENGINE, ROOT } from '../tools/lib/paths.ts';
@@ -72,4 +74,15 @@ test('the index of the media packs is the file that the deploy looks for, and it
   assert.ok(existsSync(join(ENGINE, 'tools', 'media', 'pack.ts')));
   assert.ok(existsSync(join(ROOT, MEDIA_PACKS)), 'the test museum has one');
   assert.deepEqual(LAUNCH.map((c) => c.name), ['verified', 'coverage', 'places-complete', 'ready']);
+});
+
+test('the list of the open points names each one, a check that stops included, and says so when there is none', async () => {
+  const lines: string[] = [];
+  const say = (line: string) => { lines.push(line); };
+  const check = (name: string, run: Check['run']): Check => ({ name, about: name, run });
+  assert.equal(await listLaunchPoints(say, [check('one', () => [{ file: 'a.md', line: 3, message: 'is open' }, { file: 'b.json', message: 'is missing' }]), check('two', () => { throw new Error('no file'); })]), 3);
+  assert.deepEqual(lines, ['- a.md:3: is open', '- b.json: is missing', '- museum: the check "two" stopped: no file', '\n3 points between this museum and its launch.']);
+  lines.length = 0;
+  assert.equal(await listLaunchPoints(say, [check('one', () => [])]), 0);
+  assert.deepEqual(lines, ['Nothing stands between this museum and its launch.']);
 });

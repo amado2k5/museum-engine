@@ -25,12 +25,14 @@ function pager(p: ListPage): Raw | '' {
     p.numbers.map((x) => (x ? h`<li><a href="${x.url}"${x.n === p.n ? raw(' aria-current="page"') : ''}>${x.n}</a></li>` : h`<li aria-hidden="true">…</li>`))}${p.next ? h`<li><a rel="next" href="${p.next}">${t('list.next')}</a></li>` : ''}</ul></nav>`;
 }
 
-export type ListInfo = { family: string; title: string; full?: string; intro?: string; crumbs: [string, string][]; top?: Raw };
+export type ListInfo = { family: string; title: string; full?: string; intro?: string; crumbs: [string, string][]; top?: Raw; /** The name of the number of records for the check `claims` (tools/check/claims.ts). A list without one prints no number. */ claim?: string };
+/** "12 records", with the number marked as a claim. */
+const counted = (total: number, claim: string): Raw => { const [before = '', after = ''] = t('list.count', '|').split('|'); return h`<p class="count">${before}<span data-claim="${claim}">${num(total)}</span>${after}</p>`; };
 function writePages(ctx: Ctx, list: ListPage[], o: ListInfo): void {
   for (const p of list) {
     const title = `${o.full ?? o.title}${p.pages > 1 ? `, page ${p.n}` : ''}`;
     ctx.page(p.url, frame(ctx.store, { url: p.url, title, ...(o.intro ? { desc: o.intro } : {}) }, h`${crumbs(o.crumbs)}
-<h1>${o.title}</h1>${p.total ? h`<p class="count">${t('list.count', num(p.total))}</p>` : ''}${o.intro ? h`<p class="lede">${o.intro}</p>` : ''}
+<h1>${o.title}</h1>${p.total && o.claim ? counted(p.total, o.claim) : ''}${o.intro ? h`<p class="lede">${o.intro}</p>` : ''}
 ${o.top ?? ''}${rows(ctx.store, p.rows)}${pager(p)}`), { family: o.family });
   }
 }
@@ -54,10 +56,10 @@ export function writeIndexes(ctx: Ctx): void {
 <h1>${title}</h1>${letterNav(az) || h`<p>${t('list.empty')}</p>`}${az.featured.length ? h`<h2>${t('list.start')}</h2>${rows(store, az.featured)}` : ''}${kindNav}`), { family: 'index' });
     for (const l of az.letters) {
       const nav = letterNav(az);
-      writePages(ctx, l.pages, { family: 'letter', title: `${title}: ${l.letter.toUpperCase()}`, crumbs: [all, [base, title]], ...(nav ? { top: nav } : {}) });
+      writePages(ctx, l.pages, { family: 'letter', claim: `records:${cls}:letter:${l.letter}`, title: `${title}: ${l.letter.toUpperCase()}`, crumbs: [all, [base, title]], ...(nav ? { top: nav } : {}) });
     }
     if (kinds.size > 1) for (const [kind, list] of [...kinds].sort(([a], [b]) => (a < b ? -1 : 1))) {
-      writeList(ctx, { family: 'kind', base: `${base}kind/${kind}/`, title: kindTitle(kind), full: `${title}: ${kindTitle(kind)}`, items: list.slice().sort(byImportance), crumbs: [all, [base, title]] });
+      writeList(ctx, { family: 'kind', claim: `records:${cls}:kind:${kind}`, base: `${base}kind/${kind}/`, title: kindTitle(kind), full: `${title}: ${kindTitle(kind)}`, items: list.slice().sort(byImportance), crumbs: [all, [base, title]] });
     }
   }
   ctx.page('/all/', frame(store, { url: '/all/', title: t('nav.records') }, h`${crumbs([])}<h1>${t('nav.records')}</h1>${classLinks(store)}`), { family: 'index' });

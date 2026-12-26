@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { claimProblems, typedFigures } from '../tools/check/claims.ts';
+import { claimElements, claimProblems, claimValues, figureOf, holdingWords, typedFigures } from '../tools/check/claims.ts';
 import { coloursIn, surfaceProblems, undeclaredColours, type Design } from '../tools/check/contrast.ts';
 import { candidates, missingFlags } from '../tools/check/depiction.ts';
 import { belowFloor, rawLede } from '../tools/check/floor.ts';
@@ -12,19 +12,56 @@ import { heaps, knownFaults, positionFault, type Placed } from '../tools/check/p
 import { CALENDARS, dateProblem, officialFaults, sourceFaults } from '../tools/check/records.ts';
 import type { Rec } from '../tools/ingest/lib/types.ts';
 import { mergeSchema, schema } from '../tools/lib/schema.ts';
+import { hasString } from '../site/lib/strings.ts';
 import { standsAbove } from '../site/lib/floor.ts';
 
 test('claims: a figure that the museum says of itself is counted, and never typed', () => {
   assert.deepEqual(typedFigures('The museum holds 1,234 records and 12 open sources.'), ['1,234 records', '12 open sources']);
   assert.deepEqual(typedFigures('In 1912 the town fell. Page 12.'), []);
-  const values = new Map([['records', 1234]]);
+  const values = (name: string) => (name === 'records' ? 1234 : undefined);
+  const strict = new Set<string>();
   assert.deepEqual(claimProblems('<b data-claim="records">1,234</b>', values), []);
   assert.match(claimProblems('<b data-claim="records">1,200</b>', values).join(), /says 1,200 for "records"; the data has 1234/);
   assert.match(claimProblems('<b data-claim="records"></b>', values).join(), /says nothing/);
   assert.match(claimProblems('<b data-claim="wonders">3</b>', values).join(), /none that the engine can count/);
   // A page about the museum may hold no figure without the mark.
-  assert.match(claimProblems('<main><p>We hold 40 records.</p></main>', values, true).join(), /without data-claim/);
-  assert.deepEqual(claimProblems('<main><p>We hold <b data-claim="records">1,234</b> records.</p></main>', values, true), []);
+  assert.match(claimProblems('<main><p>We hold 40 records.</p></main>', values, strict).join(), /without data-claim/);
+  assert.deepEqual(claimProblems('<main><p>We hold <b data-claim="records">1,234</b> records.</p></main>', values, strict), []);
+});
+
+test('claims: a figure is read through the markup that stands inside its element', () => {
+  const values = (name: string) => (name === 'records' ? 1234 : undefined);
+  assert.deepEqual(claimProblems('<p><span class="n" data-claim="records"><b>1</b>,<span>23</span>4</span> records</p>', values, new Set()), []);
+  assert.match(claimProblems('<span data-claim="records"><b>1,2</b><span>00</span></span>', values).join(), /says 1,200 for "records"/);
+  assert.match(claimProblems('<span data-claim="records"><b>1,234</b>', values).join(), /never closed/);
+  assert.deepEqual(claimElements('<a href="/x/" data-claim="records"><i>1</i></a> x').map((e) => e.inner), ['<i>1</i>']);
+});
+
+test('claims: a figure without the mark is found on any page, unless the records say it themselves', () => {
+  const none = () => undefined;
+  const home = (body: string, history: string[] = []) => claimProblems(`<body><header>9 records</header><main>${body}</main><footer>9 records</footer>`, none, new Set(history));
+  assert.match(home('<p>Walk among <b>40</b> old monuments.</p>').join(), /"40 old monuments" is a figure of the museum about itself/);
+  assert.deepEqual(home('<li>A hoard of 300 objects</li>', ['300 objects']), []);
+  // A number at the end of one element and a word at the start of the next are no figure.
+  assert.deepEqual(home('<li>Built in 1200</li><li>places of the south</li>'), []);
+});
+
+test('claims: the words of the holdings are those of the museum', () => {
+  const words = holdingWords({ area: { label: 'island', plural: 'islands' }, holder: { label: 'museum or library', plural: 'museums, libraries and archives' } }, { source: { book: ['book', 'books'] }, object: { coin: ['coin', 'coins'] } }, { 'list.count': '{0} things', 'rec.near.km': '{0} km away' });
+  for (const w of ['island', 'islands', 'museum', 'library', 'libraries', 'archives', 'book', 'things', 'thing']) assert.ok(words.has(w), w);
+  for (const w of ['coin', 'km', '']) assert.ok(!words.has(w), w);
+  assert.deepEqual(typedFigures('It has 17 islands and 12 coins.', figureOf(words)), ['17 islands']);
+  // The engine's own lists still hold every word of the old list that was typed in the check.
+  for (const w of 'record records source sources place places people persons object objects event events monument monuments story stories picture pictures photograph photographs book books holder holders route routes topic topics work works state states group groups chapter chapters area areas page pages museum museums'.split(' ')) {
+    assert.deepEqual(typedFigures(`about 12 ${w}.`), [`12 ${w}`], w);
+  }
+});
+
+test('claims: a part of a class is counted, and a class or a kind that does not exist is none', () => {
+  const count = claimValues();
+  assert.equal(count('records:place:kind:town'), 2);
+  assert.equal(count('records:place:kind:oasis') ?? 0, 0);
+  for (const name of ['records:palace', 'records:place:kind:nothing', 'records:place:colour:red']) assert.equal(count(name), undefined, name);
 });
 
 test('positions: inside the map, the right way round', () => {
@@ -256,6 +293,8 @@ test('sources: a statement leaves out its source only when the record has exactl
 
 test('schema: a date names only a calendar that the engine can show', () => {
   for (const cal of [undefined, ...CALENDARS]) assert.equal(dateProblem({ y: 1500, m: 1, d: 2, p: 'day', ...(cal ? { cal } : {}) }, 'start'), null);
+  // The page has a name for each one that is not the common one.
+  for (const cal of CALENDARS) if (cal !== 'gregorian') assert.ok(hasString(`date.calendar.${cal}`), cal);
   for (const cal of ['hijri', 'Julian', 'rumi', '']) assert.match(dateProblem({ y: 1500, cal }, 'start')!, /is no calendar that the engine can show/, cal);
 });
 

@@ -293,7 +293,7 @@ museum, reads the pin of `museum.json`, checks that version of the engine out in
 who started this attempt; the second names each missing secret and the repository that lacks it; a secret stands only in
 the environment of one step and is never printed; a value goes to Wrangler as JSON on standard input;
 no secret, and nothing made from one, is an argument of a command in any workflow (curl reads its address and header with
-`--config -`); a Python package has an exact version and a hash; the sync installs the Neo4j driver from the lock file, in a run that writes only; no timer
+`--config -`); a Python package has an exact version and a hash; no timer
 starts one of the workflows in the table; a queue
 for each museum and environment, and a run that writes is never cancelled.
 

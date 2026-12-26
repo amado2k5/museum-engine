@@ -115,9 +115,8 @@ jobs:
           done
           exit "$missing"
 
-      # The plan uses Node's own modules only. A run that writes installs one package, the official Neo4j driver, in the
-      # exact version and with the hashes of the lock file, before any step that holds a secret but the one that names a
-      # missing one, and without the scripts of any package.
+      # The projection and the sync use Node's own modules only, so nothing is installed: no package of another
+      # author runs in the job that holds the database secrets.
       - name: Check out the museum
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -161,11 +160,6 @@ jobs:
           args=(--repository "$MUSEUM_REPOSITORY")
           if [ -n "$COUNTRY" ]; then args+=(--country "$COUNTRY"); fi
           node .engine/tools/deploy/facts.mjs "${args[@]}"
-
-      - name: Install the Neo4j driver
-        if: ${{ github.event_name == 'workflow_dispatch' && !inputs.dry_run }}
-        working-directory: .engine
-        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 
       - name: Sync
         env:

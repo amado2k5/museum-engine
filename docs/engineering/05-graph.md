@@ -151,8 +151,9 @@ Built on 26 December 2026 (`tools/graph/`). Only what differs from the sections 
 - **Removals come last, but first where old and new together would pass the limit of the database.**
 - **The stamp also holds** the version of the engine and the two counts. Before it is renewed, the sync counts what the
   database holds and compares.
-- **The official driver** `neo4j-driver` is the one package of the job, in an exact version with the hashes of the lock
-  file. Only a run that writes installs it, in a step without a secret.
+- **No package.** The sync asks Neo4j's Query API over HTTPS with Node's own `fetch`, one request for each batch, as the
+  graph Worker does (`tools/graph/neo4j.ts`). A request has a time limit and is tried again at most three times, after
+  HTTP 429, HTTP 5xx, a transient error or no answer. An error prints its kind and the HTTP status.
 - **A run that writes refuses** any place but the workflow, started by hand on `main` of the museum's own repository.
 
 ## 10. What is not verified

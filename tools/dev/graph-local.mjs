@@ -34,7 +34,7 @@ const own = hosting(country().slug).environments.production;
 const schema = graphSchema();
 const want = projectData({ nodes: most });
 const fake = new FakeNeo4j({ statements: S.STATEMENTS, lists: S });
-await sync(fake.driver({ schema }), want, schema, { stamp: own.worker, engine: 'local', commit: '0'.repeat(40), at: '2000-01-01T00:00:00Z', log: console.log });
+await sync(fake.client({ schema }), want, schema, { stamp: own.worker, engine: 'local', commit: '0'.repeat(40), at: '2000-01-01T00:00:00Z', log: console.log });
 
 /** One question for each endpoint, about records that have an answer to give, as far as the museum has such records. */
 function questions() {

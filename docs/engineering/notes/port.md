@@ -597,15 +597,13 @@ Of the modules without a test, `geo`, `labelonly`, `object-importance` and `pict
 
 - **Written new, not ported.** Morocco's `tools/graph/` gave every node a relationship to its chapter and its area, and its list
   of tiers was one country's. The files here: `project.ts`, `plan.ts`, `sync.ts`, `statements.ts` (every Cypher text),
-  `driver.ts` (the door to the database), `questions.ts` (what the Worker's questions name).
+  `neo4j.ts` (the door to the database, after Egypt's client: the Query API over HTTPS, no package), `questions.ts` (what the Worker's questions name).
 - **Not brought back**, as the section above asks: `NOT_THIS_MUSEUM` and `tests/graph-instance.test.js`. The sync reads the text
   `STAMP` of the Worker itself, so the two cannot differ.
 - **Four relationship types left the Worker** (`IN_PERIOD`, `IN_AREA`, `MADE_OF`, `EXAMPLE_OF`); `HUB_TYPES` is now
   `NAMESAKE_TYPES`. The tests of the Worker that went through a chapter now say that no way leads through one.
 - **The stand-in database** (`tests/workers/graph-fake.js`) lays records out with the real projection, and has a second door,
-  `driver()`, for the statements of the sync. It knows them by their text and reads no Cypher.
+  `client()`, for the statements of the sync. It knows them by their text and reads no Cypher.
 - **`tools/dev/graph-local.mjs`** runs the Worker in workerd and no longer in Node, asks each question once, and stops there with `--once`.
-- **The line "no package of another author runs in the job of the sync"** in `tests/deploy/workflows.test.js` is now a list of what
-  that job may install: the official driver and the nine packages under it, from the lock file, without scripts, in a run that writes.
 - **The options of the sync** are `--plan-only` (the default) and `--write`; the older `--dry-run`, which read the database, is gone.
-- `site/lib/place-in-time.ts` was a part of `site/lib/store.ts`. The graph needs it without `markdown-it`, which a dry run does not have.
+- `site/lib/place-in-time.ts` was a part of `site/lib/store.ts`. The graph needs it without `markdown-it`: the job of the sync installs nothing.

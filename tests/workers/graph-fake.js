@@ -5,7 +5,7 @@
 // statement that it does not know is answered as Neo4j answers a syntax error, so a test fails loudly.
 //
 // The graph is loaded in one of two ways. load() lays records out with the projection of tools/graph/ and writes the Meta
-// node of a sync. driver() is the door of the real sync (tools/graph/driver.ts): it does the statements of
+// node of a sync. client() is the door of the real sync (tools/graph/neo4j.ts): it does the statements of
 // tools/graph/statements.ts on the same stored graph and records every one of them, with its parameters, in `sent`.
 import { project, readGraphSchema } from '../../tools/graph/project.ts';
 import * as Q from '../../tools/graph/statements.ts';
@@ -53,7 +53,7 @@ export class FakeNeo4j {
   failures = [];
   /** How many statements changed the stored graph. */
   writes = 0;
-  /** What the sync sent through driver(): { mode: 'read' | 'write', text, params }. */
+  /** What the sync sent through client(): { mode: 'read' | 'write', text, params }. */
   sent = [];
   /** The constraints and the indexes that the sync made. */
   schema = new Set();
@@ -114,7 +114,7 @@ export class FakeNeo4j {
    * The door of the sync. `fail` may throw before a statement is done: fail({ mode, text, params, n }), where n counts from 1.
    * A statement that is not one of the sync's, or a write through read(), throws as Neo4j does.
    */
-  driver({ fail = () => {}, schema = PLAIN } = {}) {
+  client({ fail = () => {}, schema = PLAIN } = {}) {
     const texts = Q.writeStatements(schema);
     const label = new Map(Object.entries(texts.nodes).map(([cls, text]) => [text, schema.labels[cls]]));
     const type = new Map(Object.entries(texts.rels).map(([t, text]) => [text, t]));
@@ -167,7 +167,7 @@ export class FakeNeo4j {
       }
       throw Object.assign(new Error(`fake: unknown statement of the sync: ${text.slice(0, 120)}`), { code: 'Neo.ClientError.Statement.SyntaxError' });
     };
-    return { read: async (text, params) => run('read', text, params), write: async (text, params) => run('write', text, params), close: async () => { this.closed = true; } };
+    return { read: async (text, params) => run('read', text, params), write: async (text, params) => run('write', text, params) };
   }
 
   #error(status, code, message) {

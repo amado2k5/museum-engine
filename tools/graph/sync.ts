@@ -4,7 +4,7 @@
 //   node tools/graph/sync.ts [--plan-only] --min-nodes <n> [--summary <file>]
 //   node tools/graph/sync.ts --write --at <time> --commit <commit> --min-nodes <n> [--allow-large-delete] [--summary <file>]
 //
-// Without --write it makes the plan and stops: no network, no secret, no package. A run that writes belongs to the workflow
+// Without --write it makes the plan and stops: no network and no secret. A run that writes belongs to the workflow
 // "Neo4j sync" of the museum's own repository, which the founder starts (docs/decisions.md, E10). It reads the four NEO4J_
 // secrets from its environment, and prints none of them and no part of one (E14).
 //
@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import { isMain, parseArgs, wholeNumber } from '../deploy/lib/args.mjs';
 import { country, hosting } from '../lib/config.mjs';
 import { ENGINE } from '../lib/paths.ts';
-import { GraphFailure, connect, kindOf, type GraphDriver } from './driver.ts';
+import { connect, kindOf, type GraphClient } from './neo4j.ts';
 import { planData, planFaults, planText } from './plan.ts';
 import type { GraphSchema, NodeRow, Projection, RelRow } from './project.ts';
 import * as Q from './statements.ts';
@@ -50,7 +50,7 @@ const parts = <T>(list: readonly T[], size: number): T[][] => Array.from({ lengt
 const relKey = (a: string, type: string, b: string, h: string): string => `${a} ${type} ${b} ${h}`;
 
 /** Compares the hashes that the database holds with the projection. It reads only. */
-export async function difference(db: GraphDriver, want: Pick<Projection, 'nodes' | 'rels'>, page: number): Promise<Difference> {
+export async function difference(db: GraphClient, want: Pick<Projection, 'nodes' | 'rels'>, page: number): Promise<Difference> {
   const pages = async (text: string, take: (row: Record<string, any>) => void): Promise<void> => {
     for (let after = ''; ;) {
       const rows = await db.read(text, { after, limit: page });
@@ -80,7 +80,7 @@ export async function difference(db: GraphDriver, want: Pick<Projection, 'nodes'
 }
 
 /** Brings the database to the projection. The first thing that it does is to ask the database whose it is. */
-export async function sync(db: GraphDriver, want: Projection, s: GraphSchema, o: SyncOptions): Promise<SyncResult> {
+export async function sync(db: GraphClient, want: Projection, s: GraphSchema, o: SyncOptions): Promise<SyncResult> {
   const { batch = 1000, page = 5000, log = () => {} } = o;
   const [meta] = await db.read(Q.READ_STAMP);
   const [state] = await db.read(Q.READ_STATE);
@@ -141,7 +141,7 @@ export function notTheWorkflow(env: Record<string, string | undefined>, reposito
   return null;
 }
 
-type Deps = { env?: Record<string, string | undefined>; log?: (line: string) => void; open?: (env: Record<string, string | undefined>) => Promise<GraphDriver> };
+type Deps = { env?: Record<string, string | undefined>; log?: (line: string) => void; open?: (env: Record<string, string | undefined>) => GraphClient };
 /** The command. Returns the exit code. */
 export async function main(argv: string[], { env = process.env, log = console.log, open = connect }: Deps = {}): Promise<number> {
   const a = parseArgs(argv, { values: ['min-nodes', 'summary', 'at', 'commit'], flags: ['plan-only', 'write', 'allow-large-delete'] }) as Record<string, string | undefined>;
@@ -166,15 +166,11 @@ export async function main(argv: string[], { env = process.env, log = console.lo
   const no = notTheWorkflow(env, own.repository);
   if (no) return stop(no);
   const { version } = JSON.parse(readFileSync(join(ENGINE, 'package.json'), 'utf8')) as { version: string };
-  let db: GraphDriver | undefined;
   try {
-    db = await open(env);
-    await sync(db, projection, schema, { stamp: own.environments.production.worker, engine: version, commit: a.commit!, at: a.at!, allowLargeDelete: Boolean(a['allow-large-delete']), log: say });
+    await sync(open(env), projection, schema, { stamp: own.environments.production.worker, engine: version, commit: a.commit!, at: a.at!, allowLargeDelete: Boolean(a['allow-large-delete']), log: say });
     return 0;
   } catch (error) {
-    return stop(error instanceof Refused || error instanceof GraphFailure ? error.message : kindOf(error));
-  } finally {
-    await db?.close().catch(() => {});
+    return stop(error instanceof Refused ? error.message : kindOf(error));
   }
 }
 

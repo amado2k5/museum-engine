@@ -14,14 +14,13 @@
 //   protected-folder  islam.museum's cleanup of the shared buckets spares the folder of the museum (it asks GitHub)
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { hasPage } from '../../site/lib/floor.ts';
 import { picturesOf } from '../../site/lib/labels.ts';
 import { scriptsIn } from '../../site/lib/scripts.ts';
 import { load, type R, type Store } from '../../site/lib/store.ts';
+import { projectData } from '../graph/project.ts';
 import { config } from '../lib/config.mjs';
 import { floorNumber } from '../lib/floors.ts';
-import { ENGINE } from '../lib/paths.ts';
 import { museumSchema } from '../lib/schema.ts';
 import { protectedFolderCheck } from '../deploy/protected-folder.mjs';
 import { DIST, ROOT, trackedFiles, type Check, type Problem } from './lib.ts';
@@ -161,20 +160,16 @@ export function wayFaults(has: Ways, floors: Record<string, number> | undefined 
 export const readyCheck: Check = {
   name: 'ready',
   about: 'the stories, the guides, the media index, the graph and the home page are there',
-  async run() {
+  run() {
     const out: Problem[] = [];
     const store = load();
     const g = museumSchema<Guides>('search-guides', {});
     for (const message of wayFaults({ stories: store.stories.size, guides: g.guides?.length ?? 0, start_people: Object.keys(g.start?.people ?? {}).length, typed_queries: g.typed?.length ?? 0 })) out.push({ file: 'museum.json', message });
     if (!existsSync(join(ROOT, MEDIA_PACKS))) out.push({ file: MEDIA_PACKS, message: 'the index of the media packs is not in git, so a deploy stops before it publishes; tools/media/pack.ts writes it' });
-    // The graph tools come in a set of their own. Where they are, the graph must not be smaller than the museum says.
-    const project = join(ENGINE, 'tools', 'graph', 'project.ts');
-    if (existsSync(project)) {
-      const { projectData } = await import(pathToFileURL(project).href) as { projectData(): { nodes: unknown[] } };
-      const least = floorNumber('min_nodes', 'the least number of nodes of the graph, a guard against a build that lost its records');
-      const n = projectData().nodes.length;
-      if (n < least) out.push({ file: 'museum.json', message: `the graph of the records has ${n} nodes; the floor is ${least}` });
-    } else readyCheck.note = 'the graph is not counted: this engine has no tools/graph/ yet';
+    // The graph must not be smaller than the museum says.
+    const least = floorNumber('min_nodes', 'the least number of nodes of the graph, a guard against a build that lost its records');
+    const nodes = projectData().nodes.length;
+    if (nodes < least) out.push({ file: 'museum.json', message: `the graph of the records has ${nodes} nodes; the floor is ${least}` });
     const home = join(DIST, 'index.html');
     if (!existsSync(home)) out.push({ file: 'dist/', message: 'the site is not built; run `museum build`' });
     else if (!/<meta property="og:image" content="https:\/\/[^"]+\.jpg"/.test(readFileSync(home, 'utf8'))) out.push({ file: 'dist/index.html', message: 'the home page names no card for a link preview' });

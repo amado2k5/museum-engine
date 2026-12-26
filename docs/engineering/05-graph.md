@@ -125,7 +125,59 @@ Read from https://neo4j.com/pricing/ on 26 December 2026 (its `robots.txt` allow
   step are left out. Until the first import of each museum is counted, nobody knows which museum that is. The
   recommendation is to launch all eight on the free tier and to read the plan file of each before deciding.
 
-## 9. What is not verified
+## 9. As built
 
-No sync has run. The numbers of each museum's projection do not exist before its first import. The limits of the
+Built on 26 December 2026 (`tools/graph/`). Only what differs from the sections above, or fills a gap in them:
+
+- **Two files `schema/graph.json`** (sections 2 and 3). The engine's holds what is the same everywhere: the limits, the
+  classes that make no node, the four predicates that are a property, and the properties of a row. The museum's holds
+  `steps`. A museum without `steps` fails the check `graph`: the engine has no order of its own.
+- **Material and "example of"** are the properties `material` and `example_of`, each a list of ids, because an object may
+  have two. `period` and `area` hold one id: the chapter and the area of the record's page, which the build may find from
+  a date, a place or a kin. The rule stands in `site/lib/place-in-time.ts`, and the site and the graph both ask it.
+- **The Worker lost four relationship types**, because rule 1 makes them properties: no path runs through a chapter, an
+  area, a material or "example of". The answer `via: "shared"` now means a museum that keeps two objects, or a like name.
+  No question filters on `period` or `area` yet, so there is no index for them.
+- **No flag leaves a record out.** This document names none, and no flag of `schema/flags.json` takes a record from the
+  public: the flags on pictures close pictures, and the graph holds no picture; a record `below-floor` keeps its address.
+- **A record that no step selects is left out**, and the plan counts it. Inside a step the order is importance, then id.
+- **The lower limits** of a museum are `graph.budget.nodes` and `graph.budget.relationships` in `museum.json`.
+- **`tools/graph/plan.ts` makes the plan**; `project.ts` started as a program calls it, and so does `museum graph:plan`.
+- **A plan asks no database.** So a dry run cannot say how many rows of the database would go. A run that writes says it
+  before the first row, and stops when it would remove more than 2% of the stored nodes or of the stored relationships, or
+  more than 500 nodes, or more than 1,000 relationships, unless `allow_large_delete` is on. A relationship whose
+  qualifier changed counts as removed, because its old row goes.
+- **A dry run holds no secret.** The workflow makes the plan in a step without one. The four secrets are given only in a run
+  that writes, on `main`, to the step that asks whether they are set and to the step that writes.
+- **The records are checked before the write**, in a step without a secret: `museum check:records`. It is the part of `museum
+  check` that reads the records and needs no package (the hard block, ids, schema, sources, depiction and others), because
+  nothing is installed in the job of the sync. The checks of the texts and the pages stay with `museum check` and the deploy.
+- **A load marks the stamp.** Before the first row changes, `loading` on the stamp gets the new revision; the full stamp at
+  the end takes it away. While it is there the graph Worker answers 503 and stores nothing, its health answer too. The Worker
+  reads the stamp before and after each question that is not in its cache, so no answer mixes two revisions. For at most a
+  minute it may still give a stored answer of the old revision, which was right for that revision. A run that breaks off
+  leaves the mark, and the graph rests until the next run ends the load, or goes back to the older records.
+- **Every removal names the stamp and the mark of its own load**, so in any other database it finds nothing.
+- **What no sync writes counts too.** The sync counts all nodes and all relationships of the database. It stops before the
+  first row when they would pass a limit together with the projection; it does not remove them.
+- **Of a relationship that is there more than once, one copy stays.**
+- **The provenance has a limit**: 50 links of a record, and 200 steps upward for each.
+- **An empty database is claimed first**: the stamp goes in alone, without a revision, before the first row, and in full at
+  the end. A first run that breaks off can then be finished by the next. A database that has records and no stamp is refused.
+- **Removals come last, but first where old and new together would pass the limit of the database.**
+- **The stamp also holds** the version of the engine and the two counts. Before it is renewed, the sync counts what the
+  database holds and compares.
+- **No package.** The sync asks Neo4j's Query API over HTTPS with Node's own `fetch`, one request for each batch, as the
+  graph Worker does (`tools/graph/neo4j.ts`). A request has a time limit and is tried again at most three times, after
+  HTTP 429, HTTP 5xx, a transient error or no answer. An error prints its kind and the HTTP status.
+- **A run that writes refuses** any place but the workflow, started by hand on `main` of the museum's own repository.
+
+## 10. What is not verified
+
+No sync has run. **No statement of the sync and no question of the Worker, as they stand here, has met a real Neo4j
+database.** The tests use a stand-in, which knows a statement by its text and does not read Cypher. `tests/graph/statements.json`
+holds the exact text of each one, so none changes unseen, but that does not prove that Neo4j reads it as we do. So **the
+first real sync of each museum is a dry run, followed by a write into an empty database** (`docs/runbook.md`, step 6): a
+statement that is wrong can then destroy nothing. After it, the counts in the summary are compared with the plan.
+ The numbers of each museum's projection do not exist before its first import. The limits of the
 free tier are the founder's and the pricing page's statements; `neo4j-check` reads only the counts.

@@ -243,20 +243,29 @@ What makes a picture `never`:
   or membership in the group of the Companions closes, with or without the flag, and the groups of the Companions and of
   the household themselves (`closed.ts`);
 - it shows such a record through what it illustrates: the object or the work behind the picture `depicts` or `features` a
-  record that is never shown, or an object or a work that does, to the end of the chain. The picture owes
-  `prophet-depiction`, and the record in between keeps its page and has no preview card. Two readers may open the picture
-  (`no-figure`). The records that a story names are no such chain;
-- the narrow net catches its words (`nets.ts`, section 7 of `03-data-and-ingest.md`);
+  record that is never shown, or an object or a work that does, to the end of the chain. The chain also follows
+  `part_of`, `same_as` and `example_of` from an object or a work to another, and `had_participant` and `same_as` from an
+  object or a work to a person who is never shown count like `depicts`. The picture owes `prophet-depiction`, and the
+  record in between keeps its page and has no preview card. Two readers may open the picture (`no-figure`). The records
+  that a story names are no such chain;
+- it shows, by the same chain, an object or a work that shows an **event** in which a person took part who is never shown
+  (`had_participant`, `participated_in`), or which `depicts` or `features` such a record, and that object or work is a
+  picture itself (`PICTURE_KINDS` of `closed.ts`: a painting, a print, a miniature, a leaf, a textile, …) or of a kind that
+  the engine does not know. The painting of a battle shows who fought in it. Two readers may open it (`no-figure`);
+- the narrow net catches its words, or the names of what it illustrates, or of anything that an object or a work behind
+  it shows, at every step of the chain (`nets.ts`, section 7 of `03-data-and-ingest.md`);
 - a word of `schema/modern-dead.json` stands in its words, and it is dated 1900 or later or not at all (the two exceptions are in case b below);
 - it shows human remains (it carries or owes `human-remains`) and it `depicts`, or is the `img` of, an object or a
   person whose own year (`end`, else `start`) is 1900 or later: no veil, and it owes `modern-dead`. One such record is
   enough, whatever else the picture depicts;
-- a reader refused it (`"answer": "refuse"`).
+- a reader refused it (`"answer": "refuse"`; every answer that begins with "refus" refuses, in any case and with any sign
+  behind it).
 
 What makes it `waiting`: the wide net (a work of art with a name of the engine's lists, and a picture of the kind `image`
 of before 1900 with such a name, which needs no word of art); a record behind it that is only `about` a record which is
-never shown (one reader, `no-figure`); a photograph of 1900 or later, or
-without a date; `human-remains` or `image-withheld` without the review mark; human remains that nothing dates. A photograph is a media record of the kind
+never shown, an event of such a person that the picture shows itself or that an object of another kind shows (a cup, a
+coin, a book), and a monument that shows such a record behind an object or a work (each: one reader, `no-figure`); a
+photograph of 1900 or later, or without a date; `human-remains` or `image-withheld` without the review mark; human remains that nothing dates. A photograph is a media record of the kind
 `photograph`, or one of any other kind that can hold a photograph (`image` and no kind, a film, a plate, a slide, a
 poster, …) whose latest year is 1900 or later **or that states no year at all**; the year is the record's own date, or a fact that holds a date (a fact can make a picture modern, never old). A
 record of such a kind whose only years are before 1900 is no photograph, and neither is one of a kind that never holds
@@ -277,11 +286,15 @@ way of case b.
 **One exemption from the wait of the photographs: a holder's picture of its own object.** A picture does not wait for
 the look for people when all of these hold: its record was made by the objects importer (`prov.by` is
 `ingest/objects-<source>`: the constant `OBJECTS_IMPORTER`); it has a `depicts` edge, and every such edge goes to an
-`object/` record of the museum; none of these objects is of a photographic kind (`PHOTOGRAPHIC_OBJECT_KINDS`:
-`photograph` and `postcard` of `schema/kinds.json`, and `negative`, `film` and `album` for a museum's own kinds); each
-object has at least one of the facts `medium`, `classification` and `object name`, and none of these (nor `technique`)
-holds a word for a photograph, a negative, a print from a negative, a postcard, a film or an album
-(`PHOTOGRAPHIC_WORDS`, in English, Dutch, German and French); no record that is no object names the picture; and
+`object/` record of the museum; the `medium` or the `classification` of each object has a word of a closed list of
+materials and things that are never photographs (`own-object.ts`: ceramic, stone, bronze, wood, wool, coins, …, in
+English, Dutch, German and French; silver, platinum and glass only where the kind or a word says which thing it is); no
+word for a photograph stands in its medium, classification, object name, technique, label, names or description, nor in
+the title of the picture, and it is of no photographic kind (`PHOTOGRAPHIC_OBJECT_KINDS`); unless the object is dated
+before 1840, no word for paper, a print, a book or a newspaper stands in those facts, its kind is none of these, and it
+is no `part_of` an album. For an object dated before 1840, which is older than photography, a word for paper opens the
+exemption as a material does. A word that is missing in the list costs a look, and never opens a picture; "Unknown" and
+an empty fact open nothing; no record that is no object names the picture; and
 neither the picture nor an object carries or owes `human-remains`, `prophet-depiction`, `no-depiction`, `modern-dead` or
 `image-withheld`. Nothing else is exempt, and the exemption is from this one wait: the nets, the word list of the modern
 dead and every flag apply to such a picture as to any other. A Commons photograph of an object in the hall of its
@@ -293,7 +306,15 @@ museum is made by another importer and waits.
 what waits, but for `remains-before-1900`, which asks for two and a reason; what is `never` by a net, a word or a record opens only to two readers who are two (after folding case,
 spaces and punctuation neither name holds the other) with a reason. No line opens a flag. A line for a picture that
 does not exist, or with the hash of another file, is a fault. **A fault takes away the power of a line to open, never its
-power to refuse**: a line with `refuse` closes its picture whatever its fault is, and the fault is reported.
+power to refuse**: a line with `refuse` closes its picture whatever its fault is, and the fault is reported. A list that
+is no JSON, and a line that names no picture or has no readable answer, may hold a refusal that nobody can see: it never
+counts as "no looks". `mustRead` of `read.ts` stops the build, `derive.ts`, `pack.ts`, `hidden-files.ts`, the gate of the import and the
+upload with a message, and the check `depiction` names the line. A record that does not say who wrote it (`prov`)
+accepts no single reader for any answer, and no tool as a reader: two are asked, with a reason.
+
+**A word that means something else.** A word for human remains is read as a whole word with a closed list of endings
+(`word-flags.ts`, `short-words.ts`). Where it is caught wrongly, the check `depiction` prints the line that clears it, to
+be completed by two readers under `clear` of `schema/media-review/<source>.json`.
 
 **No link to a picture that is not shown.** The page of the record keeps its words, the name of its holder and the
 holder's home page as plain facts; the notice of a `never`, `waiting` or `none` picture holds no address of the picture

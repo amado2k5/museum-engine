@@ -207,16 +207,22 @@ Each rule names the engine module that holds it. An importer that does not call 
     the source, or by `member_of` the group of the Companions; such a person gets `no-depiction` at the gate, and a
     museum's `cleared` line frees nobody of the engine's lists. A picture also shows what its object or work shows: where
     that `depicts` or `features` a record that is never shown, to the end of the chain, the picture is not written with a
-    file; where it is only `about` one, the picture waits for one reader (`no-figure`).
+    file; `part_of`, `same_as` and `example_of` lead on in the same way from an object or a work to another. A painting,
+    a print, a leaf, a textile, or a thing whose kind the engine does not know, that shows an event in which such a
+    person took part shows that person. Where a cup or a book shows such an event, where an object shows a monument that
+    shows such a record, and where it is only `about` one, the picture waits for one reader (`no-figure`).
   - **The narrow net: never shown.** The words of a picture (title, names, description, categories) are read in every
     script that the lists serve, and in Persian: the name of a prophet, of a Companion or of the household; the forms of
     honour by which Turkish, Urdu, Persian, Indonesian and Arabic titles name the Prophet without his name; the named
     scenes of the sira that are painted ("The Farewell Sermon", "Splitting of the Moon", the battles, the pledges); and
-    "<a Companion of the engine's list> at, in or before <a place or a battle>". A building that bears such a name shows
+    "<a Companion of the engine's list> at, in or before <a place or a battle>"; and the whole names of the list in the
+    spellings of Turkish, Indonesian, Urdu, Persian and older books (`tools/safety/never-shown/spellings.ts`). The names
+    of everything that the object or the work of the picture shows are read too. A building that bears such a name shows
     nobody. The gate refuses the picture; two readers may clear it with a line.
   - **The wide net: waits for a look.** A picture of a work of art (a painting, a miniature, a drawing, a print, a
     manuscript illustration, a relief, a sculpture, a film still; not a photograph of a building or a landscape) whose
-    title, description or categories hold the name of any prophet or of any person of the engine's lists, in any script
+    title, description or categories hold the name of any prophet or of any person of the engine's lists, in any script and
+    in any spelling ("Zubair", "Sümeyye"; "الخضر" alone, which is a market too, stands here)
     (and a picture of the kind `image` of before 1900 with such a name, which needs no word of art),
     is written and **waits**: no file of it is made, shown or uploaded until a reader who is not the importer has looked
     and answered `no-figure` (or `refuse`) in `content/reviews/media.json`. Common given names make this net catch much
@@ -226,9 +232,10 @@ Each rule names the engine module that holds it. An importer that does not call 
     answers `no-people`, `people-alive-and-free` or `refuse`. `refuse` sets `modern-dead`. A photograph of a building or
     a landscape gets `no-people` in one look. **One kind of picture is exempt from this wait: a holder's picture of its
     own object.** Its record was made by the objects importer (`prov.by` is `ingest/objects-<source>`); every record
-    that it depicts is an `object/` of the museum, and there is one; none of them is a photograph, a postcard, a
-    negative, a film or an album, by its kind or by its medium, classification, object name or technique, and one of
-    the first three is there; no record that is no object names the picture; and neither the picture nor an object carries or owes `human-remains`,
+    that it depicts is an `object/` of the museum, and there is one; the medium or the classification of each has a word
+    of the closed list of things that are never photographs (`tools/safety/pictures/own-object.ts`); no word of the
+    object nor the title of the picture says photograph; an object of 1840 or later, or without a date, is not of paper,
+    no print, no book, no newspaper and no part of an album; no record that is no object names the picture; and neither the picture nor an object carries or owes `human-remains`,
     `prophet-depiction`, `no-depiction`, `modern-dead` or `image-withheld`. The nets, the word list of the modern dead and
     every flag apply to it as to any picture. A Commons photograph of an object in a hall is not exempt: it waits.
   - **The modern dead.** A word of `schema/modern-dead.json` (English, French, Turkish, Indonesian, Arabic, Urdu,

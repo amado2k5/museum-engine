@@ -15,7 +15,7 @@ import { engineLists, pictureRule, type Context, type One } from '../tools/safet
 import { clearLines } from '../tools/safety/pictures/sound-lines.ts';
 import { candidates } from '../tools/safety/pictures/word-flags.ts';
 import { SPELLINGS } from '../tools/safety/never-shown/spellings.ts';
-import { ENGINE } from './lib/ingest-museum.ts';
+import { ENGINE, TestMuseum } from './lib/ingest-museum.ts';
 
 const DAY = '2026-12-26';
 const SHA = 'a'.repeat(64);
@@ -101,6 +101,21 @@ test('1: a photograph of the place where the event happened stays as it is; a pi
   assert.equal(state([closed, event, place, photo('event/wells')], { looks: [look('no-figure')] }), 'shown');
 });
 
+test('1 and 2 at the gate: the gate reads the whole chain out of the museum: a part of a painting, the painting, its battle, and who fought in it', (t) => {
+  const m = new TestMuseum(t);
+  const add = (cls: string, ...recs: object[]) => { const f = `data/${cls}/test-00.jsonl`; m.write(f, [...m.read(f).split('\n').filter(Boolean), ...recs.map((r) => JSON.stringify(r))].sort().map((l) => `${l}\n`).join('')); };
+  const src = [{ id: 'source/test-dataset', loc: 'made-up' }];
+  const more = { src, prov: { by: 'tests/fixture', v: 1 } };
+  add('person', { id: 'person/test-closed', kind: 'person', label: 'Test Closed Person', flags: ['no-depiction'], rel: [['lived_in', 'place/test-town-beta']], ...more });
+  add('event', { id: 'event/test-wells', kind: 'battle', label: 'Test Battle of the Wells', start: { y: 624 }, rel: [['occurred_at', 'place/test-town-beta'], ['had_participant', 'person/test-closed']], ...more });
+  add('object', { id: 'object/test-wells', kind: 'painting', label: 'Test Garden Scene', start: { y: 1550 }, rel: [['depicts', 'event/test-wells'], ['found_at', 'place/test-town-beta']], ...more },
+    { id: 'object/test-wells-part', kind: 'vessel', label: 'Test Part of a Scene', start: { y: 1550 }, rel: [['part_of', 'object/test-wells'], ['found_at', 'place/test-town-beta']], ...more });
+  m.list((l) => { l.records[1]!.rel = [['depicts', 'object/test-wells-part', { s: 0 }]]; l.records[1]!.label = 'Test leaf, seen from the side'; delete l.records[1]!.desc; });
+  m.ingest();
+  assert.equal(m.record('media/test-cup'), undefined);
+  assert.match(m.read('ingest/reports/held.md'), /`media\/test-cup`: not written: .*object\/test-wells-part, which is a part, a copy or another record of object\/test-wells, which shows event\/test-wells, in which person\/test-closed took part, who is never shown/);
+});
+
 // ── 2. The other edges ─────────────────────────────────────────────────────────────────────────────────────────────────
 test('2: `part_of`, `same_as` and `example_of` lead on from an object or a work to another; `had_participant` and `same_as` to a closed person count like `depicts`', () => {
   for (const edge of ['part_of', 'same_as', 'example_of']) {
@@ -157,6 +172,7 @@ test('3: the exemption holds only for a material or a type of thing that is neve
     assert.equal(state([thing([['medium', words]], { kind: 'vessel' }), own()]), 'shown', words);
     assert.equal(state([thing([['medium', words], ['object name', 'Bowl']]), own()]), 'shown', words);
   }
+  for (const words of ['Copper, silver', 'Silver on copper', 'Glass, leather, velvet', 'Glas, hout']) waits(thing([['medium', words]]), words);
   // No material, an empty word, and the words of the review.
   waits(thing([]), 'no fact'); waits(thing([['object name', 'Bowl']]), 'the object name alone');
   for (const words of [' ', 'Unknown', 'n/a', 'Paper', 'Parchment', 'Mixed media', 'Plastic', 'Paper, wood', 'Gold on paper', 'Ink on paper', 'Printed paper', 'papier', 'Pergament', 'karton', 'Offset lithograph', 'Wood engraving', 'Kupferstich', 'Steindruck', 'Holzschnitt', 'houtsnede',
@@ -201,18 +217,19 @@ test('3: a part of an album never has it; an older thing on paper keeps it', () 
 const asks = (label: string) => candidates({ label } as Rec).some((c) => c.flag === 'human-remains');
 test('4: the words for human remains are whole words with a closed list of endings', () => {
   for (const title of ['Surah An-Naas', 'Naas suresi, hat levhası', 'Surah An-Naas, panel', 'متحف ميت رهينة', 'ميت غمر، محطة القطار', 'میت غمر شہر', 'تمثال من ميت رهينة', 'نعشق البحر', 'İnsan dışı canlılar sergisi', 'Insan dışı figür', 'İNSAN DIŞI',
-    'جسد البناء الحجري', 'شرفات القصر', 'شرفات', 'غرفات', 'تصرفات', 'نماز جنازه در مسجد', 'نماز جنازہ', 'صلاة الجنازة', 'مسجد الجنائز', 'Salat Jenazah', 'Tengkorakan', 'Jasadina', 'Mayatinggi', 'اسکلتون', 'Mumyacı', 'Cesetsizlik', 'Bukit Tengkorak, Sabah']) assert.equal(asks(title), false, title);
+    'جسد البناء الحجري', 'البحر الميت', 'ساحل البحر الميت', 'شرفات القصر', 'شرفات', 'غرفات', 'تصرفات', 'نماز جنازه در مسجد', 'نماز جنازہ', 'صلاة الجنازة', 'مسجد الجنائز', 'Salat Jenazah', 'Tengkorakan', 'Jasadina', 'Mayatinggi', 'اسکلتون', 'Mumyacı', 'Cesetsizlik', 'Bukit Tengkorak, Sabah']) assert.equal(asks(title), false, title);
   // What was found before, and is true, is still found.
-  for (const title of ['Mumya', 'Mumyalar', 'Mumyası', 'Mısır mumyaları', 'Mumyalanmış beden', 'İnsan iskeleti', 'İskeletler', 'Kafatası', 'Kafatasları', 'Kuru kafalar', 'Ceset', 'Cesetler', 'Cesedi', 'Şehidin naaşı', 'Naaş', 'Naaşlar', 'NAAŞI', 'Naaşa', 'Naaşlarının', 'Sehidin naasi', 'Mumyalaştırılmış beden', 'İskeletlerinin', 'Cesedinin', 'Kafatasından', 'Kadavra', 'Kesik başlar', 'İnsan kemikleri', 'İnsan dişi', 'İnsan dişleri', 'İnsan saçı', 'İnsan derisi',
+  for (const title of ['Mumya', 'Mumyalar', 'Mumyası', 'Mısır mumyaları', 'Mumyalanmış beden', 'İnsan iskeleti', 'İskeletler', 'Kafatası', 'Kafatasları', 'Kuru kafalar', 'Ceset', 'Cesetler', 'Cesedi', 'Şehidin naaşı', 'Naaş', 'Naaşlar', 'NAAŞI', 'Naaşa', 'Naaşlarının', 'Sehidin naasi', 'Mumyalaştırılmış beden', 'İskeletlerinin', 'Cesedinin', 'Kafatasından', 'Bu bir mumyadır', 'Kadavra', 'Kesik başlar', 'İnsan kemikleri', 'İnsan dişi', 'İnsan dişleri', 'İnsan saçı', 'İnsan derisi',
     'Mumi', 'Tengkorak manusia', 'Tengkoraknya', 'Kerangka manusia', 'Jenazah', 'Jenazahnya', 'Mayat', 'Jasad', 'Jasadnya', 'Tulang belulang',
-    'مومیایی', 'مومیایی‌ها', 'مومیایی‌های مصر', 'اسکلت انسان', 'اسکلت‌ها', 'اسکلتی در گور', 'جمجمه', 'جمجمه‌ها', 'جمجمه‌های انسان', 'جسد', 'جسدها', 'جسدی در گور', 'جسد پادشاه', 'جسد الملك', 'جسده', 'نعشه', 'اسکلت‌هایی', 'جسدهایشان', 'جمجمه‌ای', 'اجساد', 'نعش', 'نعش‌ها', 'نعش شاه', 'جنازه شاه', 'جنازه‌ها', 'حمل جنازه', 'لاشه', 'دندان انسان', 'پوست انسان',
-    'ممی', 'لاش', 'لاشیں', 'میتیں', 'شاہ کی میت', 'غسل میت', 'رجل ميت', 'کھوپڑی', 'کھوپڑیاں', 'کھوپڑیوں', 'انسانی ہڈیاں', 'انسانی ڈھانچہ', 'انسانی ڈھانچے',
+    'مومیایی', 'مومیایی‌ها', 'مومیایی‌های مصر', 'اسکلت انسان', 'اسکلت‌ها', 'اسکلتی در گور', 'جمجمه', 'جمجمه‌ها', 'جمجمه‌های انسان', 'جسد', 'جسدها', 'جسدی در گور', 'جسد پادشاه', 'جسد الملك', 'جسده', 'نعشه', 'اسکلت‌هایی', 'استخوان انسانان', 'جسدهایشان', 'جمجمه‌ای', 'اجساد', 'نعش', 'نعش‌ها', 'نعش شاه', 'جنازه شاه', 'جنازه‌ها', 'حمل جنازه', 'لاشه', 'دندان انسان', 'پوست انسان',
+    'ممی', 'لاش', 'لاشیں', 'میتیں', 'شاہ کی میت', 'غسل میت', 'رجل ميت', 'الميت المسجى', 'کھوپڑی', 'کھوپڑیاں', 'کھوپڑیوں', 'انسانی ہڈیاں', 'انسانی ڈھانچہ', 'انسانی ڈھانچے',
     'مومياء', 'المومياء', 'مومياوات', 'جمجمة', 'الجمجمة', 'هيكل عظمي', 'رفات', 'رفات الملك', 'رفاته', 'الرفات', 'نقل رفات']) assert.ok(asks(title), title);
 });
 
 test('4: the same mistakes in the words of the modern dead', () => {
   for (const title of ['Surah An-Naas', 'Naas suresi, hat levhası', 'متحف ميت رهينة', 'ميت غمر، محطة القطار', 'میت غمر شہر', 'جسد البناء الحجري', 'نعشق البحر', 'نماز جنازه در مسجد', 'نماز جنازہ', 'صلاة الجنازة', 'مسجد الجنائز', 'Cenaze namazı', 'Salat jenazah', 'Funeral prayer', 'Funeral prayers in the mosque']) assert.equal(modernDeadWord(title), undefined, title);
-  for (const title of ['Şehidin naaşı', 'Naaş', 'Naaşlar', 'NAAŞLARI', 'Askerin naaşı', 'میت', 'شہید کی میت', 'ایک میت', 'میت کا جلوس', 'رجل ميت', 'طفل ميت', 'جسد', 'جسد القتيل', 'جسد طفل', 'نعش', 'نعش الشهيد', 'جنازة', 'جنازة الشهيد', 'تشییع جنازه', 'جنازه', 'جنازه‌ها',
+  assert.equal(modernDeadWord('ساحل البحر الميت'), undefined);
+  for (const title of ['Şehidin naaşı', 'Naaş', 'Naaşlar', 'NAAŞLARI', 'Askerin naaşı', 'میت', 'شہید کی میت', 'ایک میت', 'میت کا جلوس', 'رجل ميت', 'الميت المسجى', 'طفل ميت', 'جسد', 'جسد القتيل', 'جسد طفل', 'نعش', 'نعش الشهيد', 'جنازة', 'جنازة الشهيد', 'تشییع جنازه', 'جنازه', 'جنازه‌ها',
     'Cenaze', 'Cenazeler', 'Cenaze töreni', 'Şehit cenaze namazı', 'Jenazah', 'Jenazah korban', 'Funeral', 'Funeral of the victims', 'Funeral prayer for the martyrs', 'نماز جنازه شهدا', 'صلاة الجنازة على الشهداء']) assert.ok(modernDeadWord(title), title);
 });
 

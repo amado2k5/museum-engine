@@ -74,8 +74,8 @@ shown or uploaded. The reader is never the importer of the record (`prov.by`).
 |---|---|---|
 | A photograph of 1900 or later, or without a date (the kind `photograph`; or any other kind that can hold one, such as `image`, `film` or `plate`, with a year of 1900 or later, or with no year at all). **Not** a holder's picture of its own object: see below the table | it waits: no check fails, and `museum build` and the check `reviewed` say how many wait | one reader: `"answer": "no-people"` or `"people-alive-and-free"`; or `"refuse"`, and then the record must carry `modern-dead` |
 | A photograph of human remains of 1900 or later, or without a date, that depicts no object and no person with a year | it waits, and the review mark does not open it | two readers, with `"reason"` and `"second"`: `"answer": "remains-before-1900"`. The reason names the source of the date (the report of the dig, the page of the holder). Then it stands behind its notice |
-| A work of art, or a picture of the kind `image` of before 1900, whose words hold a name of the engine's lists (the wide net); a picture of an object or a work that is `about` a record that is never shown | it waits | one reader: `"answer": "no-figure"`; or `"refuse"`, and then the record must carry `prophet-depiction` |
-| A picture whose words name a prophet, a Companion, the household or a scene of the sira; an icon, a miniature, a wall painting, a mosaic, a wayang figure; a picture of a record that is never shown, or of an object or a work that `depicts` or `features` one; a picture of 1900 or later whose words speak of the dead, the wounded or the detained | the check `depiction` fails and the build ends with an error: withhold it (the flag `prophet-depiction` or `modern-dead`) | two readers, with `"reason"` and `"second"`: `"answer": "no-figure"`, or `"no-people"` / `"people-alive-and-free"` for the words of the modern dead |
+| A work of art, or a picture of the kind `image` of before 1900, whose words hold a name of the engine's lists (the wide net); a picture of an object or a work that is `about` a record that is never shown, or that shows a monument which shows one; a picture of an event in which a person took part who is never shown, or of a cup, a coin or a book that shows such an event | it waits | one reader: `"answer": "no-figure"`; or `"refuse"`, and then the record must carry `prophet-depiction` |
+| A picture whose words name a prophet, a Companion, the household or a scene of the sira; an icon, a miniature, a wall painting, a mosaic, a wayang figure; a picture of a record that is never shown, or of an object or a work that `depicts` or `features` one, or that is `part_of`, `same_as` or `example_of` such an object; a picture of a painting, a print, a leaf, a textile or a thing of an unknown kind that shows an event in which such a person took part; a picture of 1900 or later whose words speak of the dead, the wounded or the detained | the check `depiction` fails and the build ends with an error: withhold it (the flag `prophet-depiction` or `modern-dead`) | two readers, with `"reason"` and `"second"`: `"answer": "no-figure"`, or `"no-people"` / `"people-alive-and-free"` for the words of the modern dead |
 
 ```json
 { "v": 1, "reviewed": [
@@ -90,16 +90,25 @@ shown or uploaded. The reader is never the importer of the record (`prov.by`).
 makes the files of every usable original of a source, also of a picture that waits), look at them, and take the SHA-256 of the file you looked at. A line whose file is not in the pack index yet lets the file be made and packed; the
 picture opens when the index holds the file and the hash is the same. When the file changes, the line no longer holds. A line for a picture
 that does not exist is a fault. A fault takes away the power of a line to open a picture, never its power to refuse it: a line with `refuse` closes
-the picture whatever its fault is. A line without `"answer"` is the older form: it needs two readers and a reason, and says `no-figure`.
+the picture whatever its fault is, and every answer that begins with "refus" counts as `refuse`. **A list that cannot be read stops the build, the
+pack and the upload** ("content/reviews/media.json cannot be read: …"): the file is no JSON (a comma too many), a line has no `"answer"` or one that is
+none of the five, or a line names no picture. Repair the line that the message names; `museum check depiction` shows every fault. A picture whose
+record does not say who wrote it (`prov`) needs two readers and a reason for any answer. A line without `"answer"` is the older form: it needs two readers and a reason, and says `no-figure`.
 The reason has 30 characters and five words or more. Two lines may have the same reason only when both show one building or one object.
 Two readers are two only when, after folding case, spaces and punctuation, neither name holds the other.
 
 **A holder's picture of its own object needs no look for people.** The rule exempts a picture from the first row of the table when all of
 these hold: the objects importer made its record (`prov.by` is `ingest/objects-<source>`); every record that it depicts is an `object/` of the
 museum, and there is one; no record that is no object names it; none of the objects is of the kind `photograph`, `postcard`, `negative`,
-`film` or `album`; the holder says what each one is (its `medium`, `classification` or `object name`), and no word there calls it a
-photograph, a negative, a postcard, a film or an album; and neither the picture nor an object carries or owes `human-remains`, `prophet-depiction`, `no-depiction`, `modern-dead` or `image-withheld`. Every other row of the
+`film` or `album`; the holder's `medium` or `classification` of each one has a word for a material or a thing that is never a
+photograph (`tools/safety/pictures/own-object.ts`: clay, stone, bronze, wood, wool, a coin, a seal, …); no word of the object (medium,
+classification, object name, technique, label, description) and no title of the picture says photograph; an object of 1840 or later, or without
+a date, is not of paper, no print, poster, book or newspaper and no part of an album; and neither the picture nor an object carries or owes `human-remains`, `prophet-depiction`, `no-depiction`, `modern-dead` or `image-withheld`. Every other row of the
 table applies to it. A Commons photograph of an object in a hall is not exempt: it can show visitors, so it waits for its look.
+
+**A word that means something else.** The check `depiction` asks for the flag `human-remains` or `prophet-depiction` when a word of the lists
+stands in a record. Where the word means something else there, the message ends with the line that clears it. Copy it under `"clear"` of
+`schema/media-review/<source>.json`; two readers complete it (`why`, `reader`, `date`, `saw`, `second`). No word list is changed for it.
 
 **Human remains are judged by the date of the remains, not of the photograph.** A picture of human remains that depicts, or is the `img` of,
 an object or a person whose own year is 1900 or later is never shown, also not behind the notice: it must carry `modern-dead`. One that

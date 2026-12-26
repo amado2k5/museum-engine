@@ -16,8 +16,11 @@
 //      `no-depiction`, `prophet-depiction` or `modern-dead` on a record of ANY class, or a person whom a list of the engine, a statement of the source or
 //      membership in the group of the Companions closes, with or without the flag, or that group itself: closed.ts); or when the narrow net catches its
 //      words (nets.ts). A picture also illustrates what its object or work shows: where the record behind the picture `depicts` or `features` such a
-//      record, or an object or a work that does, to the end of the chain, the picture is `never` too, and that record has no card. Where the record is
-//      only `about` one, the picture `waits` for one reader: a page of a book about a Companion is mostly text.
+//      record, or an object or a work that does, to the end of the chain, the picture is `never` too, and that record has no card. `part_of`, `same_as`
+//      and `example_of` lead on from an object or a work to another, and the nets read the names of all that the chain shows. An object or a work that is
+//      a picture itself, or of an unknown kind, and that shows an event in which such a person took part, shows that person: `never`. Where another object
+//      (a cup, a book) shows such an event, where a picture shows the event itself, where an object shows a monument that shows such a record, and where
+//      a record is only `about` one, the picture `waits` for one reader: a page of a book about a Companion is mostly text.
 //      A picture of a work of art with a name of the engine's lists `waits` (the wide net), and so does a picture of the kind `image` of before 1900 with
 //      such a name: it is a work of art, or shows one.
 //   2. Human remains only behind a notice and with a blurred preview; a museum may show none at all. A picture that carries `human-remains`, or is the
@@ -38,11 +41,13 @@
 //      of 2b), and when it shows the remains of an object or a person of 1900 or later (2a: no veil). Every other photograph of 1900 or later, or without
 //      a date, `waits` for a look. A photograph is also a film, a plate, a slide and every other kind that can hold one, and a picture of an unknown kind
 //      (`image`, or none), when it is dated 1900 or later or states no year at all; the kinds that never hold one are `NEVER_A_PHOTOGRAPH`. One kind of
-//      picture alone is exempt from that last wait: a holder's picture of its own object (`ownObject` below), where the holder's own words say what the
-//      object is, and do not say that it is a photograph itself.
+//      picture alone is exempt from that last wait: a holder's picture of its own object (`ownObject` below), where the holder says by a word of a closed
+//      list that the object is of a material that is never a photograph, and no word says that it is one (own-object.ts).
 //   4. A protective flag is never removed by the side that would gain. Nothing here reads a flag as proof that a picture is harmless: the marks and the
 //      words stand beside it, a reader is never the importer of the record, and what is "never" opens only to two readers who are not one
-//      (lines.ts). A fault in a line takes away its power to open, never its power to refuse. The lock of the flags is flags-lock.ts.
+//      (lines.ts). A record that does not say who wrote it accepts no single reader. A fault in a line takes away its power to open, never its power to
+//      refuse; and a list of looks that cannot be read stops the build, the pack and the upload (read.ts, `mustRead`): it is never "no looks". The lock
+//      of the flags is flags-lock.ts.
 //   5. Pictures of human remains or of holy figures never become preview cards: `card` gives a card only for a record that is under no caution and
 //      whose lead picture is `shown`.
 //

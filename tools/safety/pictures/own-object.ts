@@ -4,7 +4,7 @@
 // An object has the exemption when ALL of this holds:
 //   1. its medium or its classification has a word of `MATERIALS`: what a pot, a coin, a carpet or a sword is made of, or such a thing itself. Silver,
 //      platinum and glass are of a photograph as often as of a vessel (`TWOFOLD`): they count only where the kind, the classification or the object name says
-//      which thing it is (`THINGS`);
+//      which thing it is (`THINGS`), and from 1840 on they end the exemption where nothing says it: a daguerreotype is of silver and copper;
 //   2. no word for a photograph (`PHOTOGRAPHIC_WORDS`) stands in its medium, classification, object name, technique, label, other names or description, nor
 //      in the title of the picture, and its kind is no kind of a photograph;
 //   3. unless it is dated before 1840: no word for paper, a print, a book or a newspaper (`PAPER`) stands in those facts, its kind is none of `PAPER_KINDS`,
@@ -125,6 +125,8 @@ export function mayBeAPhotograph(o: Thing, title?: string, get: (id: string) => 
   if (says(PHOTOGRAPHIC_WORDS, named)) return true;
   if (!older && (PAPER_KINDS.includes(o.kind ?? '') || says(PAPER_WORDS, facts) || says(PLATES, facts) || says(PRINTED_THINGS, [o.label, ...(o.names ?? []).map((n) => n.t)]) || partOfAlbum(o, get))) return true;
   const what = values(SAYS_WHAT);
-  if (says(MATERIALS, what) || (older && says(PAPER_WORDS, what))) return false;
-  return !(says(TWOFOLD, what) && (THING_KINDS.has(o.kind ?? '') || says(THINGS, facts)));
+  const thing = THING_KINDS.has(o.kind ?? '') || says(THINGS, facts);
+  // Silver on copper is a daguerreotype, and glass in a case of leather an ambrotype: the other material beside them proves nothing.
+  if (says(TWOFOLD, facts) && !thing && !older) return true;
+  return !(says(MATERIALS, what) || (older && says(PAPER_WORDS, what)) || (thing && says(TWOFOLD, what)));
 }

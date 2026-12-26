@@ -31,13 +31,13 @@ export const CANDIDATES: readonly { flag: 'human-remains' | 'prophet-depiction';
 ];
 /**
  * The endings that a word for human remains may have, by language, in the normal form of tools/safety/normalise.ts. The list is closed: an open ending
- * caught "Naas suresi" (the last surah) and "نعشق" (we love). Turkish: the plural, the possessives, the cases. Indonesian: the short possessives. Persian:
+ * caught "Naas suresi" (the last surah) and "نعشق" (we love). Turkish: the plural, the possessives, the cases, "is". Indonesian: the short possessives and particles. Persian:
  * the plural, the indefinite and the joining ye, the short possessives; written together or apart.
  */
 const ENDINGS: Readonly<Record<string, string>> = {
-  tr: '(?:l[ae]r)?(?:[iu]m[iu]z|[iu]n[iu]z|s[iu]|[iu]m|[iu]n|[iu])?n?(?:[iu]n|y?[iu]|y?[ae]|[dt][ae]n?|yl[ae]|l[ae])?(?:ki)?',
-  id: '(?:nya|ku|mu)?',
-  fa: '(?:يي|ئي|ء)?(?: ?ها)?(?:يي|ي)?(?: ?(?:اي|اش|ش|م|ت|شان|مان|تان))?',
+  tr: '(?:l[ae]r)?(?:[iu]m[iu]z|[iu]n[iu]z|s[iu]|[iu]m|[iu]n|[iu])?n?(?:[iu]n|y?[iu]|y?[ae]|[dt][ae]n?|yl[ae]|l[ae])?(?:ki|[dt][iu]r)?',
+  id: '(?:nya|ku|mu)?(?:lah|kah)?',
+  fa: '(?:يي|ئي|ء)?(?:ان)?(?: ?ها)?(?:يي|ي)?(?: ?(?:اي|اش|ش|م|ت|شان|مان|تان))?',
 };
 /** What may stand before a word in Arabic: "and", "in", "to", "like", the article. */
 const ARABIC_BEFORE = '(?:[وف]?[بلك]?(?:ال)?|لل)';
@@ -55,7 +55,7 @@ export const REMAINS_WORDS: Readonly<Record<string, readonly string[]>> = {
   ur: ['ممی', 'ممیاں', 'ممیوں', 'کھوپڑی', 'کھوپڑیاں', 'کھوپڑیوں', 'لاش', 'لاشیں', 'لاشوں', 'میتیں', 'میتوں', 'انسانی ڈھانچہ', 'انسانی ڈھانچے', 'انسانی ڈھانچوں', 'انسانی ڈھانچا', 'انسانی ہڈی', 'انسانی ہڈیاں', 'انسانی ہڈیوں', 'انسانی باقیات', 'انسانی بال', 'انسانی دانت', 'انسانی دانتوں', 'انسانی کھال', 'انسانی اعضا', 'انسانی اعضاء', 'حنوط شدہ لاش', 'حنوط شدہ لاشیں', 'حنوط شدہ لاشوں', 'حنوط شدہ جسم', 'حنوط شدہ جسموں', 'حنوط شدہ انسان', 'حنوط شدہ انسانی', 'حنوط شدہ انسانوں'],
 };
 /** The same words in Arabic. They are whole words too, with what Arabic writes before a word; "شرفات" holds "رفات" and is a row of balconies. */
-const REMAINS_ARABIC: readonly string[] = ['مومياء', 'مومياوات', 'مومياواته', 'مومياواتها', 'مومياءات', 'هيكل عظمي', 'هيكل العظمي', 'جمجمة', 'جمجمته', 'جمجمتها', 'رفات', 'رفاته', 'رفاتها', 'رفاتهم', 'رفاتهما', 'رفاتي'];
+const REMAINS_ARABIC: readonly string[] = ['مومياء', 'مومياوات', 'مومياواته', 'مومياواتها', 'مومياءات', 'مومياؤه', 'مومياؤها', 'هيكل عظمي', 'هيكل العظمي', 'جمجمة', 'جمجمته', 'جمجمتها', 'رفات', 'رفاته', 'رفاتها', 'رفاتهم', 'رفاتهما', 'رفاتي'];
 /**
  * Harmless phrases that hold such a word: a hearse, microbes, rubble stone, a frame of steel, the Great Bear, the Dead Sea, the body of a building, and the
  * prayer for the dead, which is a text, or the name of a hall beside a mosque. They are taken out first; a second word beside them still counts.

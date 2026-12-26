@@ -12,6 +12,8 @@ const MAYYIT = fold('ميت');
 const OF_THE_DEAD = new RegExp([
   `^\\P{L}*(?:ال)?${MAYYIT}\\P{L}*$`,
   `(?<!\\p{L})(?:${either('کی کے کا ایک یہ وہ اس این آن غسل کفن تدفین تکفین تجهیز تشییع حمل دفن رجل طفل شخص انسان جندي جسد جثة جثمان')}) (?:ال)?${MAYYIT}(?!\\p{L})`,
+  // With the article it is no village; "البحر الميت" is the Dead Sea.
+  `(?<!\\p{L}|${fold('بحر')} )ال${MAYYIT}(?!\\p{L})`,
   `(?<!\\p{L})${MAYYIT} (?:${either('کا کی کے کو پر سے میں را')})(?!\\p{L})`,
 ].join('|'), 'u');
 /** The word for the dead in a text where it means a dead person, or nothing. */
@@ -20,7 +22,7 @@ export const ofTheDead = (text: string): string | undefined => OF_THE_DEAD.exec(
 /** A text in the small letters of Turkish, where "I" is "ı". Its own letters tell apart what the normal form writes alike. */
 const turkish = (text: string): string => text.replaceAll('İ', 'i').replaceAll('I', 'ı').toLowerCase();
 /** True where "naaş", a dead body, stands in a text with its own "ş", which tells it from "Naas", the last surah; with a closed list of endings. */
-export const isNaash = (text: string): boolean => /(?<!\p{L})naaş(?:lar)?(?:ımız|ınız|ım|ın|ı)?n?(?:ın|ı|a|[dt]an?|la|yla)?(?!\p{L})/u.test(turkish(text.normalize('NFC')));
+export const isNaash = (text: string): boolean => /(?<!\p{L})naaş(?:lar)?(?:ımız|ınız|ım|ın|ı)?n?(?:ın|ı|a|[dt]an?|la|yla)?(?:ki|[dt]ır)?(?!\p{L})/u.test(turkish(text.normalize('NFC')));
 /** A text without "insan dışı", not human: in the normal form it is one with "insan dişi", a human tooth. */
 export function withoutNotHuman(source: string): string {
   const text = source.normalize('NFC');

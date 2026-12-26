@@ -136,9 +136,9 @@ In a museum of this engine:
   Such a picture carries `modern-dead` and is never shown. Every photograph of 1900 or later, or without a date, waits
   until a reader who did not import it has looked and written what it shows (`no-people`, `people-alive-and-free` or
   `refuse` in `content/reviews/media.json`). One kind of picture does not wait for this look: a holder's own picture
-  of its own object, made by the objects importer, when the object is no photograph, postcard, negative, film or album by
-  its kind and by the words of its holder, who must have said what it is,
-  and neither the picture nor the object carries or owes a flag of the rule. A photograph of the same object by a
+  of its own object, made by the objects importer, when its holder says by medium or classification that it is of a material
+  that is never a photograph (clay, stone, bronze, wood, wool, a coin, …), and no word of the object says photograph; an
+  object on paper only when it is dated before 1840; and neither the picture nor the object carries or owes a flag of the rule. A photograph of the same object by a
   visitor in the hall of the museum waits: it can show people.
 - A painful page may show a map, a document, a memorial, a building, a published list of names.
 - Human remains: told in words. A picture stands only after a review mark, behind a notice and a blurred preview; a

@@ -1,0 +1,33 @@
+# museum-engine
+
+The shared engine, build and deploy of the country museums of [islam.museum](https://islam.museum/):
+Turkey, Iraq, Syria, Indonesia, Pakistan, Yemen, Sudan and Algeria.
+
+Each museum has its own repository (`amado2k5/<country>-museum`), its own design, its own subdomain
+(`<country>.islam.museum`), its own Worker, its own folder in the shared R2 buckets and its own graph database.
+This repository holds what they share, once:
+
+- the record model and the base schema;
+- the generator core, the search, the maps, the timelines and the media pipeline;
+- every check (links, accessibility, contrast, page weight, layout shift, licences, sources, the depiction rule,
+  the hard block, script rendering);
+- the publisher, the smoke test, IndexNow, the two Workers and the graph sync;
+- the reusable workflows that every museum calls, and one workflow that deploys a chosen list of museums;
+- the ingest contracts, the cross-country registry, the runbook and the hand-off to the bulk work.
+
+A visitor never sees the engine. It never decides how a museum looks or how a visitor moves through it: every
+page, style and interaction of a museum is in that museum's own repository.
+
+## Where to start
+
+| You want to | Read |
+|---|---|
+| Continue the work after a break, or take it over | `docs/plan.md` |
+| Understand how the engine and a museum fit together | `docs/engineering/02-architecture.md` |
+| Know why something is the way it is | `docs/decisions.md` |
+| Avoid a mistake that was made before | `docs/engineering/01-pitfalls.md`, `docs/lessons/` |
+| Put a museum live | `docs/runbook.md` |
+| Do the bulk work (phase B) | `docs/HANDOFF-PHASE-B.md`, `docs/work-orders/` |
+
+AI agents built this engine and the museums that use it, under the direction of the founder of islam.museum.
+`docs/making-of/build-journal.md` records how.

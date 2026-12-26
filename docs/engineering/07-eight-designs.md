@@ -193,13 +193,54 @@ No museum has "Today" or "Surprise me", a Room switch, or the footer words of Eg
 
 ## 6. Typefaces
 
-Each museum has its own reading face, interface face and Arabic-script face. None is a face that Egypt or Morocco
-uses as its voice. The choice is made from measured coverage, not from memory: `/Volumes/country-build/notes/font-lab.md`
-lists which open faces cover each museum's letters. The table below is filled from that report.
+Each museum has its own reading face, its own interface face and its own Arabic-script face. No two museums share a
+face in one of these roles, and none is a face that Egypt or Morocco uses as its voice (Gentium Book Plus, Noto Sans,
+Amiri, Source Serif 4, Source Sans 3, Noto Naskh Arabic). The choice is made from measured coverage, not from memory:
+`docs/engineering/notes/font-lab.md` lists, for 41 open Latin families and 19 Arabic-script families, which
+characters of each museum's set every family holds, its licence, its weights and its size. All are under the SIL
+Open Font License.
 
-| Museum | Reading | Interface | Arabic script | Other scripts |
+| Museum | Reading | Interface | Arabic script | Why these |
 |---|---|---|---|---|
-| (filled when the coverage report is complete) | | | | |
+| Turkey | Spectral | Commissioner | Vazirmatn | A fine, upright book face over a plain technical sans, as a section drawing has a text and a legend. Vazirmatn holds every letter of Ottoman Turkish and Persian. |
+| Iraq | Libertinus Serif | Libertinus Serif | Scheherazade New | One material, one face. Libertinus has the italic and the small capitals that the transliteration of Akkadian and Sumerian needs. Scheherazade New holds Arabic and Sorani Kurdish. |
+| Syria | Cardo | Work Sans | IBM Plex Sans Arabic to tell, Aref Ruqaa to show | Cardo was drawn for classicists and epigraphers. The two Arabic faces are the two stones: a quiet one in the light course, the everyday hand of the Levant in the dark course. |
+| Indonesia | Literata | Plus Jakarta Sans | Noto Sans Arabic | A face made for long reading on screens, and a sans made for Jakarta. Noto Sans Arabic holds every Jawi and Pegon letter. |
+| Pakistan | Merriweather | Merriweather | Noto Nastaliq Urdu; Lateef for Sindhi, Pashto and Balochi | A sturdy face that keeps its shape when small, as a lithographed page does, with the commentary set in the same face. Urdu is written in Nastaliq. Lateef was drawn for Sindhi. |
+| Yemen | Alegreya | Alegreya Sans | Markazi Text | One family in two cuts, with a written rhythm that suits a line that turns at each end. Markazi Text is a reading face for Arabic. |
+| Sudan | Charis SIL | Andika | Harmattan | The only reading face of the 41 that holds every letter of Sudan's languages. Andika has round, open forms. Harmattan was drawn for the Arabic script of the Sahel. |
+| Algeria | EB Garamond | Inter | Mada | The book face of the French tradition, here under Algerian text, with a sans whose figures line up in columns for the shares. Mada holds the letters of Algerian names (ڨ, ڥ, ڭ). |
+
+Rules that go with the table:
+
+- **The reading face sets every name.** A name of a person, a place or a thing, with its diacritics, is always set in
+  the reading face, also inside the header and the lists. The interface face sets only the museum's own words and
+  figures. Plus Jakarta Sans lacks four letters used in transliteration (ʿ, ʾ, ʻ, ʼ), so this rule matters most for
+  Indonesia.
+- **`check fonts` reads the built pages.** For every piece of text it compares the characters with the character
+  map of the first family of its font stack, and fails where a character would fall to a fallback face. The lab
+  measured the files; this check proves the pages (work order E-08).
+- **Weight on the wire.** Fonts are repository files, split by Unicode range, so a page fetches only the ranges it
+  uses. The first two files of the reading face are preloaded; nothing else is. Charis SIL and Harmattan are the
+  heaviest (113 KB and 133 KB at regular weight); the build cuts each museum's font files down to the characters its
+  records use (work order E-08), and the page-weight check counts them.
+- **Not yet proved.** The lab read character maps. It rendered nothing, so the placing of combining marks, the
+  joining of Arabic, Nastaliq layout and the conjuncts of the Indic and Indonesian scripts are tested in each thin
+  slice, in a browser, with a picture per script kept in `docs/engineering/notes/`.
+
+**Other scripts.** Each ancient or regional script has one open face, from the Noto family, and a museum that shows
+the script uses that face. These faces are specimens, not a museum's voice, so two museums may use the same one.
+
+| Museum | Scripts set as text, each in its Noto face |
+|---|---|
+| Turkey | Anatolian Hieroglyphs, Cuneiform, Lycian, Lydian, Carian, Old Turkic, Greek (Noto Serif), Armenian (Noto Serif Armenian), Syriac in the western hand, Georgian, Hebrew |
+| Iraq | Cuneiform, Syriac in the eastern hand, Mandaic, Hatran, Imperial Aramaic, Old Persian, Inscriptional Parthian, Inscriptional Pahlavi, Hebrew |
+| Syria | Ugaritic, Phoenician, Imperial Aramaic, Palmyrene, Nabataean, Syriac in Estrangela, Cuneiform, Anatolian Hieroglyphs, Old North Arabian, Greek (Noto Serif), Armenian, Hebrew |
+| Indonesia | Kawi, Javanese, Balinese, Sundanese, Batak, Buginese, Makasar, Rejang |
+| Pakistan | Kharoshthi, Brahmi, Sharada, Gurmukhi, Devanagari, Tibetan, Greek (Noto Serif) |
+| Yemen | Old South Arabian, Hebrew, Ethiopic |
+| Sudan | Meroitic (both hands), Coptic for Old Nubian, Egyptian Hieroglyphs, Greek (Noto Serif) |
+| Algeria | Tifinagh, Phoenician for Punic, Hebrew |
 
 ## 7. The fingerprint: a test that the eight stay apart
 

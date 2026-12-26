@@ -1,0 +1,199 @@
+# Data and ingest: the contract between the ground work and the builder
+
+26 December 2026. This document says how harvested material becomes records. It binds every importer in the engine
+and in the eight museums. The record itself is described in `02-architecture.md`, section 5; the checks that hold
+these rules are named there in section 11.
+
+## 1. Who does what
+
+- **The ground-work session harvests and reads scans (OCR)** for all eight countries, into
+  `/Volumes/LaCie/<country>-museum-raw/`. The builder reads that folder and never writes to it. A SQLite file there
+  is opened with `?mode=ro`.
+- **The builder imports.** It downloads nothing that a manifest, the catalogue or a queue of the ground work
+  already names, and it runs no OCR. What the builder needs and the ground work does not have is asked for with a
+  message to `ground-work` in the shared mailbox.
+- **`/Volumes/LaCie/country-museums/HARVEST-STATUS.md` is the only signal.** Its states are GROWING, FINAL, NOT
+  STARTED and HANDED OVER. The builder imports from a GROWING collection as often as it likes, and once more when
+  the state is FINAL. It never edits that file.
+
+## 2. The manifest line
+
+Every finished file of the harvest has one line in a file `manifests/harvest_manifest-<harvester>.jsonl`.
+`manifests/harvest_manifest.classified.jsonl` holds the lines of all harvesters together, so the same line can stand
+in two files.
+
+| Field | Always | Meaning |
+|---|---|---|
+| `source` | yes | The harvester's family: `commons`, `aco`, `cleveland`, … |
+| `source_id` | yes | The holder's own identifier of the thing |
+| `local_path` | yes | The file, relative to the raw folder. **This is the key of a line.** |
+| `source_url` | yes | Where the file came from |
+| `license` | yes | The licence statement in the holder's words, with where it stands |
+| `license_class` | yes | The ground work's class (section 5), or `withdrawn` |
+| `sha256`, `file_size_bytes` | yes | Of the file as stored |
+| `timestamp_utc` | yes | When the line was written |
+| `kind` | nearly always | `image`, `metadata`, `pdf`, `book-pdf`, `ocr-text`, `epidoc-xml`, `dataset-file`, … |
+| `title`, `lang`, `match`, `label`, `accession_number`, `iiif`, … | by harvester | Described in that family's contract |
+| `withdrawn`, `why` | on a withdrawn line | That the file is withdrawn, and why |
+
+Measured on 26 December 2026: Turkey's manifests hold 96,364 lines, of which 6,644 are withdrawn and 54,903 are
+left to import after the rules of section 3; Iraq's hold 44,343, 1,736 and 25,200.
+
+## 3. Reading the manifests
+
+One reader, `tools/ingest/lib/manifest.ts`, is used by every importer. No importer reads a manifest by itself.
+
+1. It reads every file `manifests/harvest_manifest*.jsonl`. A line that is not valid JSON, or that lacks a field
+   marked "always", is counted and reported, and stops nothing.
+2. **For each `local_path` one line wins: the one with the latest `timestamp_utc`.** Where two lines have the same
+   time, the one that is withdrawn wins; otherwise the later line of the later file by name. Two equal lines are
+   one line.
+3. **A path whose winning line has `license_class: "withdrawn"` is withdrawn.** An older live line never brings it
+   back; only a live line with a strictly later time does. (Turkey holds 2,943 older live lines for withdrawn
+   paths, Iraq 859.)
+4. A file on the disk that no line names is not finished: it is skipped and counted.
+5. A line whose file is missing, or whose size differs from `file_size_bytes`, is not finished: skipped and
+   counted. The importer checks `sha256` when it reads the bytes of a file that it imports.
+6. The reader's result is the same for the same manifests on every machine, in the order of `local_path`.
+
+## 4. The ledger
+
+Each museum keeps, in its own repository, what it has imported: `ingest/ledger/<source>.jsonl`, one line for each
+manifest line that an importer used, sorted by `local_path`.
+
+```json
+{"path":"images/cleveland/1915.534/1915.534_web.jpg","sha256":"…","at":"2026-12-26T01:55:07Z","class":"cc0",
+ "by":"ingest/objects","v":1,"made":["object/…","media/…"],"on":"2026-12-27"}
+```
+
+An import run compares the reader's result with the ledger:
+
+| Case | The importer |
+|---|---|
+| The path is not in the ledger | imports the line and writes a ledger line |
+| The path is in the ledger with another `sha256` | imports again; the records keep their ids |
+| The path is in the ledger with the same `sha256` and the same importer version | does nothing |
+| The path is in the ledger and is now withdrawn, or has no line any more | removes what the line gave (below) and removes the ledger line |
+
+**Removing what a line gave.** A media record made from the line is removed, and every `img` that names it. A fact,
+a name or an edge that cited only that line is removed. A record that then has no source left is removed. If its
+page was published, its address gets a row in the redirect table to the page of its place, its holder or its class
+list, so that no published address is lost; the address check holds this. The run writes
+`ingest/reports/withdrawn-<date>.md` with every removed id, for the second reader.
+
+A run is repeatable: the same manifests and the same ledger give the same records, byte for byte. A run never
+changes the slug of a record that exists.
+
+## 5. Licence classes
+
+The ground work's class says how the ground work read the holder's statement. The engine reads the statement in
+`license` again with its own reader, and the two must agree; where they differ, the file is not copied and is listed
+for a person.
+
+| Manifest class | Engine class | Copied into the museum | Note |
+|---|---|---|---|
+| `cc0` | `cc0` | yes | |
+| `pd`, `pdm` | `pd` | yes | The statement must name the reason or the holder's mark |
+| `cc-by` | `cc-by` | yes | The credit line is kept word for word |
+| `cc-by-sa` | `cc-by-sa` | yes | The same licence is stated on the museum's page of that file |
+| `us-gov` | `official` | yes | A work of the United States government; the law is named in the engine's schema |
+| `official` | `official` | yes, when the museum's schema names the law | A free work of another government |
+| `odbl` | `odbl` | data only | Map data, with share-alike kept; never a picture or a text |
+| `copernicus` | `copernicus` | data only | Terrain; the exact credit line stands on every map made from it |
+| `ofl` | `ofl` | fonts only | |
+| `unknown`, `read-only` | `link-only` | no | Cited by link; a tool may read it to check a fact, never copy from it |
+| "no known restrictions" in any class | `no-known-restrictions` | no | Listed for a person; never decided by a tool |
+| `withdrawn` | none | no | Section 4 |
+
+A statement with "non-commercial", "no derivatives", "all rights reserved" or "in copyright" in any language is
+never an open class, whatever the class of the line says.
+
+## 6. The order of the tools
+
+The first run decides which record gets the plain slug, so the order is fixed, in `ingest/order.json` of the
+museum, and `museum ingest` runs it. A step runs only when the steps before it have run on the same inputs.
+
+1. Base lists: the periods, the areas and the holders that the museum writes by hand, each with its sources.
+2. Places: the gazetteer.
+3. islam.museum's records, copied read-only (`own: "im"`), with their flags (`imFlags`).
+4. Wikidata: persons, states, events, works; through the name guard.
+5. Objects: the open collections of museums.
+6. Media: Wikimedia Commons and the holders' pictures; through the licence gate.
+7. Routes.
+8. The library: books, articles and inscriptions, with their OCR text.
+9. Flags for every record (`flagsFor`, `flagsOf`): never shown, human remains, the modern dead, contested.
+10. The odd-facts pass (section 7) and the report of what is missing.
+11. `museum check`. An import is not finished until it passes.
+
+## 7. Rules that every importer keeps
+
+Each rule names the engine module that holds it. An importer that does not call the module does not pass review.
+
+- **A name is not a person.** Two records are joined only when an identifier joins them, or when the name, the
+  years and the description agree. The module `resolve` compares names; the importer compares the years and the
+  description and writes what it compared to `ingest/reports/joins.md`. A join that rests on a name alone is not
+  made.
+- **Every identifier comes from a tool, and its label is checked.** The importer fetches or reads the identifier
+  and compares the label that comes back with the record's name. No identifier is typed.
+- **Names from Wikidata pass the name guard** (`names-guard`): labels and aliases that are insults, obscenities or
+  slurs in any of the museum's languages are dropped and counted.
+- **Offices and occupations are checked against the years of the life** (`odd-facts`): an office that began after
+  the death, or an occupation that did not exist in the person's time, is dropped and listed.
+- **The description is the museum's own sentence.** A raw Wikidata description is never copied into `desc`.
+- **An object is harvested and filed by the place it comes from**, not by the place of the museum that holds it. A
+  colonial provenance is told as the holder states it; a tool never calls an object a gift, a purchase or a find
+  unless the holder's record does.
+- **A scan carries its title page.** A book or an article has the picture or the text of its title page in the
+  record of the source, and a citation names the printed page number, not the number of the picture.
+- **What is missing is counted.** Each import writes `ingest/reports/missing.json`: for each class, how many
+  records have no date, no place, no picture, no licence, no second source.
+- **Honorifics are not typed** into names; the engine sets them from the flags. **Qur'an text is never typed:**
+  it comes from the frozen source with its reference.
+- **The hard block is applied at the door.** A manifest line whose title, address or publisher matches the list is
+  not imported; it is counted by the number of the list's entry, in a report that stays out of the repository.
+- **No picture of a person who is never shown** is imported as that person's picture, and a figurative picture of
+  a religious subject is imported only with a review line (`content/reviews/media.json`).
+- **Human remains and the modern dead**: flagged at import from the holder's words; the picture rules of the
+  engine then apply.
+- **Permanent addresses.** Before a pull request with an import is merged, the address check compares every
+  address of the last published build with the new one. An address that would change needs a redirect row.
+
+## 8. Contracts for each family of source
+
+For each family one file `contracts/<family>.md` gives the manifest sources it reads, the input paths, the fields
+it uses, the records it makes with a worked example from a thin slice, its rules, and its report. Phase B writes
+each importer from its contract without a decision of its own.
+
+| Family | Lives in | Manifest sources (examples) |
+|---|---|---|
+| `base` | each museum | none: hand-written lists with sources |
+| `places` | engine | the gazetteer extracts, `osm`, `pleiades` |
+| `im` | engine | islam.museum's records |
+| `wikidata` | engine | the Wikidata extracts of the country |
+| `objects` | engine | `met`, `cleveland`, `aic`, and other open collections |
+| `commons` | engine | `commons` |
+| `library` | engine | `books`, `aco`, `articles`, with OCR text |
+| `inscriptions` | engine | EpiDoc collections (`epidoc-xml`) |
+| `coins` | engine | cited by link where the holder forbids harvest |
+| `maps` | engine | `osm/extracts/<country>.osm.pbf`, Copernicus terrain |
+| one museum's own | that museum | Oracc for Iraq, the texts of Ugarit for Syria, and the like |
+
+Phase A writes the contracts that the thin slices use. The others are work orders.
+
+## 9. The two import orders of each museum
+
+1. **The first import** takes what is there on the day phase B starts, whatever the state of the collection.
+2. **The FINAL import** runs once more when `HARVEST-STATUS.md` gives the country as FINAL. It is the same command.
+   The ledger makes it take only what is new or changed, and remove what was withdrawn.
+
+For the four museums whose harvest has not started (Pakistan, Yemen, Sudan, Algeria), phase A imports nothing but
+the single cited pages of the thin slice, each fetched after reading the host's `robots.txt`, and each with its own
+line in a manifest of the museum's own (`ingest/own-manifest.jsonl`) in the same shape as section 2.
+
+## 10. What an importer never does
+
+- It never downloads or reads scans that the ground work has or has queued.
+- It never writes into a raw folder, and never stops, starts or edits a job of the ground work.
+- It never copies a file whose class is not copied, and never keeps an original in git.
+- It never invents a date, a quotation, a page number, an identifier or a citation. A missing value stays missing
+  and is counted.

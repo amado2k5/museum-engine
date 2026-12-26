@@ -671,3 +671,25 @@ number in `tools/safety/blocked.ts`.
 - `x.ds` and `x.gs` of the older records still count for `desc` and `geo`. `x.ds` says more than a number: the description is the source's own text, and the page credits it. A
   description that the museum wrote uses `x.s.desc`.
 - `tools/ingest/base.ts` writes these numbers for chapters whose years come from sources; it did not before, and the check would have failed them.
+
+## Set 5: the importer
+
+26 December 2026. It builds `docs/engineering/03-data-and-ingest.md`. Where this section differs from the ones above, it is right.
+
+- **Open points 13 and 16 of section 13 are closed.** There is a ledger, and the gate calls `flagsFor`, `flagsOf` and `imFlags`.
+- **Section 11 is older than the contract.** A withdrawal has three marks now: `license_class`, a key `withdrawn` or `"status": "withdrawn"`,
+  and a line in `manifests/withdrawn.jsonl`, which counts from the end of its day. `manifestFor` is gone; `readManifest` is the one reader.
+  A withdrawal without a time is never undone. A time without a zone is no time: it would be another one on another machine.
+- **Section 15e.** The gate calls `registry`, `resolve`, `odd-facts`, `names-guard`, `living`, `no-depiction`, `media-review`, `flags` and `licence`, for every importer.
+  The other modules that say "yes" there are for the importers of their families, and each contract must name them.
+- **The shard writer has a key.** When `gate.ts` is loaded, `writeShards` refuses every other caller. `base.ts` writes through the gate too, with the same bytes as before.
+- **A line of the ledger has one key more than the contract shows**: `cites`, the rows of `src` that stand for the line in each record.
+  Without it nobody can say which fact "cited only that line".
+- **Cases that the table of the contract does not name.** A line whose licence class changed is imported again, also with the same bytes. A file that is not
+  finished takes nothing back. A harvest without any manifest stops the run when the ledger names its files: the disk is away.
+- **`us-gov` stays a class of its own** (`schema/licences.json`), and is not `official`: the check `schema` asks a museum with an `official` record for the law of its own country.
+- **A redirect to the list of a class** is a row of `schema/former.json` whose target is the name of the class (`"object/x": "object"`). `site/lib/meta.ts` and the check `addresses` read it.
+- **`trackedFiles`** leaves out a file that is deleted and not yet committed: an import can empty a shard, and the checks that read files would stop.
+- **The hard block at the door** is `entriesOf` of `tools/check/hard-block.ts`, the same reading as the check `safety`.
+- **Pictures are not derived from a manifest path yet.** `tools/media/lib/originals.ts` knows the folders of the earlier harvest. A picture of `selected`
+  names its file in `x.original`; the derive tool must learn to read it before a museum packs such pictures.

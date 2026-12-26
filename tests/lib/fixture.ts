@@ -2,13 +2,17 @@
 // Run it after a change here, then run the chapters, the areas, the sources and the holders from the schema files:
 //
 //   MUSEUM_ROOT=fixture node tools/ingest/base.ts && MUSEUM_ROOT=fixture node tests/lib/fixture.ts
+//
+// The records of fixture/ingest/ (contracts/selected.md) are not written here: the import makes them. After a change of them
+// run `MUSEUM_ROOT=fixture MUSEUM_OWN_RAW=tests/fixtures/ingest/own node bin/museum.ts ingest --on 2026-12-27`, then this tool,
+// which adds their pictures to the index of the media.
 import { createHash } from 'node:crypto';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { country } from '../../tools/lib/config.mjs';
 import { ROOT } from '../../tools/lib/paths.ts';
 import { findMarkers } from '../../tools/cite/markers.ts';
-import { writeShards } from '../../tools/ingest/lib/jsonl.ts';
+import { allRecords, writeShards } from '../../tools/ingest/lib/jsonl.ts';
 import { classOf, type Rec } from '../../tools/ingest/lib/types.ts';
 import { writeIndex } from '../../tools/media/lib/pack-index.ts';
 import { markReviewed } from '../../tools/ingest/lib/media-review.ts';
@@ -146,10 +150,11 @@ Both accounts are made up {cite:test-book p.24}.
 `);
 
 // The index of the media packs: the files do not exist, so a hash is the hash of the key.
-const byId = new Map(recs.map((r) => [r.id, r]));
+const imported = [...allRecords()].filter((r) => r.prov.by.startsWith('ingest/selected-'));
+const byId = new Map([...recs, ...imported].map((r) => [r.id, r]));
 for (const r of recs) markReviewed(r as unknown as Record<string, unknown>);
-const keys = [...recs.filter((r) => r.id.startsWith('media/')).flatMap(publishedKeys),
-  ...[...recs, { id: 'story/test-walk', img: ['media/test-1'] } as unknown as Rec].flatMap((r) => (r.img?.length ? cardKey(r, byId.get(r.img[0]!)) ?? [] : []))];
+const keys = [...byId.values()].filter((r) => r.id.startsWith('media/')).flatMap(publishedKeys).concat(
+  [...byId.values(), { id: 'story/test-walk', img: ['media/test-1'] } as unknown as Rec].flatMap((r) => (r.img?.length ? cardKey(r, byId.get(r.img[0]!)) ?? [] : [])));
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 const index = [...new Set(keys)].sort().map((k) => ({ k, h: sha(k), n: 1000 + k.length, p: `${familyOfKey(k).prefix}-0001.tar` }));
 const packs = [...new Set(index.map((l) => l.p))].sort().map((name) => {

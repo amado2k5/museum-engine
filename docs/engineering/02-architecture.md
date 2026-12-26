@@ -432,19 +432,29 @@ graph sync, plan-only runs included.
 
 ## 14. Ingest
 
-`tools/ingest/lib/` is the library every ingester uses: the id registry (a re-run never changes a slug), the
-shard writer, the name guard, the tie rule, the licence gate, the date readers, the depiction marks, the picture
-checks. An ingester is deterministic and names itself in `prov`.
+The contract is `03-data-and-ingest.md`. What exists:
 
-**Ingest contracts** (`contracts/`): for each family of source, one file that gives the exact input paths, the
-exact shape of the records it becomes, the rules, and a worked example from a thin slice. Phase B writes each
-ingester from its contract without a decision of its own. Ingesters of families that several museums share
-(Wikidata, the gazetteer, islam.museum's records, the Met, Cleveland, Commons, the library) live in the engine and
-read their settings from the museum's `ingest/*.json`. Ingesters of sources that one museum has (Oracc for Iraq,
-the Ugarit texts for Syria) live in that museum.
+| Part | Where |
+|---|---|
+| The command | `museum ingest [step …] --on <day>`, `--plan`, `--blocked-report <file>`; `tools/ingest/run.ts`. It runs the steps of the museum's `ingest/order.json`, keeps a stamp of the inputs of each in `ingest/stamps.json`, and ends with `museum check` |
+| The one reader of the manifests | `tools/ingest/lib/manifest.ts`; `node tools/ingest/manifest.ts --raw <folder>` prints its counts |
+| The ledger | `tools/ingest/lib/ledger.ts`; `ingest/ledger/<source>.jsonl` of the museum |
+| The licence classes of the manifests | `schema/manifest-classes.json`, `tools/ingest/lib/licence-class.ts`. A museum cannot change them |
+| The gate | `tools/ingest/lib/gate.ts`: the only way for an import to write a record. It has the key of the shard writer and applies the rules of section 7 of the contract |
+| Importers | `tools/ingest/base.ts` (the lists that the museum writes by hand), `tools/ingest/selected.ts` (chosen records) |
+| Contracts | `contracts/README.md`, `contracts/selected.md` |
+
+The rest of `tools/ingest/lib/` is the library that the importers use: the id registry (a re-run never changes a slug), the
+tie rule, the date readers, the depiction marks, the picture checks. An importer is deterministic and names itself in `prov`.
+
+**The importers of whole families are not written yet.** Each gets its contract first (`contracts/<family>.md`): the exact input
+paths, the exact shape of the records, the rules, and a worked example from a thin slice. Importers of families that several
+museums share (Wikidata, the gazetteer, islam.museum's records, open collections, Commons, the library) live in the engine and
+read their settings from the museum's `ingest/*.json`. Importers of sources that one museum has (Oracc for Iraq, the Ugarit
+texts for Syria) live in `tools/ingest/` of that museum and use the same gate.
 
 The order of the first run decides who gets the plain slug: base lists → places → islam.museum's records →
-Wikidata → objects → Commons → routes → library.
+Wikidata → objects → media → routes → library. `ingest/order.json` names the stage of each step, and another order is refused.
 
 ## 15. What a copied engine carries without the old country's name
 

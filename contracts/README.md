@@ -1,0 +1,41 @@
+# Contracts of the importers
+
+A contract says how one family of sources becomes records. Whoever writes the importer takes no decision of their own: what
+the contract does not say is asked first. The rules that hold for every importer stand in
+[docs/engineering/03-data-and-ingest.md](../docs/engineering/03-data-and-ingest.md); a contract does not repeat them.
+
+## What a contract holds
+
+1. **The manifest sources it reads**: the values of `source`, and the kinds of line.
+2. **The input paths**, as the harvest names them, and the shape of each file.
+3. **The fields it uses**, each with the key of the record that it becomes, and what happens when it is missing.
+4. **The records it makes**, with a worked example: the lines, the files, and the records that come out of them.
+5. **Its rules**: what is left out and why, how a slug is made, which identifier names an entity.
+6. **Its settings** in the museum (`ingest/<name>.json`), when it has any.
+7. **Its report**: what it counts, and what it lists for a person.
+
+## What an importer is
+
+A file with an export `importer` (`tools/ingest/run.ts`, type `Importer`): a version `v`, a function `inputs` that names all
+that it reads, and a function `run`. It lives in `tools/ingest/` of the engine, or of the museum when no other museum has the
+source. It becomes a step in the museum's `ingest/order.json`, and `museum ingest` runs it.
+
+It writes records in one way: it opens a `Gate` (`tools/ingest/lib/gate.ts`), asks for its manifest lines with `want`, and
+hands each record over with `add`, together with the lines that each row of `src` stands for. `finish` applies the rules, writes
+the records and the ledger, and takes back what the harvest withdrew. The shard writer refuses everybody else.
+
+| The importer does | The gate does |
+|---|---|
+| reads the fields of its files, checked against the hash (`look`) | reads the manifests, compares them with the ledger |
+| asks before it copies a file (`licence`) | reads the licence statement again; refuses a picture without one |
+| gives the name, the years and the description of what it wants to join (`join`) | compares them, and writes `reports/joins.md` |
+| takes the id of a new entity from `registry.mint` | refuses an id that belongs to another record |
+| gives the words of the holder (`words`), the record of islam.museum (`im`), the descriptions of the sources (`raw`) | sets the flags, applies the hard block, the name guard and the odd facts, and refuses a raw description |
+
+## The contracts
+
+| Contract | Importer | State |
+|---|---|---|
+| [selected.md](selected.md) | `tools/ingest/selected.ts` | written, with its importer |
+
+The families of section 8 of the document above get theirs with their thin slices.

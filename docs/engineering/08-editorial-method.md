@@ -98,7 +98,7 @@ In a museum of this engine:
 - Where a listed organisation governs a place, the page says "the authorities in <city>".
 - A person whose biography islam.museum removed under this rule is not named in any museum.
 - **The naming test.** islam.museum's list holds organisations linked to Islam. Other armed organisations of modern
-  history are on official lists too, and the founder has not ruled on them. So, until he does, an armed organisation
+  history are on official lists too, and the founder has not ruled on them. So, until the founder does, an armed organisation
   of the years since 1900 that is not a state's own force is named only if both of these hold:
   1. it became a state's government, army or legal party, or a state signed a published agreement with it; and
   2. none of the official lists that islam.museum's rule names holds it, and the list of the state on whose land it
@@ -121,10 +121,22 @@ In a museum of this engine:
 ## 7. Pictures
 
 - No photograph of the dead, the wounded or the detained of the modern period. No picture of war as decoration.
+  Such a picture carries `modern-dead` and is never shown. Every photograph of 1900 or later, or without a date, waits
+  until a reader who did not import it has looked and written what it shows.
 - A painful page may show a map, a document, a memorial, a building, a published list of names.
-- Human remains: told in words. A picture stands only after a review mark, behind a notice and a blurred preview.
-- No figurative picture of a prophet or a Companion, in any tradition's art. The record keeps its text.
+- Human remains: told in words. A picture stands only after a review mark, behind a notice and a blurred preview; a
+  museum may show none at all (`pictures.human_remains` in `museum.json`). A photograph of 1900 or later of human
+  remains is not shown, also not behind a notice.
+- No figurative picture of a prophet or a Companion, in any tradition's art. The record keeps its text. The rule
+  follows the flag and not the class: a picture of an object, an event or a topic that is never shown is withheld like
+  the picture of a person.
 - A page with a caution flag gets no preview card with a picture.
+- A picture that is not shown has no link either: the page keeps the words of the record and the name of its holder.
+- A protective flag (never shown, human remains, contested, the modern dead) leaves a record only by a line of two
+  readers who did not write it (`content/reviews/flags.json`).
+
+One function of the engine decides all of this for every path (`tools/safety/pictures/rule.ts`; `02-architecture.md`,
+section 5f).
 
 ## 8. The tension card
 

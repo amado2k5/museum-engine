@@ -171,10 +171,39 @@ Each rule names the engine module that holds it. An importer that does not call 
 - **The hard block is applied at the door.** A manifest line whose title, address or publisher matches the list is
   not imported; it is counted by the number of the list's entry, in a report that stays out of the repository.
   Every row of a report inside the repository passes the same reading; a row that it catches is written without its words.
-- **No picture of a person who is never shown** is imported as that person's picture, and a figurative picture of
-  a religious subject is imported only with a review line (`content/reviews/media.json`).
-- **Human remains and the modern dead**: flagged at import from the holder's words; the picture rules of the
-  engine then apply.
+- **The gate asks the rule of the pictures** (`tools/safety/pictures/rule.ts`, section 5f of `02-architecture.md`), the
+  same function as the checks, the build and the upload. What it does with a picture:
+  - **A picture of a record that is never shown is not written with a file**, whatever the class of that record: a
+    person, and an object, an event, a topic or a work that carries `no-depiction`, `prophet-depiction` or
+    `modern-dead`. A person is never shown by the flag, by a list of the engine (name or identifier), by a statement of
+    the source, or by `member_of` the group of the Companions; such a person gets `no-depiction` at the gate, and a
+    museum's `cleared` line frees nobody of the engine's lists.
+  - **The narrow net: never shown.** The words of a picture (title, names, description, categories) are read in every
+    script that the lists serve, and in Persian: the name of a prophet, of a Companion or of the household; the forms of
+    honour by which Turkish, Urdu, Persian, Indonesian and Arabic titles name the Prophet without his name; the named
+    scenes of the sira that are painted ("The Farewell Sermon", "Splitting of the Moon", the battles, the pledges); and
+    "<a Companion of the engine's list> at, in or before <a place or a battle>". A building that bears such a name shows
+    nobody. The gate refuses the picture; two readers may clear it with a line.
+  - **The wide net: waits for a look.** A picture of a work of art (a painting, a miniature, a drawing, a print, a
+    manuscript illustration, a relief, a sculpture, a film still; not a photograph of a building or a landscape) whose
+    title, description or categories hold the name of any prophet or of any person of the engine's lists, in any script,
+    is written and **waits**: no file of it is made, shown or uploaded until a reader who is not the importer has looked
+    and answered `no-figure` (or `refuse`) in `content/reviews/media.json`. Common given names make this net catch much
+    that is harmless. That is accepted: waiting costs a look, a miss costs the rule. A museum cannot make the net smaller.
+  - **Photographs since 1900 wait for a look.** A photograph (the kind `photograph`; or the kind `image`, or none, with a
+    year of 1900 or later) that is dated 1900 or later, or has no date, waits until a reader who is not the importer
+    answers `no-people`, `people-alive-and-free` or `refuse`. `refuse` sets `modern-dead`. A photograph of a building or
+    a landscape gets `no-people` in one look.
+  - **The modern dead.** A word of `schema/modern-dead.json` (English, French, Turkish, Indonesian, Arabic, Urdu,
+    Persian) in the words of a picture of 1900 or later, or without a date, refuses it at once. A photograph of 1900 or
+    later that carries `human-remains` gets `modern-dead` and no file: no veil. The flag `modern-dead` hides for good.
+  - **Human remains** are flagged from the holder's words and wait for the review mark of two readers; then they stand
+    behind the notice, or nowhere where the museum's `pictures.human_remains` is `"none"`.
+  The two nets stand in one place, `tools/safety/pictures/nets.ts`, with their table of cases in
+  `tests/picture-nets.test.ts`. The count `looked` of `schema/media-review/` stays as the record of a look over a whole
+  set; the rule does not rest on it.
+- **A protective flag stays.** After an import run `museum flags:lock` and commit `schema/flags.lock.json`; a flag of the
+  lock leaves a record only with a line of two readers in `content/reviews/flags.json` (the check `flags`).
 - **Permanent addresses.** Before a pull request with an import is merged, the address check compares every
   address of the last published build with the new one. An address that would change needs a redirect row.
 

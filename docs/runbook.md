@@ -66,22 +66,48 @@ Tell the engineer: the callers must then name each secret instead of `secrets: i
 tool of the engine deletes a file of the bucket, so a picture that should not be there is much more work afterwards
 (see "A picture must go").
 
-The check `depiction` stops at every picture whose words name a prophet, a Companion or a member of the Prophet's household, at every
-icon, miniature, wall painting, mosaic and wayang figure whatever its title says, and at every picture of 1900 or later whose words
-speak of the dead, the wounded or the detained (`schema/modern-dead.json`). Either the picture is withheld (the flag `prophet-depiction`),
-or two readers looked at it and wrote that down in `content/reviews/media.json` of the museum:
+One function of the engine says of every picture whether it is shown (`tools/safety/pictures/rule.ts`; `docs/engineering/02-architecture.md`,
+section 5f). Three kinds of picture need a line of a reader in `content/reviews/media.json` of the museum before any file of them is made,
+shown or uploaded. The reader is never the importer of the record (`prov.by`).
+
+| The picture | What it does without a line | The line |
+|---|---|---|
+| A photograph of 1900 or later, or without a date (the kind `photograph`; or the kind `image` with a year of 1900 or later) | it waits: no check fails, and `museum build` and the check `reviewed` say how many wait | one reader: `"answer": "no-people"` or `"people-alive-and-free"`; or `"refuse"`, and then the record must carry `modern-dead` |
+| A work of art whose words hold a name of the engine's lists (the wide net) | it waits | one reader: `"answer": "no-figure"`; or `"refuse"`, and then the record must carry `prophet-depiction` |
+| A picture whose words name a prophet, a Companion, the household or a scene of the sira; an icon, a miniature, a wall painting, a mosaic, a wayang figure; a picture of a record that is never shown; a picture of 1900 or later whose words speak of the dead, the wounded or the detained | the check `depiction` fails and the build ends with an error: withhold it (the flag `prophet-depiction` or `modern-dead`) | two readers, with `"reason"` and `"second"`: `"answer": "no-figure"`, or `"no-people"` / `"people-alive-and-free"` for the words of the modern dead |
 
 ```json
-{ "v": 1, "reviewed": [{ "id": "media/…", "reader": "who looked, or the model with its version", "date": "2026-12-26",
-  "reason": "The door of the mosque with a line of calligraphy; no person is in the picture.",
-  "saw": "the SHA-256 of the file that the reader looked at, as derived/media/ gives it",
-  "second": { "reader": "somebody else", "date": "2026-12-26" } }] }
+{ "v": 1, "reviewed": [
+  { "id": "media/…", "reader": "who looked, or the model with its version", "date": "2026-12-26", "answer": "no-people",
+    "saw": "the SHA-256 of the file that the reader looked at, as derived/media/ gives it" },
+  { "id": "media/…", "reader": "who looked", "date": "2026-12-26", "answer": "no-figure",
+    "reason": "The door of the mosque with a line of calligraphy; no person is in the picture.",
+    "saw": "…", "second": { "reader": "somebody else", "date": "2026-12-26" } }] }
 ```
 
+`saw` is the hash of a derived file of that picture: make looking copies on your own machine (`node .engine/tools/media/derive.ts --all <source>`
+makes the files of every usable original of a source, also of a picture that waits), look at them, and take the SHA-256 of the file you looked at. A line whose file is not in the pack index yet lets the file be made and packed; the
+picture opens when the index holds the file and the hash is the same. When the file changes, the line no longer holds. A line for a picture
+that does not exist is a fault. A line without `"answer"` is the older form: it needs two readers and a reason, and says `no-figure`.
 The reason has 30 characters and five words or more. Two lines may have the same reason only when both show one building or one object.
-When the file changes, the line no longer holds. A person with a picture whose name, Wikidata id or words are those of somebody who is never
-shown needs the flag `no-depiction`, or the same line under `cleared` of the museum's `schema/no-depiction.json`. The entries `clear` and
-`seen` of `schema/media-review/` need `saw` and `second` too, and a `clear` also `reader` and `date`.
+Two readers are two only when, after folding case, spaces and punctuation, neither name holds the other.
+
+A photograph of 1900 or later that carries `human-remains` is never shown, also not behind the notice: it must carry `modern-dead`.
+A museum that shows no human remains at all sets `"pictures": { "human_remains": "none" }` in `museum.json`.
+
+A person whose name, Wikidata id or words are those of somebody who is never shown, or who is `member_of` the group of the Companions,
+needs the flag `no-depiction`. Only where no list of the engine names the person may two readers clear the record with a line under
+`cleared` of the museum's `schema/no-depiction.json`: the same form, with `saw` as the SHA-256 of the record's line as it stands. The entries
+`clear` and `seen` of `schema/media-review/` need `saw` and `second` too, and a `clear` also `reader` and `date`.
+
+**The lock of the protective flags.** After every import, and once before the first check with this engine, run `museum flags:lock` and
+commit `schema/flags.lock.json`. From then on a protective flag (`prophet-depiction`, `no-depiction`, `human-remains`, `contested`,
+`modern-dead`) that leaves a record makes the check `flags` fail, unless `content/reviews/flags.json` holds
+`{ "v": 1, "removed": [{ "id", "flag", "readers": ["one", "another"], "date", "reason" }] }` with two readers who did not write the record
+and a reason of 40 characters or more. `museum check:launch` fails without the lock.
+
+**Pack again after the upgrade.** A picture that waits or is never shown has no file in the pack index: the check `licences` names each file
+that must go ("it must not be in a pack: run tools/media/pack.ts").
 
 ### 4. The media release is public
 
@@ -290,7 +316,7 @@ The table of each museum's real numbers is kept here, filled from its plan-only 
 | `it is not known whether the folder … is safe` | GitHub did not give the script, or its form has changed: start again later, then tell the engineer |
 | `are in the bucket with other bytes` | a picture or a tile archive changed under an old name: give it a new name in its list and where it is used |
 | `blocked entry N` | the text names a listed organisation. The number is the place in the list of `tools/safety/blocked.ts`; take the name out of the file and line that are given |
-| `needs the flag no-depiction`, `Withhold it` | see "Review the pictures" |
+| `needs the flag no-depiction`, `Withhold it`, `should carry the flag`, `it must not be in a pack`, `carried the protective flag`, `run "museum flags:lock"` | see "Review the pictures" |
 
 ## Roll back
 

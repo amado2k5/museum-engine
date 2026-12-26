@@ -31,8 +31,11 @@ that it is done. The engine's orders are in this folder (`E-…`). Each museum's
 7. **Sensitive orders end with a second reader.** Where an order says "second reader", a fresh agent that did not
    write the work, and has no stake in it, reads the result against the sources and the rules, and its findings
    are checked against the files and repaired before the merge. The pull request names what it found. A
-   protective flag (never shown, human remains, contested) is never removed by the agent that would gain from its
-   removal: an independent check does it.
+   protective flag (never shown, human remains, contested, the modern dead) is never removed by the agent that would
+   gain from its removal: an independent check does it. The engine holds the flags in a lock (`museum flags:lock`, the
+   check `flags`): a flag leaves a record only with a line of two readers in `content/reviews/flags.json`, and neither
+   reader is the author or the importer of the record. The same holds for a look at a picture
+   (`content/reviews/media.json`): the importer does not answer for its own picture.
 8. **This machine is shared.** One full build at a time; at most four heavy processes; never Apple Vision OCR; set
    `PLAYWRIGHT_SKIP_BROWSER_GC=1`; a scratch folder for each helper; no only-copy of anything on a memory disk; look
    inside a disk in one command and eject or delete in a later one. Measure before you say how long something

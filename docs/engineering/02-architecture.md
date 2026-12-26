@@ -80,7 +80,8 @@ The one file that names the museum. `tools/lib/config.mjs` is the only reader; i
   "scripts": [ { "id": "arab", "lang": "ar" }, { "id": "grek", "lang": "grc" } ],
   "map": { "frame": [25.0, 35.5, 45.0, 42.5],
            "known": { "north_of": ["place/sinop", "place/antakya"], "east_of": ["place/van", "place/izmir"] } },
-  "budgets": { "scripts": 60000, "fonts": 200000 }
+  "budgets": { "scripts": 60000, "fonts": 200000 },
+  "pictures": { "human_remains": "behind-notice" }
 }
 ```
 
@@ -101,6 +102,11 @@ deploy (`tools/deploy/graph-stamp.mjs`) and the graph Worker refuse a database t
 `budgets.scripts` is the number of bytes of all scripts that one page may load, with the ones they import.
 `budgets.fonts` is the number of bytes of all typeface files that one page may load: those that its head asks for, and
 every file whose `unicode-range` holds a character of the page, in every weight and style.
+
+`pictures.human_remains` says how the museum shows human remains: `"behind-notice"` (the default: a notice, a blurred
+preview, and the picture only after the visitor opens the notice) or `"none"`. With `"none"` no picture that carries
+`human-remains` is shown, linked, uploaded or put on a preview card, whatever review lines exist; the record keeps its
+text, and its page says that this museum shows no such pictures. There is no third value, and `pictures` has no other key.
 
 A museum may keep keys of its own in `museum.json` for its templates (its name in its scripts, the names of its
 navigation). `raw`, the whole path of the folder of the harvest, is needed only where it is not on the drive of the harvest. The engine reads only the keys of `MuseumConfig`.
@@ -211,6 +217,62 @@ The core and every account name their sources with `{cite:…}`. A record withou
 A massacre, an expulsion, a famine, a persecution or a record with the flag `contested` needs a frame as soon as the museum has a text of
 its own on it.
 
+### 5f. The rule of the pictures
+
+**One function decides whether a picture is shown**: `pictureRule` in `tools/safety/pictures/rule.ts`. Its head names the
+five points of the founder that it enforces. The gate of the import, the checks `depiction`, `licences`, `reviewed` and
+`images`, the build (pages, lists, search, texts, open data, preview cards), the tools that make and pack the files, and
+the upload all ask this function and no other; `tools/safety/pictures/read.ts` reads what it needs from the files of a
+museum. A picture has one of five states:
+
+| State | What it means | Where the picture stands |
+|---|---|---|
+| `shown` | nothing holds it back | pages, lists, search, open data, cards, the bucket |
+| `veiled` | human remains with the review mark of two readers | behind its notice and a blurred preview only; never in a list, never on a card |
+| `none` | human remains in a museum whose `pictures.human_remains` is `"none"` | nowhere |
+| `waiting` | nobody has looked yet | nowhere; no check fails, and the check `reviewed` counts them |
+| `never` | never shown | nowhere. Where the record does not carry the flag that says so, the check `depiction` fails and `museum build` ends with an error after it has written the pages without the picture |
+
+What makes a picture `never`:
+
+- it carries `prophet-depiction` or `modern-dead`;
+- it `depicts`, is the `img` of, or is named by a record that is never shown: **a record of any class** that carries
+  `no-depiction`, `prophet-depiction` or `modern-dead`, and a person whom a list of the engine, a statement of the source
+  or membership in the group of the Companions closes, with or without the flag (`closed.ts`);
+- the narrow net catches its words (`nets.ts`, section 7 of `03-data-and-ingest.md`);
+- a word of `schema/modern-dead.json` stands in its words, and it is dated 1900 or later or not at all;
+- it is a photograph of 1900 or later and carries `human-remains`: no veil;
+- a reader refused it (`"answer": "refuse"`).
+
+What makes it `waiting`: the wide net (a work of art with a name of the engine's lists); a photograph of 1900 or later, or
+without a date; `human-remains` or `image-withheld` without the review mark. A photograph is a media record of the kind
+`photograph`, or one of the kind `image` or of no kind whose year is 1900 or later; the year is the record's own date, or
+a fact that holds a date (a fact can make a picture modern, never old).
+
+**A look opens a picture** (`content/reviews/media.json`, `lines.ts`): the id, the reader, the day, the answer
+(`no-figure`, `no-people`, `people-alive-and-free` or `refuse`) and `saw`, the SHA-256 of a file of that picture as
+`derived/media/` holds it today. The reader is never the importer of the record (`prov.by`). One reader is enough for
+what waits; what is `never` by a net, a word or a record opens only to two readers who are two (after folding case,
+spaces and punctuation neither name holds the other) with a reason. No line opens a flag. A line for a picture that
+does not exist, or with the hash of another file, is a fault.
+
+**No link to a picture that is not shown.** The page of the record keeps its words, the name of its holder and the
+holder's home page as plain facts; the notice of a `never`, `waiting` or `none` picture holds no address of the picture
+or of its page at the holder. For human remains behind their notice the link stays inside the notice.
+
+**The lock of the protective flags.** `prophet-depiction`, `no-depiction`, `human-remains`, `contested` and `modern-dead`
+are protective. `museum flags:lock` writes `schema/flags.lock.json`: every record id with each protective flag that it
+carries. The file only grows. The check `flags` fails when a flag of the lock is gone from a record that still exists,
+unless `content/reviews/flags.json` holds a line for that id and that flag (`{ "v": 1, "removed": [{ "id", "flag",
+"readers": [two], "date", "reason" }] }`): two readers who are two and of whom neither is the author or the importer of
+the record, a day, and a reason of 40 characters or more. A record that left the museum needs no line. The check also
+fails when a record carries a protective flag that the lock does not have, and when the lock has lost a pair that the
+lock of the published version holds. `museum check:launch` fails without a lock.
+
+**Nobody of the engine's lists is cleared by a museum.** A line under `cleared` of a museum's `schema/no-depiction.json`
+is sound only for a person record that exists, that no list of the engine names (by name or by identifier), with the hash
+of the record as it stands (`saw`), by two readers of whom neither wrote the record. A line for anything else is a fault.
+
 ## 6. The base schema, and how a museum adds to it
 
 `schema/*.json` of the engine: `classes`, `kinds`, `predicates`, `flags`, `licences`, `values`, `wikidata-types`,
@@ -242,7 +304,9 @@ templates read.
 | `content/tensions/<slug>.json` | a tension card: one fact that is read in two ways or more | `frames`, the kit |
 | `content/reviews/pages.json` | the framed pages that a second reader has read: who, on which day, the hash of the text, the five answers from the closed list, a note on the sources, and the second reader; the same for each tension card | `second-reader`, the build |
 | `reports/own-voice-labels.md` | written by `node tools/check/own-voice.ts` of the engine: the labels that hold a word which the museum's own voice does not use, until each is decided | `own-voice` at the launch |
-| `content/reviews/media.json` | the pictures that a rule of care holds back and that may be shown: who looked, on which day, at which file, why, and the second reader | `depiction`, `reviewed` |
+| `content/reviews/media.json` | the looks at the pictures (section 5f): who looked, on which day, at which file, the answer; for what is never shown also why, and the second reader | `depiction`, `reviewed`, the build |
+| `schema/flags.lock.json` | written by `museum flags:lock`: every record with each protective flag that it carries (section 5f) | `flags`, `flags-lock` at the launch |
+| `content/reviews/flags.json` | the protective flags that two readers let go, each with the reason | `flags` |
 
 ## 7. The generator
 
@@ -365,7 +429,7 @@ read the records and need no package: the workflow `neo4j-sync` waits for it bef
 
 Records and sources: `hygiene`, `encoding`, `engine-pin`, `own-design`, `safety`, `honorifics`, `quran`, `ids`,
 `addresses`, `gaps`, `closed`, `schema`, `sources`, `values`, `rawtext`, `lives`, `licences`, `originals`, `depiction`,
-`reviewed`, `cites`, `accounts`, `textlinks`, `doclinks`, `contrast`, `fingerprint` (the design shares no value with
+`flags` (no protective flag has left a record without a line of two readers, and the lock is up to date), `reviewed`, `cites`, `accounts`, `textlinks`, `doclinks`, `contrast`, `fingerprint` (the design shares no value with
 another museum's copy in `registry/designs/`, Egypt and Morocco included, except by a ruling; on a release of the engine the museum's own copy must be
 its design), `scripts`, `positions`, `floor`, `ledes`,
 `claims`, `class-paths`, `registry` (a shared subject is written only by its home museum), `own-voice` (no word that
@@ -381,7 +445,8 @@ design are the custom properties and the paint of the built styles), `fonts` (ev
 the first family of the stack that reaches it, by the character maps of the files, and the manifest is true), `search`, `texts`.
 
 `images` looks at addresses and not at class names, because each museum lays out its figures itself: the page of a record
-that is never shown, wherever it stands, holds no file of that record and no picture of which nobody can say whose it is.
+that is never shown, wherever it stands, holds no file of that record and no picture of which nobody can say whose it is;
+and no page holds a file of a picture that the rule of the pictures holds back (section 5f), whoever wrote the page.
 Marks of the museum on such a page are SVG.
 
 Browser: axe on one page of every family in both themes; 14 sizes or more from 320 × 568 to 3840 × 2160, with the
@@ -395,12 +460,13 @@ neighbourhood, with none, and with the service down). The museum names these pag
 `PLAYWRIGHT_SKIP_BROWSER_GC=1` is set wherever a browser is installed: the installer otherwise removes the browsers
 of other projects on the Mac.
 
-Launch: `verified` (no `verify-at-launch` note left), `coverage`, `places-complete`, `ready`, `registry` (every shared subject that the museum
+Launch: `flags-lock` (the museum has the lock of its protective flags), `verified` (no `verify-at-launch` note left), `coverage`, `places-complete`, `ready`, `registry` (every shared subject that the museum
 owes has its record), `second-reader` (every framed page and tension card is read and built), `own-voice` (no label waits for a decision), `protected-folder`. The production deploy runs it.
 
 `safety` is the hard block of islam.museum (`tools/safety/blocked.ts`), with the names and acronyms of the listed
 groups in Arabic, Urdu, Persian, Turkish, Indonesian and French. `depiction` works from both sides: the marks
-that make a subject `no-depiction`, and the marks that make a picture `prophet-depiction`.
+that make a subject `no-depiction`, and the marks that make a picture `prophet-depiction` or `modern-dead`. It reports
+what the rule of the pictures finds (section 5f): a flag that is missing, and a line that opens nothing.
 
 ## 12. Hosting
 

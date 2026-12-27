@@ -110,6 +110,8 @@ export type Marks = {
   /** What the file itself says it depicts: a record of the modern dead, or another one that is never shown. */
   dead?: string;
   holy?: string;
+  /** What the rule of the pictures says of a name or of a kind of picture that can hold a figure (tools/safety/pictures/rule.ts). */
+  figure?: string;
 };
 export type Queued = { group: Group; word: string };
 /** The groups of a picture, each with the first word that put it there, in the order of the letters. */
@@ -123,7 +125,7 @@ export function groupsOf(w: Words, marks: Marks = {}): Queued[] {
     A: marks.wholeSetInA ?? marks.dead ?? (modern ? modernDeadWord(texts.join(' | ')) ?? own.dead ?? word(P.dead, all) : undefined),
     B: marks.remains ?? flags.get('human-remains') ?? own.remains ?? word(P.remains, all),
     C: marks.holy ?? flags.get('prophet-depiction') ?? own.prophet ?? word(P.prophet, all),
-    D: word(P.holy, all) ?? own.holy ?? word(P.alsoHoly, all),
+    D: word(P.holy, all) ?? own.holy ?? word(P.alsoHoly, all) ?? marks.figure,
     E: marks.people ?? (modern ? word(P.people, all) ?? word(P.alsoPeople, all) : undefined),
   };
   return GROUPS.flatMap((group) => (found[group] === undefined ? [] : [{ group, word: found[group] }]));

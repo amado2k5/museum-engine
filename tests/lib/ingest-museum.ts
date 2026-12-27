@@ -5,6 +5,9 @@ import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { Harvest } from '../../tools/ingest/lib/harvest.ts';
+import type { NameLanguages } from '../../tools/ingest/lib/names-in.ts';
+import { writeCompact } from '../../tools/ingest/wikidata-compact.ts';
 import type { SelectedList } from '../../tools/ingest/selected.ts';
 import type { Rec } from '../../tools/ingest/lib/types.ts';
 
@@ -20,8 +23,11 @@ export class TestMuseum {
   /** The private lists of the test: made-up numbers, as in tests/fixtures/private/. No test ever reads the real folder. */
   readonly private = join(this.dir, 'private');
 
-  /** `fresh`: as before the first import. The lines of the museum's own manifest become a harvest, whose files a test can change. */
-  constructor(t: { after(f: () => void): void }, { fresh = true } = {}) {
+  /**
+   * `fresh`: as before the first import. The lines of the museum's own manifest become a harvest, whose files a test can change.
+   * `places`: with the step of that name and its small harvest (tests/lib/places-harvest.ts); a fresh museum has it only when a test asks.
+   */
+  constructor(t: { after(f: () => void): void }, { fresh = true, places = !fresh }: { fresh?: boolean; places?: boolean } = {}) {
     t.after(() => rmSync(this.dir, { recursive: true, force: true }));
     cpSync(join(ENGINE, 'fixture'), this.root, { recursive: true, filter: (f) => !f.startsWith(join(ENGINE, 'fixture', 'dist')) });
     cpSync(join(ENGINE, 'tests', 'fixtures', 'private'), this.private, { recursive: true });
@@ -30,14 +36,26 @@ export class TestMuseum {
     if (fresh) {
       for (const f of ['ingest/ledger', 'ingest/reports', 'ingest/stamps.json', 'data/object/selected-first-00.jsonl', 'data/media/selected-first-00.jsonl']) rmSync(join(this.root, f), { recursive: true });
       cpSync(OWN, this.raw, { recursive: true });
-      const lines = this.read('ingest/own-manifest.jsonl');
+      rmSync(join(this.root, 'data/place/places-00.jsonl'));
+      let lines = this.read('ingest/own-manifest.jsonl');
+      if (!places) {
+        for (const p of ['wikidata/entities', 'index']) rmSync(join(this.raw, p), { recursive: true });
+        lines = lines.split('\n').filter((l) => !/"(?:wikidata\/entities|index)\//.test(l)).join('\n');
+        rmSync(join(this.root, 'ingest/places.json'));
+        const order = this.json<{ steps: { name: string }[] }>('ingest/order.json');
+        this.write('ingest/order.json', { ...order, steps: order.steps.filter((s) => s.name !== 'places') });
+      }
       rmSync(join(this.root, 'ingest/own-manifest.jsonl'));
       mkdirSync(join(this.raw, 'manifests'));
       writeFileSync(join(this.raw, 'manifests', 'harvest_manifest-test.jsonl'), lines);
     }
+    if (places) this.compact();
     this.git('init', '-q', '-b', 'main');
     this.publish();
   }
+
+  /** Makes the compact file of Wikidata of the harvest as it is now, in the work folder of the test. */
+  compact(): void { writeCompact({ harvest: new Harvest(this.raw, join(this.root, 'ingest', 'own-manifest.jsonl'), OWN), work: join(this.dir, 'work'), languages: this.json<{ name_languages: NameLanguages }>('ingest/places.json').name_languages }); }
 
   git(...args: string[]): void { execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.org', '-c', 'commit.gpgsign=false', ...args], { cwd: this.root, stdio: 'ignore' }); }
   /** The museum as it stands is the published version. */

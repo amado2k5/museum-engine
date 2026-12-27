@@ -8,6 +8,7 @@ import { readReviews } from '../check/depiction.ts';
 import { country } from '../lib/config.mjs';
 import { ROOT } from '../lib/paths.ts';
 import { mustRead } from '../safety/pictures/read.ts';
+import { engineLists, pictureRule } from '../safety/pictures/rule.ts';
 import { isListed, readPrivateLists } from '../safety/private/lists.ts';
 import { aiMade, authorOf, authorUnknown, clip, commonsLicence, commonsMediaRecord, plain, rawCategories, type Sidecar } from './lib/commons-media.ts';
 import { wordPattern } from './lib/commons-places.ts';
@@ -157,6 +158,17 @@ async function fileOf(c: Ctx, id: string, path: string): Promise<{ file: NonNull
   return read;
 }
 
+/**
+ * What the rule of the pictures would refuse at the door (gate.ts), as marks for the queue: a name or a kind of picture that it holds back stands before the readers too, with a copy to
+ * look at, and not only as a row of held.md. Their line in content/reviews/media.json answers both.
+ */
+function ruled(c: Ctx, rec: Rec): Pick<Marks, 'dead' | 'remains' | 'figure'> {
+  const look = c.readers.looks.get(rec.id);
+  const v = pictureRule([rec], { lists: engineLists(), looks: look ? [look] : [] }).of(rec.id);
+  if (v.state !== 'never' || v.why === 'flag') return {};
+  return { [v.owes === 'modern-dead' ? 'dead' : v.owes === 'human-remains' ? 'remains' : 'figure']: v.says };
+}
+
 /** Whether the picture may have a record today: with a line in the queue when a person must see it first. */
 function passes(c: Ctx, id: string, path: string, w: Words, marks: Marks, more: { page: string; set: string; licence: string }): boolean {
   const { report, gate } = c;
@@ -245,7 +257,9 @@ async function commons(c: Ctx, item: Item): Promise<void> {
   const stated = typeof s.depicts === 'string' ? s.depicts.split('|').map((q) => q.trim()).filter((q) => /^Q[1-9]\d*$/.test(q)) : [];
   const shows = stated.map((q) => c.never.get(q)).filter((flag) => flag !== undefined);
   if (shows.length) marks[shows.includes('modern-dead') ? 'dead' : 'holy'] = 'its statement "depicts" names a record that is never shown';
-  if (!passes(c, id, path, w, marks, { page: s.description_url ?? '', set, licence })) return;
+  const provisional = commonsMediaRecord({ ...s, set }, { base: '', w: [], ow: 0, oh: 0, fmt: '' }, gate.dayOf(path), (flags) => run.review.apply(id, flags), undefined, by);
+  if ('why' in provisional) { report.count('no record: its sidecar lacks what a record needs'); gate.hold(`\`${id}\``, `not written: ${provisional.why}`); return; }
+  if (!passes(c, id, path, w, { ...ruled(c, { ...provisional.rec, prov: { by: gate.by, v: V } }), ...marks }, { page: s.description_url ?? '', set, licence })) return;
   const got = await fileOf(c, id, path);
   if (!got) { if (!again(c, id, item)) report.count('not finished: the file or its sidecar is away'); return; }
   if ('why' in got) { report.count('pictures too small or unreadable'); gate.hold(`\`${id}\``, `\`${path}\` ${got.why}`); return; }
@@ -340,7 +354,7 @@ async function other(c: Ctx, item: Item, given: Set<string>): Promise<void> {
   if (given.has(id)) { report.count('held: its number is that of another picture'); gate.hold(`\`${path}\``, `not written: \`${id}\` is another picture of the same source`); return; }
   given.add(id);
   const marks: Marks = { ...(h.caution ? { people: 'the caution of the holder' } : {}), ...(line.human_remains === true || line.sensitive === 'human-remains' ? { remains: 'the mark of the harvest' } : {}) };
-  if (!passes(c, id, path, w, marks, { page: first.rec.page!, set: source, licence: String(licence.v) })) return;
+  if (!passes(c, id, path, w, { ...ruled(c, first.rec), ...marks }, { page: first.rec.page!, set: source, licence: String(licence.v) })) return;
   const got = await fileOf(c, id, path);
   if (!got) { if (!again(c, id, item)) report.count('not finished: the file or its record is away'); return; }
   if ('why' in got) { report.count('pictures too small or unreadable'); gate.hold(`\`${id}\``, `\`${path}\` ${got.why}`); return; }
@@ -449,7 +463,7 @@ export const importer: Importer = {
     const byId = <T extends { id: string }>(rows: T[]): T[] => rows.sort((a, b) => (a.id < b.id ? -1 : 1));
     run.reportLines(QUEUE, byId(queue));
     run.reportLines(HELD, byId(held));
-    if (!run.plan) run.report('commons.md', 'The pictures of Wikimedia Commons and of other holders', 'Written by `museum ingest` (contracts/commons.md, section 12). Each list shows at most 50 rows, and the number of all.', parts);
+    run.report('commons.md', 'The pictures of Wikimedia Commons and of other holders', 'Written by `museum ingest` (contracts/commons.md, section 12). Each list shows at most 50 rows, and the number of all.', parts);
     return results;
   },
 };

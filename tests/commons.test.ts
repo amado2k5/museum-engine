@@ -308,6 +308,16 @@ test('a reader lets a picture out of the queue, and a refusal keeps it out', asy
   assert.deepEqual(media(b), ['media/commons-1']);
   assert.deepEqual(rowsOf(b.m, 'commons-queue.jsonl').map((r) => r.id), ['media/commons-3']);
 });
+test('a name that the rule of the pictures refuses at the door stands in the queue, and two readers answer both', async (t) => {
+  const b = await commonsMuseum(t, (b) => b.commons(1, { sidecar: { title: 'File:Sulaiman enthroned.jpg', date: '1550', description: 'A leaf of an album.', categories: 'Album leaves' } }));
+  b.ingest();
+  assert.deepEqual(rowsOf(b.m, 'commons-queue.jsonl').map((r) => [r.id, r.group]), [['media/commons-1', ['D']]]);
+  const file = b.m.json<{ reviewed: object[] }>('content/reviews/media.json');
+  file.reviewed.push({ id: 'media/commons-1', answer: 'no-figure', reader: 'Test Reviewer, reader A', date: '2026-12-26', saw: 'a'.repeat(64), reason: 'It shows a sultan of Testland on a throne; the caption names him.', second: { reader: 'Test Checker, reader B', date: '2026-12-26', answer: 'no-figure', reason: 'The same: a sultan with his court, by the caption.' } });
+  b.m.write('content/reviews/media.json', file);
+  const r = b.ingest();
+  assert.deepEqual(media(b), ['media/commons-1'], r.text);
+});
 test('read once: a plan and the import after it read a sidecar and an original one time', async (t) => {
   const b = await commonsMuseum(t, (b) => { b.commons(1); b.commons(2, { sidecar: { ...PD, categories: 'PD Old' } }); });
   b.ingest('--plan');

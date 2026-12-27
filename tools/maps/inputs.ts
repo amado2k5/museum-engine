@@ -136,7 +136,7 @@ export function settingsFaults(s: Record<string, unknown>): string[] {
   const f = s.frame as number[] | undefined;
   if (f !== undefined && !(Array.isArray(f) && f.length === 4 && f.every((x) => Number.isFinite(x)) && f[0]! < f[2]! && f[1]! < f[3]! && f[0]! >= -180 && f[2]! <= 180 && f[1]! >= -85 && f[3]! <= 85)) bad('"frame" is west, south, east, north, in degrees');
   const z = s.zooms as number[] | undefined;
-  if (z !== undefined && !(Array.isArray(z) && z.length === 2 && z.every(Number.isInteger) && z[0]! >= 1 && z[0]! <= 10 && z[1]! >= 10 && z[1]! <= 12)) bad('"zooms" is the first zoom, 1 to 10, and the last one, 10 to 12: the heights have 30 m, and a finer map would be invented');
+  if (z !== undefined && !(Array.isArray(z) && z.length === 2 && z.every(Number.isInteger) && z[0]! >= 1 && z[0]! <= z[1]! && z[1]! <= 12)) bad('"zooms" is the first zoom and the last one, 1 to 12: the heights have 30 m, and a finer map would be invented');
   if (s.detail_tiles !== undefined && !(Number.isInteger(s.detail_tiles) && (s.detail_tiles as number) >= 0)) bad('"detail_tiles" is a whole number');
   const o = s.osm as Settings['osm'];
   if (o !== undefined && !(o && typeof o.path === 'string' && /^[0-9a-f]{64}$/.test(o.sha256 ?? '') && /^\d{4}-\d\d-\d\d$/.test(o.planet ?? '') && Object.keys(o).length === 3)) bad('"osm" is { "path", "sha256", "planet" }: the copy of the extract, its hash, and the day of the planet file');

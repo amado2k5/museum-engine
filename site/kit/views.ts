@@ -146,7 +146,7 @@ export function sourceRows(store: Store, notes: Notes): SourceRow[] {
 }
 
 /** Links whose name says already what stands at the other end. */
-const ALONE = new Set(['born_in', 'died_in', 'buried_in', 'lived_in', 'worked_in', 'travelled_to', 'educated_at', 'occurred_at', 'near', 'found_at', 'made_in', 'minted_at', 'from_place', 'signed_at', 'ruler_of', 'member_of']);
+const ALONE = new Set(['born_in', 'died_in', 'buried_in', 'lived_in', 'worked_in', 'travelled_to', 'educated_at', 'occurred_at', 'near', 'found_at', 'made_in', 'minted_at', 'signed_at', 'ruler_of', 'member_of']);
 /**
  * The place of each group in an order. An entry of the order is the key of one group ("o-born_in", "i-places"), the word
  * "units" for the units of government inside a unit, or the id of a class for every group that holds its records. The
@@ -393,7 +393,7 @@ function identifiers(r: R): RecordView['ids'] {
  * The museum that owns a record that is not this museum's: islam.museum (`im`) or a sister (`own: "<slug>"`). The page of a sister has an address here only when
  * registry/subjects.json says of the subject itself that it is public (docs/engineering/06-registry.md, rule 7), and when the sister is.
  */
-export function homeOf(r: Pick<R, 'id' | 'own' | 'ext'> & Partial<Pick<R, 'prov'>>, live: ReadonlySet<string> = liveSubjects(), sisters: ReturnType<typeof family>['sisters'] = family().sisters): RecordView['home'] {
+export function homeOf(r: Pick<R, 'id' | 'own' | 'ext'> & Partial<Pick<R, 'prov'>>, live: ReadonlySet<string> = liveSubjects(), sisters: readonly { slug: string; name: string; url: string }[] = family().sisters): RecordView['home'] {
   if (!r.own || r.own === country().slug) return undefined;
   const { parent } = family();
   // A record that this museum wrote itself has no page there yet, until the registry says so.

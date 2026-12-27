@@ -11,6 +11,7 @@ import { placeInTime } from '../site/lib/place-in-time.ts';
 import type { R } from '../site/lib/store.ts';
 import { projectData } from '../tools/graph/project.ts';
 import { frameFaults } from '../tools/ingest/lib/own-words.ts';
+import { fixtureIm } from './lib/im-repo.ts';
 
 const ENGINE = join(import.meta.dirname, '..');
 const read = <T>(file: string): T => JSON.parse(readFileSync(file, 'utf8')) as T;
@@ -41,7 +42,7 @@ function museumWith(name: string, ids: readonly string[]): { dir: string; run: (
   writeFileSync(rows, `${JSON.stringify({ ...read<object>(rows), ...Object.fromEntries(ids.map((id) => [id, 'made-up'])) }, null, 1)}\n`);
   execFileSync('git', ['init', '-q'], { cwd: dir });
   // The step `places` reads the small harvest of the tests, by the compact file that is made of it here: nothing of this machine's own folders.
-  const env = { ...process.env, MUSEUM_ROOT: dir, MUSEUM_RAW: join(root, 'raw'), MUSEUM_OWN_RAW: join(ENGINE, 'tests/fixtures/ingest/own'), MUSEUM_WORK: join(root, 'work'), MUSEUM_EDITION_DAY: '2026-12-26' };
+  const env = { ...process.env, MUSEUM_ROOT: dir, MUSEUM_RAW: join(root, 'raw'), MUSEUM_OWN_RAW: join(ENGINE, 'tests/fixtures/ingest/own'), MUSEUM_WORK: join(root, 'work'), MUSEUM_EDITION_DAY: '2026-12-26', IM_REPO: fixtureIm().dir };
   execFileSync(process.execPath, [join(ENGINE, 'tools/ingest/wikidata-compact.ts')], { env, stdio: 'pipe' });
   const run = (...args: string[]) => {
     try { return { code: 0, out: execFileSync(process.execPath, [join(ENGINE, 'bin/museum.ts'), ...args], { env, encoding: 'utf8', stdio: 'pipe' }) }; } catch (e) { const x = e as { status: number; stdout: string; stderr: string }; return { code: x.status, out: x.stdout + x.stderr }; }

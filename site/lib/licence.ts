@@ -147,8 +147,10 @@ export function mustCredit(store: Store, r: R): boolean {
 
 /** The licence of the texts that were copied from islam.museum: the descriptions and the summaries of its records (docs/work-orders/QUESTIONS.md, E-11). */
 export const IM_TEXT_LICENCE = 'CC BY-SA 4.0';
+/** What `x.im` holds in the words of islam.museum: the question of a dispute, and the notes of the dates. */
+const imWords = (im: unknown): boolean => { const { issue, dates } = (im ?? {}) as { issue?: string; dates?: Record<string, { note?: string }> }; return Boolean(issue || Object.values(dates ?? {}).some((d) => d.note)); };
 /** A record with a text of islam.museum on it. A record that this museum wrote itself for islam.museum has its own words. */
-export const holdsImText = (r: Pick<R, 'own' | 'prov' | 'desc' | 'x'>): boolean => copiedFromIm(r) && Boolean(r.desc || r.x?.summary);
+export const holdsImText = (r: Pick<R, 'own' | 'prov' | 'desc' | 'x'>): boolean => copiedFromIm(r) && Boolean(r.desc || r.x?.summary || imWords(r.x?.im));
 
 export type DataFile = {
   cls: string;

@@ -9,6 +9,7 @@
 /all/event/
 /all/event/kind/battle/
 /all/event/kind/expulsion/
+/all/event/kind/gathering/
 /all/event/kind/treaty/
 /all/event/t/
 /all/group/
@@ -37,6 +38,7 @@
 /all/place/kind/commune/
 /all/place/kind/country/
 /all/place/kind/district/
+/all/place/kind/mountain/
 /all/place/kind/province/
 /all/place/kind/river/
 /all/place/kind/town/
@@ -45,6 +47,7 @@
 /all/route/
 /all/route/t/
 /all/source/
+/all/source/i/
 /all/source/kind/book/
 /all/source/kind/dataset/
 /all/source/kind/museum-collection/

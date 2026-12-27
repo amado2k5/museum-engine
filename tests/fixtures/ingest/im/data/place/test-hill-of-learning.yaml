@@ -1,0 +1,9 @@
+id: place/test-hill-of-learning
+class: place
+kind: mountain
+label: {ar: "تل الاختبار", en: "Test Hill of Learning"}
+summary: {en: "A made-up hill above the Test Harbour, where a made-up school stood {cite:test-chronicle p. 3}. Nothing else is known of it."}
+coordinates: [6.4, 3.5]
+coordinate_precision: approx
+sources: [source/test-chronicle]
+status: {review: published}

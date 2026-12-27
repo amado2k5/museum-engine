@@ -363,7 +363,7 @@ withdrawal. The branches `withdraw-ans-smithsonian` (Turkey) and `withdraw-ans` 
 13. There is no ledger of imported lines yet (E12). The lead designs it.
 14. A record below the floor has no page; its address leads to its row in the A–Z list.
 15. `ledes` finds raw descriptions by their form only. `depiction` sees a Wikidata statement only when it is a fact on the record.
-16. `flagsFor`, `flagsOf` and `imFlags` are library functions. No entry point in the engine calls them: the importer must.
+16. `flagsFor`, `flagsOf` and `imFlags` are library functions. No entry point in the engine calls them: the importer must. (Today the gate calls all three. Who is never shown comes from the frozen list `schema/never-shown-names.json`; the key that `imFlags` asks for is on no record of islam.museum, so it is not the source.)
 17. `tools/ingest/quran-*` and `honorifics.ts` read a local clone of islam.museum (`IM_REPO`).
 18. `LONG_AGO` in `living.ts` and `properNames` in `house-style.ts` hold historical words of the wider region.
 19. Films, sounds and models are shown with the browser's own player or a link; there is no 3D viewer. The engine has no

@@ -147,7 +147,7 @@ The record is Egypt's and Morocco's, unchanged, so their ingest library reads an
 | `stops[]` | For a route: ordered stops, each a record id or a named point, with its source |
 | `ext` | Identifiers in other systems (`wikidata`, `pleiades`, `geonames`, `viaf`, `im` for islam.museum, …) |
 | `img[]` | Media record ids; the first is the lead picture |
-| `src[]` | The sources of the record. Every fact, name, edge, stop and date points to one by index, and so do the fields in `x.s`; only a record with one source may leave the index out. At least one is required |
+| `src[]` | The sources of the record. Every fact, name, edge, stop and date points to one by index, and so do the fields in `x.s` (there `notes` and `im` say who wrote the words, where that is not the source of the fact); only a record with one source may leave the index out. At least one is required |
 | `prov` | Which tool or model wrote the record, and its version |
 | `own` | `"im"` when islam.museum owns the record; `"<slug>"` when a sister museum is its home (section 5d). Such a record is never edited here |
 | `imp` | Importance: 1 cornerstone, 2 major, 3 the rest |

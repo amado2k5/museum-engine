@@ -126,7 +126,7 @@ export function withoutRows(rec: Rec, lost: ReadonlySet<number>): Rec | undefine
 
 type Numbers = number | number[] | Record<string, number | number[]>;
 /** The fields whose source number stands in `x.s` (tools/check/records.ts), each with the place of its text. */
-const IN_X = new Set(['summary', 'chapter_lines']);
+const IN_X = new Set(['summary', 'chapter_lines', 'im']);
 /**
  * Renumbers the sources of the fields that have no number of their own: the description, the position, the identifiers, the line of
  * the tie, the texts in `x`. A field, or a part of one, whose every source is lost goes. A number of a field that is not there goes too. Pure.
@@ -150,6 +150,12 @@ export function numbers(rec: Rec, to: (n: number) => number | undefined = (n) =>
   if (x.s && typeof x.s === 'object') {
     const s: Record<string, Numbers> = {};
     for (const [k, v] of Object.entries(x.s as Record<string, Numbers>)) {
+      // Who wrote the notes (words-of.ts): they are part of other statements and never go here. Only the number goes, and the record is read strictly again.
+      if (k === 'notes') {
+        const m = one(v as number | number[]), there = Boolean(out.start?.note || out.end?.note || out.rel?.some((e) => e[2]?.note));
+        if (there && m !== undefined) s[k] = m;
+        continue;
+      }
       const value = holder(k)[k];
       if (value === undefined) continue;
       if (typeof v === 'object' && !Array.isArray(v)) {
@@ -212,6 +218,20 @@ const PLACE = ['found_at', 'located_in', 'made_in', 'minted_at', 'from_place', '
 export function heirOf(rec: Rec, alive: (id: string) => boolean): string {
   const ids = (p: string, cls: RegExp) => (rec.rel ?? []).filter((e) => e[0] === p && cls.test(e[1]) && alive(e[1])).map((e) => e[1]);
   return PLACE.flatMap((p) => ids(p, /^(?:place|monument)\//))[0] ?? ids('held_by', /^holder\//)[0] ?? rec.id.slice(0, rec.id.indexOf('/'));
+}
+
+/**
+ * The record of the same thing under another id, or nothing: of the same class, at the same holder, with the same accession number. The slice made some objects by
+ * hand, and an importer of a holder makes them again under the holder's number. Two such records say in no way which of them is meant.
+ */
+export function sameThing(recs: Iterable<Rec>): (rec: Rec) => string | undefined {
+  const keys = (r: Rec): string[] => {
+    const numbers = (r.facts ?? []).filter((f) => f.k === 'accession number' || f.k === 'object number').map((f) => String(f.v).normalize('NFKC').replace(/[\s\p{Pd}]+/gu, ' ').trim().toLowerCase()).filter(Boolean);
+    return (r.rel ?? []).filter((e) => e[0] === 'held_by').flatMap((e) => numbers.map((n) => `${r.id.slice(0, r.id.indexOf('/'))} ${e[1]} ${n}`));
+  };
+  const by = new Map<string, Set<string>>();
+  for (const r of recs) for (const k of keys(r)) by.set(k, (by.get(k) ?? new Set()).add(r.id));
+  return (rec) => { const ids = new Set(keys(rec).flatMap((k) => [...(by.get(k) ?? [])]).filter((id) => id !== rec.id)); return ids.size === 1 ? [...ids][0] : undefined; };
 }
 
 export type Former = { about?: string; former: Record<string, string>; gone: Record<string, string>; /** How many addresses are closed without a word: no row says which. */ closed?: number };

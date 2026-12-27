@@ -25,7 +25,11 @@ const KNOWN = new Set(['s', 'ds', 'gs', 'facts_only', 'text', 'texts', 'summary'
 /** The text values inside a value, whatever its shape. */
 const strings = (v: unknown): string[] => (typeof v === 'string' ? [v] : v !== null && typeof v === 'object' ? Object.values(v).flatMap(strings) : []);
 
-/** Every statement of a record that is more than a fact. A statement without the number of its source rests on the one source of the record, or on any of them. Pure. */
+/**
+ * Every statement of a record that is more than a fact. A statement without the number of its source rests on the one source of the record, or on any of them.
+ * The words can be of another hand than the fact: islam.museum takes a date from a book and writes the note itself. `x.s.notes` names the source of the
+ * notes of dates and edges, `x.s.im` that of `x.im`. A record that does not say so is read as strictly as ever. Pure.
+ */
 export function wordsOf(rec: Pick<Rec, 'src'> & Partial<Rec>): Words[] {
   const out: Words[] = [];
   const all = rec.src.map((x) => x.id);
@@ -54,10 +58,10 @@ export function wordsOf(rec: Pick<Rec, 'src'> & Partial<Rec>): Words[] {
   for (const f of rec.facts ?? []) if (typeof f.v !== 'number' && !(FACTS.has(f.k) && few(f.v)) && !measure(f.v)) add(`the fact "${f.k}"`, f.s);
   for (const n of rec.names ?? []) if (n.type === 'title' || !few(n.t) || (n.by && !few(n.by))) add(`the name "${n.t.slice(0, 40)}"`, n.s);
   if (rec.label && !few(rec.label)) add('the label', undefined);
-  for (const e of rec.rel ?? []) for (const [k, v] of Object.entries(e[2] ?? {})) if (k !== 's' && strings(v).some((t) => k === 'note' || !few(t))) add(`"${k}" of the edge ${e[0]} to ${e[1]}`, e[2]!.s);
-  for (const k of ['start', 'end'] as const) if (rec[k]?.note && !calendar(rec[k].note)) add(`the note of the date "${k}"`, rec[k].s);
+  for (const e of rec.rel ?? []) for (const [k, v] of Object.entries(e[2] ?? {})) if (k !== 's' && strings(v).some((t) => k === 'note' || !few(t))) add(`"${k}" of the edge ${e[0]} to ${e[1]}`, k === 'note' && at.notes !== undefined ? at.notes : e[2]!.s);
+  for (const k of ['start', 'end'] as const) if (rec[k]?.note && !calendar(rec[k].note)) add(`the note of the date "${k}"`, at.notes ?? rec[k].s);
   for (const p of rec.stops ?? []) if (strings(p).some((t) => !few(t))) add(`the stop "${p.id ?? p.t}"`, p.s);
   rec.src.forEach((s, i) => { if (s.note) add(`the note of the source ${s.id}`, i); });
-  for (const [k, v] of Object.entries(x)) if (!KNOWN.has(k) && strings(v).some((t) => !few(t))) add(`x.${k}`, undefined);
+  for (const [k, v] of Object.entries(x)) if (!KNOWN.has(k) && strings(v).some((t) => !few(t))) add(`x.${k}`, k === 'im' ? at.im : undefined);
   return out;
 }

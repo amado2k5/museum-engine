@@ -7,6 +7,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { firstRankProblems, LINK_CLASSES, linkProblems, readAdded, readLeads, readLinks, readRefused, readWaiting, readWithout, staleEntries, REFUSED_FILE, type Added, type Refused } from '../ingest/lib/pictures.ts';
 import { FIRST } from '../ingest/lib/rank.ts';
+import { landsOn, mapRules, type MapRules } from '../ingest/lib/map-notes.ts';
 import type { Rec } from '../ingest/lib/types.ts';
 import { familyOfKey, familyOfPack, type Family } from '../media/lib/pack-family.ts';
 import { unreadRecords } from '../media/lib/unread.ts';
@@ -58,6 +59,16 @@ export function playFaults(rec: Rec): string[] {
 
 /** A record with its pictures, by its own list or by a picture link. `x` holds the editorial frame of the record. */
 type Pictured = { file: string; line: number; id: string; img: string[]; flags: string[]; x?: Rec['x'] };
+
+/** A printed map that shows a disputed border is shown with the note of the museum, also when it came in before the note was asked for (contracts/maps.md, section 7b). */
+export function mapNoteProblems(media: Media[], rules: () => Pick<MapRules, 'country' | 'lands'> = mapRules): Problem[] {
+  return media.flatMap(({ file, line, rec }) => {
+    const path = rec.x?.original;
+    if (!rec.file || typeof path !== 'string' || !path.startsWith('maps/pcl/') || rec.x?.map_note) return [];
+    const lands = landsOn({ license: '', local_path: path }, `${rec.label ?? ''} ${rec.credit ?? ''}`, rules());
+    return lands.length ? [{ file, line, message: `${rec.id}: the map shows ${lands.map((l) => l.name).join(' and ')} and has no note of the museum: write it into schema/map-notes.json and run the import again` }] : [];
+  });
+}
 
 /** The problems of the media records and the index. Pure: the caller reads the files. */
 export function licenceProblems(
@@ -241,7 +252,7 @@ export const licences: Check = {
     // A story is a file of content/ and shows the card of its first picture, as a record does.
     for (const s of loadStories()) { const r = storyRecord(s, () => true) as unknown as Rec; if (r.img?.length) pictures.push({ file: s.file, line: 1, id: r.id, img: r.img, flags: [], x: r.x }); }
     const classes = schema('licences').classes as Record<string, { copy?: boolean }>;
-    return [...ofLinks, ...licenceProblems(media, pictures, readIndex(join(ROOT, 'derived', 'media')), classes, undefined, unreadRecords(), museumRule().rule)];
+    return [...ofLinks, ...mapNoteProblems(media), ...licenceProblems(media, pictures, readIndex(join(ROOT, 'derived', 'media')), classes, undefined, unreadRecords(), museumRule().rule)];
   },
 };
 

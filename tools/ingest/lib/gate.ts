@@ -15,6 +15,7 @@
 //
 // What the gate leaves out it says, in reports/held.md, for a person. No report and no message says a blocked name.
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { idsOf, loadFormer, lostIds, type Former } from '../../check/addresses.ts';
@@ -35,8 +36,10 @@ import { Harvest, LEDGER, REPORTS } from './harvest.ts';
 import { identifierFits, jsonOf } from './identifiers.ts';
 import { sameSubject, type Known } from './joins.ts';
 import { recordLine, takeShardKey } from './jsonl.ts';
-import { closed, compare, numbers, opened, readLedger, redirects, rowKey, statementHash, takeOut, withoutRecords, writeLedger, type Compared, type Entry, type LedgerLine, type State } from './ledger.ts';
+import { closed, compare, numbers, opened, readLedger, redirects, rowKey, sameThing, statementHash, takeOut, withoutRecords, writeLedger, type Compared, type Entry, type LedgerLine, type State } from './ledger.ts';
+import { rawCategories, type Sidecar } from './commons-media.ts';
 import { classOfLine, linkOnly, mayCopy, type Use, type Verdict } from './licence-class.ts';
+import { institutionReason, pdGroup, pdReason, templateNames, type InstitutionReason, type PdGroup, type PdReason } from './pd-reason.ts';
 import { forbiddenTies } from './living.ts';
 import { manifestRows } from './manifest-report.ts';
 import { pathKey, readFileOf, type ManifestLine } from './manifest.ts';
@@ -46,9 +49,9 @@ import { imMarks, imFlags, loadMarks, NO_DEPICTION } from './no-depiction.ts';
 import { oddFact, outsideLife } from './odd-facts.ts';
 import { dressed, FRAMES, missingRows, ofList, openWords, readOwnWords, undressed, type OwnWords } from './own-words.ts';
 import { Registry } from './registry.ts';
-import { keepBlocked, lostLines, outsideRepository, privateCount, writeReport, type BlockedCase, type HeldRow, type PrivateRow } from './reports.ts';
+import { keepBlocked, lostLines, outsideRepository, privateCount, safeRow, writeReport, type BlockedCase, type HeldRow, type PrivateRow } from './reports.ts';
 import { INDEXED, NameIndex } from './resolve.ts';
-import { Shards } from './shards.ts';
+import { numberIn, Shards } from './shards.ts';
 import type { Rec } from './types.ts';
 
 const KEY = takeShardKey();
@@ -81,6 +84,8 @@ type Inner = {
   quiet: Map<string, Set<string>>;
   /** Names that the hard block caught and that the importer left out of a record that stays, by step. */
   cases: Map<string, BlockedCase[]>;
+  /** The records that this run took out, but for the private ones, and the old addresses that led to each: a later step may bring the same thing under another id. */
+  retired: { rec: Rec; from: string[] }[];
   /** The addresses that are closed: those of before this run (`closedBefore`), and those that it closes. */
   away: Set<string>;
   /** The lock of the protective flags with the published one, and its closed pairs as the run began (flags-lock.ts). None where the museum has no lock. */
@@ -154,7 +159,7 @@ export class ImportRun {
     this.steps = opts.steps ?? [];
     // First of all: without the private lists nothing is read, planned or written.
     const lists = readPrivateLists();
-    inners.set(this, { own: readOwnWords(), lists, hidden: new Map(), secret: new Set(), secretNames: new Set(), touched: new Map(), quiet: new Map(), cases: new Map(), away: new Set(), shards: Shards.load(), entries: [], byImporter: new Map(), former: loadFormer(), joins: new Map(), said: new Map(), blocked: new Map(), rows: [], refused: new Map(), done: new Set() });
+    inners.set(this, { own: readOwnWords(), lists, hidden: new Map(), secret: new Set(), secretNames: new Set(), touched: new Map(), quiet: new Map(), cases: new Map(), away: new Set(), retired: [], shards: Shards.load(), entries: [], byImporter: new Map(), former: loadFormer(), joins: new Map(), said: new Map(), blocked: new Map(), rows: [], refused: new Map(), done: new Set() });
     setEntries(this, readLedger(LEDGER));
     if (inner(this).former.closed) inner(this).away = closedBefore(inner(this), this.published());
     inner(this).lock = lockBefore(inner(this));
@@ -287,6 +292,17 @@ export class ImportRun {
     if (dir) writeReport({ file: join(dir, file), title, about, rows: new Map([...rows].map(([name, of]) => [name, openly(this, of, `${file}${name ? `, ${name}` : ''}`)])), order: [...rows.keys()], asGiven: true }, (h) => inner(this).rows.push(h));
   }
   /**
+   * Writes a report that a tool reads: one JSON line for each row. It passes the hard block and the private lists as `report` does, but a line that one of them catches is left
+   * out as a whole, because half a line is none. Returns the rows that may stand; a plan without a folder of its own writes none of them.
+   */
+  reportLines<T extends object>(file: string, rows: readonly T[]): T[] {
+    const texts = new Map(rows.map((r) => [JSON.stringify(r), r]));
+    const open = openly(this, [...texts.keys()], file).filter((text) => { let caught = false; safeRow(text, file, (h) => { caught = true; inner(this).rows.push(h); }); return !caught; });
+    const dir = this.reports;
+    if (dir && (open.length || existsSync(join(dir, file)))) { mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, file), open.map((l) => `${l}\n`).join('')); }
+    return open.map((l) => texts.get(l)!);
+  }
+  /**
    * Writes the report on the manifests. A path with a number of a private list is counted and never shown, not even in part: a gap in a row would say that something
    * stands there.
    */
@@ -359,6 +375,7 @@ function retire(run: ImportRun, step: string, all: readonly Rec[], back: readonl
   for (const r of withoutRecords(shards.recs.values(), new Set(left.map((x) => x.id)))) touch(run, step, r.id);
   const rows = withoutRecords(shards.recs.values(), ids).map((r) => `\`${r.id}\` named a removed record and does not any more`);
   const before = held.former.former;
+  for (const rec of removed) held.retired.push({ rec, from: [rec.id, ...(rec.aliases ?? []), ...Object.keys(before).filter((id) => before[id] === rec.id)] });
   held.former = redirects(held.former, removed, (id) => shards.recs.has(id), (id) => run.wasPublished(id), back) as typeof held.former;
   if (left.length) {
     const today = addressesOf(shards.recs.values());
@@ -371,6 +388,28 @@ function retire(run: ImportRun, step: string, all: readonly Rec[], back: readonl
   }
   for (const r of removed) rows.push(`\`${r.id}\` is removed${held.former.former[r.id] ? `; its address leads to \`${held.former.former[r.id]}\`` : ''}`);
   for (const id of back) if (Object.hasOwn(before, id)) rows.push(`\`${id}\` stands again; its row in the redirect table is removed`);
+  return rows;
+}
+
+/**
+ * The address of a record that went leads to the record of the same thing, where the museum has one (`sameThing`), and not to its place. It is asked at the end of
+ * every step: the slice goes in one step, and the holder's own record of the thing comes in a later one. Returns the rows for a person.
+ */
+function followThings(run: ImportRun): string[] {
+  const held = inner(run), { shards } = held;
+  if (!held.retired.length) return [];
+  const find = sameThing(shards.recs.values());
+  const rows: string[] = [];
+  for (const { rec, from } of held.retired) {
+    const to = shards.recs.has(rec.id) ? undefined : find(rec);
+    // Two records that the published museum had side by side were two things, whatever their numbers say.
+    if (!to || run.wasPublished(to)) continue;
+    // An address without a row was never published, and gets none here.
+    const moved = from.filter((id) => Object.hasOwn(held.former.former, id) && held.former.former[id] !== to && !shards.recs.has(id));
+    if (!moved.length) continue;
+    held.former = { ...held.former, former: { ...held.former.former, ...Object.fromEntries(moved.map((id) => [id, to])) } };
+    for (const id of moved) rows.push(`\`${id}\` leads to \`${to}\`: the same thing, at the same holder and with the same accession number`);
+  }
   return rows;
 }
 
@@ -476,6 +515,14 @@ export type AddOptions = {
 };
 export type StepResult = { fresh: number; changed: number; same: number; gone: number; waiting: number; records: number; written: string[]; removed: string[]; /** How many records went because a private list holds them back: a number, and never which. */ left: number };
 type Pending = { rec: Rec; opts: AddOptions };
+/** What `Gate.reason` read: the sidecar; for a bare "Public domain" the reason with its words, or the group in which the file waits; for "No restrictions" who says it. */
+export type SidecarRead = {
+  sidecar: Sidecar;
+  /** The bytes, whose hash is that of the line. */
+  bytes: Buffer;
+  pd?: { words?: string[]; reason?: PdReason['reason']; group?: PdGroup; /** The templates of the page could be read. */ signal: boolean; templates: string[] };
+  by?: InstitutionReason;
+};
 
 /** An identifier with the file of the harvest in which a tool reads it. */
 export type ReadId = { id: string; line: string };
@@ -572,6 +619,45 @@ export class Gate {
       this.#states.set(pathKey(path), { ...this.stateOf(path), state: 'waiting' });
       return undefined;
     }
+  }
+
+  /**
+   * Reads the sidecar of a picture of Wikimedia Commons, and keeps the verdict on the picture that `licence` gives (contracts/commons.md, section 4, rules 2 and 4). The gate alone
+   * decides: a bare "Public domain" is copied when the names of the categories, and of the templates where the harvest has them, hold a reason of the closed list; "No
+   * restrictions" (of the classes `unknown` and `nkcr`, as the harvest has it) when a public institution of the closed list says it of a work before 1930. Without a reason nothing is kept, and `licence` refuses as before.
+   *
+   * `started`: the ground work has started on the country, so the key `templates` of a line means what it says. `kept`: the bytes of the sidecar as an earlier run read
+   * them; they count only with the hash of the line. Nothing when the sidecar cannot be read today; a picture that was imported by its reason before keeps it then.
+   */
+  reason(picture: string, sidecar: string, { started = false, kept }: { started?: boolean; kept?: Buffer } = {}): SidecarRead | undefined {
+    const line = this.line(picture), beside = this.line(sidecar), key = pathKey(picture);
+    const statement = one(line.license);
+    const [pd, none] = [line.license_class === 'pd' && statement === 'Public domain', ['unknown', 'nkcr'].includes(line.license_class) && statement === 'No restrictions'];
+    const same = this.stateOf(sidecar).state === 'live' && kept && createHash('sha256').update(kept).digest('hex') === beside.sha256.toLowerCase();
+    const bytes = same ? kept : this.look(sidecar);
+    if (!bytes) {
+      const was = this.#was(picture);
+      if (was && (pd || none) && was.class === line.license_class && was.statement === statementHash(line.license) && was.sha256 === line.sha256.toLowerCase()) this.#verdicts.set(key, { cls: 'pd', copied: 'yes' });
+      return undefined;
+    }
+    let read: Sidecar;
+    try { read = JSON.parse(bytes.toString('utf8')) as Sidecar; } catch { this.hold(`\`${pathKey(sidecar)}\``, 'it is no JSON'); return undefined; }
+    if (String(read?.pageid ?? '') !== line.source_id) throw new Error(`${sidecar} is the file of the page ${String(read?.pageid ?? '')}, and the line of the picture names the page ${line.source_id}: nothing of it can be trusted`);
+    if ((!pd && !none) || one(String(read.license ?? '')) !== statement) return { sidecar: read, bytes };
+    if (none) {
+      const by = institutionReason(read);
+      if (!('out' in by)) this.#verdicts.set(key, { cls: 'pd', copied: 'yes' });
+      return { sidecar: read, bytes, by };
+    }
+    const signal = started && (beside.templates !== undefined || line.templates !== undefined);
+    const categories = rawCategories(read);
+    const templates = signal ? templateNames(read.templates ?? beside.templates ?? line.templates) : [];
+    const found = pdReason([...categories, ...templates]);
+    if (found) {
+      this.#verdicts.set(key, classOfLine(line, undefined, undefined, found));
+      if (beside.license_class === 'pd' && one(beside.license) === statement) this.#verdicts.set(pathKey(sidecar), classOfLine(beside, undefined, undefined, found));
+    }
+    return { sidecar: read, bytes, pd: { ...(found ? { words: found.words, reason: found.reason } : { group: pdGroup([...categories, ...templates]) }), signal, templates } };
   }
 
   /** Whether a file may be copied for a use. A refusal that a person must see is listed. */
@@ -812,7 +898,9 @@ export class Gate {
       // The hash of the file that the record stands for. The second reader's line of a framed page rests on it (site/lib/frames.ts):
       // another picture under the old path makes that line stale. While a file is away, the record stands for the one that was imported.
       const state = this.stateOf(path);
-      rec.x = { ...rec.x, sha256: (state.state === 'live' ? state.sha256 : this.#was(path)?.sha256) ?? this.line(path).sha256.toLowerCase() };
+      // The note of the museum on a printed map comes from its file alone, whatever the record held before (schema/map-notes.json).
+      const { map_note: _, ...x } = rec.x ?? {};
+      rec.x = { ...x, ...(lic.note ? { map_note: lic.note } : {}), sha256: (state.state === 'live' ? state.sha256 : this.#was(path)?.sha256) ?? this.line(path).sha256.toLowerCase() };
       const kept = this.line(path).credit;
       if (kept && rec.credit !== undefined && one(kept) !== one(rec.credit)) { refuse('its credit is not the credit line of the manifest, word for word'); continue; }
       rec.credit ??= kept;
@@ -838,10 +926,11 @@ export class Gate {
     for (const [id, { rec, opts }] of [...this.#pending]) {
       const cls = clsOf(id);
       if (rec.own || /^(?:media|source|period|area)$/.test(cls) || inner(this.run).shards.shardOf(id) === this.#shard) continue;
-      // The files of the record itself must hold its identifiers.
+      // The files of the record itself must hold its identifiers. A number that leads to this same record joins it to nothing (`join` passes over it),
+      // so no file is read for it: a step of places has one such number for each of its records.
       const files = [...new Set([...(opts.reads ?? []), ...(opts.lines?.flat() ?? [])])];
       const ext = Object.fromEntries(Object.entries(rec.ext ?? {}).filter(([list, n]) => this.registry.lookup([`${list}:${n}`]) !== undefined).map(([list, n]) =>
-        [list, { id: String(n), line: files.find((f) => f !== undefined && this.#proves(list, { id: String(n), line: f }, [rec.label]) === undefined) ?? '' }]));
+        [list, { id: String(n), line: this.registry.lookup([`${list}:${n}`]) === id ? '' : files.find((f) => f !== undefined && this.#proves(list, { id: String(n), line: f }, [rec.label]) === undefined) ?? '' }]));
       const other = this.join(`\`${id}\``, { name: rec.label, start: rec.start, end: rec.end, desc: rec.desc, ext }, [cls], id);
       if (!other) continue;
       this.hold(`\`${id}\``, `not written: the museum has it as \`${other}\``);
@@ -852,11 +941,12 @@ export class Gate {
 
   /** Edges lead to the record that stands, and never to the record itself. An edge to a record that is not there waits for it (shards.ts); one to a record that a private list holds back is dropped. */
   #edges(): void {
-    const { shards, secret } = inner(this.run);
+    const { shards, secret, lists } = inner(this.run);
     for (const { rec } of this.#pending.values()) {
       if (rec.rel) rec.rel = rec.rel.flatMap((e): typeof rec.rel & object => {
-        const to = this.#heirs.get(e[1]) ?? shards.heirOf(e[1]) ?? e[1];
-        if (secret.has(to) || secret.has(e[1])) { touch(this.run, this.step, rec.id); return []; }
+        const to = this.#heirs.get(e[1]) ?? shards.heirOf(e[1]) ?? e[1], number = numberIn(e[1]);
+        // A number of a private list never waits in ingest/state.json.
+        if (secret.has(to) || secret.has(e[1]) || (number && isListed(number, lists))) { touch(this.run, this.step, rec.id); return []; }
         if (to !== rec.id) return [e[2] ? [e[0], to, e[2]] : [e[0], to]];
         this.hold(`\`${rec.id}\``, `the edge ${e[0]} leads to the record itself and is left out`);
         return [];
@@ -936,6 +1026,7 @@ export class Gate {
     held.done.add(this.#shard);
     const again = [...this.#pending.keys()].filter((id) => formerly.has(id));
     if (removed.length || again.length) taken.push(...retire(this.run, this.step, removed, again));
+    taken.push(...followThings(this.run));
     // What named one of them does not wait for it: the list of what waits stands in the repository too.
     for (const r of withoutRecords(shards.recs.values(), held.secret)) { shards.put(r); touch(this.run, this.step, r.id); }
 

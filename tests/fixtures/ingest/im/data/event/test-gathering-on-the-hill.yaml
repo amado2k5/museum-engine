@@ -1,0 +1,12 @@
+id: event/test-gathering-on-the-hill
+class: event
+kind: gathering
+label: {en: "Test Gathering on the Hill"}
+summary: {en: "A made-up gathering of the pupils of the Test Teacher of the Hill."}
+date:
+  start: {edtf: 1200/1210, calendar: julian, status: debated}
+relations:
+  - {type: occurred_at, target: place/test-hill-of-learning}
+  - {type: had_participant, target: person/test-teacher-of-the-hill}
+sources: [source/test-chronicle]
+status: {review: published}

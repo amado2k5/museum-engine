@@ -8,10 +8,10 @@ import { test } from 'node:test';
 import { main as countriesMain, matrixOf } from '../../tools/deploy/countries.mjs';
 import { factsOf, main as factsMain } from '../../tools/deploy/facts.mjs';
 import { hiddenMedia, main as hiddenMain, namedIn } from '../../tools/deploy/hidden-media.mjs';
-import { MUSEUMS } from '../../tools/lib/config.mjs';
-import { MUSEUM, SLUG, fakeS3, makeFixture, siteFiles, testStore } from './helpers.js';
+import { MUSEUMS, upperOf } from '../../tools/lib/config.mjs';
+import { MUSEUM, REGISTERED, SLUG, fakeS3, makeFixture, siteFiles, testStore } from './helpers.js';
 
-const EIGHT = Object.keys(MUSEUMS).filter((slug) => slug !== SLUG);
+const EVERY = Object.keys(MUSEUMS).filter((slug) => slug !== SLUG);
 
 async function folder(t) {
   const dir = await mkdtemp(join(tmpdir(), 'museum-run-tools-'));
@@ -20,10 +20,10 @@ async function folder(t) {
 }
 
 test('the facts of a run: museum.json and the repository must be one museum', async (t) => {
-  for (const slug of EIGHT) {
-    assert.deepEqual(factsOf(slug, `amado2k5/${slug}-museum`), { country: slug, upper: slug.toUpperCase(), host: `${slug}.islam.museum`, origin: `https://${slug}.islam.museum`, uat_origin: `https://uat-${slug}.islam.museum` });
+  for (const slug of EVERY) {
+    assert.deepEqual(factsOf(slug, `amado2k5/${slug}-museum`), { country: slug, upper: upperOf(slug), host: `${slug}.islam.museum`, origin: `https://${slug}.islam.museum`, uat_origin: `https://uat-${slug}.islam.museum` });
     // A museum.json that was copied from a sister stops here, before anything is published.
-    for (const other of EIGHT.filter((s) => s !== slug)) assert.throws(() => factsOf(slug, `amado2k5/${other}-museum`), /whose repository is/);
+    for (const other of EVERY.filter((s) => s !== slug)) assert.throws(() => factsOf(slug, `amado2k5/${other}-museum`), /whose repository is/);
     assert.throws(() => factsOf(slug, `somebody/${slug}-museum`), /whose repository is/);
   }
   assert.throws(() => factsOf(SLUG, 'amado2k5/testland-museum'), /the test museum of the engine/);
@@ -48,7 +48,7 @@ test('the facts of a run: museum.json and the repository must be one museum', as
 
 test('a list of museums becomes a matrix, and one wrong name stops all of it', async (t) => {
   assert.deepEqual(matrixOf('turkey, iraq'), [{ country: 'turkey', upper: 'TURKEY', repository: 'amado2k5/turkey-museum' }, { country: 'iraq', upper: 'IRAQ', repository: 'amado2k5/iraq-museum' }]);
-  assert.equal(matrixOf(EIGHT.join(',')).length, 8);
+  assert.deepEqual(matrixOf(EVERY.join(',')).map((one) => one.country), REGISTERED);
   for (const bad of ['egypt', 'turkey,morocco', SLUG, 'Turkey', 'turkey;iraq', '../x', 'constructor', '$(id)']) assert.throws(() => matrixOf(bad), /not a museum of this engine/, bad);
   for (const none of ['', ' , ', undefined]) assert.throws(() => matrixOf(none), /name at least one museum/);
   assert.throws(() => matrixOf('turkey,iraq,turkey'), /named twice: turkey/);

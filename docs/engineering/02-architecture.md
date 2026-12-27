@@ -88,12 +88,12 @@ The one file that names the museum. `tools/lib/config.mjs` is the only reader; i
 **Everything about hosting is computed from the slug** by `hosting(slug)`: the hosts `<slug>.islam.museum` and
 `uat-<slug>.islam.museum`, the folder `<slug>/` in the buckets `islam-museum-search` and `islam-museum-uat`, the
 Worker names `<slug>-museum`, `<slug>-museum-uat`, `<slug>-museum-graph`, `<slug>-museum-graph-uat`, the repository
-`amado2k5/<slug>-museum`, the secret name `<SLUG>_INDEXNOW_KEY`, the rate-limit namespace of the graph Worker
+`amado2k5/<slug>-museum`, the secret name `<SLUG>_INDEXNOW_KEY` (a hyphen of the slug is an underscore there: `upperOf(slug)`, decision E40), the rate-limit namespace of the graph Worker
 (7300 + 10 × the museum's order in the family + 1 for production or 2 for UAT; Egypt and Morocco hold 7311, 7312,
 7321 and 7322) and the minute of its daily heartbeat. The slug must be in `registry/countries.json`, with the same
 Wikidata id and ISO code. `egypt/` and `morocco/` are closed: a tool that is asked for them stops (decision E4).
 `ownsKey(key, slug)` is the one guard that every writing tool asks; `tests/config.test.js` compares all of these
-values for the eight museums and against the two sisters.
+values for every museum of the registry and against the two sisters.
 
 Which graph database belongs to the museum stands in no file, because a part of its address is a part of a secret
 (decision E14). The database says it itself: the sync writes the museum's stamp (`<slug>-museum`) into it, and the
@@ -147,7 +147,7 @@ The record is Egypt's and Morocco's, unchanged, so their ingest library reads an
 | `stops[]` | For a route: ordered stops, each a record id or a named point, with its source |
 | `ext` | Identifiers in other systems (`wikidata`, `pleiades`, `geonames`, `viaf`, `im` for islam.museum, …) |
 | `img[]` | Media record ids; the first is the lead picture |
-| `src[]` | The sources of the record. Every fact, name, edge, stop and date points to one by index, and so do the fields in `x.s`; only a record with one source may leave the index out. At least one is required |
+| `src[]` | The sources of the record. Every fact, name, edge, stop and date points to one by index, and so do the fields in `x.s` (there `notes` and `im` say who wrote the words, where that is not the source of the fact); only a record with one source may leave the index out. At least one is required |
 | `prov` | Which tool or model wrote the record, and its version |
 | `own` | `"im"` when islam.museum owns the record; `"<slug>"` when a sister museum is its home (section 5d). Such a record is never edited here |
 | `imp` | Importance: 1 cornerstone, 2 major, 3 the rest |
@@ -346,7 +346,7 @@ of the record as it stands (`saw`), by two readers of whom neither wrote the rec
 ## 6. The base schema, and how a museum adds to it
 
 `schema/*.json` of the engine: `classes`, `kinds`, `predicates`, `flags`, `licences`, `values`, `wikidata-types`,
-`no-depiction`, `own-voice`, `graph`, `perspectives`, `quran-suras`, `quran-grams`. A museum's file of the same name adds keys; it cannot change the meaning of a base
+`no-depiction`, `own-voice`, `graph`, `perspectives`, `quran-suras`, `quran-grams`, `disputed-borders`. A museum's file of the same name adds keys; it cannot change the meaning of a base
 key (the check `schema` compares). The loader (`tools/lib/schema.ts`) merges the two, one level deep.
 
 Files that only a museum has: `periods.json`, `areas.json`, `admin.json`, `sources.json`, `holders.json`,
@@ -367,6 +367,7 @@ templates read.
 | `site/addresses.lock` | the address of every page that is not at the address of a class; `museum addresses:lock` writes it | `addresses` |
 | `museum.json`, `budgets.scripts` | the bytes of scripts that one page may load | `weight` |
 | `museum.json`, `budgets.fonts` | the bytes of typefaces that one page may load; asked of a museum that serves any | `weight` |
+| `schema/map-notes.json` | `notes`: the museum's sentence for the printed maps that show a disputed land (`land`) or for one map (`map`); without it such a map waits (`contracts/maps.md`, section 7b) | the ingest, `licences` |
 | `schema/search.json` | the spellings that are one in the museum's names, and its article (section 9) | the build, `search` |
 | `schema/graph.json` | `steps`: the order in which the records are loaded into the graph, most important first (`05-graph.md`, section 3) | `graph`, `museum graph:plan`, the sync |
 | `schema/own-voice.json` | only where a settled name holds a word that the museum's own voice does not use: the name and the reason | `own-voice` |
@@ -453,6 +454,10 @@ picture and the look of its preview cards in its thin slice, not after launch.
 of an invented country that uses it; the engine's own CI builds it and runs every check on it. **No museum
 imports from `site/reference/` and no museum ships a file of it**: the check `own-design` fails if it does. The
 reference theme shows how the kit is used; it is not a starting look.
+
+**What a source says about a tie stands beside the tie.** `Group.cert` holds, for each other record, the words of `site/lib/tie-words.ts`: the doubt (`cert`), the note, and the years of the tie where they are rough or have a note
+("820–856 CE: about; the years are disputed"). `rowOf()` puts them into `Row.doubt`, on the pages of both ends, so a template that prints `row.doubt` needs no change: with `g.cert` the row has the words of that group, and with `from` alone it finds the ties of the two records itself and names each ("Made in: in the source: probable"). It is plain text, and the template escapes it. Exact years alone give no word.
+Of several statements of one tie, one without a doubt counts and the doubted ones fall away. `visitorNote()` leaves out by rule a note that is not for a visitor: a mark of open work, a remark to an editor, the path of a file, an address of the web, of mail or of a telephone.
 
 ### 7d. The open API
 
@@ -716,7 +721,7 @@ The contract is `03-data-and-ingest.md`. What exists:
 | The licence classes of the manifests | `schema/manifest-classes.json`, `tools/ingest/lib/licence-class.ts`. A museum cannot change them. `us-gov` keeps a class of its own in `schema/licences.json`; it is not `official` |
 | The gate | `tools/ingest/lib/gate.ts`: the only way for an import to write a record. It has the key of the shard writer, keeps the records and the ledger private, and applies the rules of section 7 of the contract. From a line of a link-only class it takes facts and a link, never a text, a credit line or a picture. `tools/ingest/lib/ways.ts` refuses an importer of a museum that has another way to a file |
 | The reports | `tools/ingest/lib/reports.ts`: every row passes the hard block before it is written into the repository |
-| Importers | `tools/ingest/base.ts` (the lists that the museum writes by hand), `tools/ingest/selected.ts` (chosen records), `tools/ingest/objects.ts` (the objects of twelve open collections, `03-data-and-ingest.md`, section 8a) |
+| Importers | `tools/ingest/base.ts` (the lists that the museum writes by hand), `tools/ingest/selected.ts` (chosen records), `tools/ingest/objects.ts` (the objects of twelve open collections, `03-data-and-ingest.md`, section 8a), `tools/ingest/commons.ts` (Wikimedia Commons, NASA, ESA, DVIDS, Gertrude Bell and the Australian War Memorial, section 8b), `tools/ingest/pictures.ts` (which picture belongs to which record) |
 | Contracts | `contracts/README.md`, `contracts/selected.md` |
 
 The rest of `tools/ingest/lib/` is the library that the importers use: the id registry (a re-run never changes a slug), the

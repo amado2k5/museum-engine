@@ -106,6 +106,8 @@ Each has a `…_simplified.geojson` (`properties.shapeName`) and a `metaData.jso
 | IDN ADM0, ADM1 | 1, 34 | 2017 | OpenStreetMap | ODbL | Papua inside, Timor-Leste outside |
 | IDN ADM2 | 519 | 2020 | Statistics Indonesia, WFP, OCHA | CC BY 3.0 IGO | the same |
 
+The countries of the file do not all meet. Round **Bir Tawil and Halaib** it has four slits, 53 to 376 m wide, and a tool that takes "no country" for water would draw them as water. So a hole in the joined land into which no circle of 500 m across fits is land; the only true hole of the file is the Caspian Sea, 335 km wide. Land whose state is not settled is land.
+
 Two files of one country can disagree on the outline of the country. Syria's do. The tools therefore never take "the outline of the country" from a file by themselves (section 5).
 
 ### 2.5 OpenStreetMap: `/Volumes/LaCie/country-museums/osm/`
@@ -152,6 +154,7 @@ E-09 adds it to `classOfLine` (`tools/ingest/lib/licence-class.ts`). The notice 
 1. Only for the class `copernicus`: the statement must begin with the name of the licence, as today, and must hold the notice, letter for letter. Without it the line is held: "the notice of Copernicus is missing or changed".
 2. The reader takes the notice out and reads the rest as it does today. So the words "all rights reserved" **inside** the notice do not close the file; the same words anywhere else in the statement do.
 3. In every other class nothing changes: the same notice there closes the file.
+4. **The whole statement is one of the forms that were read**: "Copernicus DEM GLO-30 licence" or "GLO-90"; in brackets the words on use ("free of charge", "worldwide", "free, with attribution", "any use", "any use incl. commercial and derivatives"), then the credit; after the brackets nothing, or the name of the bucket on the AWS Open Data Registry. The same words inside a longer or a negated sentence are held, and so is EEA-10, which has another licence. The lines of all eight countries have two forms, one for each set.
 
 Tests: the exact notice passes, as data only; the notice with one word changed is held; the exact notice in the classes `cc-by`, `pd` and `cc0` is held; the exact notice with a second "all rights reserved" after it is held.
 Tried on a line of Iraq: with the notice taken out the reader of today gives `copernicus`, data only. The corrected lines of all four countries hold the notice letter for letter (Turkey 193 of 193, Iraq 142, Syria 79, Indonesia 541), and they are in force.
@@ -299,8 +302,8 @@ Time: Egypt's build took about 29 minutes with four processes. For Indonesia not
 
 1. **The land and the locator have no border line.** The locator shows the coast and the rivers, and never the shape of the country (E30). No setting changes that.
 2. **A border is an overlay**, off at first, with its source and its date in its name: "Governorates of Syria, 2017, United Nations". The page is whole without it. **The year of the shapes stands on the map**, beside the name of the overlay and in the legend: Iraq's of 2022 has Halabja inside Al-Sulaimaniyah.
-3. **Only a border that the museum's frames allow, from a source that may draw one.** OpenStreetMap may not: it draws who controls the ground. So the tools stop at an overlay whose shapes come from OpenStreetMap; in section 2.4 these are TUR ADM1 and ADM2, SYR ADM0, IDN ADM0 and ADM1. Such a file serves one purpose alone, the test whether a point lies in a unit, and its lines are never drawn. Both `inputs.ts` and `build-geo.py` ask. `ingest/maps.json` has one row for each overlay, and each row names the section of `docs/engineering/05-editorial-frames.md` that allows it. Without that, the build stops.
-4. The note stands beside the map as text, not in the picture, and is the same as on the pages.
+3. **Only a border that the museum's frames allow, from a source that may draw one.** OpenStreetMap may not: it draws who controls the ground. So the tools stop at an overlay whose shapes come from OpenStreetMap; in section 2.4 these are TUR ADM1 and ADM2, SYR ADM0, IDN ADM0 and ADM1. Such a file serves one purpose alone, the test whether a point lies in a unit, and its lines are never drawn. Both `inputs.ts` and `build-geo.py` ask, and the build of the site asks again. They know OpenStreetMap by its name, by the names and the addresses of what is made from it (Wambacher, osm-boundaries.com, Overpass, Geofabrik and others: `tools/maps/osm-sources.json`), and by the ODbL. `ingest/maps.json` has one row for each overlay, and each row names the section of `docs/engineering/05-editorial-frames.md` that allows it, in this form: `05-editorial-frames.md, section 2`, or with a row of the table of that section, `05-editorial-frames.md, section 2, The Golan`. The section must be there, and the row too. Without that, the build stops.
+4. The note stands beside the map as text, not in the picture, and is the same as on the pages. The `note` of an overlay stands beside its switch, behind its source and its licence.
 
 **Overlays: none by default.** Each museum's map order takes its layers from its `03-information-architecture.md`. What the documents of four museums ask for (read on 26 December 2026). For Pakistan, Yemen, Sudan and Algeria the museum's own map order says it; where their documents speak of a drawn line of control or of contested land, the sentence stands and no line is drawn (E30):
 
@@ -335,9 +338,12 @@ The sentences below come from `05-editorial-frames.md` and `03-information-archi
 | `<out>/light-<yyyymmdd>.pmtiles`, `<out>/dark-<yyyymmdd>.pmtiles` | no; files of the release `media-packs` (section 6b) | the land; the credit in its metadata |
 | `derived/tiles/tiles.json` | yes. **This path and no other**, in every museum, every tool and every order | the list of the archives, below |
 | `site/static/map-<country>.svg` | yes, at most 40,000 bytes | the locator: coast, rivers, the frame. A page draws only its own point |
-| `schema/geo/units-<level>.json` | yes, below 900 KB | the shapes of the units, made simpler by about 120 m, neighbours with one common line; `source`, `licence`, `credit`, `year` at the head |
+| `schema/geo/units-<level>.json` | yes, below 6,000,000 bytes; only the ingest reads them, and no visitor loads one | the shapes of the units, made simpler (below); `source`, `licence`, `credit`, `year` at the head |
 | `schema/geo/water.json` | yes | the large rivers and lakes; ODbL when they come from OSM |
-| `derived/geo/overlays/<name>.json` | yes | one overlay, with `source`, `licence`, `credit`, `date`, `note`, `frame`, and `lines`: GeoJSON of the type MultiLineString, longitude first, four decimals, at most 500,000 bytes for the file |
+| `derived/geo/overlays/<name>.json` | yes | one overlay, with `source`, `licence`, `credit`, `date`, `note`, `frame`, and `lines`: GeoJSON of the type MultiLineString, longitude first, four decimals and more where two lines would touch, at most 500,000 bytes for the file |
+
+**How far a line may move.** `tools/maps/simple.py` makes the units and the overlays simpler. The first try is 110 m. When the file is too large the tool tries further, **and never beyond 300 m: then it stops**. The shift is measured on the result, along both lines, and printed. A line of two neighbours is one line and is made simpler once, so no gap and no overlap comes between them; no island and no enclave goes. Rivers and lakes: 220 m, and at most 1,000 m.
+Measured on 27 December 2026: Syria ADM1 73,180 bytes, 113 m; Iraq ADM2 178,351 bytes, 113 m; Indonesia ADM1 2,123,312 bytes, 116 m; Indonesia ADM2, 519 districts in 8,581 pieces, 5,175,318 bytes, 143 m, and all 8,581 pieces are there. Of 39,402 points on its land 29 lie in another district than before and 40 in none (0.18%), and none of them lies more than 87 m from its border.
 
 **The list of the archives.** `node tools/maps/tile-list.mjs --from <folder>` writes it (the tool exists; E-09 adds `credit`):
 
@@ -496,7 +502,7 @@ The archives are not in git. They travel as the packs of the pictures do: as fil
 
 **Decided by the founder on 26 December 2026.** The series that agencies of the United States government made are accepted as public domain, as works of that government (`us-gov`). The series `historical`, and everything else, stays held until a person has looked at the sheet.
 
-**The guard.** The tool reads the *maker's part* of the line: what stands after "credit 'University of Texas Libraries')". A line is accepted when **all five** are true:
+**The guard.** It is for every line whose source is `pcl-maps` or `ut-austin-pcl`, or whose address is at `lib.utexas.edu`: one harvest may name the same library in another way. Pakistan's one scan, `maps/kashmir/kashmir_disputed_2003.jpg`, says only "Public domain (US government work)"; it is held until a person has read it. The tool reads the *maker's part* of the line: what stands after "credit 'University of Texas Libraries')". A line is accepted when **all five** are true:
 
 1. Its class is `us-gov`, and its folder is not `historical`.
 2. The maker's part has the word "Producer:".
@@ -506,21 +512,24 @@ The archives are not in git. They travel as the packs of the pictures do: as fil
 
 Anything else is held, with the first test that failed as the reason.
 
-| Museum | Accepted | Held | Of these held: `historical` | another maker, or none named | `read-only` |
+**The whole line, and what is unclear is closed** (27 December 2026, after the second reader of E-09). The five tests alone let a line through that also spoke of a licence, of an owner, or of an agency that had only distributed the map. So two more things must be true. The statement of the library stands there letter for letter (`library` in `schema/pcl-maps.json`). And after it stands this and nothing else: `. Producer: <agency>[, <title>] (U.S. government work).` The agency stands directly after "Producer:"; two agencies may stand with " / " between them. The title has no word on rights, on a licence, on another maker or on a doubt. Beside "U.S. government work" and behind the maker only the few additions that were read in the lines may stand (`with_the_work`, `after_the_maker`).
+For 16 general maps of Indonesia the title stands before the agency, so they wait for a person.
+
+| Museum | Accepted | Held | Of these held: `historical` | another maker, none named, or another form | `read-only` |
 |---|---|---|---|---|---|
 | Turkey | 62 | 120 | 43 | 77 (`turkey-200k-k511` 60, `imw-1m` 10, `turkey-800k` 7) | 0 |
 | Iraq | 145 | 23 | 23 | 0 | 6 |
 | Syria | 75 | 26 | 22 | 4 (`turkey-800k` 3, `imw-1m` 1) | 0 |
-| Indonesia | 763 | 13 | 13 | 0 | 0 |
-| Together | 1,045 | 182 | 101 | 81 | 6 |
+| Indonesia | 747 | 29 | 13 | 16 (`country`) | 0 |
+| Together | 1,029 | 198 | 101 | 97 | 6 |
 
 **What the accepted lines say about older surveys.** 747 lines of Indonesia name the Army Map Service as the maker and add that "many AMS sheets of the 1940s are reproductions of Dutch Topografische Dienst surveys"; they do not say which sheets. Iraq's 41 lines of `iraq-iran-253k-k501` name the Army Map Service and add "compiled from Survey of India and War Office sheets". They pass, because the maker that they name is the agency. The credit of such a map keeps these words.
 
-An accepted map goes through `media`, never into the land. The engine's licence reader still holds all 1,227, because it stops at the words "not marked as copyrighted" in the library's statement: E-09, step 12, gives it this guard. For the 182 held scans E-09 writes `docs/work-orders/notes/pcl-maps-by-series.md`: each series with one example, the maker and the year where the lines have them, the reason, and the library's statement word for word.
+An accepted map goes through `media`, never into the land. The guard is `pclFault` in `tools/ingest/lib/licence-class.ts`. For the 198 held scans there is `docs/work-orders/notes/pcl-maps-by-series.md`: each series with one example, the maker and the year where the lines have them, the reason, and the library's statement word for word. An accepted map may still wait for a note (section 7b).
 
 | Series (folder under `maps/pcl/`) | Turkey | Iraq | Syria | Indonesia | Class in the lines | |
 |---|---|---|---|---|---|---|
-| `country` | 41 | 66 | 26 | 16 | `us-gov` | accepted |
+| `country` | 41 | 66 | 26 | 16 | `us-gov` | accepted; Indonesia's held |
 | `historical` | 43 | 29 | 22 | 13 | `pd`; 3 of Indonesia `us-gov`; 6 of Iraq `read-only` | held |
 | `city` | 0 | 5 | 2 | 0 | `us-gov` | accepted |
 | `turkey-200k-k511` | 60 | 0 | 0 | 0 | `us-gov` | held |
@@ -540,6 +549,26 @@ An accepted map goes through `media`, never into the land. The engine's licence 
 | `ams-borneo`, `…_250k`, `ams-southeastern_borneo`, `…_100k` | 0 | 0 | 0 | 119 | `us-gov` | accepted |
 | `ams-new_guinea`, `…_500k` | 0 | 0 | 0 | 101 | `us-gov` | accepted |
 | `ams-celebes` | 0 | 0 | 0 | 9 | `us-gov` | accepted |
+
+## 7b. A printed map that shows a disputed border, or whose date is doubtful
+
+Decided by the lead on 27 December 2026: such a scan **waits until the museum has given its note**, and the note is printed with the map wherever it stands.
+
+- **The lands** are in `schema/disputed-borders.json`: the Golan, Hatay, Western Sahara, Kashmir, Halaib and Bir Tawil, Abyei, Papua, Cyprus and others. A row has `id`, `name`, `words`, `states`, and where it helps a `box` and `clear`. A museum adds rows in a file of the same name and changes none. No row says whose the land is.
+- **A map shows a land** when one of the `words` stands in the name of its folder, its file or its line; when it is a general map (the folder `country`, an index of sheets, a scale of 1:500,000 or smaller) and the museum is among the `states`; or when it is a sheet of 1:250,000 whose number in the grid of the International Map, such as NI 37-9, lies on the `box`. **The limit of this rule:** the place of a sheet of another series cannot be computed, so such a sheet is found by its name alone. The person who chooses a map for a page looks at it.
+- **A date is doubtful** when neither the line nor the name of the file has a year, when the line doubts it ("undated", "circa", "1950?"), or when the two do not agree.
+- **The note** stands in the museum's `schema/map-notes.json`: `{ "notes": [ { "land": "golan", "note": "…" }, { "map": "maps/pcl/…", "note": "…" } ] }`. A row for a land serves every map that shows it. A doubtful date needs a row for that map, and such a row serves for everything that the map shows. The words come from the museum's frames.
+- The import writes the note into the record of the picture (`x.map_note`); no importer sets it. `credit()` prints it before the credit of the picture, on every page; the second reader of a framed page sees it. `museum check licences` fails for a map in the records that shows such a land and has no note.
+
+Without a note, on 27 December 2026:
+
+| Museum | Accepted | Free of both | Waits for a note on a land | Waits for a note on its date |
+|---|---|---|---|---|
+| Turkey | 62 | 7 | 24 | 31 |
+| Iraq | 145 | 109 | 7 | 29 |
+| Syria | 75 | 24 | 41 | 10 |
+| Indonesia | 747 | 644 | 103 | 0 |
+| Together | 1,029 | 784 | 175 | 70 |
 
 ## 8. A worked example
 
@@ -623,6 +652,10 @@ Do not build a land for Egypt or Morocco: they have their own.
 - **The work folder** belongs on the Mac's own disk. `/Volumes/country-build` is an image on the slow drive. `--copy` of `inputs.ts` brings the files there while it takes their hash, so the drive is read once.
 - **An archive that is there with other bytes is not replaced**: the builder stops, because a browser keeps the parts of an archive by its name. The same plan gives the same bytes.
 - **Rivers.** A relation of a waterway with 150 km or more in the extract is a great river and is seen from the first zoom; the others come at zoom 8, small canals at zoom 10. Dry and seasonal rivers are left out. No name is read.
+
+- **No tool writes into the harvest.** `--copy`, `--work` and `--out` stop when they name a folder of the harvest, a folder in one, or a link that leads there (`tools/lib/raw-guard.ts`, `raw_guard.py`). A copy gets a name of its own until its hash is right, and a run deletes only the file that it made.
+- **Each stage leaves the hash of the plan it was made from** in `<work>/stages/`, and takes it away, with those of the later stages, when it begins. A stage starts only when all before it are finished and made from the plan of today. The tiles rest on the colours and the credits too, so a changed credit is never packed with old tiles.
+- **An archive is unpacked only up to a limit**: 4 MiB for the words of a file of shapes, 200 MiB for a layer of Natural Earth, 600 MiB for shapes.
 
 ## 12. Open points
 

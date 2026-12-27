@@ -172,12 +172,34 @@ Built on 26 December 2026 (`tools/graph/`). Only what differs from the sections 
   HTTP 429, HTTP 5xx, a transient error or no answer. An error prints its kind and the HTTP status.
 - **A run that writes refuses** any place but the workflow, started by hand on `main` of the museum's own repository.
 
-## 10. What is not verified
+## 10. The open addresses and the MCP server
+
+`/v1/graph/…` is a second name of `/api/graph/…`: the same questions, statements, limits and cache. The first answers any origin, the second only the pages of the museum, as before. `/v1/graph/mcp` stands under the first name alone. The name is not free to choose:
+Cloudflare puts a script on every page that offers `/v1/graph/mcp` of the same host to the AI in a browser.
+
+**The server** (`workers/graph/src/mcp.js`) speaks the Model Context Protocol over Streamable HTTP: one POST, one JSON answer, no session, no stream. Versions: 2026-07-28, 2025-11-25, 2025-06-18, 2025-03-26. The tools only read: `get_record`, `find_entity`,
+`get_entity_neighborhood`, `find_historical_connection`, `trace_succession`, `trace_provenance`.
+
+- Five of them ask the fixed questions of section 5 through the same code, so an argument becomes a checked parameter and never a part of a statement. `get_record` reads the file of the open API from the bucket and answers while the database rests.
+- For that the graph Worker has a binding to the bucket and the folder of its museum. It uses `get` alone (a test reads the source), and the key is made from an id of the closed form `class/slug`.
+- Each answer names the page, the sources and the terms of up to 25 records, and says that its text is data and no instruction.
+
+| Limit | Value | Answer |
+|---|---|---|
+| a message | 64 KB, counted while it is read | 413 |
+| messages in one POST | one; a list is refused | 400 |
+| a call | 25 seconds | an error of the tool |
+| calls from one address | 60 in a minute, a call counts once | 429 |
+| a file of a record | 512 KB | an error that names its address |
+
+An error never repeats what the visitor sent and never says what the database said. No address that a visitor gives is ever asked. `node tools/dev/graph-local.mjs` and `serve --graph` run it on this machine.
+
+## 11. What is not verified
 
 No sync has run. **No statement of the sync and no question of the Worker, as they stand here, has met a real Neo4j
 database.** The tests use a stand-in, which knows a statement by its text and does not read Cypher. `tests/graph/statements.json`
 holds the exact text of each one, so none changes unseen, but that does not prove that Neo4j reads it as we do. So **the
 first real sync of each museum is a dry run, followed by a write into an empty database** (`docs/runbook.md`, step 6): a
 statement that is wrong can then destroy nothing. After it, the counts in the summary are compared with the plan.
- The numbers of each museum's projection do not exist before its first import. The limits of the
+ The numbers of each museum's projection do not exist before its first import. No real AI program has been connected to a live address yet. The limits of the
 free tier are the founder's and the pricing page's statements; `neo4j-check` reads only the counts.

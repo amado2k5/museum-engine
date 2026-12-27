@@ -112,6 +112,9 @@ must name the same museum as `HOST`. Otherwise every answer is a 500 with one pl
 | last part has no dot, no final `/` | 301 to the path with `/`, if that page is in the bucket; else a former address or a 404 |
 | `/media/<file>`, `/tiles/<file>` | the object `<slug>/media/<file>` or `<slug>/tiles/<file>` |
 | `/api/graph…` | the graph Worker, through the binding `GRAPH`; without it 503 and `retry-after: 300` |
+| `/v1/graph…` | the graph Worker too, open to every origin; the only POST that passes is `/v1/graph/mcp` |
+| `/.well-known/api-catalog` | the object of that name, as `application/linkset+json` |
+| `/api/v1/<class>/<slug>.json` | the object; if there is none, the record out of its pack; else a former id or a 404 |
 | any other file name | the object `<slug>/site/<path>` |
 | `/_meta/…`, `/404.html`, `/media/`, a path with `..`, `//` or a hidden name | a 404 |
 
@@ -130,6 +133,9 @@ Five on every answer: `content-security-policy` (`PAGE_CSP` for HTML, `FILE_CSP`
 other host), `referrer-policy`, `x-content-type-options: nosniff`, `permissions-policy` (features that nobody needs,
 off) and `x-robots-tag`. The last is `all` only when `ROBOTS` is exactly `allow`; an empty value or a typing mistake
 closes the host and never opens it.
+
+**The open API** (`isOpenPath`: `/api/v1/`, `/openapi/`, `/data/`, the catalogue, `llms.txt`) has `access-control-allow-origin: *` and answers OPTIONS with 204. Every page and every file of the API has a `Link` header
+that names the catalogue, the description, the page for people and `llms.txt`. The file of one record is named in the head of its page and not in the header: the Worker does not know which path is a record.
 
 ### 4c. Caching, and the clock of an edge copy
 
@@ -234,6 +240,10 @@ What it asks of every museum: the home page and its headers, no cookie; 304, HEA
 `llms.txt`, `X-Robots-Tag`; a sample of pages, one page of each family and up to 5 changed pages, compared with the
 build byte for byte; the 404 page; redirects; a font; media, whole and in a part; the IndexNow key file, without
 printing the key or its address.
+
+**The open API** (`tools/deploy/smoke-api.mjs`): the `Link` header and the head of the home page, the index, one list, one record, the description and the catalogue, each open to every origin and compared with the build, and OPTIONS.
+In a museum with a graph also the MCP server: `initialize`, `tools/list`, and `get_record` for the record of the promises. That one needs no database, so it must answer while the database rests. A tool that asks the graph is tried only when the
+database is awake; the resting database stays a warning.
 
 **Every stylesheet and every script of the build is compared, not a sample.** The list is every `.css`, `.js` and `.mjs`
 file of `dist/_meta/manifest.json`. Seven of them were once old at the edge, and a test that read one stylesheet saw
@@ -357,6 +367,7 @@ The same module refuses an environment that `closed_environments` of `registry/c
 | Marks first, manifest last | a killed run that leaves an unknown state or looks complete |
 | Graph Worker first | a binding to a Worker that does not exist |
 | Smoke test | a deploy that ends green and does not serve the build |
+| The check `api` | a withheld record or a word of the harvest in the open API |
 | The stamp, compared in the graph Worker | an answer from, or a write to, the database of another museum |
 
 ## 9. Roll back
@@ -371,6 +382,22 @@ the revert is that of the pin in `museum.json` and the `uses:` lines.
 [`roll.mjs`](../../tools/roll/roll.mjs) moves the pin of every museum: `museum.json`, the `uses:` lines that name a version, and a
 changelog entry, on one branch for each museum. A line that follows `@main` is left alone. Without an option it only prints the difference; `--write` commits, `--push` also
 opens a pull request. It never merges.
+
+**The first deploy with the open API (E35)** writes every page once, because the head and the footer change, and the files of the API. Measured with the eight museums of 27 December 2026, against version 0.1.6:
+
+| Museum | Files before | Files after | Files of the API | Class A operations of that deploy |
+|---|---|---|---|---|
+| Turkey | 1,109 | 1,255 | 145 | 380 |
+| Iraq | 857 | 969 | 111 | 292 |
+| Syria | 791 | 897 | 105 | 280 |
+| Indonesia | 516 | 602 | 85 | 237 |
+| Pakistan | 778 | 874 | 95 | 269 |
+| Yemen | 635 | 726 | 90 | 241 |
+| Sudan | 711 | 797 | 85 | 255 |
+| Algeria | 734 | 832 | 97 | 268 |
+
+Six rows are the measured build plus one file, the page `/about/api/`, which only Turkey and Algeria had in the test. After it, a deploy without a change writes nothing of the API. A changed record writes its own file, those of the records tied to it, the
+lists of their classes, the four graph files and three files of counts: 11 for one place of Turkey.
 
 ## 11. The local preview
 

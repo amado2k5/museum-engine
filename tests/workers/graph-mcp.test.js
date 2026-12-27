@@ -1,0 +1,231 @@
+// The open side of the graph Worker: /v1/graph/… and the MCP server at /v1/graph/mcp. The database is the stand-in of graph-fake.js, the files of the open API stand
+// in a bucket in memory. Every answer is held against the description of the API that the build writes (site/lib/openapi.ts).
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { openapi } from '../../site/lib/openapi.ts';
+import { schemaFaults } from '../../tools/check/json-schema.ts';
+import { SAYS } from '../../workers/graph/src/neo4j.js';
+import { BODY_MAX, LEGACY, MODERN } from '../../workers/graph/src/mcp.js';
+import { NOTICE, TOOLS } from '../../workers/graph/src/mcp-tools.js';
+import { FILE_MAX } from '../../workers/graph/src/records.js';
+import { forgetRevision, handleRequest } from '../../workers/graph/src/service.js';
+import * as S from '../../workers/graph/src/statements.js';
+import { memoryBucket } from '../deploy/local-host.js';
+import { FakeCache, FakeNeo4j } from './graph-fake.js';
+import { QUESTIONS, fixture } from './graph-fixture.js';
+
+const HOST = 'testland.islam.museum';
+const SITE = `https://${HOST}`;
+const doc = openapi({ title: 'Testland', origin: SITE, classes: ['person', 'object'], example: 'person/sened', docs: `${SITE}/about/api/` });
+const holds = (name, value) => assert.deepEqual(schemaFaults({ $ref: `#/components/schemas/${name}` }, value, doc), []);
+
+/** The files of the open API for the records of the fixture, as short as the tools read them. */
+function files() {
+  const all = fixture();
+  const ends = all.flatMap((r) => (r.rel ?? []).map(([type, to]) => ({ from: r.id, type, to })));
+  return Object.fromEntries(all.map((r) => [`testland/site/api/v1/${r.id}.json`, JSON.stringify({
+    id: r.id, label: { en: r.label }, url: `${SITE}/${r.id}/`, record: `${SITE}/api/v1/${r.id}.json`, sources: [{ id: 'source/test-notes', label: 'Test notes', loc: 'page 1' }],
+    connections: [...ends.filter((e) => e.from === r.id).map((e) => ({ to: e.to, type: e.type, inverse: false, says: 'out', sources: ['source/test-notes'] })), ...ends.filter((e) => e.to === r.id).map((e) => ({ to: e.from, type: e.type, inverse: true, says: 'in', sources: ['source/test-notes'] }))],
+    license: { prose: 'CC BY-SA 4.0', data: 'CC0 1.0', terms: 'cc0', credit: [], page: `${SITE}/about/licences/` },
+  })]));
+}
+async function world() {
+  forgetRevision();
+  const fake = new FakeNeo4j({ statements: S.STATEMENTS, lists: S });
+  await fake.load(fixture(), { stamp: 'testland-museum', commit: '0'.repeat(40), at: '2026-12-24T06:00:00Z' });
+  const bucket = memoryBucket(files());
+  const env = {
+    MUSEUM: 'testland-museum', ENVIRONMENT: 'production', HOST, PREFIX: 'testland/', ALLOWED_ORIGINS: SITE, CACHE_SECONDS: '300', SITE_BUCKET: bucket,
+    NEO4J_URI: 'neo4j+s://graph.example.test', NEO4J_USERNAME: fake.username, NEO4J_PASSWORD: fake.password, NEO4J_DATABASE: fake.database,
+  };
+  const deps = { fetch: fake.fetch, cache: new FakeCache(), now: () => 1_800_000_000_000 };
+  const get = (path, init = {}) => handleRequest(new Request(`${SITE}${path}`, init), env, {}, deps);
+  const post = (body, headers = {}) => get('/v1/graph/mcp', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+  const rpc = async (method, params, headers) => { const res = await post({ jsonrpc: '2.0', id: 1, method, ...(params ? { params } : {}) }, headers); const body = await res.json(); holds('RpcResponse', body); return { status: res.status, headers: res.headers, ...body }; };
+  const tool = async (name, args) => (await rpc('tools/call', { name, arguments: args })).result;
+  return { fake, env, deps, bucket, get, post, rpc, tool };
+}
+
+test('the sequence of a client: initialize, the notification, tools/list, tools/call', async () => {
+  const w = await world();
+  const hello = await w.rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
+  assert.equal(hello.result.protocolVersion, '2025-06-18');
+  assert.deepEqual(hello.result.capabilities, { tools: { listChanged: false } });
+  assert.ok(hello.result.instructions.includes(NOTICE));
+  assert.equal(hello.headers.get('mcp-session-id'), null);
+  const heard = await w.post({ jsonrpc: '2.0', method: 'notifications/initialized' }, { 'mcp-protocol-version': '2025-06-18' });
+  assert.deepEqual([heard.status, await heard.text()], [202, '']);
+  const { tools } = (await w.rpc('tools/list', undefined, { 'mcp-protocol-version': '2025-06-18' })).result;
+  assert.deepEqual(tools.map((t) => t.name), TOOLS.map((t) => t.name));
+  for (const t of tools) { assert.equal(t.annotations.readOnlyHint, true); assert.equal(t.run, undefined); assert.equal(t.inputSchema.type, 'object'); }
+  const found = await w.tool('find_entity', { query: 'sened' });
+  assert.equal(found.isError, false);
+  assert.deepEqual(JSON.parse(found.content[0].text), found.structuredContent);
+  assert.ok(found.structuredContent.results.some((r) => r.id === 'person/sened'));
+  assert.deepEqual((await w.rpc('ping')).result, {});
+  // A client that asks for a version that nobody knows gets the newest one of its kind.
+  assert.equal((await w.rpc('initialize', { protocolVersion: '1999-01-01' })).result.protocolVersion, LEGACY[0]);
+});
+
+test('every tool answers with the page, the sources and the terms of the records, and says that the text is data', async () => {
+  const w = await world();
+  const calls = { find_entity: { query: 'sen' }, get_entity_neighborhood: { slug: 'person/sened', limit: 5 }, find_historical_connection: { from: 'person/teti-ankh', to: 'person/hor-aha' }, trace_succession: { slug: 'person/sened', direction: 'both' }, trace_provenance: { slug: 'object/stela-of-sened' } };
+  for (const [name, args] of Object.entries(calls)) {
+    const { isError, structuredContent: x, content } = await w.tool(name, args);
+    assert.equal(isError, false, `${name}: ${content[0].text}`);
+    assert.equal(x.notice, NOTICE);
+    assert.ok(x.records.length > 0, name);
+    for (const r of x.records) { assert.equal(r.url, `${SITE}/${r.id}/`); assert.equal(r.record, `${SITE}/api/v1/${r.id}.json`); assert.equal(r.sources[0].id, 'source/test-notes'); assert.equal(r.license.data, 'CC0 1.0'); }
+    assert.match(x.terms, /\/about\/licences\/$/);
+  }
+  const around = (await w.tool('get_entity_neighborhood', { slug: 'person/sened' })).structuredContent;
+  for (const g of around.groups) for (const x of g.items) assert.deepEqual([x.sources, x.says], [['source/test-notes'], g.dir === 'in' ? 'in' : 'out'], `${g.predicate} ${g.dir} ${x.id}`);
+  const way = (await w.tool('find_historical_connection', calls.find_historical_connection)).structuredContent;
+  for (const s of way.paths.flatMap((p) => p.steps)) assert.deepEqual(s.sources, ['source/test-notes']);
+  const only = (await w.tool('find_entity', { query: 'reed', classes: ['holder'], limit: 1 })).structuredContent;
+  assert.deepEqual(only.results.map((r) => r.id), ['holder/reed-museum']);
+  assert.equal((await w.tool('get_record', { slug: 'person/sened' })).structuredContent.id, 'person/sened');
+});
+
+test('revision 2026-07-28: the version in every message and in the headers', async () => {
+  const w = await world();
+  const own = { _meta: { 'io.modelcontextprotocol/protocolVersion': MODERN[0] } };
+  const head = (method, more = {}) => ({ 'mcp-protocol-version': MODERN[0], 'mcp-method': method, ...more });
+  const hello = await w.rpc('server/discover', own, head('server/discover'));
+  assert.deepEqual(hello.result.supportedVersions, [...MODERN, ...LEGACY]);
+  assert.equal(hello.result.resultType, 'complete');
+  assert.equal((await w.rpc('tools/list', own, head('tools/list'))).result.tools.length, TOOLS.length);
+  const call = { ...own, name: 'get_record', arguments: { slug: 'person/sened' } };
+  assert.equal((await w.rpc('tools/call', call, head('tools/call', { 'mcp-name': 'get_record' }))).result.isError, false);
+  assert.equal((await w.rpc('tools/call', call, head('tools/call', { 'mcp-name': `=?base64?${Buffer.from('get_record').toString('base64')}?=` }))).result.isError, false);
+  for (const [params, headers, code] of [[call, head('tools/call', { 'mcp-name': 'find_entity' }), -32020], [own, head('tools/list'), -32020], [own, {}, -32020], [{}, head('ping'), -32602],
+    [{ _meta: { 'io.modelcontextprotocol/protocolVersion': '2031-01-01' } }, { 'mcp-protocol-version': '2031-01-01' }, -32022], [{}, { 'mcp-protocol-version': '2031-01-01' }, -32022]]) {
+    const res = await w.rpc('tools/call', params, headers);
+    assert.deepEqual([res.status, res.error.code], [400, code]);
+  }
+  const none = await w.rpc('resources/list', own, head('resources/list'));
+  assert.deepEqual([none.status, none.error.code], [404, -32601]);
+});
+
+test('what the server refuses: another method, a list, a large body, no JSON, an unknown tool; and nothing of it comes back', async () => {
+  const w = await world();
+  const EVIL = '<script>alert(1)</script>';
+  for (const method of ['GET', 'HEAD', 'PUT', 'DELETE']) { const res = await w.get('/v1/graph/mcp', { method }); assert.equal(res.status, 405, method); assert.equal(res.headers.get('allow'), 'POST, OPTIONS'); }
+  const cases = [
+    [[{ jsonrpc: '2.0', id: 1, method: 'ping' }], {}, 400, -32600], ['{"a', {}, 400, -32700], ['null', {}, 400, -32600], [{ id: 1, method: 'ping' }, {}, 400, -32600], [{ jsonrpc: '2.0', id: { a: 1 }, method: 'ping' }, {}, 400, -32600],
+    [{ jsonrpc: '2.0', id: 1, method: 'ping', params: [1] }, {}, 400, -32600], [{ jsonrpc: '2.0', id: 1, method: 'ping' }, { 'content-type': 'text/plain' }, 415, -32600],
+    [JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping', params: { x: 'x'.repeat(BODY_MAX) } }), {}, 413, -32600],
+    [{ jsonrpc: '2.0', id: 1, method: EVIL }, {}, 200, -32601], [{ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: EVIL } }, {}, 200, -32602], [{ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'constructor', arguments: {} } }, {}, 200, -32602],
+    [{ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_record', arguments: [EVIL] } }, {}, 200, -32602],
+  ];
+  for (const [body, headers, status, code] of cases) {
+    const res = await w.post(body, headers);
+    const text = await res.text();
+    const label = JSON.stringify(body).slice(0, 80);
+    assert.deepEqual([res.status, JSON.parse(text).error.code], [status, code], label);
+    holds('RpcResponse', JSON.parse(text));
+    assert.ok(!text.includes(EVIL), label);
+    assert.match(res.headers.get('content-type'), /^application\/json/);
+    assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+  }
+  // A body that says that it is small and is not.
+  const stream = new ReadableStream({ start(c) { for (let i = 0; i < 70; i++) c.enqueue(new Uint8Array(1024).fill(32)); c.close(); } });
+  const res = await handleRequest(new Request(`${SITE}/v1/graph/mcp`, { method: 'POST', duplex: 'half', body: stream, headers: { 'content-type': 'application/json' } }), w.env, {}, w.deps);
+  assert.equal(res.status, 413);
+});
+
+test('a wrong argument never comes to the database or to the bucket, and a statement is always a named one', async () => {
+  const w = await world();
+  const start = w.fake.calls.length;
+  for (const slug of [undefined, 7, null, '../../secret', 'person/../../_meta/manifest', 'person/sened.json', "person/x' OR 1=1", 'http://127.0.0.1/', 'person/%2e%2e', ['person/sened']]) {
+    for (const [name, args] of [['get_record', { slug }], ['get_entity_neighborhood', { slug }], ['find_historical_connection', { from: slug, to: 'person/sened' }], ['trace_succession', { slug }], ['trace_provenance', { slug }]]) {
+      const out = await w.tool(name, args);
+      assert.equal(out.isError, true, `${name} ${slug}`);
+      assert.match(out.content[0].text, /class\/slug/);
+    }
+  }
+  for (const [name, args] of [['find_entity', {}], ['find_entity', { query: 'a' }], ['find_entity', { query: 'x'.repeat(300) }], ['find_entity', { query: 'sened', classes: 'person' }], ['find_entity', { query: 'sened', limit: '9; DROP' }], ['trace_succession', { slug: 'person/sened', direction: 'x' }], ['get_entity_neighborhood', { slug: 'person/sened', limit: 1.5 }]]) assert.equal((await w.tool(name, args)).isError, true, JSON.stringify(args));
+  assert.equal(w.fake.calls.length, start);
+  assert.deepEqual(w.bucket.reads, []);
+  await w.tool('find_entity', { query: "') MATCH (n) DETACH DELETE n //", cypher: 'RETURN 1' });
+  const known = new Set(Object.values(S.STATEMENTS).map((s) => s.replace(/\s+/g, ' ').trim()));
+  for (const c of w.fake.calls.slice(start)) assert.ok(known.has(c.statement));
+  const none = await w.tool('get_record', { slug: 'person/nobody' });
+  assert.deepEqual([none.isError, /no public record/.test(none.content[0].text)], [true, true]);
+});
+
+test('while the database rests the tools say so and get_record still answers; no message says what the database said', async () => {
+  const w = await world();
+  w.deps.fetch = async () => new Response('secret words of the database', { status: 503 });
+  forgetRevision();
+  const out = await w.tool('trace_succession', { slug: 'person/sened' });
+  assert.equal(out.isError, true);
+  assert.equal(out.content[0].text, `${SAYS.resting} get_record answers without the graph database.`);
+  assert.equal((await w.tool('get_record', { slug: 'person/sened' })).isError, false);
+  for (const secret of [w.env.NEO4J_PASSWORD, 'graph.example.test', 'secret words']) assert.ok(!JSON.stringify(out).includes(secret));
+  // A bucket that cannot be read, or none at all: the graph still answers, without the sources.
+  const w2 = await world();
+  w2.bucket.failing = true;
+  assert.equal((await w2.tool('get_record', { slug: 'person/sened' })).isError, true);
+  const found = await w2.tool('find_entity', { query: 'sened' });
+  assert.deepEqual([found.isError, found.structuredContent.records.length, typeof found.structuredContent.records_note], [false, 0, 'string']);
+  w2.env.SITE_BUCKET = undefined;
+  assert.equal((await w2.tool('find_entity', { query: 'sened' })).isError, false);
+});
+
+test('a call has a time limit, a file a size, and an address a number of calls', async () => {
+  const w = await world();
+  w.deps.callMs = 20;
+  w.bucket.get = () => new Promise((done) => setTimeout(() => done(null), 200));
+  const late = await w.tool('get_record', { slug: 'person/sened' });
+  assert.deepEqual([late.isError, late.content[0].text], [true, SAYS.slow]);
+  const big = await world();
+  big.bucket.objects.set('testland/site/api/v1/person/sened.json', ' '.repeat(FILE_MAX + 1));
+  assert.match((await big.tool('get_record', { slug: 'person/sened' })).content[0].text, /too large.*\/api\/v1\/person\/sened\.json/);
+  const busy = await world();
+  const keys = [];
+  busy.env.RATE_LIMITER = { limit: async ({ key }) => { keys.push(key); return { success: keys.length <= 1 }; } };
+  const from = { 'cf-connecting-ip': '203.0.113.7' };
+  const call = { name: 'get_entity_neighborhood', arguments: { slug: 'person/sened' } };
+  assert.equal((await busy.rpc('tools/call', call, from)).status, 200);
+  assert.deepEqual(keys, ['203.0.113.7'], 'one call is counted once, whatever it asks');
+  await busy.rpc('tools/list', undefined, from);
+  assert.equal(keys.length, 1);
+  const refused = await busy.rpc('tools/call', call, from);
+  assert.deepEqual([refused.status, refused.headers.get('retry-after')], [429, '60']);
+});
+
+test('/v1/graph answers what /api/graph answers, to any origin; /api/graph stays as it was, and has no MCP server', async () => {
+  const w = await world();
+  const other = { headers: { origin: 'https://somebody.example' } };
+  for (const path of [...QUESTIONS, '/health']) {
+    const [a, b] = [await w.get(`/v1/graph${path}`, other), await w.get(`/api/graph${path}`)];
+    assert.equal(a.status, b.status, path);
+    const body = await a.json();
+    assert.deepEqual(body, await b.json(), path);
+    assert.equal(a.headers.get('access-control-allow-origin'), '*');
+    assert.equal(a.headers.get('set-cookie'), null);
+    holds(a.status !== 200 ? 'Error' : path === '/health' ? 'GraphHealth' : 'GraphAnswer', body);
+    assert.equal((await w.get(`/api/graph${path}`, other)).status, 403);
+  }
+  const front = await (await w.get('/v1/graph/', other)).json();
+  holds('GraphFront', front);
+  assert.equal(front.endpoints.search, `${SITE}/v1/graph/search{?q}`);
+  assert.deepEqual([front.mcp.url, front.mcp.tools.length], [`${SITE}/v1/graph/mcp`, TOOLS.length]);
+  assert.equal((await (await w.get('/api/graph/')).json()).mcp, undefined);
+  for (const path of ['/api/graph/mcp', '/mcp', '/v1/graph/mcp/x', '/v1/graphs/mcp']) assert.equal((await w.get(path, { method: 'POST', body: '{}' })).status, 404, path);
+  for (const [path, methods] of [['/v1/graph/mcp', 'POST, OPTIONS'], ['/v1/graph/search', 'GET, HEAD, OPTIONS']]) {
+    const res = await w.get(path, { method: 'OPTIONS', headers: { origin: 'https://somebody.example', 'access-control-request-method': 'POST' } });
+    assert.deepEqual([res.status, res.headers.get('access-control-allow-origin'), res.headers.get('access-control-allow-methods'), res.headers.get('access-control-allow-credentials')], [204, '*', methods, null]);
+  }
+  assert.match((await w.get('/v1/graph/mcp', { method: 'OPTIONS' })).headers.get('access-control-allow-headers'), /mcp-protocol-version/);
+});
+
+test('the Worker only reads from the bucket, and asks no address that a visitor gives', () => {
+  for (const file of ['records.js', 'mcp.js', 'mcp-tools.js', 'service.js']) {
+    const source = readFileSync(new URL(`../../workers/graph/src/${file}`, import.meta.url), 'utf8');
+    assert.doesNotMatch(source, /SITE_BUCKET\.(?!get\b)|\.(?:createMultipartUpload|list)\(|console\./, file);
+    if (file !== 'service.js') assert.doesNotMatch(source, /\bfetch\(/, file);
+  }
+});

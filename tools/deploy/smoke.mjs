@@ -36,6 +36,7 @@
 // every page of the zone, and a page changed this way leaves the edge without its ETag. So a live page counts as
 // the page of the build when it is the built file plus exactly that one tag, and a page may lack an ETag only when
 // that tag is in it. Every such page is counted, and the count is printed as a note.
+import { apiChecks } from './smoke-api.mjs';
 import { createHash } from 'node:crypto';
 import { appendFileSync, createReadStream, existsSync } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
@@ -418,6 +419,7 @@ export async function smoke({ slug, promises, origin, robots = 'allow', dist = n
     let warnings = [];
     try {
       ({ checks, notes } = await hostChecks({ origin, get, robots, families: promises.families, build, dist, sample, changed, media, marker, indexNowKey }));
+      checks = checks.concat(await apiChecks({ get, build }));
       const more = await partChecks({ promises, get, build, searchCode, ...needed });
       checks = checks.concat(more.checks);
       warnings = more.warnings;

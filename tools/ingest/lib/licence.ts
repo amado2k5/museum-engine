@@ -83,7 +83,7 @@ const LAW_TEXT_ALONE = ((): RegExp => {
   return new RegExp(`^(?:the )?(?:${made})?${core}(?:,? (?:as )?published in ${gazette})?(?: ?\\((?:${gazette}|${number}|${day})\\))?(?:[,;] ${free})?\\.?$`);
 })();
 /** Words that no such statement has, though a free place of it could hold one: a denial, another version, a person who worked on it. */
-const NOT_THE_LAW = /\b(?:not|non|never|nor|pas|unofficial|un official|semi official|versions?|renderings?|renditions?|editions?|edited|editors?|by|par|por|von|oleh|with|avec|mit|con|annot\w*|comment\w*|kommentar\w*|notes?|introduction|preface|summar(?:y|ies)|resumes?|extracts?|excerpts?|abridged|adapt\w*|paraphras\w*|transcri\w*|draft|private|translat\w*|traduc\w*|traduit\w*|tradu\w*|ubersetz\w*|uebersetz\w*|vertal\w*|terjemah\w*|ceviri\w*|cevir\w*|tercume\w*)\b/;
+const NOT_THE_LAW = /\b(?:not|non|never|nor|pas|unofficial|un official|semi official|versions?|renderings?|renditions?|editions?|edited|editors?|by|par|por|von|oleh|with|avec|mit|con|annot\w*|comment\w*|kommentar\w*|notes?|introduction|preface|summar(?:y|ies)|resumes?|extracts?|excerpts?|abridged|adapt\w*|paraphras\w*|transcri\w*|draft|private|translat\w*|traduc\w*|traduit\w*|tradu\w*|ubersetz\w*|uebersetz\w*|vertal\w*|terjemah\w*|ceviri\w*|cevir\w*|tercume\w*|reword\w*|rewrit\w*|rewrote|rephras\w*|retold|modernis\w*|moderniz\w*|apostles?|gospels?|bible|scriptures?)\b/;
 const OFFICIAL_TRANSLATION = /\bofficial (?:\w+ )?translations?\b|\btraductions? officielles?\b/g;
 
 /** What a statement says of the rights, as a class. */

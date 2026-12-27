@@ -87,6 +87,8 @@ export function areaByItem(areas: readonly Pick<Area, 'id' | 'units'>[], { units
   const out = new Map<string, string>();
   const stop = (value: string, area: string, why: string): never => { throw new Error(`schema/areas.json: the unit ${value} of ${area} ${why}`); };
   for (const { id, units: values } of areas) for (const value of values) {
+    const named = ITEM.test(value) ? units.filter((u) => u.item === value) : [];
+    if (named.length > 1) stop(value, id, `is the "item" of ${named.length} rows in ${ADMIN}, and two rows never have one item`);
     let item = value;
     if (!ITEM.test(value)) {
       const rows = units.filter((u) => u.unit === value);
@@ -97,7 +99,8 @@ export function areaByItem(areas: readonly Pick<Area, 'id' | 'units'>[], { units
       item = own!;
     }
     const other = out.get(item);
-    if (other !== undefined) stop(value === item ? value : `${value} (${item})`, id, `stands in ${other} too`);
+    // The same unit twice in one area says nothing new; in two areas it is a fault.
+    if (other !== undefined && other !== id) stop(value === item ? value : `${value} (${item})`, id, `stands in ${other} too`);
     out.set(item, id);
   }
   return out;

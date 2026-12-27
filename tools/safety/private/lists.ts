@@ -31,8 +31,11 @@ export function ageLines({ from }: Pick<PrivateLists, 'from'>, on?: string): str
   if (!from) return [];
   const again = `make it again with tools/safety/private/removed.ts (docs/engineering/03-data-and-ingest.md, section 6a)`;
   const days = from.made && on ? Math.floor((Date.parse(on) - Date.parse(from.made)) / 86_400_000) : 0;
+  // A list of today from a clone of long ago is old too, and a day that is still to come was typed by hand.
+  const behind = from.made && from.day ? Math.floor((Date.parse(from.made) - Date.parse(from.day)) / 86_400_000) : 0;
   return [`the list of the removed biographies was made from islam.museum at ${from.commit.slice(0, 7)}${from.day ? ` of ${from.day}` : ''}${from.made ? `, on ${from.made}` : ''}`,
-    ...(!from.made ? [`WARNING: that list does not say on which day it was made: ${again}`] : days > LIST_DAYS ? [`WARNING: that list is ${days} days old, and islam.museum can have removed another biography since: ${again}`] : [])];
+    ...(!from.made ? [`WARNING: that list does not say on which day it was made: ${again}`] : days > LIST_DAYS ? [`WARNING: that list is ${days} days old, and islam.museum can have removed another biography since: ${again}`] : days < 0 ? [`WARNING: that list says that it was made on a day that is still to come: ${again}`]
+      : behind > LIST_DAYS ? [`WARNING: the clone of islam.museum behind that list was ${behind} days old; fetch it, and ${again}`] : [])];
 }
 
 /** The folder of the lists. The test museum has made-up numbers of its own, so no test ever reads the real ones. */
@@ -87,11 +90,11 @@ export function readPrivateLists(folder: string = privateFolder(), slug: string 
 const CODED = /%(?:25)*([0-9a-f]{2})|\\+u00([0-9a-f]{2})|&#x0*([0-9a-f]{2});|&#0*(\d{2,3});/gi;
 /**
  * Every Wikidata number in a text, once. In a slug it is written small ("some-name-q123"), in an address it can stand as a code ("wd%3AQ123"), and under the key "wikidata"
- * or "qid", or behind "EntityData/", without its letter, also in a list.
+ * or "qid", or behind "EntityData/", without its letter, also in a list. A letter that is not one of a to z can stand right behind it, as the next word of another script does.
  */
 export function numbersIn(text: string): Set<string> {
   const plain = /[%\\&]/.test(text) ? text.replace(CODED, (_, a?: string, b?: string, x?: string, d?: string) => { const c = d ? Number(d) : parseInt((a ?? b ?? x)!, 16); return c > 32 && c < 127 ? String.fromCharCode(c) : ' '; }) : text;
-  const out = new Set([...plain.matchAll(/(?<![\p{L}\p{N}])q([1-9]\d*)(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])(?:(?:wikidata|qid)["']?\s*[:=]\s*["']?|entitydata\/)([1-9]\d*)(?![\p{L}\p{N}])/giu)].map((m) => `Q${m[1] ?? m[2]}`));
+  const out = new Set([...plain.matchAll(/(?<![\p{L}\p{N}])q([1-9]\d*)(?![a-z\p{N}])|(?<![\p{L}\p{N}])(?:(?:wikidata|qid)["']?\s*[:=]\s*["']?|entitydata\/)([1-9]\d*)(?![\p{L}\p{N}])/giu)].map((m) => `Q${m[1] ?? m[2]}`));
   for (const m of plain.matchAll(/(?<![\p{L}\p{N}])(?:wikidata|qid)["']?\s*[:=]\s*\[([^\]]*)\]/giu)) for (const n of m[1]!.matchAll(/(?<![\p{L}\p{N}])[1-9]\d*(?![\p{L}\p{N}])/gu)) out.add(`Q${n[0]}`);
   return out;
 }

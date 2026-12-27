@@ -9,13 +9,14 @@ const areas = (...units: string[][]) => units.map((u, i) => ({ id: `area/${'abc'
 test('a unit of an area is an item or a key that leads to its item, and both may stand in one list', () => {
   assert.deepEqual([...areaByItem(areas(['tn', 'Q12'], ['Q13']), admin)], [['Q11', 'area/a'], ['Q12', 'area/a'], ['Q13', 'area/b']]);
   assert.equal(areaByItem(areas([], []), admin).size, 0);
+  assert.deepEqual([...areaByItem(areas(['tn', 'Q11', 'Q11']), admin)], [['Q11', 'area/a']], 'one unit twice in one area is no fault');
 });
 
 test('the table stops, and names the value and the area', () => {
   const twice: AdminList = { units: [...admin.units!, { unit: 'tn', kind: 'district', name: 'North again', item: 'Q14' }] };
   const shared: AdminList = { units: [...admin.units!, { unit: 'tx', kind: 'district', name: 'X', item: 'Q11' }] };
   for (const [list, file, says] of [
-    [areas(['zz']), admin, /the unit zz of area\/a has no row/], [areas([], ['ts']), admin, /the unit ts of area\/b has no "item"/], [areas(['tn']), twice, /the unit tn of area\/a has 2 rows/], [areas(['tn']), shared, /has the item Q11 of another row/],
+    [areas(['zz']), admin, /the unit zz of area\/a has no row/], [areas([], ['ts']), admin, /the unit ts of area\/b has no "item"/], [areas(['tn']), twice, /the unit tn of area\/a has 2 rows/], [areas(['tn']), shared, /has the item Q11 of another row/], [areas(['Q11']), shared, /the unit Q11 of area\/a is the "item" of 2 rows/],
     [areas(['tn'], ['tn']), admin, /the unit tn \(Q11\) of area\/b stands in area\/a too/], [areas(['Q12'], ['Q12']), admin, /the unit Q12 of area\/b stands in area\/a too/], [areas(['tn'], ['Q11']), admin, /the unit Q11 of area\/b stands in area\/a too/],
   ] as const) assert.throws(() => areaByItem(list, file), says);
 });

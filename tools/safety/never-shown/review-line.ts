@@ -25,9 +25,23 @@ const isModel = (name: string): boolean => /^(?:claude|gpt|gemini|gemma|llama|mi
  * Who stands in a name, each in one form. Before the first comma, bracket or dash stand one name or several ("Claude Opus 5.6 and Jane Doe"), behind it the role. The
  * role belongs to a model alone, for one model can work as several agents; a person is one reader, whatever the role.
  */
-function whoIn(name: string): { key: string; person: boolean }[] {
+function whoIn(name: string): { key: string; person: boolean; words: string[] }[] {
   const at = /[,()[\]|:–—]|\s-\s/.exec(name)?.index ?? name.length;
-  return name.slice(0, at).split(/\s+(?:and|with|et|und)\s+|[&+;/]/i).map((n) => (isModel(n) ? { key: fold(n + name.slice(at)), person: false } : { key: fold(n), person: true })).filter((w) => w.key);
+  return name.slice(0, at).split(/\s+(?:and|with|et|und)\s+|[&+;/]/i).map((n) => (isModel(n) ? { key: fold(n + name.slice(at)), person: false, words: [] } : { key: fold(n), person: true, words: plain(n).split(' ').map(fold).filter(Boolean) })).filter((w) => w.key);
+}
+/** Whether two names of people can be one person: each word of the shorter stands in the other, in any order, and a single letter stands for a word that begins with it ("J. Doe", "Doe Jane", "Jane M. Doe"). One whole word must be the same. */
+function onePerson(a: readonly string[], b: readonly string[]): boolean {
+  const [few, many] = a.length <= b.length ? [a, [...b]] : [b, [...a]];
+  let whole = false;
+  // The whole words first, so that a letter does not take the place of one.
+  for (const w of [...few].sort((x, y) => y.length - x.length)) {
+    const same = many.indexOf(w);
+    const at = same >= 0 ? same : many.findIndex((o) => (w.length === 1 && o.startsWith(w)) || (o.length === 1 && w.startsWith(o)));
+    if (at < 0) return false;
+    if (same >= 0 && w.length > 1) whole = true;
+    many.splice(at, 1);
+  }
+  return whole;
 }
 /**
  * True when two names are one reader: after folding case, accents, spaces and punctuation, one holds the other, as a whole or by one of the people in it. "Test Agent" and
@@ -39,7 +53,7 @@ export function sameReader(a: string, b: string): boolean {
   if (x === '' || y === '' || x.includes(y) || y.includes(x)) return true;
   const [mine, theirs] = [whoIn(a), whoIn(b)];
   return mine.some((w) => w.person && y.includes(w.key)) || theirs.some((w) => w.person && x.includes(w.key))
-    || mine.some((w) => theirs.some((o) => w.key.includes(o.key) || o.key.includes(w.key)));
+    || mine.some((w) => theirs.some((o) => w.key.includes(o.key) || o.key.includes(w.key) || (w.person && o.person && onePerson(w.words, o.words))));
 }
 /** True for a name in the form of a tool of the engine ("ingest/commons", "tools/safety/pictures"), whatever role stands behind it: a tool is no reader. */
 export const isTool = (name: string): boolean => /^[\w.-]+\/[\w./-]+$/.test(name.split(',')[0]!.trim());
@@ -51,10 +65,10 @@ export const roleOf = (name: string): string | undefined => { const role = /,(.*
  * model is still the writer. The role of a person changes nothing (`sameReader`), and a tool has none.
  */
 export const authorName = (name: string, role: 'writer' | 'reviser' = 'writer'): string => (!name.trim() || isTool(name) || roleOf(name) ? name : `${name.trim()}, ${role}`);
-/** Why a name cannot stand as a reader of a page or a picture, or nothing: it must say the role behind a comma, and a writer or a reviser is no reader. */
+/** Why a name cannot stand as a reader of a page or a picture, or nothing: it must say the role behind a comma, and a writer, an author or a reviser is no reader. */
 export function roleFault(name: unknown, key: string): string | undefined {
   const role = typeof name === 'string' ? roleOf(name) : undefined;
-  return role && !/(?:^| )(?:writer|reviser)(?: |$)/.test(plain(role)) ? undefined : `"${key}" must be a name and its role behind a comma, such as "Claude Opus 5.6, reader A"; "writer" and "reviser" are no roles of a reader`;
+  return role && !/(?:^| )(?:writer|author|reviser)(?: |$)/.test(plain(role)) ? undefined : `"${key}" must be a name and its role behind a comma, such as "Claude Opus 5.6, reader A"; "writer", "author" and "reviser" are no roles of a reader`;
 }
 /** A reason: 30 characters, five words, and not one word again and again. */
 export function isReason(v: unknown): v is string {

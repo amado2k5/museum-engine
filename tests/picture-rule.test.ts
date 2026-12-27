@@ -11,6 +11,7 @@ import { PROTECTIVE_FLAGS } from '../tools/safety/pictures/closed.ts';
 import { isAuthor, isTool, lookFaults, lookOf, oneReader, type Look } from '../tools/safety/pictures/lines.ts';
 import { clearedPeople, parseLooks, recordHash } from '../tools/safety/pictures/read.ts';
 import { engineLists, isPhotograph, pictureRule, type Context, type One } from '../tools/safety/pictures/rule.ts';
+import { roleFault } from '../tools/safety/never-shown/review-line.ts';
 import { ENGINE, TestMuseum } from './lib/ingest-museum.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -132,12 +133,14 @@ test('two readers are two only when neither name holds the other, after folding 
 
 test('a role parts two readers only behind the name of a model: a person is one reader under every role', () => {
   const [OPUS, SONNET] = ['Claude Opus 5.6', 'Claude Sonnet 5.6'];
-  for (const [a, b] of [['Jane Doe', 'Jane Doe, reader A'], ['Jane Doe, writer', 'Jane Doe, reader A'], ['Jane Doe, editor', 'Jane Doe, checker'], ['Jane Doe (historian)', 'Jane Doe, reader A'], ['Jane Doe – editor', 'jane  DOE, reader B'],
+  for (const [a, b] of [['Jane Doe', 'J. Doe, reader A'], ['Jane Doe', 'Jane M. Doe, reader A'], ['Jane Doe', 'Doe Jane, reader A'], ['Jane Doe', 'Jane Doe, reader A'], ['Jane Doe, writer', 'Jane Doe, reader A'], ['Jane Doe, editor', 'Jane Doe, checker'], ['Jane Doe (historian)', 'Jane Doe, reader A'], ['Jane Doe – editor', 'jane  DOE, reader B'],
     [`${OPUS} and Jane Doe, writer`, 'Jane Doe, reader A'], [`Jane Doe & ${OPUS}`, 'Jane Doe, reader A'], [`${OPUS}, Jane Doe`, 'Jane Doe, reader A'], [`${OPUS} and Jane Doe, reader A`, `${OPUS}, reader A`], [`${OPUS}, reader`, `${OPUS}, reader B`],
     ['Claude, reader A', 'Claude, reader B'], ['Claude Dupont, reader A', 'Claude Dupont, reader B'], ['Jane Doe 5.6, reader A', 'Jane Doe 5.6, reader B'], ['José Doe, reader A', 'Jose Doe, reader B'], [`${OPUS}, reader A`, `${OPUS}, reader \u0410`]] as const)
     assert.deepEqual([oneReader(a, b), oneReader(b, a)], [true, true], `${a} / ${b}`);
   for (const [a, b] of [[`${SONNET}, reader A`, `${OPUS}, reader B`], [`${OPUS}, reader A`, `${OPUS}, reader B`], [`${OPUS}, writer`, `${OPUS}, reader A`], [`${OPUS} and Jane Doe, writer`, `${OPUS}, reader A`], ['claude-opus-5-6, reader A', 'claude-opus-5-6, reader B'], ['Jane Doe, reader A', 'John Doe, reader B'], ['Jane Doe, reader A', `${OPUS}, reader A`]] as const)
     assert.deepEqual([oneReader(a, b), oneReader(b, a)], [false, false], `${a} / ${b}`);
+  for (const role of ['writer', 'author', 'co-author', 'reviser']) assert.match(roleFault(`${OPUS}, ${role}`, 'reader')!, /no roles of a reader/, role);
+  assert.equal(roleFault(`${OPUS}, reader A`, 'reader'), undefined);
   for (const author of ['Jane Doe', `${OPUS} and Jane Doe`]) assert.equal(isAuthor('Jane Doe, reader A', { prov: { by: author } }), true, author);
 });
 

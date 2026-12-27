@@ -49,7 +49,8 @@ test('claims: a figure without the mark is found on any page, unless the records
   // Nor is a year at the end of one piece of a row: the list of ages of Yemen, and a document of Turkey with its kind.
   assert.deepEqual(home('<li><a href="/era/a/">Test age</a> <span class="years">900 BCE – 275 CE</span> <span class="desc">The era in which the terraces were built.</span></li>'), []);
   assert.deepEqual(home('<li><a href="/source/a/">Convention signed on 30 January 1923</a> <span class="kind">Document</span></li>'), []);
-  for (const [html, said] of [['<b>1923</b> <span>documents</span>', '1923 documents'], ['<span class="n">48</span> <span>places</span>', '48 places'], ['<p>The museum has <b>412</b> <span>places</span></p>', '412 places'],
+  assert.deepEqual(home('<li><a href="/source/a/">Treaty of 24 July 1923</a> <span>Document</span></li><li><a href="/source/b/">Records of the town, 1874</a> <span>Photograph</span></li>'), []);
+  for (const [html, said] of [['<b>1923</b> <span>documents</span>', '1923 documents'], ['<b>Records: 1874</b> <span>photographs</span>', '1874 photographs'], ['<span>Holdings 1950</span> <a>documents</a>', '1950 documents'], ['<span class="n">48</span> <span>places</span>', '48 places'], ['<p>The museum has <b>412</b> <span>places</span></p>', '412 places'],
     ['<span>We hold 1,923</span> <span>documents</span>', '1,923 documents'], ['<p>It holds 1923 documents.</p>', '1923 documents'], ['<p>From 275 CE on, 40 places.</p>', '40 places'], ['<p>275 sources</p>', '275 sources']] as const) assert.match(home(html).join(), new RegExp(`"${said}" is a figure of the museum`), html);
 });
 

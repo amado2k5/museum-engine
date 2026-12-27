@@ -152,9 +152,11 @@ const INLINE = /<\/?(?:a|abbr|b|bdi|bdo|cite|code|data|em|i|mark|q|s|small|span|
 const WITH_ERA = /(?<![\p{L}\p{N}])(\d{1,5} (?:BCE|CE|BC|AD|AH))(?![\p{L}\p{N}])/gu;
 /**
  * A year at the end of one piece of a row, and the word that begins the next piece: `<a>Treaty of 24 July 1923</a> <span>Document</span>`. Style sets such pieces apart, and the
- * markup alone looks like one line. Only a year is read so: four digits without a comma, behind other words of its own piece. `<b>1923</b> <span>documents</span>` is still a figure.
+ * markup alone looks like one line. Only a year is read so: four digits without a comma, behind other words of its own piece. `<b>1923</b> <span>documents</span>` is still a figure,
+ * and so is a number behind a colon ("Records: 1874") or behind nothing but the name of what is counted ("Holdings 1950").
  */
-const YEAR_AT_THE_END = /(>[^<>]*\p{L}[^<>]*(?<![\d,.])(?:1\d|20)\d\d\s*<\/(?:a|abbr|b|bdi|cite|em|i|q|span|strong|time)>)(?=\s*<(?:a|abbr|b|bdi|cite|em|i|q|small|span|strong|time)[\s>])/gu;
+const COUNTED = '\\s*(?:(?:all|our|the|total)\\s+)?(?:records?|holdings?|collections?|items?|entries|objects?|sources?|documents?|photographs?|pictures?|books?|places?|people|persons?|events?|monuments?|stories|pages?|files?|total|number|count)\\s+';
+const YEAR_AT_THE_END = new RegExp(`(>(?!${COUNTED}\\d)[^<>]*\\p{L}[^<>]*(?<![\\d,.]|[:=]\\s*)(?:1\\d|20)\\d\\d\\s*</(?:a|abbr|b|bdi|cite|em|i|q|span|strong|time)>)(?=\\s*<(?:a|abbr|b|bdi|cite|em|i|q|small|span|strong|time)[\\s>])`, 'giu');
 /** The words of a piece of a page as a visitor reads them: a mark inside a line leaves nothing, any other element ends the line, and so does a year (above). */
 const textOf = (html: string): string => html.replace(/<(script|style|template)\b[\s\S]*?<\/\1>/g, '\n').replace(YEAR_AT_THE_END, '$1\n').replace(INLINE, '').replace(WITH_ERA, '$1\n').replace(/<[^>]+>/g, '\n').replace(/&(?:nbsp|#160|#8239);/g, ' ');
 

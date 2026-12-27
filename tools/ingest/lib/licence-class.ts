@@ -19,6 +19,8 @@ const LETTERS: Record<string, string> = { 'ı': 'i', 'ی': 'ي', 'ى': 'ي', 'ے
 const plainLetters = (s: string): string => s.normalize('NFKD').replace(/[\p{M}\u0640\u200b-\u200f\ufeff]/gu, '').replace(/[ıیىےکہھەۀںۃ]/g, (c) => LETTERS[c]!);
 /** The one form in which a statement is compared: İ, I, ı and i are one letter, and a hyphen, an apostrophe and a line end are a space. */
 export const foldStatement = (s: string): string => plainLetters(plainLetters(s).toLowerCase()).replace(/[\s_'"’‘`´“”«»\p{Pd}]+/gu, ' ').trim();
+/** The notice that the licence of Copernicus asks for, letter for letter (contracts/maps.md, section 3.0). */
+const NOTICE = (JSON.parse(readFileSync(join(ENGINE, 'schema', 'copernicus-notice.json'), 'utf8')) as { notice: string }).notice;
 const pattern = (p: string): RegExp => new RegExp(plainLetters(p), 'u');
 const NO_KNOWN = pattern(CLASS_TABLE.no_known_restrictions);
 const METADATA = pattern(CLASS_TABLE.metadata);
@@ -48,6 +50,11 @@ export function classOfLine(
   law: boolean = Boolean((schema('licences').classes.official as { law?: string }).law?.trim()),
 ): Verdict {
   if (line.license_class === 'withdrawn') return { cls: 'withdrawn', copied: 'no' };
+  // Copernicus asks for a notice with the words "all rights reserved". Once, letter for letter and in this class alone they close nothing: the rest is read as ever.
+  if (line.license_class === 'copernicus') {
+    if (!line.license.includes(NOTICE)) return { cls: 'link-only', copied: 'no', look: 'the notice of Copernicus is missing or changed', sort: 'a detail is missing' };
+    line = { ...line, license: line.license.replace(NOTICE, ' notice ') };
+  }
   let said = read(line.license);
   const folded = foldStatement(line.license);
   const metadata = METADATA.test(folded) ? { metadata: true } : {};

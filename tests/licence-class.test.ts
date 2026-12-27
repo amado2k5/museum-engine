@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { CLASS_TABLE, classOfLine, closes, linkOnly, mayCopy } from '../tools/ingest/lib/licence-class.ts';
 import type { Licence } from '../tools/ingest/lib/licence.ts';
+import { ENGINE } from '../tools/lib/paths.ts';
 import { schema } from '../tools/lib/schema.ts';
+
+const NOTICE = (JSON.parse(readFileSync(join(ENGINE, 'schema', 'copernicus-notice.json'), 'utf8')) as { notice: string }).notice;
 
 const of = (license_class: string, license: string, law = true) => classOfLine({ license, license_class }, undefined, law);
 const reads = (cls: string) => (): Licence => ({ cls, copy: true, version: '1.0' });
@@ -27,7 +32,7 @@ test('the classes of the harvest map as the contract says', () => {
     ['official', 'Official document, excluded from protection by the law of Testland, Art. 8', 'official', 'yes'],
     ['official', 'Official text of a law', 'official', 'yes'],
     ['odbl', 'ODbL 1.0 (OpenStreetMap contributors)', 'odbl', 'data'],
-    ['copernicus', 'Copernicus DEM GLO-30 licence (free, with attribution)', 'copernicus', 'data'],
+    ['copernicus', `Copernicus DEM GLO-30 licence (free, with attribution; required credit: '${NOTICE}')`, 'copernicus', 'data'],
     ['read-only', 'Edition may be in copyright: read and cite only, never republish', 'link-only', 'no'],
     ['unknown', 'metadata: open API (facts); image: not saved', 'link-only', 'no'],
   ];
@@ -147,4 +152,37 @@ test('a licence for intergovernmental organisations that is named in full is ope
     assert.notEqual(v.sort, 'IGO licence without a version', s);
     assert.ok(!linkOnly({ license_class: 'cc-by' }, v), s);
   }
+});
+
+// The notice that Copernicus asks for has the words "all rights reserved" (contracts/maps.md, section 3.0).
+const COPERNICUS = (notice: string, after = '') => `Copernicus DEM GLO-30 licence (free of charge, worldwide, any use incl. commercial and derivatives; required credit: '${notice}'); copy on a test bucket${after}`;
+
+test('the exact notice of Copernicus passes, as data and never as a picture', () => {
+  assert.equal(NOTICE, '© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved');
+  const v = of('copernicus', COPERNICUS(NOTICE));
+  assert.deepEqual([v.cls, v.copied, v.look], ['copernicus', 'data', undefined]);
+  assert.deepEqual((['picture', 'text', 'data', 'font'] as const).map((u) => mayCopy(v, u)), [false, false, true, false]);
+});
+
+test('the notice of Copernicus with one word changed, or without it, is held', () => {
+  for (const s of [NOTICE.replace('2014-2018', '2017-2018'), NOTICE.replace('DLR e.V.', 'DLR'), NOTICE.replace('all rights', 'All rights'), NOTICE.replace('; ', ', '), 'with attribution']) {
+    const v = of('copernicus', COPERNICUS(s));
+    assert.deepEqual([v.copied, v.look], ['no', 'the notice of Copernicus is missing or changed'], s);
+  }
+});
+
+test('the exact notice of Copernicus closes the file in every other class', () => {
+  for (const [cls, s] of [['cc-by', 'CC BY 4.0'], ['pd', 'Public domain, published 1890'], ['cc0', 'CC0 1.0']] as const) {
+    assert.equal(of(cls, s).copied, 'yes', s);
+    assert.equal(of(cls, `${s}; ${NOTICE}`).sort, 'the statement closes the work', cls);
+  }
+});
+
+test('beside the notice of Copernicus every word counts as before', () => {
+  for (const after of ['. All rights reserved', `. ${NOTICE}`, '; non-commercial use only', ', status unknown']) {
+    const v = of('copernicus', COPERNICUS(NOTICE, after));
+    assert.equal(v.copied, 'no', after);
+    assert.ok(v.look, after);
+  }
+  assert.ok(of('copernicus', `${NOTICE} Copernicus DEM licence`).look, 'the statement begins with the name of the licence');
 });

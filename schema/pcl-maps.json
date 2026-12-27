@@ -1,0 +1,24 @@
+{
+  "about": "The scans of printed maps of the University of Texas (source pcl-maps). The library says for all of them only that most are in the public domain, so the maker decides: contracts/maps.md, section 7a. Decided by the founder on 26 December 2026. A museum cannot change this list.",
+  "source": "pcl-maps",
+  "folder": "maps/pcl/",
+  "maker_after": "credit 'University of Texas Libraries')",
+  "agencies": [
+    "Army Map Service",
+    "Defense Mapping Agency",
+    "National Imagery and Mapping Agency",
+    "National Geospatial-Intelligence Agency",
+    "Central Intelligence Agency",
+    "Director of Central Intelligence",
+    "CIA",
+    "Department of State",
+    "Department of Defense",
+    "U.S. Air Force"
+  ],
+  "historical": "historical",
+  "closed": {
+    "turkey-200k-k511": "Series K511, made by the British War Office",
+    "turkey-800k": "Series K300, made by the British War Office",
+    "imw-1m": "the International Map of the World; no line names an agency as its maker"
+  }
+}

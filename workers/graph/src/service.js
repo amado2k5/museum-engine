@@ -7,7 +7,7 @@ import { GraphUnavailable, SAYS, assertOwn, connect } from './neo4j.js';
 import { BadRequest, NotFound } from './params.js';
 import { HEADERS as MCP_HEADERS, LEGACY, MODERN, answerMcp } from './mcp.js';
 import { TOOLS } from './mcp-tools.js';
-import { recordsOf } from './records.js';
+import { PLAIN, recordsOf } from './records.js';
 import { MCP, OPEN_PREFIX, PREFIX, cacheKey, cors, endpointOf, isOpen, openCors } from './route.js';
 import { HEARTBEAT, REVISION, STAMP } from './statements.js';
 
@@ -203,7 +203,7 @@ export async function handleRequest(request, env, ctx, deps = {}) {
       const now = await readGraph(env, d, memoKey(env)).catch((e) => { forgetRevision(); throw e; });
       if (now.rev !== graph.rev) continue;
       if (answer.error) throw answer.error;
-      const text = JSON.stringify({ endpoint: name, query, graph: now, ...answer.value, licence: licenceOf(env) });
+      const text = JSON.stringify({ endpoint: name, query, graph: now, ...answer.value, notice: PLAIN, licence: licenceOf(env) });
       // The stored copy carries no origin, and it may stay for a day: its key holds the revision.
       if (d.cache && seconds) {
         const stored = new Response(text, { status: 200, headers: storedHeaders({ 'cache-control': `public, max-age=${EDGE_SECONDS}` }) });

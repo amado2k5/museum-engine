@@ -1,0 +1,55 @@
+{
+  "about": "The colours of this museum's land map, in both themes. tools/maps/build-basemap.py of the engine reads this file. `background` is the page's ground. `point` is the token of this museum for a place on the map. Decision E30 of the engine; the idea stands in docs/engineering/04-design-system.md.",
+  "light": {
+    "background": "#FEFEFE",
+    "land": {
+      "shadow": "#DDC29B",
+      "flat": "#F1DFC3",
+      "light": "#FCF5EA"
+    },
+    "cultivated": {
+      "shadow": "#DCDFD3",
+      "flat": "#EAEDE3",
+      "light": "#F6F8F2"
+    },
+    "scrub": "#EDE6D3",
+    "scrub_strength": 0.6,
+    "built": "#C9BBA5",
+    "built_strength": 0.8,
+    "wetland": "#CBDAD9",
+    "water_shallow": "#A9BEDA",
+    "water_deep": "#D3DEEC",
+    "river_line": "#7F9FCB",
+    "canal_line": "#A9BEDA",
+    "coast_line": "#1F1B16",
+    "coast_strength": 0.7,
+    "relief_on_cultivated": 0.5,
+    "point": "#1F4E8C"
+  },
+  "dark": {
+    "background": "#1D2019",
+    "land": {
+      "shadow": "#1B1A2E",
+      "flat": "#2A2946",
+      "light": "#403E63"
+    },
+    "cultivated": {
+      "shadow": "#22271B",
+      "flat": "#2D3324",
+      "light": "#3A422F"
+    },
+    "scrub": "#2B2E36",
+    "scrub_strength": 0.6,
+    "built": "#4B4657",
+    "built_strength": 0.8,
+    "wetland": "#27393F",
+    "water_shallow": "#24447C",
+    "water_deep": "#122C58",
+    "river_line": "#4560A6",
+    "canal_line": "#2A3F73",
+    "coast_line": "#F3EEE2",
+    "coast_strength": 0.4,
+    "relief_on_cultivated": 0.5,
+    "point": "#F3EEE2"
+  }
+}

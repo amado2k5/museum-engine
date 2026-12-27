@@ -44,7 +44,7 @@ export function ratio(a: number, b: number): number {
   const [hi, lo] = a > b ? [a, b] : [b, a];
   return (hi + 0.05) / (lo + 0.05);
 }
-const lumHex = (s: string) => lum(hex(s).map(toLinear) as Rgb);
+export const lumHex = (s: string) => lum(hex(s).map(toLinear) as Rgb);
 
 /** The lines keep their numbers. */
 const withoutComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ''));

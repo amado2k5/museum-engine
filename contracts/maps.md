@@ -262,7 +262,7 @@ Every message names the theme, the key, the two values and the number.
 ### 4.2 Zooms
 
 - **Zooms 4 to 10** for the whole frame.
-- **Zooms 11 and 12** only where people live. Egypt draws them where crops, trees and built land cover 0.4% of a tile. In Indonesia trees cover nearly everything, so that rule would draw every tile. The rule here: crops (40) and built land (50) only, **and** the tile touches the country, and at most `detail_tiles` tiles; when there are more, those with the most built land come first.
+- **Zooms 11 and 12** only where people live. Egypt draws them where crops, trees and built land cover 0.4% of a tile. In Indonesia trees cover nearly everything, so that rule would draw every tile. The rule here: crops (40) and built land (50) only, **and** the tile touches the country, **and** the whole tile has land cover, and at most `detail_tiles` tiles; when there are more, those with the most built land come first. "The country" is the shape of `units`; without `units`, or when OpenStreetMap drew them, it is the box `map.frame` of `museum.json`. That says only where the map is finer: no line comes from it.
 - No zoom 13 or more. The heights have 30 m; a finer map would be invented.
 
 ### 4.3 How many tiles, and what they cost
@@ -299,7 +299,7 @@ Time: Egypt's build took about 29 minutes with four processes. For Indonesia not
 
 1. **The land and the locator have no border line.** The locator shows the coast and the rivers, and never the shape of the country (E30). No setting changes that.
 2. **A border is an overlay**, off at first, with its source and its date in its name: "Governorates of Syria, 2017, United Nations". The page is whole without it. **The year of the shapes stands on the map**, beside the name of the overlay and in the legend: Iraq's of 2022 has Halabja inside Al-Sulaimaniyah.
-3. **Only a border that the museum's frames allow, from a source that may draw one.** OpenStreetMap may not: it draws who controls the ground. So the tools stop at an overlay whose shapes come from OpenStreetMap; in section 2.4 these are TUR ADM1 and ADM2, SYR ADM0, IDN ADM0 and ADM1. Such a file serves one purpose alone, the test whether a point lies in a unit, and its lines are never drawn. `ingest/maps.json` has one row for each overlay, and each row names the section of `docs/engineering/05-editorial-frames.md` that allows it. Without that, the build stops.
+3. **Only a border that the museum's frames allow, from a source that may draw one.** OpenStreetMap may not: it draws who controls the ground. So the tools stop at an overlay whose shapes come from OpenStreetMap; in section 2.4 these are TUR ADM1 and ADM2, SYR ADM0, IDN ADM0 and ADM1. Such a file serves one purpose alone, the test whether a point lies in a unit, and its lines are never drawn. Both `inputs.ts` and `build-geo.py` ask. `ingest/maps.json` has one row for each overlay, and each row names the section of `docs/engineering/05-editorial-frames.md` that allows it. Without that, the build stops.
 4. The note stands beside the map as text, not in the picture, and is the same as on the pages.
 
 **Overlays: none by default.** Each museum's map order takes its layers from its `03-information-architecture.md`. What the documents of four museums ask for (read on 26 December 2026). For Pakistan, Yemen, Sudan and Algeria the museum's own map order says it; where their documents speak of a drawn line of control or of contested land, the sentence stands and no line is drawn (E30):
@@ -583,12 +583,12 @@ One overlay, `derived/geo/overlays/governorates-2017.json` (two points stand her
 | Key | Default | Meaning |
 |---|---|---|
 | `frame` | `map.frame` of `museum.json` with an edge of 2° and 1.5° | west, south, east, north |
-| `zooms` | `[4, 12]` | first and last |
+| `zooms` | `[4, 12]` | first and last, 1 to 12 |
 | `detail_tiles` | 6,000 | the most tiles of zooms 11 and 12 |
 | `osm` | none | `{ "path", "sha256", "planet" }`: the copy of the extract on the Mac's own disk (section 2.5), its hash, and the day of the planet file, `"2026-12-21"` |
 | `units` | `[]` | the files of shapes that become `schema/geo/units-…` |
 | `pairs` | `{}` | shape and place |
-| `overlays` | `[]` | `{ "name", "from", "date", "frame", "asked_in", "note" }`; `asked_in` is the section of the museum's `03-information-architecture.md` |
+| `overlays` | `[]` | `{ "name", "label", "from", "date", "frame", "asked_in", "note" }`, all of them. `name` is that of the file: small letters, digits and dashes. `label` is what a visitor reads, with the source and the year in it; it becomes the key `name` of the file. `from` is the path of the shapes in the raw folder; `date` is their year as a number, and must be the one that the file gives itself; `asked_in` is the section of the museum's `03-information-architecture.md` |
 | `notes` | `[]` | sentences for every map, plain text. The first is the museum's sentence on borders. The build of a museum with archives stops without one |
 | `no_points` | `[]` | kinds and flags of records whose point is never given to a map: `["kind:cemetery", "flag:human-remains"]` |
 
@@ -613,10 +613,21 @@ An unknown key stops the tools. The build of the site reads three of these keys,
 
 Do not build a land for Egypt or Morocco: they have their own.
 
+## 11a. What the build taught (E-09, 27 December 2026)
+
+- **The box of the extract** is not in the file of the extract: its header has none. `inputs.ts` reads it from `extracts.json` beside the folder of the extracts.
+- **The line of the extract has an absolute path**, so the reader of the manifests refuses it. `inputs.ts` reads `manifests/harvest_manifest-osm.jsonl` by itself, with the same tests of the line and of the licence.
+- **A square without a file** is sea when less than 0.5% of it is land in Natural Earth; else it is land abroad, and the relief fades to flat land over 0.35° beside it. A square on land inside the museum's own frame is named on the screen and in the report.
+- **A tile of land cover without a file** leaves crops, towns and trees out, and they fade the same way. In the frame of Syria these are N30 E039, N30 E042, N33 E042 and N36 E033, all in the edge and none in Syria itself. Water comes there from the extract inside its box, and from Natural Earth outside.
+- **The class 0 of the land cover** is open sea inside a tile. Where there is no tile the mosaic has 255, so that no land becomes sea.
+- **The work folder** belongs on the Mac's own disk. `/Volumes/country-build` is an image on the slow drive. `--copy` of `inputs.ts` brings the files there while it takes their hash, so the drive is read once.
+- **An archive that is there with other bytes is not replaced**: the builder stops, because a browser keeps the parts of an archive by its name. The same plan gives the same bytes.
+- **Rivers.** A relation of a waterway with 150 km or more in the extract is a great river and is seen from the first zoom; the others come at zoom 8, small canals at zoom 10. Dry and seasonal rivers are left out. No name is read.
+
 ## 12. Open points
 
 Only what waits for somebody else. Everything else is decided above.
 
-1. **Waits for the ground work: the manifest line of the extract for Sudan and for Algeria.** The extracts are there (section 2.5). The lines come when the raw folders of the two countries exist. Without a line the ledger cannot say which planet a map rests on, so `inputs.ts` stops for these two, and names the line that is missing.
+1. **Waits for the ground work: the manifest line of the extract for Sudan and for Algeria.** The extracts are there (section 2.5). The raw folders of both countries exist since 27 December 2026, and neither has `manifests/harvest_manifest-osm.jsonl`; what each line must say is in `docs/work-orders/QUESTIONS.md`. Without a line the ledger cannot say which planet a map rests on, so `inputs.ts` stops for these two, and names the line that is missing.
 
 Closed on 27 December 2026: the ten extracts are whole, and six of the eight museums have their line.

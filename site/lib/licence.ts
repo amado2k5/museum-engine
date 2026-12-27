@@ -36,11 +36,13 @@ export function textSources(r: Pick<R, 'x' | 'src'>): Set<string> {
  * The sources whose words a tool put on the record: a description, a summary, the fact "translation". A record that names its writer (`prov.model`) has its
  * sentences in the museum's own words, as `contracts/selected.md` asks; a text that is copied there says so with `x.text`, `x.texts` or `x.ds`.
  */
+/** The licences that ask for nothing. */
+const FREE: ReadonlySet<string> = new Set(['pd', 'cc0', 'us-gov', 'official', 'law-text']);
 const wordSources = (r: R): Set<string> => new Set(r.prov?.model ? [] : wordsOf(r).flatMap((w) => w.sources));
 
 /**
  * The sources of a record that count for its terms: every data source, but those under CC BY-SA from which it takes facts alone; whatever its kind the source of
- * a text that the record holds, since an edition can be a book; and a source under CC BY-SA whose words a tool put on the record in any other field.
+ * a text that the record holds, since an edition can be a book; and a source that is not free whose words a tool put on the record in any other field.
  */
 export function dataSources(store: Store, r: R): R[] {
   const out: R[] = [];
@@ -50,7 +52,7 @@ export function dataSources(store: Store, r: R): R[] {
   for (const s of r.src) {
     const x = store.byId.get(s.id);
     // The record that describes a source names itself; it is the museum's own text, not data of that source.
-    if (x && x.id !== r.id && (DATA_KINDS.has(x.kind) || texts.has(x.id) || (x.lic === SHARE_ALIKE && words.has(x.id))) && !out.includes(x) && !(x.lic === SHARE_ALIKE && facts.includes(x.id))) out.push(x);
+    if (x && x.id !== r.id && (DATA_KINDS.has(x.kind) || texts.has(x.id) || (!FREE.has(x.lic ?? '') && words.has(x.id))) && !out.includes(x) && !(x.lic === SHARE_ALIKE && facts.includes(x.id))) out.push(x);
   }
   return out;
 }
@@ -90,9 +92,28 @@ export function licenceName(store: Store, source: R): string {
   return exact ?? (source.lic ? store.schema.licences[source.lic]?.label : undefined) ?? '';
 }
 
+export const closedFault = (r: Pick<R, 'id'>, s: R): string => `${r.id}: the licence of its source ${s.id} is ${s.lic ? `"${s.lic}"` : 'not stated'}, and that is closed: the record cannot be published as open data. Find the licence of the source, or take what rests on it out of the record`;
+
+/**
+ * The sources of a record whose licence is closed, where the record may hold more of them than the museum may give away. Unknown is closed: a source without a
+ * licence, with one that nobody could sort or with one that was withdrawn is never free, whatever is taken from it. From a source that may only be read, a record
+ * that names its writer has facts, in the museum's own words; any other record, and any copied text, counts.
+ */
+export function closedSources(store: Pick<Store, 'byId' | 'schema'>, r: R): R[] {
+  const texts = textSources(r);
+  return dataSources(store as Store, r).filter((s) => {
+    const l = s.lic ? store.schema.licences[s.lic] : undefined;
+    if (l && (l.copy || l.attribution)) return false;
+    return !l || s.lic === 'unknown' || s.lic === 'withdrawn' || !r.prov?.model || texts.has(s.id);
+  });
+}
+
 /** The terms that a record carries: share-alike (ODbL, CC BY-SA) before credit (CC BY and the like) before none (CC0). */
 export function termsOf(store: Store, r: R): Terms {
   const sources = dataSources(store, r);
+  // Closed is closed: no file and no answer may say "free" of it. `museum check` says the same before a build.
+  const closed = closedSources(store, r)[0];
+  if (closed) throw new Error(closedFault(r, closed));
   const lics = sources.map((s) => (s.lic ? store.schema.licences[s.lic] : undefined));
   // The data files have a rule for two share-alike licences, the ODbL and CC BY-SA. Another one must not pass as credit only.
   const other = sources.find((s) => s.lic && s.lic !== 'odbl' && s.lic !== SHARE_ALIKE && store.schema.licences[s.lic]?.share_alike);
@@ -112,6 +133,16 @@ export function termsOf(store: Store, r: R): Terms {
 export function creditedText(store: Store, r: R): boolean {
   if (r.x?.ds === undefined) return false;
   return [r.x.ds].flat().some((i) => { const lic = store.byId.get(r.src[i as number]?.id ?? '')?.lic; return Boolean(lic && store.schema.licences[lic]?.attribution); });
+}
+
+/**
+ * True when the description of a record has to stand with a credit, whoever says so: `x.ds`, a tool that copied it from a source which asks for credit, or
+ * islam.museum. A list of the open API has no place for the credit, so it leaves the description to the file of the record.
+ */
+export function mustCredit(store: Store, r: R): boolean {
+  if (creditedText(store, r) || holdsImText(r)) return true;
+  if (r.prov?.model) return false;
+  return wordsOf(r).some((w) => w.what === 'the description' && w.sources.some((id) => { const lic = store.byId.get(id)?.lic; return id !== r.id && Boolean(lic && store.schema.licences[lic]?.attribution); }));
 }
 
 /** The licence of the texts that were copied from islam.museum: the descriptions and the summaries of its records (docs/work-orders/QUESTIONS.md, E-11). */

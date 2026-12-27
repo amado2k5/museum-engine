@@ -45,7 +45,7 @@ export async function manifestRows(harvest: Harvest, files = true, shown: (path:
     const doubt = new Map<Doubt, string[]>();
     const put = <K>(m: Map<K, string[]>, k: K, path: string) => { const of = m.get(k); if (of) of.push(path); else m.set(k, [path]); };
     const verdicts = new Map<string, ReturnType<typeof classOfLine>>();
-    const verdict = (l: ManifestLine) => { const k = `${l.license_class}\n${l.license}`; let v = verdicts.get(k); if (!v) verdicts.set(k, v = classOfLine(l)); return v; };
+    const verdict = (l: ManifestLine) => { const k = `${l.source}\n${l.source === 'pcl-maps' ? l.local_path : ''}\n${l.license_class}\n${l.license}`; let v = verdicts.get(k); if (!v) verdicts.set(k, v = classOfLine(l)); return v; };
     let left = 0;
     for (const [path, line] of lines) {
       const is = files ? part.state(line) : 'finished';

@@ -85,6 +85,13 @@ test('a record says where its label comes from, and a place without any publishe
   assert.deepEqual([t.of(4)!.rec.label, t.of(4)!.rec.x!.label_from], ['Dalta', { source: 'source/al-thurayya', loc: 'D' }]);
 });
 
+test('a unit of the list whose parent is not joined still gives its name: same level, same letters, same spot', () => {
+  const unit = (level: number, geo: [number, number]) => build([arabic(1, 'Q90000910', 'قضاء ألفا')], { settings: { units: 'iraq-admin-divisions' }, units: [{ id: 'IQ1', level, ar: 'الفا', en: 'Alfa', parent: 'IQ0', file: PART, geo }] }).of(1)?.rec;
+  assert.deepEqual([unit(2, [3.26, 6.25])!.label, unit(2, [3.26, 6.25])!.x!.label_from], ['Alfa', { source: 'source/iraq-admin-divisions', loc: 'IQ1' }]);
+  assert.equal(unit(3, [3.26, 6.25]), undefined, 'another level');
+  assert.equal(unit(2, [3.5, 6.25]), undefined, 'too far');
+});
+
 test('a caught spelling is not taken: the place stays out, and the case is a number', () => {
   const b = build([arabic(1, T.town, 'ألفا', { l: { sv: 'Zword', ceb: 'Zword' } })], { reader: (t) => (t === 'Zword' ? [7] : []) });
   assert.deepEqual([b.places.length, b.held], [0, [{ item: 'Q90000001', caught: [7] }]]);

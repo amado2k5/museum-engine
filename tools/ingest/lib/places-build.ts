@@ -354,11 +354,13 @@ export function buildPlaces(input: PlacesInput): PlacesBuilt {
     const entries: LatinEntry[] = [
       ...(input.thurayya?.places ?? []).flatMap((t): LatinEntry[] => (t.plain && THURAYYA_SETTLED.has(t.type ?? '') ? [{ source: 'source/al-thurayya', id: t.id, path: input.thurayya!.path, t: t.plain, names: [t.ar], geo: t.geo, group: 'settlement' }] : [])),
       ...bare.flatMap((w): LatinEntry[] => (w.pleiades ? [{ source: 'source/pleiades', id: w.pleiades.id, path: input.pleiades!.lines[0]!, t: w.pleiades.title, numbers: { pleiades: w.pleiades.id } }] : [])),
+      // A unit of the list that the join by code and parent did not reach may still have the same name, level and spot.
+      ...(input.units ?? []).flatMap((u): LatinEntry[] => (u.geo && !work.some((w) => w.unit === u) ? [{ source: `source/${UNITS_OF_IRAQ}`, id: u.id, path: u.file, t: u.en, names: [bareUnit(u.ar)], geo: u.geo, group: `unit-${u.level}` as Group }] : [])),
       ...(input.latin?.() ?? []),
     ];
     const asked = bare.map((w): Unlabelled => {
       const one = w.found.aliases.filter((n) => n.lang === 'en' && !aliasFault(n.t, [n.t])), group = groupOf(w.kind), geonames = best(w.e, 'P1566').map((x) => String(val(x)))[0];
-      return { q: w.e.q, names: own(w), numbers: { ...(geonames ? { geonames } : {}), ...(w.pleiades ? { pleiades: w.pleiades.id } : {}) }, ...(group ? { group } : {}), ...(w.place ? { geo: w.place.geo } : {}), ...(one.length === 1 ? { alias: one[0]!.t } : {}), ...(w.e.la ? { latin: w.e.la } : {}),
+      return { q: w.e.q, names: LEVEL[w.kind] ? own(w).map(bareUnit) : own(w), numbers: { ...(geonames ? { geonames } : {}), ...(w.pleiades ? { pleiades: w.pleiades.id } : {}) }, ...(group ? { group } : {}), ...(w.place ? { geo: w.place.geo } : {}), ...(one.length === 1 ? { alias: one[0]!.t } : {}), ...(w.e.la ? { latin: w.e.la } : {}),
         ...(w.unit ? { unit: { source: `source/${UNITS_OF_IRAQ}`, id: w.unit.id, path: w.unit.file, t: w.unit.en } } : {}) };
     });
     const extra = new Map<string, Set<number>>();

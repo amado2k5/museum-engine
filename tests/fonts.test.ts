@@ -436,8 +436,8 @@ test('fonts:subset: the same pages give the same files, and the check passes on 
   // The letters that no page shows are gone, and ASCII is whole.
   assert.equal(letters('Tiny Serif', 'latin-ext'), 'ʿṣ');
   assert.ok(letters('Tiny Serif', 'latin').startsWith(ASCII));
-  assert.equal(letters('Tiny Arabic', 'arab'), 'اب\u200c');
-  // Chromium refuses a file that holds the space alone: none is written, and no rule names one.
+  // Chromium refuses a file that holds the space alone: none is written, no rule names one, and the file of the script holds the space.
+  assert.equal(letters('Tiny Arabic', 'arab'), ' اب\u200c');
   assert.equal(rows.some((r) => r.family === 'Tiny Arabic' && r.subset === 'latin'), false);
   assert.equal([...css.matchAll(/@font-face\s*\{[^}]*\}/g)].length, rows.length);
   for (const r of rows) assert.ok([...readCmap(readFileSync(join(root, 'site/fonts', r.file)))].some((c) => !/^[\p{Z}\p{C}]$/u.test(String.fromCodePoint(c))), r.file);

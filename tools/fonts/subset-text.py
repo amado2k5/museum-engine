@@ -146,6 +146,24 @@ def subset_to(font: TTFont, codepoints: list[int], keep_all: bool, keep_places: 
     return buf.getvalue()
 
 
+def drawn(codes: set[int]) -> bool:
+    """Whether one of the characters is visible. A space and a joiner are not."""
+    return any(unicodedata.category(chr(c))[0] not in "ZC" for c in codes)
+
+
+def gathered(path: Path, cuts: list[dict]) -> list[dict]:
+    """The cuts of a face without those that hold no visible sign: Chromium refuses a font that holds the space alone. Their characters go
+    into the file of the script, or into the first file, so the space between two Arabic words is still the one of the Arabic face."""
+    there = set(TTFont(path).getBestCmap())
+    held = [(one, set(one["codes"]) & there) for one in cuts]
+    good = [dict(one) for one, have in held if drawn(have)]
+    if not good:
+        return []
+    home = next((one for one in good if one["script"] is not None), good[0])
+    home["codes"] = sorted(set(home["codes"]).union(*(have for _, have in held if not drawn(have))))
+    return good
+
+
 def cut(path: Path, codepoints: list[int], limits: dict | None, keep_all: bool = False, name: tuple[str, str] | None = None) -> tuple[bytes, list[int]]:
     def opened() -> TTFont:
         # recalcTimestamp=False: the same input gives the same bytes, so a file name changes only with its content.
@@ -161,8 +179,7 @@ def cut(path: Path, codepoints: list[int], limits: dict | None, keep_all: bool =
         return font
 
     have = sorted(set(codepoints) & set(TTFont(path).getBestCmap()))
-    # A file without one visible sign (the space alone, a joiner) is not written, so no style sheet names it: Chromium refuses such a font.
-    if not any(unicodedata.category(chr(c))[0] not in "ZC" for c in have):
+    if not have:
         return b"", []
     try:
         data = subset_to(opened(), have, keep_all, False)
@@ -207,7 +224,7 @@ def main() -> int:
         tag = {"400": "regular", "700": "bold"}.get(weight, "var" if " " in weight else weight)
         if style == "italic":
             tag = "italic" if tag == "regular" else f"{tag}-italic"
-        for one in part["cuts"]:
+        for one in gathered(SRC / source, part["cuts"]):
             name = one["name"]
             data, have = cut(SRC / source, one["codes"], limits, one["script"] is not None, (family, tag.title()) if renamed else None)
             if not have:

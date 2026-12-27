@@ -40,8 +40,11 @@ function museumWith(name: string, ids: readonly string[]): { dir: string; run: (
   const rows = join(dir, 'ingest/frames.json');
   writeFileSync(rows, `${JSON.stringify({ ...read<object>(rows), ...Object.fromEntries(ids.map((id) => [id, 'made-up'])) }, null, 1)}\n`);
   execFileSync('git', ['init', '-q'], { cwd: dir });
+  // The step `places` reads the small harvest of the tests, by the compact file that is made of it here: nothing of this machine's own folders.
+  const env = { ...process.env, MUSEUM_ROOT: dir, MUSEUM_RAW: join(root, 'raw'), MUSEUM_OWN_RAW: join(ENGINE, 'tests/fixtures/ingest/own'), MUSEUM_WORK: join(root, 'work'), MUSEUM_EDITION_DAY: '2026-12-26' };
+  execFileSync(process.execPath, [join(ENGINE, 'tools/ingest/wikidata-compact.ts')], { env, stdio: 'pipe' });
   const run = (...args: string[]) => {
-    try { return { code: 0, out: execFileSync(process.execPath, [join(ENGINE, 'bin/museum.ts'), ...args], { env: { ...process.env, MUSEUM_ROOT: dir, MUSEUM_OWN_RAW: join(ENGINE, 'tests/fixtures/ingest/own'), MUSEUM_EDITION_DAY: '2026-12-26' }, encoding: 'utf8', stdio: 'pipe' }) }; } catch (e) { const x = e as { status: number; stdout: string; stderr: string }; return { code: x.status, out: x.stdout + x.stderr }; }
+    try { return { code: 0, out: execFileSync(process.execPath, [join(ENGINE, 'bin/museum.ts'), ...args], { env, encoding: 'utf8', stdio: 'pipe' }) }; } catch (e) { const x = e as { status: number; stdout: string; stderr: string }; return { code: x.status, out: x.stdout + x.stderr }; }
   };
   // The run ends with every check: "frames" asks for the texts, and "licences" for packs without the pictures of these pages. Neither is the matter here.
 const said = run('ingest', '--on', '2026-12-26').out;

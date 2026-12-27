@@ -84,7 +84,7 @@ const REQUESTS = [
   ['/api/graph/neighbours?id=x'], ['/api/graph/'], ['/api/graph/nothing'], ['/api/graph/health'], ['/api/graph/health', { method: 'POST' }],
   ['/api/v1/person/sened.json'], ['/api/v1/person/nobody.json'], ['/api/v1/person/sened.json', { method: 'OPTIONS' }], ['/api/v1/person/sened.json', { method: 'POST' }], ['/.well-known/api-catalog'], ['/.well-known/none'], ['/openapi/v1.json'],
   ['/v1/graph/'], ['/v1/graph/mcp'], ['/v1/graph/mcp', { method: 'OPTIONS' }], ['/v1/graph/health', { method: 'POST' }], ['/', { method: 'OPTIONS' }],
-  ...[{ method: 'tools/list' }, { method: 'none' }, { method: 'tools/call', params: { name: 'get_record', arguments: { slug: 'person/sened' } } }, { method: 'tools/call', params: { name: 'x'.repeat(70_000) } }]
+  ...[{ method: 'tools/list' }, { method: 'none' }, { method: 'tools/call', params: { name: 'get_record', arguments: { slug: 'person/sened' } } }]
     .map((message) => ['/v1/graph/mcp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, ...message }) }]),
 ];
 /** The headers that must be the same in both runtimes. Content-Length is compared where the handler sets it. */
@@ -316,4 +316,15 @@ test('no request writes to the log; the one line there is the heartbeat, with no
   const { at, ...line } = JSON.parse(lines[0]);
   assert.deepEqual(line, { event: 'graph-heartbeat', environment: 'production', ok: true });
   assert.equal(at, database.meta.get('heartbeat').at);
+});
+
+// The last test of the file, and both requests at once: a body that is too large is refused before it is read, so the runtime closes that connection, and a request
+// that came after it could be given the closing one.
+test('a message that is too large is refused in both environments as in Node', async () => {
+  const init = { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'x'.repeat(70_000) } }) };
+  const here = await inNode('production', memoryBucket(OBJECTS), '/v1/graph/mcp', init);
+  const want = [here.status, await here.text()];
+  assert.equal(want[0], 413);
+  const there = await Promise.all(['production', 'uat'].map((name) => inRuntime(name, '/v1/graph/mcp', init)));
+  for (const answer of there) assert.deepEqual([answer.status, await answer.text()], want);
 });

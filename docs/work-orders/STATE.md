@@ -15,7 +15,7 @@ never take the same order. Numbers that an order hands back are written under it
 | E-10 | library | open | | | |
 | E-11 | inscriptions (step 1: the rule for CC BY-SA; then the importer) | open; step 1 built with decision E29, its second reader is owed | | step 1: #34 | |
 | E-12 | routes | open | | | |
-| E-13 | museum objects | open | | | |
+| E-13 | museum objects | taken | session eight-countries, 27 December 2026 | | |
 | E-14 | Wikimedia Commons and other pictures | open | | | |
-| E-15 | the moving map in the browser | open; the colours and the behaviour are decided (E30) | | | |
+| E-15 | the moving map in the browser | taken; the colours and the behaviour are decided (E30) | session eight-countries, 27 December 2026 | | |
 | E-20 | doors on islam.museum | open | | | |

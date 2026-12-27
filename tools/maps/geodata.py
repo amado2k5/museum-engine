@@ -10,12 +10,16 @@ import json
 import math
 import os
 import re
+import sys
 import zipfile
 from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+from raw_guard import outside_raw  # noqa: E402
 
 PLAN = 1  # the version of inputs.json that these tools read
 
@@ -32,6 +36,8 @@ def read_plan(work: Path) -> dict:
     plan = read_json(path)
     if plan.get("v") != PLAN:
         raise SystemExit(f"{path} has the version {plan.get('v')}, and this tool reads {PLAN}: run tools/maps/inputs.ts again")
+    outside_raw(work, plan.get("raw"))
+    outside_raw(plan.get("root", work), plan.get("raw"))
     return plan
 
 
@@ -40,6 +46,7 @@ def work_folder(named: Path | None) -> Path:
     if named is None:
         slug = read_json(Path(os.environ.get("MUSEUM_ROOT", ".")) / "museum.json")["country"]["slug"]
         named = Path(os.environ.get("MUSEUM_WORK") or f"/Volumes/country-build/work/{slug}")
+    outside_raw(named)
     return Path(named).resolve()
 
 
@@ -260,6 +267,16 @@ def cover_corner(name: str) -> tuple[int, int]:
     return int(m[2]) * (1 if m[1] == "N" else -1), int(m[4]) * (1 if m[3] == "E" else -1)
 
 
+MOST_UNPACKED = {"layer": 200 * 2 ** 20, "shapes": 600 * 2 ** 20}  # the largest true files have 9 MB and about 170 MB
+
+
+def small_enough(entry: zipfile.ZipInfo, most: int) -> zipfile.ZipInfo:
+    """The entry of an archive, when it may be unpacked. The module reads no more bytes than the entry names."""
+    if entry.file_size > most:
+        raise SystemExit(f"{entry.filename}: {entry.file_size:,} bytes when it is unpacked, and the most is {most:,}")
+    return entry
+
+
 def read_layer(archive: Path, work: Path) -> list[tuple[dict, object]]:
     """The rows of one archive of Natural Earth: (attributes, shapely geometry)."""
     import shapefile
@@ -272,7 +289,7 @@ def read_layer(archive: Path, work: Path) -> list[tuple[dict, object]]:
     with zipfile.ZipFile(archive) as z:
         for name in z.namelist():
             if "/" not in name and name.startswith(archive.stem + "."):
-                z.extract(name, folder)
+                z.extract(small_enough(z.getinfo(name), MOST_UNPACKED["layer"]), folder)
     out = []
     with shapefile.Reader(str(layer) + ".shp", encoding="utf-8") as reader:
         fields = [f[0] for f in reader.fields[1:]]
@@ -283,13 +300,30 @@ def read_layer(archive: Path, work: Path) -> list[tuple[dict, object]]:
 
 
 def land_of(plan: dict, work: Path, frame):
-    """The land of a frame as one shape, without a line between two countries: no border comes out of it."""
+    """The land of a frame as one shape, without a line between two countries: no border comes out of it. Where the shapes of two
+    countries do not meet, as round Bir Tawil and Halaib, whose state is not settled, the slit between them is land and no water."""
     import shapely
     from shapely.geometry import box
 
     cut = box(*frame)
     rows = read_layer(plan["natural_earth"]["countries"]["path"], work)
-    return shapely.union_all([shapely.make_valid(g).intersection(cut) for _, g in rows if g.intersects(cut)])
+    # The rows are joined in a wider box and cut afterwards, so that a slit that the frame cuts is closed too.
+    wide = box(frame[0] - 1, frame[1] - 1, frame[2] + 1, frame[3] + 1)
+    land = shapely.union_all([shapely.make_valid(g).intersection(wide) for _, g in rows if g.intersects(wide)])
+    slits = [hole for part in getattr(land, "geoms", [land]) if part.geom_type == "Polygon" for hole in map(shapely.Polygon, part.interiors) if is_slit(hole)]
+    return shapely.union_all([land, *slits]).intersection(cut)
+
+
+SLIT_M = 500  # the slits of the file are 53 to 376 m wide at their widest spot; its only true hole is the Caspian Sea
+
+
+def is_slit(hole) -> bool:
+    """Whether no circle of SLIT_M across fits into a hole in the land."""
+    import shapely
+
+    lat = math.radians((hole.bounds[1] + hole.bounds[3]) / 2)
+    flat = shapely.transform(hole, lambda c: c * [111_195 * math.cos(lat), 111_195])
+    return flat.buffer(-SLIT_M / 2).is_empty
 
 
 def lines_in(geom) -> list[list[list[float]]]:
@@ -312,10 +346,10 @@ def shapes_of(row: dict) -> tuple[list, list[str]]:
     from shapely.geometry import shape
 
     with zipfile.ZipFile(row["path"]) as z:
-        name = next((n for n in z.namelist() if n.endswith(f"-ADM{row['level']}.geojson")), None)
+        name = next((n for n in z.namelist() if n.endswith(f"-ADM{row['level']}.geojson") and not n.split("/")[-1].startswith(".")), None)
         if name is None:
             raise SystemExit(f"{row['file']}: the archive has no file of its shapes")
-        features = json.loads(z.read(name))["features"]
+        features = json.loads(z.read(small_enough(z.getinfo(name), MOST_UNPACKED["shapes"])))["features"]
     return [shapely.make_valid(shape(f["geometry"])) for f in features], [str(f["properties"]["shapeName"]) for f in features]
 
 

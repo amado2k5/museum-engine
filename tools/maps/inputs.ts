@@ -10,7 +10,7 @@
 //              copy that is there already is compared with the hash of its line, and used.
 //   --layers   some layers alone: for the heights of the places, for the shapes of the units, for a trial of the relief.
 //   --on       the day in the names of the archives; today when it is not given.
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { Transform } from 'node:stream';
@@ -24,8 +24,11 @@ import { classOfLine, mayCopy } from '../ingest/lib/licence-class.ts';
 import { normaliseLicence } from '../ingest/lib/licence.ts';
 import { isWithdrawn, lineFault, readManifest, textLines, fileIn, type ManifestLine } from '../ingest/lib/manifest.ts';
 import { RAW, ROOT, WORK } from '../lib/paths.ts';
+import { fromOpenStreetMap } from '../lib/osm-source.ts';
+import { outsideRaw } from '../lib/raw-guard.ts';
 import { findBlocked } from '../safety/blocked.ts';
 import { NATURAL_EARTH, landCredit } from './credit.ts';
+import { frameFault } from './frame-section.ts';
 
 export const LAYERS = ['heights', 'cover', 'osm', 'natural-earth', 'units'] as const;
 export type Layer = (typeof LAYERS)[number];
@@ -43,7 +46,7 @@ type Settings = { frame?: Frame; zooms?: [number, number]; detail_tiles?: number
 type FileRow = { path: string; sha256: string; bytes: number };
 export type Shapes = FileRow & { file: string; iso: string; level: number; year: number; source: string; licence: string; credit: string; osm: boolean };
 export type Plan = {
-  v: 1; country: string; root: string; on: string; layers: Layer[];
+  v: 1; country: string; root: string; raw: string; on: string; layers: Layer[];
   /** Whether the plan holds some layers alone: then the builder makes a trial. */
   part: boolean;
   frame: Frame; country_frame: Frame; zooms: [number, number]; detail_tiles: number; cells: typeof CELLS;
@@ -73,8 +76,10 @@ const COVER_TILE = /^ESA_WorldCover_10m_2021_v200_([NS])(\d\d)([EW])(\d{3})_Map\
 const corner = (ns: string, lat: string, ew: string, lon: string): [lat: number, lon: number] => [Number(lat) * (ns === 'N' ? 1 : -1), Number(lon) * (ew === 'E' ? 1 : -1)];
 const touches = ([w, s, e, n]: Frame, lat: number, lon: number, size: number): boolean => lon < e && lon + size > w && lat < n && lat + size > s;
 
-/** A file of a zip archive, by the end of its name; only what the archives of geoBoundaries need. */
-export function fromZip(zip: Buffer, ending: string): Buffer | undefined {
+/** The most bytes that a file of an archive may have when it is unpacked here: it is a page of words on the shapes. */
+const MOST_UNPACKED = 4 * 2 ** 20;
+/** A file of a zip archive, by the end of its name; only what the archives of geoBoundaries need. A file that is larger than `most` stops the tool. */
+export function fromZip(zip: Buffer, ending: string, most = MOST_UNPACKED): Buffer | undefined {
   const end = zip.lastIndexOf(Buffer.from('PK\x05\x06', 'latin1'));
   if (end < 0) return undefined;
   let at = zip.readUInt32LE(end + 16);
@@ -84,7 +89,11 @@ export function fromZip(zip: Buffer, ending: string): Buffer | undefined {
     if (name.endsWith(ending) && !basename(name).startsWith('.')) {
       const from = start + 30 + zip.readUInt16LE(start + 26) + zip.readUInt16LE(start + 28);
       const body = zip.subarray(from, from + size);
-      return method === 0 ? body : method === 8 ? inflateRawSync(body) : undefined;
+      if (method === 0 ? size > most : method !== 8) { if (method !== 0) return undefined; throw new Error(`${name}: more than ${most} bytes when it is unpacked`); }
+      try { return method === 0 ? body : inflateRawSync(body, { maxOutputLength: most }); } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== 'ERR_BUFFER_TOO_LARGE') throw e;
+        throw new Error(`${name}: more than ${most} bytes when it is unpacked`);
+      }
     }
     at += 46 + names + extra + note;
   }
@@ -119,13 +128,20 @@ async function hashOf(file: string, to?: string): Promise<{ sha256: string; byte
   let bytes = 0;
   const count = new Transform({ transform(chunk: Buffer, _, next) { hash.update(chunk); bytes += chunk.length; next(null, to ? chunk : undefined); } });
   const from = createReadStream(file, { highWaterMark: 1 << 22 });
-  if (to) {
-    mkdirSync(dirname(to), { recursive: true });
-    const part = `${to}.part`;
-    await pipeline(from, count, createWriteStream(part));
-    renameSync(part, to);
-  } else { count.resume(); await pipeline(from, count); }
+  if (to) await pipeline(from, count, createWriteStream(to, { flags: 'wx' })); else { count.resume(); await pipeline(from, count); }
   return { sha256: hash.digest('hex'), bytes };
+}
+
+/** Copies a file and takes its hash. The copy gets its name when the hash is right; else the file that this run made goes, and no other. */
+async function copyOf(file: string, to: string, right: (h: { sha256: string; bytes: number }) => boolean): Promise<boolean> {
+  mkdirSync(dirname(to), { recursive: true });
+  const part = `${to}.${randomUUID()}.part`;
+  let done = false;
+  try {
+    done = right(await hashOf(file, part));
+    if (done) renameSync(part, to);
+    return done;
+  } finally { if (!done) rmSync(part, { force: true }); }
 }
 
 /** What is wrong with the settings, as sentences. */
@@ -156,6 +172,7 @@ export function settingsFaults(s: Record<string, unknown>): string[] {
 
 /** Reads, judges and compares; writes nothing but the copies that `copy` asks for. */
 export async function makePlan({ root, raw, copy, layers = LAYERS, on }: Options): Promise<Made> {
+  if (copy) outsideRaw(copy, raw);
   const says: string[] = [];
   const museum = readJson<{ country: { slug: string }; map?: { frame?: Frame } }>(join(root, 'museum.json'));
   const { slug } = museum.country;
@@ -263,12 +280,13 @@ export async function makePlan({ root, raw, copy, layers = LAYERS, on }: Options
   for (const [path, line] of [...used].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
     const what = 'the files that the map needs';
     const own = copy ? resolve(copy, path) : undefined;
+    if (own) outsideRaw(own, raw);
     const right = (h: { sha256: string; bytes: number }): boolean => h.sha256 === line.sha256.toLowerCase() && h.bytes === line.file_size_bytes;
     if (own && existsSync(own) && statSync(own).size === line.file_size_bytes && right(await hashOf(own))) { rows.set(path, { path: own, sha256: line.sha256.toLowerCase(), bytes: line.file_size_bytes }); continue; }
     const file = fileIn(raw, path);
     if (!file) { stops.add('missing', what, 'the file of the line is not there', path); continue; }
     if (statSync(file).size !== line.file_size_bytes) { stops.add('wrong', what, 'the file has another size than its line says', path); continue; }
-    if (!right(await hashOf(file, own))) { if (own) rmSync(own, { force: true }); stops.add('wrong', what, 'the hash of the file is not that of its line (SHA-256)', path); continue; }
+    if (!(own ? await copyOf(file, own, right) : right(await hashOf(file)))) { stops.add('wrong', what, 'the hash of the file is not that of its line (SHA-256)', path); continue; }
     rows.set(path, { path: own ?? file, sha256: line.sha256.toLowerCase(), bytes: line.file_size_bytes });
   }
   if (osm) {
@@ -290,16 +308,18 @@ export async function makePlan({ root, raw, copy, layers = LAYERS, on }: Options
     const v = classOfLine(used.get(p)!);
     if (v.cls !== lic.cls) { stops.add('held', 'the shapes', `the manifest line says "${v.cls}", and the file itself says "${lic.cls}"`, p); continue; }
     const year = Number(/\b(\d{4})\b/.exec(m.boundaryYear ?? '')?.[1] ?? NaN);
-    shapes.set(p, { ...row, file: basename(p).replace(/-all\.zip$/, ''), iso: m.boundaryISO, level: Number(level), year: Number.isNaN(year) ? 0 : year, source: `geoBoundaries ${m.boundaryISO} ADM${level}: ${m.boundarySource}`, licence: lic.name, credit: `geoBoundaries; ${m.boundarySource}; ${lic.name}`, osm: /open\s?street\s?map|\bOSM\b/i.test(`${m.boundarySource} ${m.licenseSource ?? ''}`) });
+    shapes.set(p, { ...row, file: basename(p).replace(/-all\.zip$/, ''), iso: m.boundaryISO, level: Number(level), year: Number.isNaN(year) ? 0 : year, source: `geoBoundaries ${m.boundaryISO} ADM${level}: ${m.boundarySource}`, licence: lic.name, credit: `geoBoundaries; ${m.boundarySource}; ${lic.name}`, osm: fromOpenStreetMap(m.boundaryLicense ?? '', m.boundarySource, m.boundarySourceURL, m.licenseSource) });
   }
   const overlays: Plan['overlays'] = [];
   if (wants('units')) for (const { from, ...o } of settings.overlays ?? []) {
     const s = shapes.get(from);
     if (!s) continue;
-    if (s.osm) more.push(`wrong: the overlay "${o.name}": its shapes come from OpenStreetMap, which draws a border by who controls the ground. No border is drawn from it (E30)`);
+    const fault = frameFault(root, o.frame);
+    if (fault) more.push(`wrong: the overlay "${o.name}" ${fault}`);
+    else if (s.osm) more.push(`wrong: the overlay "${o.name}": its shapes come from OpenStreetMap, which draws a border by who controls the ground. No border is drawn from it (E30)`);
     else if (!s.year) more.push(`wrong: the overlay "${o.name}": ${s.file} names no year, and a border without a year is not drawn`);
     else if (s.year !== o.date) more.push(`wrong: the overlay "${o.name}" has the date ${o.date}, and ${s.file} says ${s.year}`);
-    else overlays.push({ ...o, shapes: s });
+    else { overlays.push({ ...o, shapes: s }); says.push(`the overlay "${o.name}" has the shapes of ${s.iso}, level ${s.level}, of ${s.year}: ${s.source}`); }
   }
   const units = (settings.units ?? []).flatMap((p) => shapes.get(p) ?? []);
   if (new Set(units.map((u) => u.level)).size !== units.length) more.push('wrong: two files of "units" have one level, and each level has one file, schema/geo/units-<level>.json');
@@ -310,7 +330,7 @@ export async function makePlan({ root, raw, copy, layers = LAYERS, on }: Options
   const naturalEarth = earth.countries && earth.rivers ? { countries: rows.get(earth.countries)!, rivers: rows.get(earth.rivers)! } : null;
   const day = on.replaceAll('-', '');
   const plan: Plan = {
-    v: 1, country: slug, root: resolve(root), on, layers: LAYERS.filter(wants), part: land.length < 4, frame, country_frame: inner, zooms, detail_tiles: settings.detail_tiles ?? 6000, cells: CELLS,
+    v: 1, country: slug, root: resolve(root), raw: resolve(raw), on, layers: LAYERS.filter(wants), part: land.length < 4, frame, country_frame: inner, zooms, detail_tiles: settings.detail_tiles ?? 6000, cells: CELLS,
     heights, cover: cover.map((c) => ({ tile: c.tile, ...rows.get(c.path)! })), osm, natural_earth: naturalEarth, units, overlays, pairs: Array.isArray(settings.pairs) ? settings.pairs : [],
     colours, notes: settings.notes ?? [], archives: { light: `light-${day}.pmtiles`, dark: `dark-${day}.pmtiles` },
     credits: {
@@ -344,6 +364,7 @@ export async function main(argv: string[], say: (line: string) => void = console
   const no = layers?.find((l) => !LAYERS.includes(l));
   if (no !== undefined) throw Object.assign(new Error(`"${no}" is no layer: ${LAYERS.join(', ')}`), { usage: true });
   const work = resolve(o.work ?? WORK);
+  outsideRaw(join(work, 'inputs.json'), RAW);
   const { stops, says, plan } = await makePlan({ root: ROOT, raw: RAW, on: o.on ?? today(), ...(o.copy ? { copy: o.copy } : {}), ...(layers ? { layers } : {}) });
   for (const s of says) say(`note: ${s}`);
   if (!plan) {

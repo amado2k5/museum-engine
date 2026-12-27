@@ -879,7 +879,9 @@ export class Gate {
       // The hash of the file that the record stands for. The second reader's line of a framed page rests on it (site/lib/frames.ts):
       // another picture under the old path makes that line stale. While a file is away, the record stands for the one that was imported.
       const state = this.stateOf(path);
-      rec.x = { ...rec.x, sha256: (state.state === 'live' ? state.sha256 : this.#was(path)?.sha256) ?? this.line(path).sha256.toLowerCase() };
+      // The note of the museum on a printed map comes from its file alone, whatever the record held before (schema/map-notes.json).
+      const { map_note: _, ...x } = rec.x ?? {};
+      rec.x = { ...x, ...(lic.note ? { map_note: lic.note } : {}), sha256: (state.state === 'live' ? state.sha256 : this.#was(path)?.sha256) ?? this.line(path).sha256.toLowerCase() };
       const kept = this.line(path).credit;
       if (kept && rec.credit !== undefined && one(kept) !== one(rec.credit)) { refuse('its credit is not the credit line of the manifest, word for word'); continue; }
       rec.credit ??= kept;
@@ -905,10 +907,11 @@ export class Gate {
     for (const [id, { rec, opts }] of [...this.#pending]) {
       const cls = clsOf(id);
       if (rec.own || /^(?:media|source|period|area)$/.test(cls) || inner(this.run).shards.shardOf(id) === this.#shard) continue;
-      // The files of the record itself must hold its identifiers.
+      // The files of the record itself must hold its identifiers. A number that leads to this same record joins it to nothing (`join` passes over it),
+      // so no file is read for it: a step of places has one such number for each of its records.
       const files = [...new Set([...(opts.reads ?? []), ...(opts.lines?.flat() ?? [])])];
       const ext = Object.fromEntries(Object.entries(rec.ext ?? {}).filter(([list, n]) => this.registry.lookup([`${list}:${n}`]) !== undefined).map(([list, n]) =>
-        [list, { id: String(n), line: files.find((f) => f !== undefined && this.#proves(list, { id: String(n), line: f }, [rec.label]) === undefined) ?? '' }]));
+        [list, { id: String(n), line: this.registry.lookup([`${list}:${n}`]) === id ? '' : files.find((f) => f !== undefined && this.#proves(list, { id: String(n), line: f }, [rec.label]) === undefined) ?? '' }]));
       const other = this.join(`\`${id}\``, { name: rec.label, start: rec.start, end: rec.end, desc: rec.desc, ext }, [cls], id);
       if (!other) continue;
       this.hold(`\`${id}\``, `not written: the museum has it as \`${other}\``);

@@ -524,3 +524,17 @@ test('derive --waiting makes the copies for a reader, says their hash, and the l
   m.write(list, { ...lines, reviewed: [{ ...mine, answer: 'refuse' }] });
   assert.doesNotMatch(run(m, 'tools/media/derive.ts', '--waiting'), /look {2}media\/test-cup/);
 });
+
+// The notes on printed maps (contracts/maps.md, section 7b).
+test('a printed map that shows a disputed border comes in with the note of the museum alone, and no importer writes one', (t) => {
+  const { library } = JSON.parse(readFileSync(join(ENGINE, 'schema', 'pcl-maps.json'), 'utf8')) as { library: string };
+  const path = 'maps/pcl/test-100k/golan_1990.jpg';
+  const m = partial(t, [{ rec: photo({ kind: 'map', label: 'A map', start: { y: 1990 }, x: { map_note: 'Words of the importer.' } }), lines: [[path]] }]);
+  m.harvest('harvest_manifest-map.jsonl', { ...m.lineOf(PICTURE), ...m.file(path, 'made-up bytes of a map'), source: 'pcl-maps', license_class: 'us-gov', license: `${library}. Producer: CIA, Test, 1990 (U.S. government work).` });
+  m.ingest();
+  assert.equal(m.record('media/test-jar'), undefined);
+  assert.match(held(m), /golan_1990\.jpg`: not copied: .*it shows the Golan, where a border is disputed: it waits for the note of the museum/);
+  m.write('schema/map-notes.json', JSON.stringify({ notes: [{ land: 'golan', note: 'A made-up note of the test museum.' }] }));
+  m.ingest(NEXT);
+  assert.equal(m.record('media/test-jar')!.x!.map_note, 'A made-up note of the test museum.');
+});

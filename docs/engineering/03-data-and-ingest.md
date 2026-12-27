@@ -8,7 +8,10 @@ these rules are named there in section 11.
 
 - **The ground-work session harvests and reads scans (OCR)** for all eight countries, into
   `/Volumes/LaCie/<country>-museum-raw/`. The builder reads that folder and never writes to it. A SQLite file there
-  is opened with `?mode=ro`.
+  is opened with `?mode=ro`. **No tool of the engine writes, replaces or deletes a file there.** `tools/lib/paths.ts` and
+  `museum.py` stop when `MUSEUM_WORK` lies in a raw folder, and the map tools stop when `--copy`, `--work` or `--out`
+  does. So do the build of the site, which empties its folder first, and `left-out.ts --out`. A raw folder is known by its manifests or by its name, and a link that leads there counts as the folder
+  (`tools/lib/raw-guard.ts`, `raw_guard.py`).
 - **The builder imports.** It downloads nothing that a manifest, the catalogue or a queue of the ground work
   already names, and it runs no OCR. What the builder needs and the ground work does not have is asked for with a
   message to `ground-work` in the shared mailbox.

@@ -7,6 +7,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ENGINE, ROOT } from '../../tools/lib/paths.ts';
+import { fromOpenStreetMap } from '../../tools/lib/osm-source.ts';
 import { schema } from '../../tools/lib/schema.ts';
 import { squeezeCss, vendorFile } from '../lib/assets.ts';
 import { h, raw, type Raw } from '../lib/html.ts';
@@ -46,7 +47,7 @@ const OSM = '© OpenStreetMap contributors';
 const MOST_LINES = 500_000;
 
 type Settings = { notes?: string[]; no_points?: string[]; overlays?: { name: string }[]; /** The museum's map order asks for the lines of its roads (contracts/routes.md, section 3.5). */ routes?: { asked_in: string; secondary?: boolean } };
-type Overlay = { name: string; date: string | number; source: string; licence: string; credit?: string; lines: { type: string; coordinates: unknown[] } };
+type Overlay = { name: string; date: string | number; source: string; licence: string; credit?: string; note?: string; lines: { type: string; coordinates: unknown[] } };
 const readJson = <T>(file: string): T => JSON.parse(readFileSync(file, 'utf8')) as T;
 
 /** A credit with the link that the licence of OpenStreetMap asks for. */
@@ -60,13 +61,13 @@ function overlay(root: string, name: string): Overlay & { file: string; body: st
   if (!existsSync(join(root, from))) stop('is named in ingest/maps.json and is not there');
   const o = readJson<Overlay>(join(root, from));
   for (const key of ['name', 'date', 'source', 'licence', 'lines'] as const) if (!o[key]) stop(`has no "${key}"`);
-  if (/open\s?street\s?map|\bOSM\b/i.test(`${o.source} ${o.credit ?? ''}`)) stop('names OpenStreetMap as its source: it draws a border by who controls the ground (decision E30)');
+  if (fromOpenStreetMap(o.licence, o.source, o.credit)) stop('names OpenStreetMap as its source: it draws a border by who controls the ground (decision E30)');
   if (o.lines.type !== 'MultiLineString' || !Array.isArray(o.lines.coordinates)) stop('has "lines" that are no MultiLineString');
-  const { date, source, licence, credit = `${o.source}, ${o.licence}`, lines } = o;
+  const { date, source, licence, credit = `${o.source}, ${o.licence}`, note, lines } = o;
   const label = o.name.includes(String(date)) ? o.name : `${o.name}, ${date}`;
   const body = `${JSON.stringify({ v: 1, name: label, date, source, licence, credit, lines })}\n`;
   if (Buffer.byteLength(body) > MOST_LINES) stop(`has ${Buffer.byteLength(body)} bytes; the most is ${MOST_LINES}`);
-  return { name: label, date, source, licence, credit, lines, file: `/map/lines/${name}.json`, body };
+  return { name: label, date, source, licence, credit, ...(note ? { note } : {}), lines, file: `/map/lines/${name}.json`, body };
 }
 
 type RouteLines = { source: string; licence: string; credit: string; features: { properties: { certainty: string; route?: string }; geometry: { coordinates: unknown[] } }[] };
@@ -82,7 +83,7 @@ function roads(root: string, asked: NonNullable<Settings['routes']>, sources: re
   const name = t('map.routes'), label = sources.find((s) => s.id === source)?.label ?? source;
   const body = `${JSON.stringify({ v: 1, name, source: label, licence, credit, lines: linesOf(true), broken: linesOf(false) })}\n`;
   if (Buffer.byteLength(body) > MOST_LINES) throw new Error(`the map: the lines of the roads have ${Buffer.byteLength(body)} bytes; the most is ${MOST_LINES}`);
-  return { name, source: label, licence, credit, file: '/map/lines/routes.json', body };
+  return { name, source: label, licence, credit, note: undefined as string | undefined, file: '/map/lines/routes.json', body };
 }
 
 /** `no_points` of ingest/maps.json. A row that names nothing would leave a place on the map that must not be there. */
@@ -139,7 +140,7 @@ export function mapPartOf(root: string, ctx: Pick<Ctx, 'config' | 'out' | 'count
 </div>
 <p class="map-status" id="map-status" role="status"></p>
 ${index.groups.length ? h`<fieldset class="map-switches" id="map-groups" hidden><legend>${t('map.groups')}</legend>${index.groups.map((g) => h`<label><input type="checkbox" autocomplete="off" checked data-group="${g.id}"> ${g.label}</label> `)}</fieldset>` : ''}
-${lines.length ? h`<fieldset class="map-switches" id="map-lines" hidden><legend>${t('map.lines')}</legend>${lines.map((x) => h`<label><input type="checkbox" autocomplete="off" data-lines="${x.file}"> ${x.name}</label> <span>${x.source}, ${x.licence}</span> `)}</fieldset>` : ''}
+${lines.length ? h`<fieldset class="map-switches" id="map-lines" hidden><legend>${t('map.lines')}</legend>${lines.map((x) => h`<label><input type="checkbox" autocomplete="off" data-lines="${x.file}"> ${x.name}</label> <span>${x.source}, ${x.licence}.${x.note ? ` ${x.note}` : ''}</span> `)}</fieldset>` : ''}
 ${said}
 <p class="map-credit">${t('map.credit')} ${credited(index.credits)}</p>
 ${lists}

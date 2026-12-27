@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { ENGINE } from '../../lib/paths.ts';
 import { schema } from '../../lib/schema.ts';
 import { bareIgo, normaliseLicence, type Licence } from './licence.ts';
+import { mapRules, noteOfScan, type MapRules } from './map-notes.ts';
 import type { ManifestLine } from './manifest.ts';
 import type { PdReason } from './pd-reason.ts';
 import { closes, foldStatement, pattern } from './statement.ts';
@@ -20,8 +21,16 @@ export const CLASS_TABLE = JSON.parse(readFileSync(join(ENGINE, 'schema', 'manif
 
 /** The notice that the licence of Copernicus asks for, letter for letter (contracts/maps.md, section 3.0). */
 const NOTICE = (JSON.parse(readFileSync(join(ENGINE, 'schema', 'copernicus-notice.json'), 'utf8')) as { notice: string }).notice;
-/** What the lines of Copernicus say of its licence, letter for letter. Its articles 4 and 5 allow every use (contracts/maps.md, section 3.1), so these words limit nothing. */
+/**
+ * The whole statement of a line of Copernicus, in the two forms that the harvests have (GLO-30 and GLO-90). Its licence allows every use, in articles 4 and 5
+ * (contracts/maps.md, section 3.1), so "any use incl. commercial and derivatives" limits nothing; but only as the statement on use of such a line, and never as a
+ * piece of another sentence.
+ */
 const COPERNICUS_USE = 'any use incl. commercial and derivatives';
+const literal = (t: string): string => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const COPERNICUS_LINE = new RegExp(`^Copernicus DEM GLO-(30|90) licence \\((?:(?:free of charge|worldwide|free, with attribution|any use(?: incl\\. commercial and derivatives)?)(?:, (?=\\w)|(?=;)))+; required credit: '(?:produced using Copernicus WorldDEM™-\\1 )?${literal(NOTICE)}'\\)(?:; copy on the AWS Open Data Registry bucket copernicus-dem-\\1m)?$`, 'u');
+/** The names of the two sets that the museums may use. EEA-10 is another set, under another licence. */
+const COPERNICUS_SET = /^Copernicus DEM GLO-(?:30|90) licence\b/;
 const NO_KNOWN = pattern(CLASS_TABLE.no_known_restrictions);
 const METADATA = pattern(CLASS_TABLE.metadata);
 /** The statement clears a text, or a work, and names the picture as something else ("CC0 1.0 for texts; photographs © the artist"). */
@@ -29,8 +38,13 @@ const NOT_THE_PICTURE = pattern(CLASS_TABLE.not_the_picture);
 const DENIED = pattern(CLASS_TABLE.denied);
 
 /** The scans of printed maps of the University of Texas: the maker of the map decides (contracts/maps.md, section 7a). */
-const PCL = JSON.parse(readFileSync(join(ENGINE, 'schema', 'pcl-maps.json'), 'utf8')) as { source: string; folder: string; maker_after: string; agencies: string[]; historical: string; closed: Record<string, string> };
-const PCL_AGENCY = new RegExp(`(?<![\\p{L}\\p{N}])(?:${PCL.agencies.map((a) => a.replace(/[.]/g, '\\.')).join('|')})(?![\\p{L}\\p{N}])`, 'u');
+const PCL = JSON.parse(readFileSync(join(ENGINE, 'schema', 'pcl-maps.json'), 'utf8')) as { source: string; folder: string; library: string; agencies: string[]; with_the_work: string[]; after_the_maker: string[]; historical: string; closed: Record<string, string> };
+const AGENCY = `(?:${PCL.agencies.map(literal).join('|')})`;
+const PCL_AGENCY = new RegExp(`(?<![\\p{L}\\p{N}])${AGENCY}(?![\\p{L}\\p{N}])`, 'u');
+/** "Producer: <agency>, <title> (U.S. government work)." and nothing else but the words of the list. */
+const PCL_MAKER = new RegExp(`^\\. Producer: (?:U\\.S\\. )?${AGENCY}(?: / (?:U\\.S\\. )?${AGENCY})?(?: Aerospace Center)?(?:, (?<title>.+?))? \\(U\\.S\\. government work(?:; (?:${PCL.with_the_work.map(literal).join('|')}))?\\)(?:\\.(?: Sheet [A-Z]-\\d\\d [A-Z]\\.)?|${PCL.after_the_maker.map(literal).join('|')})$`, 'u');
+/** Words that no title of such a map needs. Each may name another owner, another maker, or a doubt: a person reads the line. */
+const PCL_DOUBT = /[©®™]|\(c\)|\b(?:copyright\w*|copr|licen[cs]\w*|rights?|reserved|permi\w+|restrict\w*|prohibit\w*|proprietary|unknown|unclear|uncertain|unsure|not|non|no|only|without|cc|by|from|after|courtesy|odbl|gfdl|nc|nd|sa|cop(?:y|ied|ying)|read|reprint\w*|reproduc\w*|distribut\w*|publish\w*|print(?:ed|er)|issued|supplied|based|base map|producer|crown|survey of|war office|ordnance)\b/iu;
 
 /** The first of the five tests of section 7a that a scan fails; undefined when it passes them all. */
 function pclFault(line: Pick<ManifestLine, 'license' | 'license_class' | 'local_path'>): string | undefined {
@@ -38,17 +52,28 @@ function pclFault(line: Pick<ManifestLine, 'license' | 'license_class' | 'local_
   if (line.license_class !== 'us-gov') return `the class is "${line.license_class}", and only a map of an agency of the United States is accepted`;
   if (series === undefined) return `the file does not lie in a folder of a series under ${PCL.folder}`;
   if (series === PCL.historical) return 'the series "historical" waits until a person has looked at the sheet';
-  const at = line.license.indexOf(PCL.maker_after);
-  const maker = at < 0 ? '' : line.license.slice(at + PCL.maker_after.length);
+  const maker = makerOf(line);
   const named = maker.indexOf('Producer:');
   if (named < 0) return 'the line does not say who made the map ("Producer:")';
+  if (!line.license.startsWith(PCL.library)) return 'the statement of the library is not the one that was read and accepted';
   if (!PCL_AGENCY.test(maker.slice(named + 'Producer:'.length))) return 'the maker that the line names is no agency of the United States of the list';
   if (/reproduced\s+by/iu.test(maker)) return 'the map is "reproduced by" an agency, so another survey made it';
   if (Object.hasOwn(PCL.closed, series)) return `the series "${series}" is closed: ${PCL.closed[series]}`;
-  // No sixth test, but the rule of every line: what is said of this map itself must not close it.
+  // No sixth test, but the rule of every line: what is said of this map itself must be clear. What is unclear is closed.
   if (closes(maker)) return 'what the line says after the maker closes the map';
+  const form = PCL_MAKER.exec(maker);
+  if (!form) return 'the agency does not stand directly after "Producer:", or the line says more than the maker, the title and "U.S. government work": a person reads it';
+  const title = form.groups!.title ?? '';
+  if (PCL_DOUBT.test(title) || normaliseLicence(title).cls !== 'unknown') return 'the title of the map holds words on rights or on another maker: a person reads it';
   return undefined;
 }
+
+/** What a line says of the maker: the words after the statement of the library, which ends with its credit. */
+const makerOf = (line: Pick<ManifestLine, 'license'>): string => {
+  const end = PCL.library.slice(PCL.library.lastIndexOf('credit '));
+  const at = line.license.indexOf(end);
+  return at < 0 ? '' : line.license.slice(at + end.length);
+};
 
 /** What a file is wanted for. */
 export type Use = 'picture' | 'text' | 'data' | 'font';
@@ -61,22 +86,27 @@ export type Verdict = {
   sort?: Doubt;
   /** The statement speaks of the metadata, the data or the record: what it says of the picture is not certain. */
   metadata?: boolean;
+  /** The note of the museum that stands with this map wherever it is shown (contracts/maps.md, section 7b). */
+  note?: string;
 };
-export type Doubt = 'no known restrictions' | 'public domain without a reason' | 'a licence of the metadata' | 'the class and the statement disagree' | 'the statement closes the work' | 'a class that the engine does not know' | 'a detail is missing' | 'IGO licence without a version' | 'a scan of a printed map';
+export type Doubt = 'no known restrictions' | 'public domain without a reason' | 'a licence of the metadata' | 'the class and the statement disagree' | 'the statement closes the work' | 'a class that the engine does not know' | 'a detail is missing' | 'IGO licence without a version' | 'a scan of a printed map' | 'a map that needs a note';
 
 /**
- * The class of a line, and whether its file may be copied. `read` and `law` stand open for the tests. `named` is the reason of the public domain that a sidecar of
+ * The class of a line, and whether its file may be copied. `read`, `law` and `maps` stand open for the tests. `named` is the reason of the public domain that a sidecar of
  * Wikimedia Commons names (pd-reason.ts): with it a line of the class `pd` passes the test that its own statement names one. Every other test stays.
  */
 export function classOfLine(
   line: Pick<ManifestLine, 'license' | 'license_class'> & Partial<Pick<ManifestLine, 'source' | 'local_path'>>, read: (statement: string) => Licence = normaliseLicence,
   law: boolean = Boolean((schema('licences').classes.official as { law?: string }).law?.trim()), named?: PdReason,
+  maps: () => MapRules = mapRules,
 ): Verdict {
   if (line.license_class === 'withdrawn') return { cls: 'withdrawn', copied: 'no' };
   // Copernicus asks for a notice with the words "all rights reserved". Once, letter for letter and in this class alone they close nothing: the rest is read as ever.
   if (line.license_class === 'copernicus') {
     if (!line.license.includes(NOTICE)) return { cls: 'link-only', copied: 'no', look: 'the notice of Copernicus is missing or changed', sort: 'a detail is missing' };
-    line = { ...line, license: line.license.replace(NOTICE, ' notice ').replace(COPERNICUS_USE, 'any use') };
+    if (!COPERNICUS_SET.test(line.license)) return { cls: 'link-only', copied: 'no', look: 'the statement does not begin with the name of GLO-30 or GLO-90, the two sets that may be used', sort: 'the class and the statement disagree' };
+    if (!COPERNICUS_LINE.test(line.license)) return { cls: 'link-only', copied: 'no', look: 'the statement on use is none of those that were read and accepted', sort: 'the class and the statement disagree' };
+    line = { ...line, license: line.license.replace(COPERNICUS_USE, 'any use').replace(NOTICE, ' notice ') };
   }
   let said = read(line.license);
   const folded = foldStatement(line.license);
@@ -85,7 +115,10 @@ export function classOfLine(
   // The library's own words are the same for every scan and close it. The founder accepted the series of the agencies of the United States, by their maker.
   if (line.source === PCL.source && (line.license_class === 'us-gov' || line.license_class === 'pd')) {
     const fault = pclFault({ ...line, local_path: line.local_path ?? '' });
-    return fault ? stop('a scan of a printed map', `a scan of the University of Texas: ${fault}`) : { cls: 'us-gov', copied: 'yes', ...metadata };
+    if (fault) return stop('a scan of a printed map', `a scan of the University of Texas: ${fault}`);
+    const said = noteOfScan({ license: line.license, local_path: line.local_path ?? '' }, makerOf(line), maps());
+    if (said && 'waits' in said) return stop('a map that needs a note', `a scan of the University of Texas: ${said.waits}`);
+    return { cls: 'us-gov', copied: 'yes', ...(said ? { note: said.note } : {}), ...metadata };
   }
   // Whatever the class of the line says.
   if (NO_KNOWN.test(folded) || said.cls === 'no-known-restrictions') return stop('no known restrictions', 'the holder knows of no restrictions, which is no licence', 'no-known-restrictions');

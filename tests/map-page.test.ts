@@ -46,7 +46,7 @@ test('the page holds everything that a visitor needs, in its order, and no switc
   assert.ok(at.every((x, i) => x > (at[i - 1] ?? 0)), at.join());
   assert.deepEqual([...html.matchAll(/data-act="(\w+)"/g)].map((m) => m[1]), ['in', 'out', 'north', 'south', 'west', 'east', 'whole']);
   assert.match(html, /<div class="map-keys" role="group" aria-label="Move the map" hidden>/);
-  assert.match(html, /data-lines="\/map\/lines\/test-shires\.json"> Shires of Testland, 2020<\/label> <span>Test Dataset, CC0 1\.0<\/span>/);
+  assert.match(html, /data-lines="\/map\/lines\/test-shires\.json"> Shires of Testland, 2020<\/label> <span>Test Dataset, CC0 1\.0\. The shires of Testland are made up\.<\/span>/);
   assert.match(html, /<a href="https:\/\/www\.openstreetmap\.org\/copyright" rel="external">© OpenStreetMap contributors<\/a>, ODbL 1\.0/);
   assert.match(html, /data-point-light="#1a1a1a" data-point-dark="#ececec" data-ground-light="#ffffff" data-ground-dark="#16181c"/);
   assert.deepEqual([...scripts.s.matchAll(/<script (defer|type="module") src="([^"]+)"/g)].map((m) => `${m[1]} ${m[2]}`), ['defer /assets/vendor/leaflet.js', 'defer /assets/vendor/pmtiles.js', 'type="module" /assets/own.js', 'type="module" /assets/basemap.js', 'type="module" /assets/atlas.js']);
@@ -70,7 +70,7 @@ test('the words of the script stand in the page, all that the script asks for', 
 test('the lines of the roads, where the museum asks for them: a line that is not certain is drawn broken (contracts/routes.md, section 3.5)', () => {
   assert.ok(!made(museum()).files.has('map/lines/routes.json'), 'nobody asked');
   const { html, files } = made(museum((f) => f('ingest/maps.json', (v) => { v.routes = { asked_in: 'made up for the tests', secondary: true }; })));
-  assert.match(html, /data-lines="\/map\/lines\/routes\.json"> Roman roads \(a broken line is a scholar&#39;s reconstruction\)<\/label> <span>source\/itiner-e, CC BY 4\.0<\/span>/);
+  assert.match(html, /data-lines="\/map\/lines\/routes\.json"> Roman roads \(a broken line is a scholar&#39;s reconstruction\)<\/label> <span>source\/itiner-e, CC BY 4\.0\.<\/span>/);
   const { lines, broken } = JSON.parse(files.get('map/lines/routes.json')!);
   assert.deepEqual([lines.coordinates.length, broken.coordinates.length], [2, 2]);
   assert.match(readFileSync(join(ENGINE, 'site', 'scripts', 'atlas.js'), 'utf8'), /pen\(broken, \{ dashArray: '6 6' \}\)/);

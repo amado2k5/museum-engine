@@ -43,9 +43,9 @@ import { MediaReview } from './media-review.ts';
 import { guardNames, holdsInsult } from './names-guard.ts';
 import { imMarks, imFlags, loadMarks, NO_DEPICTION } from './no-depiction.ts';
 import { oddFact, outsideLife } from './odd-facts.ts';
-import { dressed, FRAMES, missingFaults, ofList, openWords, readOwnWords, undressed, type OwnWords } from './own-words.ts';
+import { dressed, FRAMES, missingRows, ofList, openWords, readOwnWords, undressed, type OwnWords } from './own-words.ts';
 import { Registry } from './registry.ts';
-import { keepBlocked, outsideRepository, privateCount, writeReport, type HeldRow, type PrivateRow } from './reports.ts';
+import { keepBlocked, lostLines, outsideRepository, privateCount, writeReport, type HeldRow, type PrivateRow } from './reports.ts';
 import { INDEXED, NameIndex } from './resolve.ts';
 import { Shards } from './shards.ts';
 import type { Rec } from './types.ts';
@@ -76,6 +76,8 @@ type Inner = {
   lists: PrivateLists; hidden: Map<string, PrivateRow[]>; secret: Set<string>; secretNames: Set<string>;
   /** The records that lost a connection to one of them, by step: a person looks at their titles and texts. The list stays outside the repository. */
   touched: Map<string, Set<string>>;
+  /** The rows that were taken out of a report or of the screen because a private list could be read from them, by the place where they were to stand. */
+  quiet: Map<string, Set<string>>;
 };
 const inners = new WeakMap<ImportRun, Inner>();
 const inner = (run: ImportRun): Inner => inners.get(run)!;
@@ -96,8 +98,17 @@ export type RunOptions = {
   steps?: string[];
 };
 
-/** The rows of a report without those that speak of what a private list holds back: a row with its number, with the id of its record, or with its name. */
-function openly(run: ImportRun, rows: readonly string[]): string[] {
+/**
+ * The rows of a report without those that speak of what a private list holds back: a row with its number, with the id of its record, or with its name. A name can be one
+ * common word, and then the rows of other people go with it. So every row that is taken out is kept for the file outside the repository (`where` is the report
+ * or the section that it was meant for), and the import says how many there are.
+ */
+function openly(run: ImportRun, rows: readonly string[], where: string): string[] {
+  const open = openRows(run, rows);
+  if (open.length < rows.length) { const { quiet } = inner(run), stay = new Set(open), of = quiet.get(where) ?? new Set(); quiet.set(where, of); for (const r of rows) if (!stay.has(r)) of.add(r); }
+  return open;
+}
+function openRows(run: ImportRun, rows: readonly string[]): string[] {
   const { lists, secret, secretNames } = inner(run);
   const names = [...secretNames, ...lists.names];
   const named = (r: string): boolean => { if (!names.length) return false; const words = ` ${wordsOfName(r).map((x) => x.w).join(' ')} `; return names.some((n) => words.includes(` ${n} `)); };
@@ -134,7 +145,7 @@ export class ImportRun {
     this.steps = opts.steps ?? [];
     // First of all: without the private lists nothing is read, planned or written.
     const lists = readPrivateLists();
-    inners.set(this, { own: readOwnWords(), lists, hidden: new Map(), secret: new Set(), secretNames: new Set(), touched: new Map(), shards: Shards.load(), entries: [], byImporter: new Map(), former: loadFormer(), joins: new Map(), said: new Map(), blocked: new Map(), rows: [], refused: new Map(), done: new Set() });
+    inners.set(this, { own: readOwnWords(), lists, hidden: new Map(), secret: new Set(), secretNames: new Set(), touched: new Map(), quiet: new Map(), shards: Shards.load(), entries: [], byImporter: new Map(), former: loadFormer(), joins: new Map(), said: new Map(), blocked: new Map(), rows: [], refused: new Map(), done: new Set() });
     setEntries(this, readLedger(LEDGER));
     if (opts.on !== undefined && (!/^\d{4}-\d\d-\d\d$/.test(opts.on) || Number.isNaN(Date.parse(opts.on)) || new Date(opts.on).toISOString().slice(0, 10) !== opts.on)) throw new Error(`"${opts.on}" is no day: write it as 2026-12-27`);
     if (opts.blockedReport) outsideRepository(opts.blockedReport);
@@ -163,9 +174,9 @@ export class ImportRun {
   /** A copy of a record as it is written today. */
   record(id: string): Rec | undefined { return inner(this).shards.seen(id); }
   /** What was held back for a person in a step, for the screen. */
-  held(step: string): readonly string[] { return openly(this, inner(this).said.get(step) ?? []); }
+  held(step: string): readonly string[] { return openly(this, inner(this).said.get(step) ?? [], `held.md, ${step}`); }
   /** What waits for a record that is not there. */
-  open(): readonly string[] { return openly(this, inner(this).shards.openRows()); }
+  open(): readonly string[] { return openly(this, inner(this).shards.openRows(), `held.md, ${OPEN}`); }
   /** The files that a step refused because their hash or their size is not that of the line. */
   refused(step: string): readonly string[] { return [...(inner(this).refused.get(step) ?? [])].sort(); }
   get blockedCount(): number { return new Set([...inner(this).blocked.values()].flatMap((of) => [...of.values()].flatMap((s) => [...s]))).size; }
@@ -173,6 +184,8 @@ export class ImportRun {
   get privateCount(): number { return new Set([...inner(this).hidden.values()].flat().map((r) => r.item)).size; }
   /** How many records lost a connection to one of them. */
   get touchedCount(): number { return new Set([...inner(this).touched.values()].flatMap((s) => [...s])).size; }
+  /** How many rows were taken out of the reports and of the screen, because they hold a number, an id or a name of a private list. */
+  get quietCount(): number { return new Set([...inner(this).quiet.values()].flatMap((s) => [...s])).size; }
   /** One hash over the private lists: when they change, every step runs again. */
   get privateHash(): string { return inner(this).lists.hash; }
   /** Whether the content-safety rule held something back in a step or in a report. */
@@ -185,14 +198,14 @@ export class ImportRun {
   settle(whole: boolean): { written: string[]; says: string[]; faults: string[] } {
     const held = inner(this);
     const { own, shards } = held;
-    const faults = whole ? missingFaults(own, (id) => shards.recs.get(id)) : [];
+    const faults = whole ? lostLines('museum ingest', missingRows(own, (id) => shards.recs.get(id)), !this.plan) : [];
     // The records that no step wrote stay as they were. The run goes on to say what it held back, and fails at its end.
     if (faults.length) return { written: [], says: [], faults };
     held.held = holdings([...shards.recs.values()].map(undressed), own.admin);
     const next = [...shards.recs.values()].filter((r) => /^(?:media|place)\//.test(r.id) || r.x?.frame !== undefined || own.frames.has(r.id)).map((r) => dress(this, r));
     const written = next.filter((r) => shards.put(r)).map((r) => r.id).sort();
     if (written.length) writeRun(this, []);
-    return { written, faults, says: openly(this, openWords(own, shards.recs.values(), held.held)) };
+    return { written, faults, says: openly(this, openWords(own, [...shards.recs.values()], held.held), 'the screen') };
   }
 
   /** Whether an address was in the last published version. Where git does not know that version, every address counts as published. */
@@ -216,7 +229,7 @@ export class ImportRun {
 
   /** Writes a report about the harvest itself. Like every report it goes through the hard block, row by row, and a row with a number of a private list is not in it. */
   report(file: string, title: string, about: string, rows: ReadonlyMap<string, readonly string[]>): void {
-    writeReport({ file: join(REPORTS, file), title, about, rows: new Map([...rows].map(([name, of]) => [name, openly(this, of)])), order: [...rows.keys()], asGiven: true }, (h) => inner(this).rows.push(h));
+    writeReport({ file: join(REPORTS, file), title, about, rows: new Map([...rows].map(([name, of]) => [name, openly(this, of, `${file}${name ? `, ${name}` : ''}`)])), order: [...rows.keys()], asGiven: true }, (h) => inner(this).rows.push(h));
   }
   /**
    * Writes the report on the manifests. A path with a number of a private list is counted and never shown, not even in part: a gap in a row would say that something
@@ -224,13 +237,13 @@ export class ImportRun {
    */
   async reportManifests(files: boolean): Promise<void> {
     this.report('manifest.md', 'What the manifests of the harvest say', 'Written by every `museum ingest`. A line that cannot be read stops nothing; a line for a person to decide is not copied until somebody decides.',
-      await manifestRows(this.harvest, files, (path) => openly(this, [path]).length > 0));
+      await manifestRows(this.harvest, files, (path) => openRows(this, [path]).length > 0));
   }
   /** Keeps what the hard block held back, outside the repository. False: there is no place for it. */
   keepBlocked(): boolean {
-    const { blocked, rows, hidden, touched } = inner(this);
-    if (this.plan || (!this.#opts.blockedReport && !rows.length && ![...blocked.values()].some((b) => b.size) && ![...hidden.values()].some((h) => h.length))) return true;
-    return keepBlocked(this.#opts.on ?? '', blocked, rows, this.#opts.blockedReport, hidden, touched);
+    const { blocked, rows, hidden, touched, quiet } = inner(this);
+    if (this.plan || (!this.#opts.blockedReport && !rows.length && ![...blocked.values()].some((b) => b.size) && ![...hidden.values()].some((h) => h.length) && !quiet.size)) return true;
+    return keepBlocked(this.#opts.on ?? '', blocked, rows, this.#opts.blockedReport, hidden, touched, quiet);
   }
 }
 
@@ -279,9 +292,9 @@ function block(run: ImportRun, step: string, what: string, hits: readonly number
 function writeRun(run: ImportRun, withdrawnRows: readonly string[], left = 0): void {
   if (run.plan) return;
   const { shards, entries, former, said: saidOf, joins: joinsOf, rows, hidden } = inner(run);
-  const plain = (of: ReadonlyMap<string, readonly string[]>) => new Map([...of].map(([step, r]) => [step, openly(run, r)]));
-  const [said, joins] = [plain(saidOf), plain(joinsOf)];
-  withdrawnRows = openly(run, withdrawnRows);
+  const plain = (of: ReadonlyMap<string, readonly string[]>, file: string) => new Map([...of].map(([step, r]) => [step, openly(run, r, `${file}, ${step}`)]));
+  const [said, joins] = [plain(saidOf, 'held.md'), plain(joinsOf, 'joins.md')];
+  withdrawnRows = openly(run, withdrawnRows, 'the report of what was taken back');
   // Everything that can stop the run is asked before the first byte is written.
   const day = withdrawnRows.length || left ? run.on : '';
   const held = (h: HeldRow) => void rows.push(h);
@@ -297,7 +310,7 @@ function writeRun(run: ImportRun, withdrawnRows: readonly string[], left = 0): v
   const many = privateCount(hidden, run.steps, run.outside);
   const privately = many ? [`${many} record(s) are held back, in all steps and all lists together (docs/engineering/03-data-and-ingest.md, section 6a)`] : [];
   if (joins.size) writeReport({ file: join(REPORTS, 'joins.md'), title: 'Joins that a name proposed, and what was compared', rows: joins, order }, held);
-  if (said.size) writeReport({ file: join(REPORTS, 'held.md'), title: 'What the gate left out, for a person', rows: new Map([...said, [OPEN, openly(run, shards.openRows())], [PRIVATE, privately]]), order }, held);
+  if (said.size) writeReport({ file: join(REPORTS, 'held.md'), title: 'What the gate left out, for a person', rows: new Map([...said, [OPEN, openly(run, shards.openRows(), `held.md, ${OPEN}`)], [PRIVATE, privately]]), order }, held);
   writeFileSync(join(REPORTS, 'missing.json'), JSON.stringify({ v: 1, about: 'For each class, how many records have no date, no place, no picture, no licence and no second source. Written by "museum ingest".', classes: missing(shards.view()) }, null, 1) + '\n');
 }
 

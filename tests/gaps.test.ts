@@ -3,7 +3,8 @@ import './lib/many.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { country } from '../tools/lib/config.mjs';
-import { gapProblems, gapReader, gapsFile, isWellKnown, WELL_KNOWN, type Gaps, type RecordKeys } from '../tools/ingest/lib/gaps.ts';
+import { gapProblems, gapReader, gapsFile, isWellKnown, lostSubjects, WELL_KNOWN, type Gaps, type RecordKeys } from '../tools/ingest/lib/gaps.ts';
+import { lostLines } from '../tools/ingest/lib/reports.ts';
 import type { WdEntity } from '../tools/ingest/lib/wd.ts';
 
 // The subjects of these tests are made up: the ids name nothing.
@@ -20,7 +21,12 @@ test('a subject has its record, by its own Wikidata id or by a join', () => {
 
 test('a subject that has lost its record is a problem', () => {
   const k = keys(); k.ids.delete('topic/a-figure-of-tales'); k.byWikidata.delete('Q2');
-  assert.match(gapProblems(list([['Q2', 'A figure of tales', 'topic/a-figure-of-tales']]), k).join(), /there is no record topic\/a-figure-of-tales/);
+  const tales = list([['Q2', 'A figure of tales', 'topic/a-figure-of-tales']]);
+  assert.match(lostSubjects(tales, k).map((r) => r.row).join(), /there is no record topic\/a-figure-of-tales/);
+  // The check counts it and does not name it: a private list can be why it is gone.
+  assert.deepEqual(gapProblems(tales, k), []);
+  assert.match(lostLines('museum check gaps', lostSubjects(tales, k), false).join(), /^schema\/gaps\.json: 1 row\(s\) name what the museum does not hold; run museum check gaps/);
+  assert.deepEqual(lostSubjects(tales, keys()), []);
   // The record is there, and it is the record of something else.
   assert.match(gapProblems(list([['Q7', 'A curved sword', 'topic/a-figure-of-tales']]), keys()).join(), /does not carry this Wikidata id/);
   assert.deepEqual(gapProblems(list([['Q7', 'A curved sword', 'topic/a-figure-of-tales', 'made from books']]), keys()), []);

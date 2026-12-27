@@ -151,6 +151,45 @@ test('a name of a refused person stands in no report, and the records that lost 
   assert.deepEqual(out.look, { people: ['person/test-four-free'] });
 });
 
+test('a row of the museum for a refused person is counted, and its id stands neither beside the number of the refused nor in a check', (t) => {
+  const m = giving(t, [person('test-one-tied', 'Zubar Made-Up', wd(TIED)), person('test-five-free', 'Test Five Free')]);
+  const file = 'schema/perspectives.json';
+  const p = m.json<{ frames: Record<string, object> }>(file);
+  m.write(file, { ...p, frames: { ...p.frames, 'person/test-one-tied': { ...p.frames['event/test-expulsion']!, frame: 'test-tied' } } });
+  m.write('ingest/frames.json', { 'person/test-one-tied': 'test-tied' });
+  for (const [args, where] of [[['--plan'], /MUSEUM_WORK/], [DAY, /lost-rows\.json/], [DAY, /lost-rows\.json/]] as const) {
+    const { text } = m.ingest([...args]);
+    assert.match(text, /ingest\/frames\.json: 1 row\(s\) name what the museum does not hold/);
+    assert.match(text, where);
+    assert.doesNotMatch(text, /test-one-tied|zubar/i, args.join(' '));
+  }
+  const checked = m.museum(['check', 'frames']).text;
+  assert.match(checked, /1 row\(s\) name what the museum does not hold; they stand in/);
+  assert.doesNotMatch(checked, /test-one-tied/);
+  const rows = (JSON.parse(readFileSync(join(m.dir, 'work', 'ingest', 'lost-rows.json'), 'utf8')) as { rows: Record<string, { row: string }[]> }).rows;
+  assert.deepEqual(Object.fromEntries(Object.entries(rows).map(([k, of]) => [k, of.map((r) => r.row)])), { 'museum ingest': ['there is no record person/test-one-tied'], 'museum check frames': ['person/test-one-tied: there is no record or story with this id'] });
+  // A run of some steps alone does not ask why a record is missing, and names none.
+  const people = m.json<{ give: object[] }>('ingest/people.json');
+  m.write('ingest/people.json', { ...people, give: [...people.give, { rec: person('test-six-free', 'Test Six Free') }] });
+  const some = m.ingest([...DAY, 'base']).text;
+  assert.match(some, /base: nothing new/);
+  assert.doesNotMatch(some.replace(/^.*ingest\/people\.json.*$/gm, ''), /test-one-tied/);
+});
+
+test('a row on somebody else who bears a listed name is not lost: it stands outside the repository, and the import says how many there are', (t) => {
+  const m = giving(t, [person('test-five-free', 'Test Five Free'), person('omar-lom', 'Test Omar Lom')], "gate.hold('`person/omar-lom`', 'left out: a teacher of Omar Lom has no source'); gate.hold('`person/test-five-free`', 'a row that stays');");
+  const file = join(m.private, 'removed-biographies.json');
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')) as object, names: ['omar'] }));
+  const got = m.ingest([...DAY, '--blocked-report', m.out]);
+  const held = m.read('ingest/reports/held.md');
+  assert.match(held, /a row that stays/);
+  assert.doesNotMatch(held + got.text, /Omar Lom/);
+  assert.match(got.text, /1 row\(s\) are left out of the reports and of this screen/);
+  const { quiet } = JSON.parse(readFileSync(m.out, 'utf8')) as { quiet: Record<string, string[]> };
+  assert.match(quiet['held.md, people']!.join(), /a teacher of Omar Lom has no source/);
+  assert.match(m.ingest(['--plan']).text, /base: nothing new/);
+});
+
 test('a published record that a private list takes out leaves a count in both files, and no row; its address leads nowhere, and the check of the addresses says nothing', (t) => {
   const m = new TestMuseum(t);
   m.steps({ name: 'first-objects', run: 'selected', stage: 'objects', list: 'first' },

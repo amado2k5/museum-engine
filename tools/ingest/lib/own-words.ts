@@ -16,6 +16,7 @@ import { schema } from '../../lib/schema.ts';
 import { ADMIN, adminList, recordFaults, unitOf, type AdminList, type Holdings, type Unit } from '../../lib/units.ts';
 import { CHAPTERS } from './chronology.ts';
 import { withoutRows } from './ledger.ts';
+import type { LostRow } from './reports.ts';
 import type { Rec, Src } from './types.ts';
 
 export const ALT = 'ingest/alt.json';
@@ -221,22 +222,24 @@ export function dressed(given: Rec, own: OwnWords, around: Around): Rec {
   return { ...rec, src, x: { ...rec.x, chapter_lines: { ...had, ...Object.fromEntries(says.map(([c, l]) => [c, l.line])) }, s: { ...at, chapter_lines: from } } };
 }
 
-/** What is wrong when every step has run: a row whose record is not there, a line whose source is not there. Pure. */
-export function missingFaults(own: OwnWords, get: (id: string) => Rec | undefined): string[] {
-  const out: string[] = [];
-  for (const id of own.alt.keys()) if (!get(id)) out.push(`${ALT}: there is no picture ${id}`);
-  for (const id of own.frames.keys()) if (!get(id)) out.push(`${FRAMES}: there is no record ${id}`);
-  for (const u of own.admin.units ?? []) if (u.record && !get(u.record)) out.push(`${ADMIN}: the unit ${u.name} names the record ${u.record}, and there is no such record`);
+/** What is wrong when every step has run: a row whose record is not there, a line whose source is not there. `lostLines` says it, and names no row on the screen. Pure. */
+export function missingRows(own: OwnWords, get: (id: string) => Rec | undefined): LostRow[] {
+  const out: LostRow[] = [];
+  for (const id of own.alt.keys()) if (!get(id)) out.push({ file: ALT, row: `there is no picture ${id}` });
+  for (const id of own.frames.keys()) if (!get(id)) out.push({ file: FRAMES, row: `there is no record ${id}` });
+  for (const u of own.admin.units ?? []) if (u.record && !get(u.record)) out.push({ file: ADMIN, row: `the unit ${u.name} names the record ${u.record}, and there is no such record` });
   const lost = new Set([...own.lines.values()].flatMap((of) => [...of.values()].flatMap((l) => ('line' in l && !get(l.src) ? [l.src] : []))));
-  for (const id of [...lost].sort()) out.push(`${LINES}: a line rests on ${id}, and there is no such source`);
+  for (const id of [...lost].sort()) out.push({ file: LINES, row: `a line rests on ${id}, and there is no such source` });
   return out;
 }
 
 /** What is said and stops nothing: a unit with lines and no record yet, and an entry { "none": true } where the museum holds a record. Pure. */
-export function openWords(own: OwnWords, recs: Iterable<Rec>, held: Holdings): string[] {
+export function openWords(own: OwnWords, recs: readonly Rec[], held: Holdings): string[] {
   const out: string[] = [];
-  for (const id of own.frames.keys()) if (!own.read.has(id)) out.push(`${FRAMES}: ${id} has no page before two readers have read it (content/reviews/pages.json); then run the import again`);
-  const there = new Set([...recs].flatMap((r) => unitOf(r, own.admin)?.unit ?? []));
+  const ids = new Set([...recs].map((r) => r.id));
+  // A row without a record is not named here: when not every step has run, nobody has asked why it is missing.
+  for (const id of own.frames.keys()) if (ids.has(id) && !own.read.has(id)) out.push(`${FRAMES}: ${id} has no page before two readers have read it (content/reviews/pages.json); then run the import again`);
+  const there = new Set(recs.flatMap((r) => unitOf(r, own.admin)?.unit ?? []));
   for (const [unit, of] of own.lines) {
     const u = own.admin.units!.find((x) => x.unit === unit) as Unit;
     if (!there.has(unit)) out.push(`${LINES}: ${u.name} has lines and no record yet: name its record in ${ADMIN} ("record"); museum unit-lines proposes`);

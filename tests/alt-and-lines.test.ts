@@ -1,11 +1,12 @@
 // The museum's own words that the gate puts on the records: the alt texts, the records of the units, and their lines for each age.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { sourceFaults } from '../tools/check/records.ts';
 import { recordVoice, voiceFaults, type OwnVoice } from '../tools/check/own-voice.ts';
-import { altFaults, dressed, frameFaults, LINE_NOTE, lineFaults, missingFaults, openWords, undressed, type Around, type OwnWords } from '../tools/ingest/lib/own-words.ts';
+import { altFaults, dressed, frameFaults, LINE_NOTE, lineFaults, missingRows, openWords, undressed, type Around, type OwnWords } from '../tools/ingest/lib/own-words.ts';
 import type { Rec } from '../tools/ingest/lib/types.ts';
 import { schema } from '../tools/lib/schema.ts';
 import { holdings, proposals, recordFaults, type AdminList } from '../tools/lib/units.ts';
@@ -22,6 +23,7 @@ const admin: AdminList = { unit_key: 'unit', units: [{ unit: 'tn', kind: 'provin
 const place = (id: string, more: Partial<Rec> = {}): Rec => ({ id: `place/${id}`, kind: 'province', label: id, src: [{ id: 'source/a', loc: '1' }], prov: { by: 'test', v: 1 }, ...more });
 const own = (more: Partial<OwnWords> = {}): OwnWords => ({ alt: new Map(), admin, lines: new Map(), frames: new Map(), read: new Set(), ...more });
 const around: Around = { source: () => true, held: { of: () => [] } };
+const saysOf = (words: OwnWords, get: (id: string) => Rec | undefined): string[] => missingRows(words, get).map((r) => `${r.file}: ${r.row}`);
 const lines = (o: Record<string, Record<string, object>>) => new Map(Object.entries(o).map(([u, of]) => [u, new Map(Object.entries(of))])) as OwnWords['lines'];
 
 test('a row of alt.json: an id, the title of the file, and 20 to 160 signs in the voice of the museum', () => {
@@ -54,7 +56,7 @@ test('the alt text of the museum stands before the words of the holder, and goes
   assert.deepEqual(dressed(now, words, around), now);
   assert.deepEqual(dressed(now, own(), around), m);
   assert.throws(() => dressed({ ...m, label: 'IMG 1235' }, words, around), /is it the right picture/);
-  assert.equal(missingFaults(words, () => undefined)[0], 'ingest/alt.json: there is no picture media/a');
+  assert.equal(saysOf(words, () => undefined)[0], 'ingest/alt.json: there is no picture media/a');
   // The check of the voice reads it on the record too.
   assert.equal(voiceFaults(recordVoice({ ...now, x: { alt: `A cup, ${list.feeling[0]}` } }, 'f'), list).length, 1);
 });
@@ -66,7 +68,7 @@ test('the list of the units names the record of a unit: one record for one unit,
   assert.match(recordFaults(with_('area/south')).join(), /id of a place record/);
   assert.equal(dressed(place('north'), own(), around).x?.unit, 'tn');
   assert.throws(() => dressed(place('north', { kind: 'town' }), own(), around), /is a province, and its record place\/north is a town/);
-  assert.match(missingFaults(own(), () => undefined).join(), /names the record place\/north, and there is no such record/);
+  assert.match(saysOf(own(), () => undefined).join(), /names the record place\/north, and there is no such record/);
   // Another record of the same kind that carries the key does not stand for the unit any more; a town in it keeps the key.
   assert.equal(dressed(place('old-north', { x: { unit: 'tn' } }), own(), around).x, undefined);
   assert.equal(dressed(place('town', { kind: 'town', x: { unit: 'tn' } }), own(), around).x?.unit, 'tn');
@@ -102,7 +104,7 @@ test('a line stands on the record of its unit with the number of its source, and
   assert.deepEqual(undressed(now).src, north.src);
   // A source that is not there: the line waits, and the end of the run says so.
   assert.equal(dressed(north, words, { ...around, source: () => false }).x?.chapter_lines, undefined);
-  assert.match(missingFaults(words, (id) => (id.startsWith('place/') ? north : undefined)).join(), /rests on source\/b, and there is no such source/);
+  assert.match(saysOf(words, (id) => (id.startsWith('place/') ? north : undefined)).join(), /rests on source\/b, and there is no such source/);
   // An importer that has a line for the same age, and one for another age.
   const theirs = place('north', { x: { chapter_lines: { [ONE]: 'Theirs.' } } });
   assert.throws(() => dressed(theirs, words, around), /one of the two must go/);
@@ -156,7 +158,7 @@ test('a whole import: the lines, the record of a unit and an alt text reach the 
   assert.match(m.ingest().text, /is a province, and its record place\/test-commune-one is a commune/);
   adminFile.units![0]!.record = 'place/test-nowhere';
   m.write('schema/admin.json', adminFile);
-  assert.match(m.ingest().text, /names the record place\/test-nowhere, and there is no such record/);
+  assert.match(m.ingest().text, /schema\/admin\.json: 1 row\(s\) name what the museum does not hold/);
   adminFile.units![0]!.record = 'place/test-province-north';
   m.write('schema/admin.json', adminFile);
   // The lines of the test data make room for the lines of the file.
@@ -181,9 +183,9 @@ test('a whole import: the lines, the record of a unit and an alt text reach the 
   // Every kind of mistake stops the run, and no file changes.
   for (const [name, value, says] of [
     ['ingest/alt.json', [['media/test-cup', 'Another title', 'A made-up cup on a grey table, seen from the side']], /is it the right picture/],
-    ['ingest/alt.json', [['media/test-no-such', 'X', 'A made-up cup on a grey table, seen from the side']], /there is no picture media\/test-no-such/],
+    ['ingest/alt.json', [['media/test-no-such', 'X', 'A made-up cup on a grey table, seen from the side']], /ingest\/alt\.json: 1 row\(s\) name what the museum does not hold/],
     ['ingest/unit-lines.json', { v: 1, lines: { zz: {} } }, /"zz" is no unit/],
-    ['ingest/unit-lines.json', { v: 1, lines: { tn: { [ONE]: { line: 'A made-up line.', src: 'source/no-such', at: 'p. 1' } } } }, /there is no such source/],
+    ['ingest/unit-lines.json', { v: 1, lines: { tn: { [ONE]: { line: 'A made-up line.', src: 'source/no-such', at: 'p. 1' } } } }, /ingest\/unit-lines\.json: 1 row\(s\) name what the museum does not hold/],
   ] as const) {
     const was = m.read(name);
     m.write(name, value);
@@ -191,7 +193,7 @@ test('a whole import: the lines, the record of a unit and an alt text reach the 
     const r = m.ingest();
     assert.notEqual(r.code, 0, name);
     assert.match(r.text, says);
-    if (!/no such|no picture/.test(String(says))) assert.deepEqual(Object.entries(m.snapshot()).filter(([f]) => f.startsWith('data/')), data);
+    if (!/does not hold/.test(String(says))) assert.deepEqual(Object.entries(m.snapshot()).filter(([f]) => f.startsWith('data/')), data);
     m.write(name, was);
   }
 });
@@ -202,7 +204,9 @@ test('a row whose picture is gone fails the run at its end: the reports and the 
   m.write('ingest/alt.json', [...alt, ['media/test-gone', 'Test Gone', 'A made-up picture that the museum does not hold']]);
   const got = m.ingest();
   assert.equal(got.code, 1);
-  assert.match(got.text, /own words do not fit its records; repair the file and run again:\n {2}ingest\/alt\.json: there is no picture media\/test-gone/);
+  assert.match(got.text, /own words do not fit its records; repair the file and run again:\n {2}ingest\/alt\.json: 1 row\(s\) name what the museum does not hold; they stand in .*lost-rows\.json/);
+  assert.doesNotMatch(got.text, /test-gone/, 'a private list can be why it is gone');
+  assert.match(readFileSync(join(m.dir, 'work', 'ingest', 'lost-rows.json'), 'utf8'), /there is no picture media\/test-gone/);
   assert.match(got.text, /numbers of this museum stand in a private list/);
   m.write('ingest/alt.json', alt);
   assert.equal(m.ingest().code, 0);
@@ -228,7 +232,7 @@ test('a framed record of an importer gets its frame, and the flag below-floor un
   const byHand = place('a', { x: { frame: 'one' }, prov: { by: 'ingest/selected-first', v: 1 } });
   assert.deepEqual(undressed(byHand), byHand);
   assert.throws(() => dressed(byHand, own({ frames: new Map([['place/a', 'one']]) }), around), /comes from a list by hand/);
-  assert.match(missingFaults(own({ frames: new Map([['person/x', 'one']]) }), () => undefined).join(), /frames\.json: there is no record person\/x/);
+  assert.match(saysOf(own({ frames: new Map([['person/x', 'one']]) }), () => undefined).join(), /frames\.json: there is no record person\/x/);
 });
 
 test('an imported record under a frame keeps the flag until its two readers have a line, and their line holds after the flag is gone', (t) => {

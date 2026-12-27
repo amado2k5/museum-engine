@@ -142,7 +142,9 @@ export async function ingest({ on, plan = false, quick = false, blockedReport, o
   if (run.blockedCount) print(`the content-safety rule held back ${run.blockedCount} line(s) or record(s)${blockedReport ? `; the numbers of the entries are in ${blockedReport}` : `; the numbers of the entries are in ${BLOCKED_FILE}`}`);
   if (run.privateCount) print(`the private lists held back ${run.privateCount} record(s), in all steps and all lists together`);
   if (run.touchedCount) print(`${run.touchedCount} record(s) lost a connection to one of them: a person reads their titles and texts for the name${plan ? '' : ` ("look" in ${blockedReport ?? BLOCKED_FILE})`}`);
-  if (plan) { for (const row of run.open()) print(`  waits  ${row}`); for (const row of own.faults) print(`  fault  ${row}`); print('This was a plan: nothing was written but ingest/reports/manifest.md.'); return 0; }
+  const open = run.open();
+  if (run.quietCount) print(`${run.quietCount} row(s) are left out of the reports and of this screen, because they hold a number, an id or a name that a private list holds, also where somebody else bears the name: a person reads them${plan ? '; an import writes them outside the repository' : ` ("quiet" in ${blockedReport ?? BLOCKED_FILE})`}`);
+  if (plan) { for (const row of open) print(`  waits  ${row}`); for (const row of own.faults) print(`  fault  ${row}`); print('This was a plan: nothing was written but ingest/reports/manifest.md.'); return 0; }
   if (!run.keepBlocked()) print('the count of what the content-safety rule held back could be kept nowhere: name a file (--blocked-report)');
   // The mark that the private lists were asked: the check `private-lists` compares it with the files that this run wrote.
   const listed = privateCheck({ on: run.on, say: print });

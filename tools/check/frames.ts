@@ -18,6 +18,7 @@ import { splitFront } from '../../site/lib/prose.ts';
 import { schemaWords } from '../../site/lib/store.ts';
 import { loadStories, type Story } from '../../site/lib/story.ts';
 import { isDay } from '../safety/never-shown/review-line.ts';
+import { lostLines, type LostRow } from '../ingest/lib/reports.ts';
 import { isSlug } from '../ingest/lib/slug.ts';
 import type { Rec } from '../ingest/lib/types.ts';
 import { country } from '../lib/config.mjs';
@@ -175,9 +176,11 @@ export const framesCheck: Check = {
     }
     const stories = new Map(loadStories().map((s) => [`story/${s.slug}`, s]));
     for (const id of stories.keys()) seen.add(id);
+    // A frame whose record is gone is counted and not named (lostLines says why).
+    const lost: LostRow[] = [];
     for (const [id, f] of Object.entries(p.frames)) {
       const say = (file: string, list: string[]) => { for (const message of list) problems.push({ file, message: `${id}: ${message}` }); };
-      if (!seen.has(f.way_out)) say(PERSPECTIVES_FILE, [`the way out leads to ${f.way_out}, and there is no such record`]);
+      if (!seen.has(f.way_out)) lost.push({ file: PERSPECTIVES_FILE, row: `${id}: the way out leads to ${f.way_out}, and there is no such record` });
       const story = stories.get(id);
       const at = framed.get(id);
       if (story) {
@@ -191,8 +194,9 @@ export const framesCheck: Check = {
         let m: Matter;
         try { m = splitViews(splitFront(text, textFile(id)).body, textFile(id)); } catch (e) { say(textFile(id), [(e as Error).message]); continue; }
         say(textFile(id), [...matterFaults(m, f), ...wordFaults(recordSays(at.rec, m), f, voice)]);
-      } else say(PERSPECTIVES_FILE, ['there is no record or story with this id']);
+      } else lost.push({ file: PERSPECTIVES_FILE, row: `${id}: there is no record or story with this id` });
     }
+    for (const l of lostLines('museum check frames', lost)) problems.push({ file: PERSPECTIVES_FILE, message: l.replace(/^[^:]+: /, '') });
     for (const file of trackedFiles()) {
       const id = /^content\/en\/([^/]+\/[^/]+)\.md$/.exec(file)?.[1];
       if (id && !id.startsWith('story/') && !frameOf(id) && hasViews(textOf(id) ?? '')) problems.push({ file, message: `labelled accounts (":: view") need a frame of the record in ${PERSPECTIVES_FILE}` });

@@ -169,7 +169,7 @@ export const importer: Importer = {
     const ochaSource = `source/ocha-${country().slug as string}`;
     // The numbers of the places that islam.museum has published: the museum's own record gets the link (contracts/im.md, section 4).
     const im = imSettings();
-    const needed = ['source/wikidata', ...(im ? ['source/islam-museum'] : []), ...(files.pleiades.length ? ['source/pleiades'] : []), ...(files.thurayya ? ['source/al-thurayya'] : []), ...(files.units.length ? [`source/${UNITS_OF_IRAQ}`] : []), ...(files.ocha.length ? [ochaSource] : [])];
+    const needed = ['source/wikidata', ...(im ? ['source/islam-museum'] : []), ...(files.pleiades.length ? ['source/pleiades'] : []), ...(files.thurayya ? ['source/al-thurayya'] : []), ...(files.units.length ? [`source/${UNITS_OF_IRAQ}`] : []), ...(files.towns ? ['source/natural-earth'] : []), ...(files.ocha.length ? [ochaSource] : [])];
     const lacking = needed.filter((id) => !run.record(id));
     if (lacking.length) throw new Error(`schema/sources.json has no ${lacking.join(', ')}: a record names it as its source`);
 

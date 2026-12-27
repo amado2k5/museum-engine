@@ -18,6 +18,7 @@ harvest with 500 items. A *P number* is a property of an item (P625 is the posit
 | `pleiades` | `file` | the gazetteer of ancient places, a dump of the whole world | 4 | 4 | 4 | 0 |
 | `al-thurayya` | `file` | a gazetteer of the early Islamic world, one archive | 1 | 1 | 1 | 0 |
 | `iraq-admin-divisions` | `file` | governorates, districts and subdistricts of Iraq | 0 | 488 | 0 | 0 |
+| `natural-earth` | `file` | populated places of the world, for a published Latin name by a Wikidata or GeoNames number (section 3.8) | 1 file used | 1 file used | 1 file used | 1 file used |
 | `hdx`, licence "CC BY-IGO" | `dataset-file` | places with a code and a position, from the UN office OCHA (section 2.6) | 0 | 3 files used | 1 file used | 0 |
 | `index` (asked for, not there yet) | `index` | the three lists of the ground work, below | – | – | – | – |
 
@@ -28,7 +29,7 @@ harvest with 500 items. A *P number* is a property of an item (P625 is the posit
 | `hdx`, licence ODbL (OpenStreetMap) | ODbL is data for a map layer only. A position from OpenStreetMap never goes into a record |
 | `awmc` | ODbL, for the same reason |
 | `geoboundaries` | Shapes of areas, not places. They belong to the contract of the map (E-09), which makes `schema/geo/` of the museum |
-| `natural-earth`, `pcl-maps` | Shapes and scans of maps, not places: `contracts/maps.md` |
+| `pcl-maps` | Scans of maps, not places: `contracts/maps.md` |
 | `syriaca` | Its records of places belong to the text importers. A link by identifier can be added later |
 
 **The files of `index/`.** The importer asks for them with `want`, like for any other file. On 26 December 2026 they had no manifest line in
@@ -151,7 +152,7 @@ How many lines say "CC BY-IGO" without a version, all of them from `hdx` (26 Dec
 | `facts` | `population` with `at` (the year of P585), `elevation` with `u` "m" (without a sourced number at Wikidata: section 3.7) | none. A population without a year is left out |
 | `ext` | `wikidata`, `pleiades`, `geonames`; `thurayya`, `iq-admin` and `ocha` after a join (section 5) | none |
 | `x.p18`, `x.commonscat` | P18 and P373, as identifiers only, by the rule of `contracts/wikidata.md`, section 3.7 | none |
-| `src` | row 0 `source/wikidata`; then `source/pleiades`, `source/al-thurayya`, `source/iraq-admin-divisions`, `source/ocha-iraq`, `source/ocha-syria` where a statement rests on it. `s` on every name, fact, date and relation names the row | – |
+| `src` | row 0 `source/wikidata`; then `source/pleiades`, `source/al-thurayya`, `source/iraq-admin-divisions`, `source/natural-earth`, `source/ocha-iraq`, `source/ocha-syria` where a statement rests on it. `s` on every name, fact, date and relation names the row | – |
 | `imp` | 40 or more Wikipedias: 1. 10 to 39: 2. Else 3 | 3 |
 | `img` | nothing. Pictures come from the media importer | – |
 
@@ -400,7 +401,7 @@ museum ingest --on <day>                                            # puts the h
 ### 3.8 A place whose names are in no Latin letters
 
 Many places have a label only in Arabic letters: in Iraq 443 of the 1,794 that pass the floor as it was first written. A record needs a label in Latin letters. **No spelling
-is made by the museum**, and no city is missing for want of a label. The label is a name that somebody published, taken in this order (`tools/ingest/lib/latin-names.ts`):
+is made by the museum**, and no city is missing for want of a label. The label is a name that somebody published, taken in this order (`tools/ingest/lib/latin-names.ts`; decision E42):
 
 1. **A number leads to it.** The entry of the national list of units that section 5 joins; Natural Earth, by the number of Wikidata or GeoNames; the title at Pleiades, by P1584. Then the English alias of the item, if it has exactly one.
 2. **The name and the place lead to it.** An entry whose name in its own letters is the same, of the same sort (a settlement, or a unit of the same level), within 5 km. One entry

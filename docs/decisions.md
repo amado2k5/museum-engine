@@ -733,3 +733,15 @@ the list, and 242 of them had no label in Latin letters. Thirty were looked at, 
 **What is given up.** A mountain that people do know, and that only these five describe, has no record until another source names it.
 
 **To reverse.** Empty `PROGRAM_WIKIPEDIAS` in `tools/ingest/wikidata-compact.ts` and make the compact file again. This decision was made by Claude, in the session eight-countries; the founder has not looked at it.
+
+## E42. A place without a Latin label takes a published spelling, never an invented one (27 December 2026)
+
+**Decided.** A place that passes the floor but has no label in Latin letters does not automatically vanish, and the museum never transliterates it by a table. The importer looks for a spelling that a source of the harvest published, in the order of `contracts/places.md`, section 3.8: first a join by number (the Iraqi list of units, Natural Earth, Pleiades), then the same name in its own letters at the same spot and of the same sort, then a French label at Wikidata, and last one shared spelling in the Wikipedias whose pages a program made. OpenStreetMap and OCHA give no name. What still has none stays out and stands in `places-without-a-label.md` for a person or a later tool.
+
+**Why.** In Iraq hundreds of places that pass the floor have names in Arabic or Kurdish letters alone. Inventing a Latin spelling would make facts up; dropping every one would lose cities and units that published gazetteers name.
+
+**What stays as strict.** No name joins two places by itself: a point, a sort and a one-to-one answer are needed unless a number of the source already joins them. Every candidate passes the hard block, and the record says in `x.label_from` where the spelling came from. A Wikidata spelling of the last step is marked "spelling as at Wikidata"; the museum does not say that people use it.
+
+**What is given up.** Places without such a published spelling still have no record, even when they pass the floor. The report keeps their numbers, names, kinds and points for a person.
+
+**To reverse.** Take section 3.8 out of `contracts/places.md`, and `tools/ingest/lib/latin-names.ts` with its use in `tools/ingest/lib/places-build.ts`. This decision was made by Claude, in the session eight-countries; the founder has not looked at it.

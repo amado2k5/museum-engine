@@ -34,7 +34,7 @@ export class TestMuseum {
     // The test museum shows the reference theme, which its site/museum.ts names beside its own folder.
     symlinkSync(join(ENGINE, 'site'), join(this.dir, 'site'));
     if (fresh) {
-      for (const f of ['ingest/ledger', 'ingest/reports', 'ingest/stamps.json', 'data/object/selected-first-00.jsonl', 'data/media/selected-first-00.jsonl']) rmSync(join(this.root, f), { recursive: true });
+      for (const f of ['ingest/ledger', 'ingest/reports', 'ingest/stamps.json', 'data/object/selected-first-00.jsonl', 'data/media/selected-first-00.jsonl', 'data/object/inscriptions-00.jsonl']) rmSync(join(this.root, f), { recursive: true });
       cpSync(OWN, this.raw, { recursive: true });
       rmSync(join(this.root, 'data/place/places-00.jsonl'));
       let lines = this.read('ingest/own-manifest.jsonl');
@@ -45,6 +45,12 @@ export class TestMuseum {
         const order = this.json<{ steps: { name: string }[] }>('ingest/order.json');
         this.write('ingest/order.json', { ...order, steps: order.steps.filter((s) => s.name !== 'places') });
       }
+      // The two made-up editions of the step `inscriptions` stand in the published museum alone: a fresh one has the steps that its test names.
+      rmSync(join(this.raw, 'texts'), { recursive: true });
+      lines = lines.split('\n').filter((l) => !l.includes('"texts/dharma/')).join('\n');
+      const order = this.json<{ steps: { name: string }[] }>('ingest/order.json');
+      this.write('ingest/order.json', { ...order, steps: order.steps.filter((s) => s.name !== 'inscriptions') });
+      rmSync(join(this.root, 'ingest/inscriptions.json'));
       rmSync(join(this.root, 'ingest/own-manifest.jsonl'));
       mkdirSync(join(this.raw, 'manifests'));
       writeFileSync(join(this.raw, 'manifests', 'harvest_manifest-test.jsonl'), lines);

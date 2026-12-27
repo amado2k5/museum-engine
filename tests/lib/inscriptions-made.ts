@@ -70,7 +70,7 @@ export function inscriptionsMuseum(t: { after(f: () => void): void }, g: Given):
   const m = new TestMuseum(t);
   harvest(m, g);
   const sources = m.json<{ sources: object[] }>('schema/sources.json');
-  m.write('schema/sources.json', { ...sources, sources: [...sources.sources, ...(g.sources ?? SOURCES)] });
+  m.write('schema/sources.json', { ...sources, sources: [...sources.sources.filter((s) => (s as { id: string }).id !== 'source/dharma-nusantara'), ...(g.sources ?? SOURCES)] });
   m.write('data/place/made-00.jsonl', [place('test-aphrodite', 'Test Aphrodite', [4, 4], '9002'), place('test-oasis', 'Test Oasis', [5, 6], '9001'), place('test-port', 'Test Port', [2, 2], '9003'), place('test-quay', 'Test Quay', [2, 3])].map((r) => JSON.stringify(r) + '\n').join(''));
   if (g.outline !== false) m.write('schema/geo/units-province.json', OUTLINE);
   if (g.settings !== false) m.write('ingest/inscriptions.json', g.settings ?? SETTINGS);

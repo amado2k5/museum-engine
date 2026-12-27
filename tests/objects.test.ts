@@ -319,6 +319,35 @@ test('the whole step: the records of the contract, a second run that writes noth
   assert.ok(!m.record('object/met-8') && m.record('object/met-1'), third.text);
 });
 
+/** The four doubles of a slice: made by hand, published, and made again by the importer of the holder. */
+test('a thing of the slice that the importer makes again: its old address leads to the new record, by the tool', async (t) => {
+  const m = await objectsMuseum(t, ({ met }) => { met(1, { title: 'Made-up Altar' }); met(2, { title: 'Made-up Pair, left', accessionNumber: '90.9' }); met(3, { title: 'Made-up Pair, right', accessionNumber: '90.9' }); }, settingsOf({ holders: ['met'] }));
+  const slice = { name: 'first-objects', run: 'selected', stage: 'objects', list: 'first' };
+  const objects = { name: 'objects', run: 'objects', stage: 'objects' };
+  const byHand = (id: string, number: string) => ({ id, kind: 'vessel', label: 'A made-up thing', desc: 'A made-up thing.', rel: [['found_at', 'place/testville', { s: 0 }], ['held_by', 'holder/metropolitan-museum-of-art', { s: 0 }]],
+    facts: [{ k: 'accession number', v: number, s: 0 }], src: [{ id: 'source/test-collection', line: 'objects/cup.json' }] });
+  const hand = ['object/altar-90-1', 'object/pair-90-9', 'object/bowl-of-nobody'];
+  m.steps(slice);
+  m.list((l) => { l.records.push(...[byHand(hand[0]!, '90.1'), byHand(hand[1]!, '90.9'), byHand(hand[2]!, '77.7')] as unknown as typeof l.records); });
+  const before = m.ingest();
+  for (const id of hand) assert.ok(m.record(id), before.text.slice(-3000));
+  m.publish();
+
+  // The run that brings the holder's records takes the three out of the slice. The step of the slice comes first, and knows nothing of the new records.
+  m.steps(slice, objects);
+  m.list((l) => { l.records = l.records.filter((r) => !hand.includes(r.id)); });
+  const got = m.ingest(['--on', '2026-12-28']);
+  const { former } = m.json<{ former: Record<string, string> }>('schema/former.json');
+  assert.deepEqual(hand.map((id) => former[id]), ['object/met-1', 'place/testville', 'place/testville'], got.text.slice(-3000));
+  assert.match(m.read('ingest/reports/withdrawn-2026-12-28.md'), /`object\/altar-90-1` leads to `object\/met-1`: the same thing/);
+});
+
+test('the settings: "beside" takes no doubt and no other land', () => {
+  const of = (beside: unknown) => readSettings(JSON.stringify({ v: 1, home: ['testland'], elsewhere: ['otherland'], beside }));
+  assert.deepEqual(of(['oldname']).beside, ['oldname']);
+  for (const wrong of ['oldname', ['Oldname'], ['ab'], ['probably'], ['near oldname'], ['otherland']]) assert.throws(() => of(wrong), /"beside"/, JSON.stringify(wrong));
+});
+
 test('the step stops when a holder has no row, and says which', async (t) => {
   const m = await museum(t);
   const holders = m.json<{ holders: { id: string }[] }>('schema/holders.json');

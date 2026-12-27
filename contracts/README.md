@@ -52,7 +52,7 @@ the gate then keeps in the ledger what the untouched lines gave before.
 |---|---|---|
 | [selected.md](selected.md) | `tools/ingest/selected.ts` | written, with its importer |
 | [places.md](places.md) | `tools/ingest/places.ts` | written; the importer is work order E-01 (`docs/work-orders/`) |
-| [im.md](im.md) | `tools/ingest/im.ts` | written; the importer is work order E-02 (`docs/work-orders/`) |
+| [im.md](im.md) | `tools/ingest/im.ts` | written, with its importer (work order E-02) |
 | [wikidata.md](wikidata.md) | `tools/ingest/wikidata.ts` | written; the importer is work order E-03 (`docs/work-orders/`) |
 | [objects.md](objects.md) | `tools/ingest/objects.ts` | written; the importer is work order E-13 (`docs/work-orders/`) |
 | [commons.md](commons.md) | `tools/ingest/commons.ts` | written; the importer is work order E-14 (`docs/work-orders/`) |

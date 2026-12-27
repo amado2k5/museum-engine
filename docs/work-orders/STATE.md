@@ -7,7 +7,7 @@ never take the same order. Numbers that an order hands back are written under it
 | Order | Title | State | By, since | Pull request | Numbers handed back |
 |---|---|---|---|---|---|
 | E-01 | places | in review: steps 1 to 12; the trial on Iraq goes on; step 18 (heights) is a later pull request | session eight-countries, 27 December 2026 | #58 | |
-| E-02 | records of islam.museum | open | | | |
+| E-02 | records of islam.museum | in review; the trial on Iraq and Turkey follows in a second pull request | session eight-countries, 27 December 2026 | branch `wo/E-02-im` | tests of the order: 48 |
 | E-03 | Wikidata | open | | | |
 | E-06 | the registry's missing identifiers | open | | | |
 | E-07 | people who appear in more than one museum | open | | | |

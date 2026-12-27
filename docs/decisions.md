@@ -675,3 +675,22 @@ no longer copied until the class of the harvest is right), 2 withdrawn lines, an
 - `--quick` in every run: it leaves the comparison out and does not say what waits.
 
 **To reverse.** Leave the variable out. To remove it: `tools/ingest/lib/states-memory.ts` and its uses in `harvest.ts`, `manifest.ts`, `manifest-report.ts` and `run.ts`. This decision was made by Claude Opus 5.6; the founder has not looked at it.
+
+## E39. How a copied record of islam.museum says what it is (27 December 2026)
+
+**Decided.** Order E-02 built `museum ingest im` after `contracts/im.md`. Four things the contract left open were decided on the way.
+
+1. **An edge can wait for a Wikidata number.** `im` runs before the step that makes most of its targets. Such an edge names `wikidata:Q…`, waits in `ingest/state.json` and is led to the record when a step makes it. It never enters `data/`. A number of a private list is dropped at once.
+2. **The line `tie` is made from the record's own statements** ("Born and died in Baghdad"). The check `floor` asks for it on each record of another museum. A statement that islam.museum is not sure of says "(not certain)". For a person who may be living the line does not say where they lived.
+3. **All that makes a date less sure travels with it**: by tradition, debated, a converted date, known to the decade, the Hijri year. islam.museum's own note goes to `x.im.dates`.
+4. **A record can say who wrote its words** (`x.s.label`, `x.s.notes`, `x.s.im`). islam.museum took a date from a book and wrote the note itself.
+
+**Why the fourth.** The check of pull request 61 closes a record whose words rest on a source without a known licence. That is right for words of a book. Here it would have closed 586 of 958 records of Iraq for words that islam.museum wrote.
+
+**What stays as strict.** Without the new numbers the check reads as before. The numbers are checked, and words of islam.museum still put a file under CC BY-SA 4.0.
+
+**What is given up.** The check cannot see whether such a number is true. An importer that says it wrongly would open a record; the second reader of an importer looks at it.
+
+**Set aside.** To take every cited source out of the terms of a copied record, whatever the record says: that is a wider door than is needed.
+
+**To reverse.** Take `label`, `notes` and `im` out of `tools/ingest/lib/words-of.ts` and `NUMBERED` in `tools/check/records.ts`. This decision was made by Claude Opus 5.6; the founder has not looked at it.

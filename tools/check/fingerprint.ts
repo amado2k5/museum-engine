@@ -63,6 +63,8 @@ export type DesignFile = {
   type: { base: number; scale: number; measure: number; leading: number; steps: Record<string, number> };
   radius: Record<'control' | 'panel' | 'figure', number | string>;
   layout: { kind: string };
+  /** The ground of the page itself (`html` or `body`), when it is the second one: the reading surface then lies on it. The check `painted` holds both. */
+  page?: 'ground' | 'ground2';
   motion: Record<string, { ms: number | string; easing: string }>;
   themes: { light: ThemeOf; dark: ThemeOf };
 };
@@ -188,6 +190,7 @@ export function designFaults(d: unknown, slug: string): string[] {
   ask('field', (v) => words(v) || (isSister(slug) && list(v)), 'a text');
   ask('words.kept', (v) => words(v) || filled(v, words), 'a caption, or one for each case');
   for (const k of ['base', 'scale', 'measure', 'leading']) ask(`type.${k}`, number, 'a number');
+  ask('page', (v) => v === undefined || v === 'ground' || v === 'ground2', '"ground" or "ground2", or absent');
   ask('type.steps', (v) => filled(v, number), 'the size at each width');
   for (const k of ['control', 'panel', 'figure']) ask(`radius.${k}`, (v) => number(v) || words(v), 'a radius');
   ask('motion', (v) => filled(v, (m) => /^[\d.]+(?:ms|s)?$/.test(String((m as { ms?: unknown } | null)?.ms)) && words((m as { easing?: unknown }).easing)), 'the movements, each { "ms", "easing" }');

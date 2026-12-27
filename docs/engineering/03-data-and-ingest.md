@@ -126,7 +126,8 @@ for a person.
 A statement with "non-commercial", "no derivatives", "all rights reserved" or "in copyright" in any language is
 never an open class, whatever the class of the line says. The same holds for a statement that denies what would make the work
 free ("not in the public domain"). A statement that speaks of the metadata, the data or the record never lets a picture
-through: it is listed for a person. An address or a number alone is no reason for the public domain.
+through: it is listed for a person. A statement that clears the text and not the photograph
+("CC0 1.0 for texts; photographs © …", "images on request"; the key `not_the_picture` of `schema/manifest-classes.json`) clears no picture. An address or a number alone is no reason for the public domain.
 
 ## 6. The order of the tools
 

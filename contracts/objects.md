@@ -598,7 +598,7 @@ Between the countries only the settings differ. The harvest of Turkey holds pict
  "v": 1,
  "holders": ["met", "cleveland", "rijksmuseum", "berlin-muenzkabinett", "princeton", "walters", "aic", "mia", "nga", "smithsonian", "wellcome"],
  "units": ["nmah", "chndm", "saam", "fsg"],
- "home": ["syria", "syrian", "syrië", "damascus", "damaskus", "palmyra", "palmyrene", "aleppo", "dura-europos", "tell halaf", "tell brak"],
+ "home": ["syria", "syrian", "syrië", "syrie", "damascus", "damaskus", "damas", "palmyra", "palmyre", "palmyrene", "aleppo", "dura-europos", "tell halaf", "tell brak"],
  "elsewhere": ["egypt*", "iran*", "persia*", "iraq*", "turkey", "anatolia*", "greece", "italy", "france", "germany", "england", "netherlands", "india", "china"],
  "cultures": [],
  "not_the_country": [],

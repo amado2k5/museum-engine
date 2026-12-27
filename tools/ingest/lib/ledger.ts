@@ -126,7 +126,7 @@ export function withoutRows(rec: Rec, lost: ReadonlySet<number>): Rec | undefine
 
 type Numbers = number | number[] | Record<string, number | number[]>;
 /** The fields whose source number stands in `x.s` (tools/check/records.ts), each with the place of its text. */
-const IN_X = new Set(['summary', 'chapter_lines']);
+const IN_X = new Set(['summary', 'chapter_lines', 'im']);
 /**
  * Renumbers the sources of the fields that have no number of their own: the description, the position, the identifiers, the line of
  * the tie, the texts in `x`. A field, or a part of one, whose every source is lost goes. A number of a field that is not there goes too. Pure.
@@ -150,6 +150,12 @@ export function numbers(rec: Rec, to: (n: number) => number | undefined = (n) =>
   if (x.s && typeof x.s === 'object') {
     const s: Record<string, Numbers> = {};
     for (const [k, v] of Object.entries(x.s as Record<string, Numbers>)) {
+      // Who wrote the label or the notes (words-of.ts): these are part of other statements and never go here. Only the number goes, and the record is read strictly again.
+      if (k === 'label' || k === 'notes') {
+        const m = one(v as number | number[]), there = k === 'label' || Boolean(out.start?.note || out.end?.note || out.rel?.some((e) => e[2]?.note));
+        if (there && m !== undefined) s[k] = m;
+        continue;
+      }
       const value = holder(k)[k];
       if (value === undefined) continue;
       if (typeof v === 'object' && !Array.isArray(v)) {

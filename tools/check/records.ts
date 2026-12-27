@@ -236,7 +236,7 @@ export const idsCheck: Check = {
 };
 
 /** The fields that state a fact and have no place for a source number of their own: `x.s` holds it. */
-const NUMBERED = ['desc', 'tie', 'geo', 'ext', 'summary', 'chapter_lines'];
+const NUMBERED = ['desc', 'tie', 'geo', 'ext', 'summary', 'chapter_lines', 'label', 'notes', 'im'];
 
 /**
  * The statements of one record that do not say where they come from. A name, a fact, an edge, a stop, a date,
@@ -283,6 +283,9 @@ export function sourceFaults(rec: Rec, known: ReadonlySet<string>): string[] {
   if (rec.ext && Object.keys(rec.ext).length) field(at.ext, 'the identifiers "ext"', Object.keys(rec.ext));
   // A summary with citation markers names its sources itself; the check `cites` reads them.
   if (typeof rec.x?.summary === 'string' && !/\{cite:/.test(rec.x.summary)) field(at.summary, 'the summary');
+  // Who wrote the words, where that is not the source of the fact (tools/ingest/lib/words-of.ts). To say it is free; to say it wrongly is a fault.
+  const noted = Boolean(rec.start?.note || rec.end?.note || rec.rel?.some((e) => e[2]?.note));
+  for (const [k, there] of [['label', true], ['notes', noted], ['im', rec.x?.im !== undefined]] as const) if (at[k] !== undefined) { if (there) field(at[k], `the words of "${k}"`); else out.push(`${rec.id}: x.s names a source for "${k}", which the record does not have`); }
   if (lines && typeof lines === 'object') field(at.chapter_lines, 'the lines of the chapters', Object.keys(lines));
   return out;
 }

@@ -326,6 +326,8 @@ export function buildIm(input: ImInput): ImResult {
       ...(facts.length ? { facts } : {}), ext, x: { ...(Object.keys(x).length ? { im: x } : {}), ...(many ? { s: { ...(desc ? { desc: 0 } : {}), tie: 0, ...(geo ? { geo: 0 } : {}), ext: 0 } } : {}) },
       src, prov: { by: 'ingest/im', v: 1 }, own: 'im', imp, ...(flags.length ? { flags } : {}),
     };
+    // islam.museum wrote the label and the words of x.im itself; the sources that it cites gave it the facts.
+    if (many) Object.assign(rec.x!.s as object, { label: 0, ...(Object.keys(x).length ? { im: 0 } : {}) });
     if (!Object.keys(rec.x!).length) delete rec.x;
     return { rec, im: r, caught: numbers, item, rows, rel: [] };
   }
@@ -392,7 +394,11 @@ export function buildIm(input: ImInput): ImResult {
     return q;
   }
 
-  const records: ImBuilt[] = [...made.values()].map(({ rec, im, caught, item, rel }) => ({ rec: rel.length ? { ...rec, rel } : rec, im, caught, item }));
+  const records: ImBuilt[] = [...made.values()].map(({ rec, im, caught, item, rel, rows }) => {
+    // The notes of its dates and relations are its words too.
+    if (rows.length > 1 && (rec.start?.note || rec.end?.note || rel.some((e) => e[2]?.note))) Object.assign(rec.x!.s as object, { notes: 0 });
+    return { rec: rel.length ? { ...rec, rel } : rec, im, caught, item };
+  });
   counts.copied = records.length;
   // Only the sources that a copy names.
   const named = new Set(records.flatMap((r) => r.rec.src.map((s) => s.id)));

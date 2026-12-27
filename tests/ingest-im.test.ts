@@ -10,7 +10,8 @@ import { imFaults, numbersOfPlaces, openCommit, type ImRec, type ImSettings } fr
 import { IM_VERSIONS } from '../tools/ingest/lib/im-version.ts';
 import { schema } from '../tools/lib/schema.ts';
 import { holdsImText } from '../site/lib/licence.ts';
-import { sourceFaults } from '../tools/check/records.ts';
+import { closedFaults, sourceFaults } from '../tools/check/records.ts';
+import { numbers } from '../tools/ingest/lib/ledger.ts';
 import type { Rec } from '../tools/ingest/lib/types.ts';
 import { ImRepo } from './lib/im-repo.ts';
 import { TestMuseum } from './lib/ingest-museum.ts';
@@ -203,10 +204,22 @@ test('sources: at most twelve beside islam.museum, each statement names its own,
   const many = Array.from({ length: 14 }, (_, i) => `source/s${i}`);
   const b = build({ ...Object.fromEntries(many.map((id) => [id, { type: 'web', URL: 'https://test.example/', issued: { 'date-parts': [[2026, 1, 1]] } }])), 'place/a': { ...IN, sources: many, summary: { en: 'A made-up town of the land for a test.' }, relations: [rel('part_of', 'place/b', { sources: ['source/s3'] })] }, 'place/b': IN }, { taken: (id) => id === 'source/s1' });
   const a = b.rec('place/a')!;
-  assert.deepEqual([a.src.length, a.src[0]?.at, a.rel, a.x?.s], [13, 'a'.repeat(11), [['part_of', 'place/b', { s: 4 }]], { desc: 0, tie: 0, geo: 0, ext: 0 }]);
+  assert.deepEqual([a.src.length, a.src[0]?.at, a.rel, a.x?.s], [13, 'a'.repeat(11), [['part_of', 'place/b', { s: 4 }]], { desc: 0, tie: 0, geo: 0, ext: 0, label: 0 }]);
   assert.deepEqual(sourceFaults(a, new Set(['source/islam-museum', ...many])), []);
   assert.equal(b.rec('source/s1'), undefined);
   assert.deepEqual([b.rec('source/s0')?.kind, b.rec('source/s0')?.facts], ['web-page', undefined], 'the day on which a page was read is no year of the page');
+});
+
+test('the words of islam.museum are its own: a book that it cites gives the fact, and its unknown licence does not close the record', () => {
+  const b = build({ 'source/s': { type: 'book' }, 'place/a': IN, 'person/p': { died: { edtf: '0900', status: 'tradition', note: 'Thirteen words stand in this note so that it counts as a text here.', sources: ['source/s'] }, sources: ['source/s'], relations: [rel('born_in', 'place/a', { start: { edtf: '0850', status: 'debated' }, sources: ['source/s'] })] } });
+  const r = b.rec('person/p')!, known = new Map<string, Rec>([['source/s', b.rec('source/s')!], ['source/islam-museum', { id: 'source/islam-museum', kind: 'reference', lic: 'cc-by-sa', x: { terms: 'CC BY-SA 4.0' }, src: [] } as unknown as Rec]]);
+  assert.deepEqual([r.end?.s, r.rel?.[0]?.[2]?.s, r.x?.s], [1, 1, { tie: 0, ext: 0, label: 0, im: 0, notes: 0 }]);
+  assert.deepEqual([closedFaults(r, known), sourceFaults(r, new Set(known.keys()))], [[], []]);
+  assert.deepEqual([numbers(r).x?.s, numbers(r, (n) => (n ? 0 : undefined)).label, numbers(r, (n) => (n ? 0 : undefined)).x], [r.x?.s, r.label, undefined], 'the ledger keeps the numbers, and a source that goes takes no label with it');
+  // Without the word of the record the rule is as strict as before, and a wrong word is a fault.
+  for (const k of ['notes', 'im']) { const { [k]: _, ...s } = r.x!.s as Record<string, number>; assert.equal(closedFaults({ ...r, x: { ...r.x, s } }, known).length, 1, k); }
+  assert.equal(closedFaults({ ...r, x: { ...r.x, s: { ...(r.x!.s as object), notes: 1 } } }, known).length, 1);
+  assert.match(sourceFaults({ ...r, x: { s: { ...(r.x!.s as object), notes: 7 } } }, new Set(known.keys())).join('\n'), /the words of "notes" points to source 7[\s\S]*names a source for "im", which the record does not have/);
 });
 
 test('contested; a record with several positions has no first sentence and waits for a writer', () => {

@@ -1,0 +1,38 @@
+{
+ "about": "The words of the open editions of inscriptions, in English (contracts/inscriptions.md, section 3.3). A word that is in no table gives no fact and is listed: nobody translates it on the way. Read by tools/ingest/inscriptions.ts.",
+ "v": 1,
+ "oracc_closed": ["epsd2-literary"],
+ "languages": {"grc": "Greek", "la": "Latin", "kaw": "Old Javanese", "san": "Sanskrit", "omy": "Old Malay", "osn": "Old Sundanese"},
+ "edh": {
+  "about": "The codes of the Epigraphic Database Heidelberg. The words of i_gattung and denkmaltyp are those of EDH's own English files.",
+  "language": {"L": "Latin", "G": "Greek", "GL": "Greek and Latin", "PyGL": "Palmyrene, Greek and Latin"},
+  "text": {
+   "titsep": "epitaph", "miliarium": "milestone", "tithon": "honorific inscription", "titpossfabr": "owner's or maker's inscription",
+   "titoppubpriv": "building or dedicatory inscription", "titsac": "votive inscription", "titiurpub": "public legal inscription", "nota": "identification inscription",
+   "titaccl": "acclamation", "titreiexpl": "label", "oratio": "prayer", "indexlaterc": "list", "diplmil": "military diploma", "titiurpriv": "private legal inscription",
+   "elogium": "elogium", "titterm": "boundary inscription"
+  },
+  "object": {
+   "Meilenstein": "milestone", "Stele": "stele", "Block": "block", "Statuenbasis": "statue base", "Tafel": "tablet", "Architekturteil": "architectural element", "Altar": "altar",
+   "Sarkophag": "sarcophagus", "Fels": "rock face", "Basis": "base", "Urne": "urn", "instrdom": "household object", "EhrenVotivsäule": "honorific, grave or votive column",
+   "EhrenVotivbogen": "honorific or votive arch", "Ziegel": "tile", "Platte": "slab", "Stadtbefestigung": "fortification", "Cippus": "cippus", "Herme": "herm",
+   "Grabbau": "grave monument", "Schmuck": "jewellery", "Mensa": "table", "Relief": "relief", "Statue": "statue", "instrmil": "military equipment"
+  },
+  "material": {
+   "Marmor": "marble", "Marmor, weiß": "white marble", "Marmor, geädert / farbig": "veined or coloured marble", "Kalkstein": "limestone", "Basalt": "basalt", "Travertin": "travertine",
+   "Gesteine": "stone", "Konglomerat": "conglomerate", "Blei": "lead", "Bronze": "bronze", "Ton": "clay", "Marmor, Granit": "marble, granite"
+  }
+ },
+ "palmyra": {
+  "about": "The words of the table of the public inscriptions of Palmyra. no_material: a word of the column Medium that names a way of writing. elsewhere: words of a context that name another place than the city.",
+  "language": {"Palmyrene": "Palmyrene", "Greek": "Greek", "GrPal": "Greek and Palmyrene", "Latin": "Latin", "LatGrPal": "Latin, Greek and Palmyrene", "LatGr": "Latin and Greek", "LatPal": "Latin and Palmyrene"},
+  "material": {"Limestone": "limestone", "Marble": "marble", "Gypsum": "gypsum", "Granite": "granite", "Bronze": "bronze", "Tuff": "tuff"},
+  "no_material": ["Graffitti"],
+  "elsewhere": ["Qaryatein", "Qasr al-Hayr"]
+ },
+ "iaph": {
+  "about": "Words of the find-spots of Inscriptions of Aphrodisias 2007. in_city: parts of the city and its cemeteries. elsewhere: the edition names another place, a collection, or says that the stone is not from the city.",
+  "in_city": ["Walls", "Theatre", "City", "Temple/Church", "Necropolis", "Bouleuterion", "Odeon", "Agora", "Hadrianic Baths", "Sebasteion", "Stadium", "Tetrastoon", "Martyrion", "Tetrapylon", "Basilica", "Acropolis", "Portico of Tiberius"],
+  "elsewhere": ["Neighbouring settlement", "Karaçasu", "in collection", "in the collection", "not from Aphrodisias"]
+ }
+}

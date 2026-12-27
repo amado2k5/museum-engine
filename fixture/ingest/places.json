@@ -1,0 +1,39 @@
+{
+ "v": 1,
+ "about": "The settings of the places of Testland (contracts/places.md, section 8).",
+ "floor": "A",
+ "max_records": 20,
+ "expect": {
+  "records": 2,
+  "within": 0.15
+ },
+ "nature_wikipedias": 5,
+ "pleiades_only": true,
+ "join_km": {
+  "pleiades": 25,
+  "thurayya": 10,
+  "same_name": 3
+ },
+ "units": null,
+ "name_languages": {
+  "en": [
+   "Latn"
+  ],
+  "ar": [
+   "Arab"
+  ],
+  "he": [
+   "Hebr"
+  ],
+  "syc": [
+   "Syrc"
+  ],
+  "akk": [
+   "Xsux"
+  ]
+ },
+ "hold_types": [],
+ "contested": [],
+ "keep": [],
+ "leave_out": []
+}

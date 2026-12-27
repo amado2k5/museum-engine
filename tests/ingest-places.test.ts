@@ -1,13 +1,17 @@
 // The importer of places (contracts/places.md), on made-up items of Testland. The rules are asked in this process; the stops, the plan and the
 // second run with whole imports in a copy of the test museum.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { namesIn, languageFaults, type BlockReader } from '../tools/ingest/lib/names-in.ts';
 import { currentUnits, settingFaults, type PleiadesPlace, type PlacesInput } from '../tools/ingest/lib/places-build.ts';
 import { csvRows, pointsByCode } from '../tools/ingest/lib/tables.ts';
 import { areaByItem } from '../tools/lib/units.ts';
 import { compactItem } from '../tools/ingest/wikidata-compact.ts';
-import { build, item, LAND, LANGUAGES, OTHER, PART, place, rowsOf, SETTINGS, T, type Made } from './lib/places.ts';
+import { ENGINE, TestMuseum } from './lib/ingest-museum.ts';
+import { build, item, LAND, LANGUAGES, OTHER, packed, PART, place, rowsOf, SETTINGS, T, type Made } from './lib/places.ts';
 
 const DISTRICT = 'Q90000910', PROVINCE = 'Q90000911', SUBDISTRICT = 'Q90000912', GOVERNORATE = 'Q90000913';
 const q = (n: number): string => `Q${90000000 + n}`;
@@ -323,4 +327,101 @@ test('the readers of tables: quotes and commas in a CSV, and a code with two pos
   assert.deepEqual([...csvRows('id,title\r\n1,"A, ""B"""\r\n2,C\n')], [{ id: '1', title: 'A, "B"' }, { id: '2', title: 'C' }]);
   const got = pointsByCode([[['code', 'Lat', 'Long'], ['X', '1.5', '2.5'], ['X', '1.5', '3.5'], ['Y', '', '2'], ['Z', '1.5', '2.5']]], new Set(['X', 'Y', 'Z']));
   assert.deepEqual([...got], [['X', { why: 'the list gives it two positions' }], ['Z', { geo: [1.5, 2.5] }]]);
+});
+
+// ---- Whole imports, in a copy of the test museum ----------------------------------------------------------------------------------------
+
+const NEXT = ['--on', '2026-12-28'], FIRST = { name: 'first-objects', run: 'selected', stage: 'objects', list: 'first' };
+/** Every file below a folder, with its text. */
+const below = (dir: string): Record<string, string> => Object.fromEntries((existsSync(dir) ? readdirSync(dir, { recursive: true, withFileTypes: true }) : []).filter((f) => f.isFile()).map((f) => { const p = join(f.parentPath, f.name); return [p.slice(dir.length + 1), readFileSync(p, 'utf8')] as const; }).sort());
+
+test('an import makes the places, a second one changes nothing, and an item that is gone takes its record with it', (t) => {
+  const m = new TestMuseum(t, { places: true });
+  const first = m.ingest();
+  assert.equal(first.code, 0, first.text);
+  assert.deepEqual([m.record('place/test-harbour')!.ext, m.record('place/test-hamlet')], [{ wikidata: 'Q90000102' }, undefined]);
+  assert.match(m.read('ingest/reports/places.md'), /village: below the floor: 1/);
+  const before = m.snapshot();
+  assert.match(m.ingest(NEXT).text, /places: nothing new/);
+  assert.deepEqual(m.snapshot(), before);
+
+  // A new item with a more famous name takes no address that was given; the town is gone from the harvest.
+  const bytes = packed([item('Q90000101', { l: { en: 'Test District West' }, c: { P31: ['Q90000910'], P17: ['Q0'], P131: ['Q90000100'] } }), item('Q90000104', { l: { en: 'Test District West' }, wikis: 50, c: { P31: [T.town], P17: ['Q0'], P131: ['Q90000101'] } })]);
+  writeFileSync(join(m.raw, PART), bytes);
+  m.harvest('harvest_manifest-two.jsonl', { ...m.lineOf(PART), sha256: createHash('sha256').update(bytes).digest('hex'), file_size_bytes: bytes.length, timestamp_utc: '2026-12-27T10:00:00Z' });
+  const stale = m.ingest(NEXT);
+  assert.notEqual(stale.code, 0);
+  assert.match(stale.text, /was not made of 1 part file\(s\) of today[\s\S]*wikidata-compact\.ts/);
+  m.compact();
+  const got = m.ingest(NEXT);
+  assert.equal(m.record('place/test-harbour'), undefined, got.text);
+  assert.deepEqual([m.record('place/test-district-west')!.ext, m.record('place/test-district-west-town')!.ext], [{ wikidata: 'Q90000101' }, { wikidata: 'Q90000104' }]);
+  assert.match(m.read('ingest/reports/withdrawn-2026-12-28.md'), /`place\/test-harbour` is removed/);
+});
+
+test('the step stops and writes nothing: a list without a line, no compact file, settings with a fault, a key without an item', (t) => {
+  const m = new TestMuseum(t, { places: true });
+  const before = m.snapshot();
+  const stops = (says: RegExp): void => { const got = m.ingest(['--plan']); assert.notEqual(got.code, 0); assert.match(got.text, says); assert.deepEqual(Object.keys(m.snapshot()).filter((f) => !(f in before)), ['ingest/reports/manifest.md']); };
+  const file = join(m.raw, 'manifests', 'harvest_manifest-test.jsonl'), lines = readFileSync(file, 'utf8');
+  writeFileSync(file, lines.split('\n').filter((l) => !l.includes('"index/')).join('\n'));
+  stops(/index\/must-not-miss\/places-top-1000\.json: no manifest line: asked of the ground work on 26 December 2026/);
+  writeFileSync(file, lines);
+  const meta = join(m.dir, 'work', 'wd', 'compact.meta.json');
+  renameSync(meta, `${meta}.away`);
+  stops(/compact\.jsonl is not there/);
+  renameSync(`${meta}.away`, meta);
+  const settings = m.read('ingest/places.json'), admin = m.read('schema/admin.json');
+  m.write('ingest/places.json', settings.replace('"he": [\n   "Hebr"\n  ],', ''));
+  stops(/"name_languages" lacks he, a language of museum\.json/);
+  m.write('ingest/places.json', settings);
+  m.write('schema/admin.json', admin.replace('"item": "Q90000100",', ''));
+  stops(/the unit tn of area\/test-north has no "item"/);
+});
+
+test('--plan-out writes the records, the reports and the blocked file outside, and nothing into the museum; a second plan writes the same', (t) => {
+  const m = new TestMuseum(t, { places: true });
+  const out = join(m.dir, 'out'), before = m.snapshot();
+  const args = ['--plan', '--plan-out', out, '--blocked-report', m.out];
+  const got = m.ingest(args);
+  assert.equal(got.code, 0, got.text);
+  assert.deepEqual(m.snapshot(), before);
+  const first: Record<string, string> = { ...below(out), blocked: readFileSync(m.out, 'utf8') };
+  const ids = first['records/place.jsonl']!.trim().split('\n').map((l) => (JSON.parse(l) as { id: string }).id);
+  assert.deepEqual(ids, ['place/test-district-west', 'place/test-harbour']);
+  assert.ok(first['reports/places.md'] && first['reports/manifest.md'] && first['reports/missing.json']);
+  assert.deepEqual((JSON.parse(first.blocked!) as { cases: unknown[] }).cases, []);
+  assert.equal(m.ingest(args).code, 0);
+  assert.deepEqual({ ...below(out), blocked: readFileSync(m.out, 'utf8') }, first);
+  m.ingest(['--on', '2026-12-27']);
+  assert.deepEqual(first['records/place.jsonl'], m.read('data/place/places-00.jsonl'), 'an import writes what the plan said');
+});
+
+test('--plan-out goes with --plan, and refuses a folder in a repository', (t) => {
+  const m = new TestMuseum(t, { places: true });
+  assert.match(m.ingest(['--on', '2026-12-27', '--plan-out', join(m.dir, 'out')]).text, /--plan-out goes with a plan/);
+  assert.match(m.ingest(['--plan', '--plan-out', join(m.root, 'out')]).text, /stays out of/);
+  assert.match(m.ingest(['--plan', '--plan-out', join(ENGINE, 'out')]).text, /stays out of/);
+  assert.ok(!m.has('out') && !existsSync(join(ENGINE, 'out')) && !existsSync(join(m.dir, 'out')));
+});
+
+test('a caught name goes into the blocked report by the number of its entry; an importer cannot hand over a name', (t) => {
+  const m = new TestMuseum(t);
+  m.steps(FIRST, m.partial('cases', [], { code: "run.caught('cases', 'Q90000001', [8, 7, 7]); run.caught('cases', 'place/test-town-alpha', [7]); run.caught('cases', 'Q90000002', []); let said = ''; try { run.caught('cases', 'Test Name', [7]); } catch (e) { said = e.message; } if (!/neither/.test(said)) throw new Error('a name was taken');" }));
+  const got = m.ingest(['--on', '2026-12-27', '--blocked-report', m.out]);
+  assert.equal(got.code, 0, got.text);
+  assert.deepEqual((JSON.parse(readFileSync(m.out, 'utf8')) as { cases: unknown[] }).cases, [{ step: 'cases', item: 'Q90000001', entries: [7, 8] }, { step: 'cases', item: 'place/test-town-alpha', entries: [7] }]);
+});
+
+test('a line under an IGO licence without a version gives a position and a link; a description that rests on it is refused', (t) => {
+  const m = new TestMuseum(t);
+  const line = m.file('hdx/list.json', '{"code":"C1"}', { source: 'hdx', source_id: 'test', source_url: 'https://data.example/ocha', license: 'Creative Commons Attribution for Intergovernmental Organisations (CC BY-IGO) (cc-by-igo)', license_class: 'unknown', kind: 'dataset-file' });
+  m.harvest('harvest_manifest-two.jsonl', line);
+  const rec = (id: string, more: object) => ({ rec: { id, kind: 'town', label: `Test ${id.slice(6)}`, geo: [6.5, 3.5], geop: 'approx', src: [{ id: 'source/test-dataset', loc: 'C1' }], imp: 3, ...more }, lines: [['hdx/list.json']] });
+  m.steps(FIRST, m.partial('igo', [rec('place/plain-point', {}), rec('place/with-words', { desc: 'A made-up sentence from the list' })]));
+  const got = m.ingest();
+  assert.equal(got.code, 0, got.text);
+  assert.deepEqual([m.record('place/plain-point')!.geo, m.record('place/plain-point')!.src[0]!.url], [[6.5, 3.5], 'https://data.example/ocha']);
+  assert.equal(m.record('place/with-words'), undefined);
+  assert.match(m.read('ingest/reports/held.md'), /`place\/with-words`: not written: a description would be copied from/);
 });

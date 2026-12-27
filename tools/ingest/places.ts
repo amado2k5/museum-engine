@@ -13,6 +13,7 @@ import { museumSchema } from '../lib/schema.ts';
 import { adminList, areaByItem } from '../lib/units.ts';
 import type { Area } from '../../site/lib/store.ts';
 import { firstDatedYear } from './lib/chronology.ts';
+import { COMPACT_V, partLines, type CompactMeta } from './lib/compact.ts';
 import { fixesFile } from './lib/fixes.ts';
 import { Gate, type ImportRun } from './lib/gate.ts';
 import { inPolygon, nearestOnLine } from './lib/geo.ts';
@@ -22,7 +23,6 @@ import { buildPlaces, settingFaults, UNITS_OF_IRAQ, type ListedUnit, type OchaLi
 import { csvRows, pointsByCode, tablesIn, tarFile } from './lib/tables.ts';
 import { needQualifiers, wdEntities, wdLabels } from './lib/wd.ts';
 import type { Importer } from './run.ts';
-import { COMPACT_V, partLines, type CompactMeta } from './wikidata-compact.ts';
 
 const V = 1;
 const PLEIADES = ['places/pleiades/pleiades-places-latest.csv.gz', 'places/pleiades/pleiades-names-latest.csv.gz'] as const;

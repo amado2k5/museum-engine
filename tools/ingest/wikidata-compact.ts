@@ -12,13 +12,12 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { WORK } from '../lib/paths.ts';
 import { outsideRepository } from './lib/reports.ts';
+import { COMPACT_V, partLines, type CompactMeta } from './lib/compact.ts';
 import { Harvest } from './lib/harvest.ts';
-import { textLines, readFileOf, WrongFile, type ManifestLine } from './lib/manifest.ts';
+import { textLines, readFileOf, WrongFile } from './lib/manifest.ts';
 import { nameLanguages, type NameLanguages } from './lib/names-in.ts';
 import { labelsOf, type WdEntity } from './lib/wd.ts';
 
-/** Goes up when the tool makes other lines of the same parts: then the importers ask for a new run. */
-export const COMPACT_V = 1;
 // Properties kept. The comment says what they are for.
 export const WANT: ReadonlySet<string> = new Set([
   'P31', 'P279', 'P17', 'P131', 'P276', 'P625', 'P706', 'P206', // instance, subclass, country, unit, location, position
@@ -112,12 +111,6 @@ export function compactItem(e: RawItem, file: string, languages: NameLanguages):
     nsl: Object.keys(sl).filter((k) => k.endsWith('wiki') && !NO_WIKIPEDIA.test(k)).length, c,
   };
 }
-
-export type CompactMeta = { v: number; about: string; quals: string[]; name_languages: NameLanguages; items: number; parts: { path: string; sha256: string }[] };
-const PART = /^wikidata\/entities(?:-extra)?\/part-\d+\.jsonl\.gz$/;
-/** The lines of the part files of a harvest, in the order of their paths. */
-export const partLines = (harvest: Harvest): Map<string, ManifestLine> =>
-  new Map(harvest.parts.flatMap((p) => [...p.read.lines].filter(([path, l]) => l.source === 'wikidata' && PART.test(path))).sort((a, b) => (a[0] < b[0] ? -1 : 1)));
 
 /** Reads the part files and writes the compact file. A part that is withdrawn, not finished or not that of its line is passed over, and said. */
 export function writeCompact({ harvest, work, languages, say = () => {} }: { harvest: Harvest; work: string; languages: NameLanguages; say?: (line: string) => void }): CompactMeta {

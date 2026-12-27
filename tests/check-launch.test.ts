@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import type { Check } from '../tools/check/lib.ts';
 import { listLaunchPoints } from '../tools/check/run.ts';
 import { runList } from '../tools/check/runner.ts';
-import { coverageFaults, coverageOf, LAUNCH, MAY_WAIT, mayWait, measure, MEDIA_PACKS, openNotes, unitFaults, wayFaults, type Coverage } from '../tools/check/launch.ts';
+import { coverageFaults, coverageOf, LAUNCH, MAY_WAIT, mayWait, measure, MEDIA_PACKS, noListYet, openNotes, unitFaults, wayFaults, type Coverage } from '../tools/check/launch.ts';
 import { load } from '../site/lib/store.ts';
 import { ENGINE, ROOT } from '../tools/lib/paths.ts';
 
@@ -86,6 +86,11 @@ test('the list of the open points names each one, a check that stops included, a
   lines.length = 0;
   assert.equal(await listLaunchPoints(say, [check('one', () => [])]), 0);
   assert.deepEqual(lines, ['Nothing stands between this museum and its launch.']);
+});
+
+test('a museum without its administrative list is not full yet, and a list that cannot be used is a fault', () => {
+  assert.equal(noListYet({}), true);
+  for (const broken of [{ units: [] }, { unit_key: 'x' }, { about: 'a list' }]) assert.equal(noListYet(broken), false);
 });
 
 test('while the museum is being filled four checks may wait, by name and by point, and nothing else ever does', async () => {

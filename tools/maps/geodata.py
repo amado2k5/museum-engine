@@ -2,7 +2,7 @@
 
 build-basemap.py, build-geo.py, build-locator.py and heights.py import this module (contracts/maps.md). It reads
 `<work>/inputs.json` and the files that the plan names, and nothing else: which file may be used, by its licence and its hash,
-is decided in inputs.ts alone. It writes nothing beside the work folder. The pattern is the map of the Egypt museum.
+is decided in inputs.ts alone. It writes nothing beside the work folder.
 """
 from __future__ import annotations
 

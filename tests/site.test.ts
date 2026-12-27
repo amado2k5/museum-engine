@@ -349,10 +349,10 @@ test('a connection that its source doubts says so on both pages; a second statem
     },
   } as unknown as Store;
   const [from] = connections(store, jar);
-  assert.equal(from.cert.get('place/dendera'), 'said to be');
+  assert.equal(from.cert.get('place/dendera'), 'in the source: said to be');
   assert.equal(connections(store, cup)[0].cert.size, 0);
   const [here] = connections(store, place);
-  assert.deepEqual([...here.cert], [['object/jar', 'said to be']]);
+  assert.deepEqual([...here.cert], [['object/jar', 'in the source: said to be']]);
 });
 
 test('the line under the title is not said twice: an account that opens with it is found, a cut line too', () => {

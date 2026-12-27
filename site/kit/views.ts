@@ -24,6 +24,7 @@ import { byImportance, byName, byTime, classOrder, STORY_CLASSES, type Area, typ
 import { hasString, t } from '../lib/strings.ts';
 import { partsOf } from '../lib/texts.ts';
 import { citedName, fullName } from '../lib/titles.ts';
+import { tiesWords } from '../lib/tie-words.ts';
 import { listWay, type ListWay } from '../lib/ways.ts';
 import { origin } from '../lib/meta.ts';
 import { frameView, quietNotice, type FrameView, type QuietNotice } from './frames.ts';
@@ -54,7 +55,7 @@ export type Group = {
   key: string; title: string; list: R[];
   /** The records that the page itself shows; the rest stand in the list at `url`. */
   shown: R[]; rest: number; url: string;
-  /** The doubt of the source about a connection, by the id of the other record: "possibly", "said to be". */
+  /** What the source says about a connection, in words and by the id of the other record: its doubt, its note, its rough years (site/lib/tie-words.ts). */
   cert: Map<string, string>;
 };
 export type RecordView = {
@@ -171,49 +172,49 @@ export type GroupOpts = {
 /** The related records of a record, in groups: its own edges and the edges that point to it, in the order that the museum gives. */
 export function connections(store: Store, r: R, o: GroupOpts = {}): Group[] {
   const cap = o.cap ?? GROUP_CAP;
-  const groups = new Map<string, Omit<Group, 'shown' | 'rest' | 'url'> & { all?: true }>();
-  const add = (key: string, title: string, id: string, cert?: unknown, all?: true) => {
+  const groups = new Map<string, Omit<Group, 'shown' | 'rest' | 'url' | 'cert'> & { said: Map<string, (Record<string, unknown> | undefined)[]>; all?: true }>();
+  const add = (key: string, title: string, id: string, q?: Record<string, unknown>, all?: true) => {
     const x = store.byId.get(id);
     if (!x || x.cls === 'media' || x.cls === 'period' || x.cls === 'area') return;
     // "Spouse" reads the same in both directions, and "Written by" is the other side of "author of": one list.
     let g = groups.get(key) ?? [...groups.values()].find((o) => o.title === title);
-    if (!g) { g = { key, title, list: [], cert: new Map(), ...(all ? { all } : {}) }; groups.set(key, g); }
-    // Two statements of one connection: the one without a doubt counts.
-    if (!g.list.includes(x)) { g.list.push(x); if (typeof cert === 'string') g.cert.set(id, cert); }
-    else if (typeof cert !== 'string') g.cert.delete(id);
+    if (!g) { g = { key, title, list: [], said: new Map(), ...(all ? { all } : {}) }; groups.set(key, g); }
+    const said = g.said.get(id);
+    if (said) said.push(q); else { g.list.push(x); g.said.set(id, [q]); }
   };
   const levels = new Map(store.admin.levels.map((l) => [l.kind, l.rank]));
   const own = levels.get(r.kind);
   for (const e of r.rel ?? []) {
     const p = store.schema.predicates[e[0]];
-    if (p) add(`o-${e[0]}`, p.out, e[1], e[2]?.cert);
+    if (p) add(`o-${e[0]}`, p.out, e[1], e[2]);
   }
   for (const e of r.inb) {
     const p = store.schema.predicates[e[0]];
     const x = store.byId.get(e[1]);
     if (!p || !x) continue;
     // An edge that reads the same in both directions is one list.
-    if (p.sym) { add(`o-${e[0]}`, p.out, e[1]); continue; }
+    if (p.sym) { add(`o-${e[0]}`, p.out, e[1], e[2]); continue; }
     // A unit of government lists the units and the places in it, each kind of unit in full under its own name.
     if (r.cls === 'place' && x.cls === 'place' && own !== undefined && (e[0] === 'located_in' || e[0] === 'part_of')) {
       const unit = levels.has(x.kind);
-      add(unit ? `i-unit-${x.kind}` : 'i-places', t('rec.group.inside', capital(unit ? kindLabel(store, x, true) : store.schema.classes.place!.plural)), e[1], undefined, unit || undefined);
+      add(unit ? `i-unit-${x.kind}` : 'i-places', t('rec.group.inside', capital(unit ? kindLabel(store, x, true) : store.schema.classes.place!.plural)), e[1], e[2], unit || undefined);
       continue;
     }
     const plural = store.schema.classes[x.cls]?.plural ?? x.cls;
     const many = GATHERS.has(r.cls);
     const title = !many ? p.in : r.cls === 'place' && e[0] === 'located_in' ? t('rec.group.here', capital(plural)) : ALONE.has(e[0]) ? p.in : `${p.in}: ${plural}`;
-    add(`i-${e[0]}${many ? `-${x.cls}` : ''}`, title, e[1], e[2]?.cert);
+    add(`i-${e[0]}${many ? `-${x.cls}` : ''}`, title, e[1], e[2]);
   }
   const order = o.order ?? defaultOrder();
   const at = new Map([...groups.values()].map((g) => [g.key, placeIn(order, g.key, g.list[0]!.cls)]));
   // Among the units the widest level stands first.
   const level = (g: { key: string }) => (g.key.startsWith('i-unit-') ? levels.get(g.key.slice(7)) ?? 0 : 0);
-  return [...groups.values()].sort((a, b) => at.get(a.key)! - at.get(b.key)! || level(b) - level(a)).map(({ all, ...g }) => {
+  return [...groups.values()].sort((a, b) => at.get(a.key)! - at.get(b.key)! || level(b) - level(a)).map(({ all, said, ...g }) => {
     g.list.sort(all ? byName : byImportance);
     // The units of a unit are what a visitor of its page looks for: the page shows them up to the length of a list page.
     const shown = g.list.slice(0, all ? PER_PAGE : cap);
-    return { ...g, shown, rest: g.list.length - shown.length, url: `${r.url}${g.key.replace(/_/g, '-')}/` };
+    const cert = new Map([...said].flatMap(([id, qs]): [string, string][] => { const words = tiesWords(qs); return words ? [[id, words]] : []; }));
+    return { ...g, cert, shown, rest: g.list.length - shown.length, url: `${r.url}${g.key.replace(/_/g, '-')}/` };
   });
 }
 
@@ -556,23 +557,36 @@ export type Row = {
   kind: string; when: string;
   /** What tells records of one name apart: the unit that holds a place, the museum and the number of an object. */
   where: string;
-  /** The doubt of the source about the connection that put the record into this list. */
+  /** What the source says about the connection that put the record into this list: a doubt, a note, rough years. Plain text. */
   doubt: string; desc: string;
   /** True when `thumb()` gives a picture for this record. */
   thumb: boolean;
 };
 export type RowOpts = { from?: string; cert?: Map<string, string>; lines?: Record<string, string> };
 
-/** One record as a row of a list. `from` is the record on whose page the list stands: its own name is not repeated in every row. */
+/**
+ * What the sources say about the ties between two records, for a list that is not a group of ties (the finds of a level, what is near):
+ * each tie by its name, because such a list does not say which one is meant.
+ */
+function tieSaid(store: Store, from: string, r: R): string {
+  const page = store.byId.get(from);
+  if (!page || ['media', 'period', 'area'].includes(page.cls)) return '';
+  const ties = new Map<string, (Record<string, unknown> | undefined)[]>();
+  const add = (title: string | undefined, q?: Record<string, unknown>): void => { if (title) ties.set(title, [...(ties.get(title) ?? []), q]); };
+  for (const e of page.rel ?? []) if (e[1] === r.id) add(store.schema.predicates[e[0]]?.out, e[2]);
+  for (const e of r.rel ?? []) if (e[1] === from) { const p = store.schema.predicates[e[0]]; add(p?.sym ? p.out : p?.in, e[2]); }
+  return [...ties].flatMap(([title, qs]) => { const words = tiesWords(qs); return words ? [`${title}: ${words}`] : []; }).join('; ');
+}
+
+/** One record as a row of a list. `from` is the record on whose page the list stands: its own name is not repeated in every row. Without `cert` the row itself looks for the ties of the two. */
 export function rowOf(store: Store, r: R, o: RowOpts = {}): Row {
   const kind = kindLabel(store, r);
   const holder = r.cls === 'place' ? r.within?.at(-1) : undefined;
   const where = holder && holder !== o.from ? store.byId.get(holder)?.label ?? ''
     : r.cls === 'object' ? (o.from?.startsWith('holder/') ? museumNumber(r) ?? '' : keptBy(store, r)) : '';
-  const doubt = o.cert?.get(r.id);
   return {
     r, label: r.label, ...(hasPage(store, r) ? { url: r.url } : {}), names: plateOf(nameRows(r, () => undefined)).map((n) => ({ text: n.text, lang: n.lang })),
-    kind: r.kind === r.cls ? '' : kind, when: years(r), where, doubt: doubt ? t('rec.cert', doubt) : '',
+    kind: r.kind === r.cls ? '' : kind, when: years(r), where, doubt: o.cert ? o.cert.get(r.id) ?? '' : o.from ? tieSaid(store, o.from, r) : '',
     desc: o.lines?.[r.id] ?? (r.desc && !creditedText(store, r) && !saysNothing(kind, r.desc) ? stripCites(r.desc) : ''), thumb: hasThumb(store, r),
   };
 }

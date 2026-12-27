@@ -72,9 +72,7 @@ const WORDING = new RegExp([
     '(?:paighambar|paygambar|payambar|payghambar|peyghambar|peighambar|peygamber)\\w*|virgin mary|mother of (?:jesus|christ)|disciples? of (?:jesus|christ)|disciples? (?:de )?(?:jesus|du christ)',
   ].join('|')),
   arabic('(?<!(?:عبد|غلام) )(?:ال|لل)?نبي|النبوية|(?:ال)?أنبياء|رسول الله|رسولِ خدا|(?:ال|لل)?صحابي(?:ة|ات)?|(?:ال|لل)?صحابة|أصحاب (?:النبي|الرسول)|أم(?:هات)? المؤمنين|(?:أهل|آل) ?(?:ال)?بيت|(?:ال)?پیغمبر(?:وں|ان)?|پیامبر(?:ان)?|صحابہ|صحابیہ|اہل ?بیت'),
-  // "رسول" without the article is also the given name of a forefather: the Banu Rasul (بنو رسول) of Yemen are his house, and "بن رسول" is one of them. The household itself is
-  // "آل الرسول", "بنت الرسول", "ابن رسول الله" or "آل رسول", and each of these still counts.
-  arabic(`(?<!(?:عبد|غلام) )الرسول|(?<!(?:عبد|غلام|بنو|بني|بن|ابن) )رسول|كات[بم] (?:ال)?وحي|کاتب وحی|(?:ال)?مبشر(?:ين|ون|ة)? بالجنة|عشر[ہة] مبشرہ|(?:أهل|أصحاب|اصحاب) الصفة|اصحاب صفہ|(?:ال)?خل(?:فاء|یفہ|یفه|فائے|فای|يفة) (?:ال)?(?:راشد(?:ين|ون|ة)?|راشدین)|(?:أول|ثاني|ثالث|رابع) الخلفاء(?! (?:ال)?(?:أمويين|عباسيين|فاطميين|موحدين|عثمانيين))|(?:پہلے|دوسرے|تیسرے|چوتھے) خلیفہ|خلیفه (?:اول|دوم|سوم|چهارم)|(?:ال)?حواري(?:ون|ين)?|السيدة (?:العذراء|مريم)`),
+  arabic(`(?<!(?:عبد|غلام) )(?:الرسول|رسول)|كات[بم] (?:ال)?وحي|کاتب وحی|(?:ال)?مبشر(?:ين|ون|ة)? بالجنة|عشر[ہة] مبشرہ|(?:أهل|أصحاب|اصحاب) الصفة|اصحاب صفہ|(?:ال)?خل(?:فاء|یفہ|یفه|فائے|فای|يفة) (?:ال)?(?:راشد(?:ين|ون|ة)?|راشدین)|(?:أول|ثاني|ثالث|رابع) الخلفاء(?! (?:ال)?(?:أمويين|عباسيين|فاطميين|موحدين|عثمانيين))|(?:پہلے|دوسرے|تیسرے|چوتھے) خلیفہ|خلیفه (?:اول|دوم|سوم|چهارم)|(?:ال)?حواري(?:ون|ين)?|السيدة (?:العذراء|مريم)`),
 ].join('|'), 'u');
 /**
  * Words of the first generations that later people bear too: a nisba ("al-Ansari"), a people of the 20th century (Muhajir), an office of
@@ -293,6 +291,16 @@ export function withoutBuildings(text: string): string {
 }
 
 /**
+ * The names of the house of the Rasulids of Yemen, whose forefather bore the given name Rasul, and of its first two sultans, the only ones who are written with him.
+ * A closed list of whole names and no pattern: "ابن رسول" with any other word is a member of the household of the Prophet, and a longer text is read by a person.
+ */
+const RASULIDS: ReadonlySet<string> = new Set([
+  'بنو رسول', 'بني رسول',
+  ...['', 'المنصور ', 'الملك المنصور '].flatMap((title) => ['', 'نور الدين '].map((by) => `${title}${by}عمر بن علي بن رسول`)),
+  ...['', 'المظفر ', 'الملك المظفر '].flatMap((title) => ['', 'شمس الدين '].map((by) => `${title}${by}يوسف بن عمر بن علي بن رسول`)),
+].map(fold));
+
+/**
  * The first words of a text that say "a prophet, a Companion or the household", or nothing.
  *
  * The names of the prophets are among the commonest given names there are, so a name alone is read by what the text is:
@@ -306,6 +314,8 @@ export function holyWords(source: string, reading: Reading, known: Known = {}): 
   // Both readings of an apostrophe: "Shu'ayb" is one word, "l'épouse" is two.
   for (const whole of [normalise(source, { join: true }), normalise(source)]) {
     let n = blank(whole, BEFORE_CHRIST);
+    // The name of the forefather is taken out, and the rest is read like every other text.
+    if (RASULIDS.has(whole.text.trim())) n = blank(n, /رسول$/g);
     if (reading === 'text') n = blank(n, NOT_HIMSELF);
     if (reading === 'picture' && known.building) n = blank(n, NAMED_BUILDING);
     const text = n.text.trim();

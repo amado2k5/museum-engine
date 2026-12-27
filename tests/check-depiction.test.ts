@@ -77,8 +77,13 @@ const LINE = { id: 'media/test-1', reader: 'A reviewer, reader A', date: '2026-1
 
 test('the name of the house of a forefather called Rasul is not the household of the Prophet', () => {
   // The Banu Rasul of Yemen: the import marked 13 of their sultans as the household, because they are members of the house.
-  for (const name of ['بنو رسول', 'بني رسول', 'لبني رسول', 'المنصور عمر بن علي بن رسول', 'علي ابن رسول', 'الدولة الرسولية']) for (const how of ['name', 'text', 'picture'] as const) assert.equal(holyWords(name, how), undefined, `${name} (${how})`);
+  for (const name of ['بنو رسول', 'بني رسول', 'المنصور عمر بن علي بن رسول', 'الدولة الرسولية']) for (const how of ['name', 'text', 'picture'] as const) assert.equal(holyWords(name, how), undefined, `${name} (${how})`);
   for (const name of ['آل الرسول', 'آل رسول', 'بنت الرسول', 'سبط الرسول', 'أصحاب الرسول', 'ابن رسول الله', 'بنو رسول الله', 'صحابیِ رسول', 'رسول', 'والرسول', 'آل البيت', 'بيت رسول الله']) assert.ok(holyWords(name, 'text'), name);
+  // Yusuf is the name of a prophet too: over a picture a person looks, as with every Yusuf.
+  assert.deepEqual((['name', 'text', 'picture'] as const).map((how) => holyWords('الملك المظفر يوسف بن عمر بن علي بن رسول', how) !== undefined), [false, false, true]);
+  // The names of the house and of its first sultans are a closed list. Every other "son of Rasul" is held, whatever stands behind it.
+  for (const name of ['زيد ابن رسول اکرم', 'زيد ابن رسول اكرم', 'زيد بن رسول صلى الله عليه وسلم', 'زيد ابن رسول رب العالمين', 'زيد ابن رسول الهدى', 'زيد ابن رسول کریم', 'زيد ابن رسول خدا', 'زيد ابن رسول', 'علي بن رسول', 'حسن بن علي ابن رسول', 'فاطمة من بني رسول', 'بنو رسول الهدى', 'بني رسول اکرم', 'بنو رسول، رب العالمين', 'لوحة بنو رسول الكريم', 'عمر بن علي بن رسول الهدى'])
+    for (const how of ['name', 'text', 'picture'] as const) assert.ok(holyWords(name, how), `${name} (${how})`);
   const lists = { marks: loadMarks(), names: indexNames(loadNames()) };
   const sultan = { id: 'person/test-sultan', label: 'Test Sultan', rel: [['member_of', 'group/test-house']] } as unknown as Rec;
   const closed = (name: string) => closedRecords([sultan, { id: 'group/test-house', label: 'Test House', names: [{ t: name, lang: 'ar' }] } as unknown as Rec], lists).has('person/test-sultan');

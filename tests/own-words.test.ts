@@ -29,6 +29,7 @@ writeFileSync(join(root, 'site', 'strings', 'en.json'), JSON.stringify(Object.fr
 writeFileSync(join(root, 'schema', 'classes.json'), JSON.stringify({ classes: Object.fromEntries(Object.keys(read('schema/classes.json').classes).map((c, i) => [c, { label: `§c${i}§`, plural: `§cc${i}§` }])) }));
 process.env.MUSEUM_ROOT = root;
 
+const { family } = await import('../tools/lib/config.mjs');
 const { date, span, year, dayWords, commonEraYears } = await import('../site/lib/dates.ts');
 const { dayName, officeWords, whenWords, yearsWords } = await import('../site/lib/calendar.ts');
 const { holdingsLine, keepersLine } = await import('../site/lib/holdings.ts');
@@ -119,7 +120,11 @@ test('a list, a picture, a hint of the search and the lines about the holdings h
   // Egypt is public, and a page of it gets a link only when the registry says so of the subject itself.
   assert.equal(homeOf({ id: 'state/ayyubids', own: 'egypt' }, new Set())!.url, undefined);
   assert.equal(homeOf({ id: 'state/ayyubids', own: 'egypt' }, new Set(['state/ayyubids']))!.url, 'https://egypt.islam.museum/state/ayyubids/');
-  assert.equal(homeOf({ id: 'state/ottoman-empire', own: 'turkey' }, new Set(['state/ottoman-empire']))!.url, undefined, 'the museum itself is not public');
+  // Turkey is public too since 27 December 2026 (v0.1.7).
+  assert.equal(homeOf({ id: 'state/ottoman-empire', own: 'turkey' }, new Set(['state/ottoman-empire']))!.url, 'https://turkey.islam.museum/state/ottoman-empire/');
+  // A museum that is not public gets no link, whatever the registry says of the subject. All museums of the registry are public now, so a sister is closed here for a moment.
+  const closed = family().sisters.filter((x) => x.slug !== 'turkey');
+  assert.equal(homeOf({ id: 'state/ottoman-empire', own: 'turkey' }, new Set(['state/ottoman-empire']), closed)!.url, undefined, 'the museum itself is not public');
   assert.deepEqual(left(plain('Текст. {cite:quran 12:21-29} Ещё. {cite:one v.3} {cite:one p.4}', new Notes()).s), []);
 });
 

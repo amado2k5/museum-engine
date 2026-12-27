@@ -13,6 +13,9 @@
 // The most Class A operations of one run have no default, as in publish-media.mjs: they come from --max-writes or from
 // `floors.max_writes` of museum.json, and an upload stops without the number.
 //
+// A museum without a land has no list and says `"atlas": false` in site/promises.json: then there is nothing to do, and the
+// run ends well without one request. Every other museum without a list stops.
+//
 // What it does, in order: reads the list and, from the bucket, <slug>/_meta/tiles-manifest.json (one read); finds the
 // archives that are not there; prints the plan; downloads each of them, checks its size and its SHA-256, and uploads
 // it to <slug>/tiles/<name>; saves the manifest of the tiles last. It never deletes.
@@ -21,7 +24,7 @@
 // position: old and new parts of two archives with one name would mix on the visitor's map. So the tool refuses a
 // changed archive under a name that the bucket has already. The new archive gets a new name, in the list and in
 // the template of the atlas.
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -73,6 +76,18 @@ export async function loadTileList(file = TILES_LIST) {
     throw new Error(`${file} cannot be read as JSON (${error.code ?? error.name})`);
   }
   return parseTileList(value, file);
+}
+
+const PROMISES = 'site/promises.json';
+const NO_LAND = `This museum has no land under its map: ${TILES_LIST} is not in the commit, and ${PROMISES} says "atlas": false. Nothing to do.`;
+/** For a museum without the list: true when its promises say that it has no atlas. Everything else stops the run, with the reason. */
+function hasNoLand() {
+  const stop = (why) => { throw new Error(`${TILES_LIST} is not in the commit, and ${why}`); };
+  if (!existsSync(PROMISES)) stop(`${PROMISES} is not in the commit`);
+  let promises;
+  try { promises = JSON.parse(readFileSync(PROMISES, 'utf8')); } catch { stop(`${PROMISES} cannot be read as JSON`); }
+  if (promises?.atlas === false) return true;
+  return stop(promises?.atlas ? `${PROMISES} promises an atlas` : `${PROMISES} does not say "atlas": false`);
 }
 
 /** What to upload (pure). `live` is the manifest of the tiles in the bucket ({ files: { name: { h, n } } }) or null. */
@@ -195,6 +210,12 @@ export async function main(argv, { env = process.env, log = console.log, makeSto
   if (!options.environment) throw Object.assign(new Error('--environment is needed'), { usage: true });
   const museum = museumOf(options.country);
   const target = targetOf(options.environment, museum);
+  // Only the list of the museum itself: another file that --list names and that is not there is a slip of the hand.
+  if ((options.list ?? TILES_LIST) === TILES_LIST && !existsSync(TILES_LIST) && hasNoLand()) {
+    log(NO_LAND);
+    if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `\n### The land under the atlas (${museum.slug}, ${target.name})\n\n${NO_LAND}\n`);
+    return { published: false, plan: null, refused: [] };
+  }
   const maxWrites = numberOf(wholeNumber(options['max-writes'], 'max-writes'), 'max_writes', museum);
   if (maxWrites === null && !options['plan-only'] && !options['require-complete']) throw new Error(missingNumber('max_writes', museum.slug));
   const archives = await loadTileList(options.list ?? TILES_LIST);

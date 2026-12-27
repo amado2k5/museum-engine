@@ -94,19 +94,27 @@ test('two pages of one frame have one order', () => {
 
 test('one account may say that the museum found nothing to cite: one sentence, one form, once', () => {
   const f = { labels: ['Academic consensus', 'Official position of Testland', "The Gammans' own account"] };
-  const GAP = 'The museum has found no published text of the Gammans on this event.';
+  const GAP = 'The museum has found no published text of the Gammans.';
   const page = (...texts: string[]) => { const m = cut(f.labels); texts.forEach((x, i) => { if (x) m.views[i]!.text = x; }); return matterFaults(m, f); };
   assert.equal(base.stated_gap, 'The museum has found no published text of');
   assert.deepEqual(page('', '', GAP), []);
-  assert.deepEqual(page('', '', GAP.replace(' on this', '\non this')), [], 'a line of the file may end inside the sentence');
+  assert.deepEqual(page('', '', GAP.replace(' the Gammans', '\nthe Gammans')), [], 'a line of the file may end inside the sentence');
   assert.deepEqual(page('', GAP.replace('the Gammans', 'Testland'), GAP), ['two accounts of this page have no source: the page waits']);
   for (const other of [`${GAP} It looked in two libraries.`, `${GAP}\n\nMore.`, GAP.slice(0, -1), GAP.replace('.', '!'), 'The museum has found no published text of', 'The museum has found no published text of.', GAP.replace('.', ' {cite:b}.'), `${GAP} {cite:b}`])
     assert.match(page('', '', other).join(), /^the account under "The Gammans' own account" begins as a stated gap/, other);
+  // It names whose account is missing and nothing else: whatever is more is a claim, and a claim has a source.
+  for (const more of [' on this event', ': the army of Alphaland killed 3,000 of them in 1901, and the state denies it', '; the state denies it', ' and the army killed them', ', whom the army expelled', ' – the army killed them', ' - the army killed them', ' (the army killed them)', '\u2028the army killed them', '\n- the army killed them', ' in 1901', ' or of the Deltans'])
+    assert.match(page('', '', GAP.replace(/\.$/, `${more}.`)).join(), /^the account under "The Gammans' own account" begins as a stated gap .*names whose account is missing, as its label does, and nothing more/, more);
+  assert.match(page('', '', GAP.replace('the Gammans', 'the Deltans')).join(), /begins as a stated gap/, 'the group of another label');
+  assert.match(page(GAP).join(), /^the account under "Academic consensus" begins as a stated gap/, 'a label that names nobody');
+  const own = (who: string, label = `The own account of ${who}`) => isGap(`The museum has found no published text of ${who}.`, label);
+  for (const who of ['the St. Thomas Christians', 'the U.S. Department of the Interior', "the Banu-Test of Al-Qur'a", 'أهل القرية']) assert.equal(own(who), true, who);
+  for (const who of ['the Gammans: killed by the army', 'the 40 people', 'the Gammans; they fled', 'the Gammans, whom the army killed', 'the Gammans. They fled', 'x'.repeat(81)]) assert.equal(own(who), false, who);
   for (const other of [`Sadly: ${GAP}`, GAP.toLowerCase(), 'The museum found no published text of the Gammans.', 'No text was found.']) assert.deepEqual(page('', '', other), ['the account under "The Gammans\' own account" names no source'], other);
   // It is the museum that speaks, so the words that a frame leaves to others are not in it.
   const m = cut(f.labels);
-  m.views[2]!.text = 'The museum has found no published text of the Gammans on the banishment.';
-  assert.match(wordFaults(recordSays({ id: 'event/a', kind: 'expulsion', label: 'A', src: [] } as unknown as Rec, m), { left_to_others: ['banishment'] }).join(), /a stated gap uses word 1/);
+  m.views[2]!.text = GAP;
+  assert.match(wordFaults(recordSays({ id: 'event/a', kind: 'expulsion', label: 'A', src: [] } as unknown as Rec, m), { left_to_others: ['Gammans'] }).join(), /a stated gap uses word 1/);
   // A museum does not change the phrase, and a card has no such reading.
   assert.match(perspectivesFaults(base, { ...base, labels: LABELS, frames: {}, stated_gap: 'Nothing found on' }).join(), /"stated_gap" belongs to the engine/);
   const card = [...tensions().values()][0]!;
@@ -114,9 +122,10 @@ test('one account may say that the museum found nothing to cite: one sentence, o
 });
 
 test('a page with a stated gap is let in only by a line that says gap-stated, a story too', () => {
-  const GAP = 'The museum has found no published text of the Gammans on this event.';
+  const GAP = 'The museum has found no published text of the Gammans.';
   const story = `---\ntitle: A\n---\n\n## One\n\nCore {cite:a}.\n\n:: view Academic consensus\n\nText {cite:a}.\n\n:: view The Gammans' own account\n\n${GAP}\n\n## Two\n\nCore {cite:a}.\n\n:: view Academic consensus\n\n${GAP}\n`;
-  assert.deepEqual([gapsOf(story), gapsOf(story.replaceAll(GAP, 'Text {cite:a}.')), isGap(GAP)], [2, 0, true]);
+  // The second one stands under a label that names nobody. It is no right gap (the check `frames` says so), and the reader must see it all the same.
+  assert.deepEqual([gapsOf(story), gapsOf(story.replaceAll(GAP, 'Text {cite:a}.')), isGap(GAP, "The Gammans' own account"), isGap(GAP, 'Academic consensus')], [2, 0, true, false]);
   const held = readPageReviews().entries.find((e) => e.id === ID)!;
   const said = (left_out: string, gaps: number) => parsePageReviews(JSON.stringify({ v: 1, reviewed: [{ ...held, answers: { ...held.answers, left_out } }] }), undefined, undefined, undefined, () => gaps);
   assert.match(said('nothing-serious', 1).problems.join(), /the answer "left_out" must be gap-stated/);

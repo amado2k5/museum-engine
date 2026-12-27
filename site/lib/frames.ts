@@ -110,15 +110,20 @@ export function splitViews(body: string, file: string): Matter {
 
 /** True for an account that begins as a stated gap does, in the right form or in another one. */
 export const startsAsGap = (text: string, phrase = perspectives().stated_gap): boolean => text.trim().replace(/\s+/g, ' ').startsWith(phrase);
-/** True for a stated gap: the whole account is one sentence with this beginning and a full stop, and no citation, for there is nothing to cite. */
-export function isGap(text: string, phrase = perspectives().stated_gap): boolean {
-  const t = text.trim();
-  if (/\n\s*\n/.test(t)) return false;
-  const rest = startsAsGap(t, phrase) ? t.replace(/\s+/g, ' ').slice(phrase.length) : '';
-  return /^ [^.!?؟。…{}]*[\p{L}\p{N})”’"][.]$/u.test(rest);
+/** A name as a gap may hold it: letters, spaces and apostrophes, a hyphen inside a word, a full stop behind a short form of one or two letters ("St. Thomas", "U.S. Army"), 80 signs at most. */
+const GROUP = /^(?=.{1,80}$)[\p{L}\p{M}]+(?:(?: |(?<=(?:^|[ .])\p{L}{1,2})\. ?|[-']|' )[\p{L}\p{M}]+)*'?$/u;
+/**
+ * True for a stated gap: the whole account is one sentence, this beginning, the name of whose account is missing, and a full stop. The name is the one of the label ("The
+ * Gammans' own account" gives "the Gammans"), so nothing else can stand in the sentence. A label that names nobody ("Academic consensus") has no gap.
+ */
+export function isGap(text: string, label: string, { stated_gap, forms }: Pick<Perspectives, 'stated_gap' | 'forms'> = perspectives()): boolean {
+  const who = formOf(label, forms)?.who;
+  if (!who || !GROUP.test(who)) return false;
+  const said = text.normalize('NFC').replace(/’/g, "'").trim().replace(/[ \t]*\r?\n[ \t]*(?=\S)/g, ' ');
+  return [who, who.replace(/^The /, 'the '), `the ${who}`].some((name) => said === `${stated_gap} ${name}.`);
 }
-/** The accounts of a text, of a record or of a story, that are stated gaps. */
-export const gapsOf = (text: string): number => [...text.matchAll(/^::\s*view\s.*\n([\s\S]*?)(?=^::|^#{1,6} |$(?![\s\S]))/gm)].filter((m) => isGap(m[1]!)).length;
+/** The accounts of a text, of a record or of a story, that say that the museum found no text, in the right form or in another one: the second reader answers for each. */
+export const gapsOf = (text: string): number => [...text.matchAll(/^::\s*view\s.*\n([\s\S]*?)(?=^::|^#{1,6} |$(?![\s\S]))/gm)].filter((m) => startsAsGap(m[1]!)).length;
 
 /** The file with the text of a record or a story. */
 export const textFile = (id: string): string => `content/en/${id}.md`;

@@ -50,8 +50,9 @@ A label is never a judgment ("the truth", "the myth", "propaganda", "denial"). A
 is still given under its holder's label, and the academic label beside it says what scholars conclude and on what
 evidence.
 
-**A stated gap.** A group may have published nothing that the museum can cite. Then the whole account under its label is one sentence that begins exactly "The museum has found no published text of" and ends with a
-full stop (`stated_gap` of the engine's `schema/perspectives.json`). It needs no source. Any other form is refused: a second sentence, a citation beside it, another beginning. One page, or one part of a story, has at most one; with
+**A stated gap.** A group may have published nothing that the museum can cite. Then the whole account under its label is one sentence: "The museum has found no published text of", the group as its label
+names it, and a full stop, as in "The museum has found no published text of the Gammans." under "The Gammans' own account" (`stated_gap` of the engine's `schema/perspectives.json`). It needs no source, because it claims
+nothing else. Any other form is refused: one word more ("on this event"), a colon, a number, a second sentence, a citation beside it, the name of another group. Whatever more the page has to say stands in the agreed core, with a source. One page, or one part of a story, has at most one; with
 two the page waits. The sentence is the museum's own, so section 5 holds for it. The line of the second reader of that page answers `gap-stated` to the first question. A tension card has no such gap.
 
 ## 4. The order

@@ -93,11 +93,11 @@ export function matterFaults(m: Matter, f: Pick<Frame, 'labels'>): string[] {
   // One account may say that the museum found nothing to cite. It has one form, also where a source stands beside it.
   const gap = perspectives().stated_gap;
   for (const v of m.views) {
-    if (isGap(v.text, gap)) continue;
-    if (startsAsGap(v.text, gap)) out.push(`the account under "${v.label}" begins as a stated gap ("${gap}"), which is one sentence with a full stop at its end and nothing more`);
+    if (isGap(v.text, v.label)) continue;
+    if (startsAsGap(v.text, gap)) out.push(`the account under "${v.label}" begins as a stated gap ("${gap}"), which is one sentence: it names whose account is missing, as its label does, and nothing more, and ends with a full stop`);
     else if (!CITED.test(v.text)) out.push(`the account under "${v.label}" names no source`);
   }
-  if (m.views.filter((v) => isGap(v.text, gap)).length > 1) out.push('two accounts of this page have no source: the page waits');
+  if (m.views.filter((v) => isGap(v.text, v.label)).length > 1) out.push('two accounts of this page have no source: the page waits');
   return out;
 }
 
@@ -118,7 +118,7 @@ export function wordFaults(said: readonly Said[], f: Pick<Frame, 'left_to_others
 }
 const mattersSaid = (list: readonly Matter[]): Said[] => list.flatMap((m) => [{ what: 'the agreed core', text: m.text }, { what: 'the text after the accounts', text: m.after },
   // A stated gap is a sentence of the museum, though it stands under the label of another.
-  ...m.views.filter((v) => isGap(v.text)).map((v) => ({ what: 'a stated gap', text: v.text }))]);
+  ...m.views.filter((v) => startsAsGap(v.text)).map((v) => ({ what: 'a stated gap', text: v.text }))]);
 /** What the museum itself says on the page of a framed record. */
 export function recordSays(rec: Rec, m: Matter | undefined): Said[] {
   const lines = Object.values((rec.x?.chapter_lines ?? {}) as Record<string, unknown>);

@@ -52,8 +52,8 @@ function wholeSite() {
   return {
     ...siteFiles(),
     [`${ATLAS_PAGE.slice(1)}index.html`]: page('The atlas', '<div id="atlas" data-index="/atlas/index.json" data-tiles-light="/tiles/limewash.pmtiles" data-tiles-dark="/tiles/night.pmtiles"></div>'),
-    'atlas/index.json': JSON.stringify({ v: 2, points: 2, top: '/atlas/top.json', files: [{ id: 'plain', file: '/atlas/plain.json', n: 1 }] }),
-    'atlas/top.json': '[[1.5,2.5,"place/aldham","Aldham","s",1,60,""]]',
+    'atlas/index.json': JSON.stringify({ v: 1, first: '/atlas/first.json', files: [{ id: 'plain', file: '/atlas/plain.json', n: 1 }] }),
+    'atlas/first.json': '[[1.5,2.5,"place/aldham","Aldham","s",1,60,""]]',
     'atlas/plain.json': '[[3.5,4.5,"place/lindham","Lindham","s",1,60,""]]',
     'search/text/index.json': JSON.stringify({ v: 1, n: 2, per: 16, pages: 2, avg: 6, len: [6, 6], page: [0, 1] }),
     [WORD_FILE]: JSON.stringify({ v: 1, w: { [WORD]: [1] } }),
@@ -124,7 +124,7 @@ test('a whole museum passes, with every part asked for', async (t) => {
   assert.deepEqual(warnings, []);
   for (const name of [
     'the atlas: its page answers and names the land under it', 'the atlas: its index /atlas/index.json answers and lists places', 'the atlas: its index is the one of this build',
-    'the atlas: the points of /atlas/top.json', 'the atlas: the points of /atlas/plain.json',
+    'the atlas: the points of /atlas/first.json', 'the atlas: the points of /atlas/plain.json',
     'the land under the atlas: the first part of /tiles/limewash.pmtiles', 'the land under the atlas: the last part of /tiles/night.pmtiles',
     'a picture of the family "pack": /media/met/2-960.avif', 'a picture of the family "share": /media/cards/1-960.avif', 'a picture of the family "av": /media/film/f-320.avif',
     'a 3D model: /media/models/m.glb', 'a film: the first part of /media/film/f.mp4', 'a film: the last part of /media/film/f.mp4', 'a sound: the first part of /media/sound/s.m4a',

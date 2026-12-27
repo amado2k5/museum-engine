@@ -6,7 +6,7 @@
 //   { "v": 1,
 //     "families": { "place": "/place/" },    one page under each of these folders is asked for
 //     "search": ["/search/index.json"],      the JSON files that the search page reads first
-//     "atlas": { "page": "/atlas/", "index": "/atlas/index.json" },
+//     "atlas": { "page": "/map/", "index": "/map/index.json" },
 //                                            its page, its index and its points, and a part of each tile archive
 //     "media": ["picture", "sound"],         a picture of each family of media packs, and one file of each other kind
 //                                            named (model, film, sound); film and sound are asked for in parts
@@ -189,10 +189,11 @@ export async function partChecks({ promises, get, build = null, archives = [], m
     const unnamed = archives.filter((a) => !html.includes(`/tiles/${a.name}"`));
     check('the atlas: its page answers and names the land under it', page.status === 200 && archives.length > 0 && unnamed.length === 0, page.status !== 200 ? `HTTP ${page.status}` : archives.length === 0 ? 'the list of the tile archives is empty' : `the page does not name ${unnamed.map((a) => a.name).join(', ')}`);
     const index = await json(atlasIndex);
-    const files = Array.isArray(index.value?.files) ? index.value.files : [];
-    if (check(`the atlas: its index ${atlasIndex} answers and lists places`, index.status === 200 && files.length > 0 && index.value.points > 0 && typeof index.value.top === 'string', `HTTP ${index.status}, ${index.value ? `${files.length} files of points` : 'not a JSON file'}: the atlas would show no place`)) {
+    // `first` holds the points that are seen at every zoom. `files` may be empty: then `first` holds them all.
+    const files = Array.isArray(index.value?.files) ? index.value.files : null;
+    if (check(`the atlas: its index ${atlasIndex} answers and lists places`, index.status === 200 && files !== null && typeof index.value.first === 'string', `HTTP ${index.status}, ${index.value ? 'without "first" and "files"' : 'not a JSON file'}: the atlas would show no place`)) {
       check(`the atlas: its index is the one of this build`, isBuilt(atlasIndex, index.bytes), 'the live index differs from the built one');
-      for (const path of [index.value.top, files[0].file]) {
+      for (const path of [index.value.first, ...files.slice(0, 1).map((f) => f.file)]) {
         const points = safeSegments(path) ? await json(path) : { status: 0, value: null };
         check(`the atlas: the points of ${path}`, points.status === 200 && Array.isArray(points.value) && points.value.length > 0, `HTTP ${points.status}: the atlas would show no place there`);
       }

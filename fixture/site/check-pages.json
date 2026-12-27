@@ -16,7 +16,8 @@
   "tensions": "/tensions/",
   "about": "/about/",
   "method": "/about/method/",
-  "search": "/search/"
+  "search": "/search/",
+  "map": "/map/"
  },
  "also": [
   "/object/test-remains/",
@@ -42,6 +43,14 @@
    "ready": "[data-answered]",
    "region": "#results",
    "empty": "/search/#q=zzzz+qqqq"
+  },
+  {
+   "fills": "map",
+   "page": "/map/#7/7.1/4.1",
+   "service": "map",
+   "ready": "#map-part[data-answered]",
+   "region": "#map-part",
+   "empty": "/map/#9/9.5/9.5"
   }
  ]
 }

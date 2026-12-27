@@ -1,7 +1,8 @@
 // Checks that need a real browser: accessibility (axe-core, WCAG 2.2 AA), and every layout at many screen sizes, from a
 // small phone to a 4K projector, in both themes, with and without JavaScript. In Chromium it also measures how much each
 // page moves while it comes over a slow network with late pictures. Every page that a script fills is looked at in three
-// states: the service answers, it answers with nothing, and it is away. The ring of the keyboard focus is never covered by
+// states: the service answers, it answers with nothing, and it is away. The page of the moving map has a fourth: its places
+// answer, and the land under them does not. The ring of the keyboard focus is never covered by
 // a neighbour (focus-ring.ts).
 //
 //   museum build && museum check:browser [--quick] [--dist <folder>] [--only /place/x/,/search/] [--visitors 4]
@@ -21,7 +22,10 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { AxeBuilder } from '@axe-core/playwright';
 import { chromium, firefox, webkit, type Browser, type BrowserContext, type Page } from 'playwright';
-import { pageListFaults, pathOfUrl, readCheckPages, SERVICES, type Scripted } from './check-pages.ts';
+import { TILES } from '../../site/kit/atlas.ts';
+import { config } from '../lib/config.mjs';
+import { ENGINE } from '../lib/paths.ts';
+import { pageListFaults, pathOfUrl, readCheckPages, scriptedParts, SERVICES, type Scripted } from './check-pages.ts';
 import { waitingAddresses } from './waiting.ts';
 import { focusRingFaults } from './focus-ring.ts';
 import { DIST, ROOT } from './lib.ts';
@@ -38,11 +42,15 @@ export const STATE_SIZES: readonly (readonly [number, number])[] = [[390, 844], 
 /** The widths of `SIZES` that are looked at without JavaScript: small phones, the two low wide phones, a tablet, a small laptop and a large screen. */
 export const NO_SCRIPT_WIDTHS: readonly number[] = [320, 360, 740, 844, 768, 1280, 1920];
 
-export type State = 'answer' | 'empty' | 'away';
+export type State = 'answer' | 'empty' | 'away' | 'no-land';
 export const STATES: State[] = ['answer', 'empty', 'away'];
+/** The states of one entry. The moving map has one more: its index and its points answer, and its land is not there. */
+export const statesOf = (s: Pick<Scripted, 'service'>): State[] => (s.service === 'map' ? [...STATES, 'no-land'] : STATES);
+const SAYS: Record<State, string> = { answer: 'answers', empty: 'answers with nothing', away: 'is away', 'no-land': 'answers, and the land under the map is not there' };
 /** The address and the interception of one state: `reply` stands in the place of the service, `null` closes it, `undefined` lets it answer. */
 export function stateOf(s: Scripted, state: State): { url: string; reply: { body: unknown } | null | undefined } {
   if (state === 'away') return { url: s.page, reply: null };
+  if (state === 'no-land') return { url: s.page, reply: undefined };
   if (state === 'empty') return { url: s.empty ?? s.page, reply: s.reply?.empty === undefined ? undefined : { body: s.reply.empty } };
   return { url: s.page, reply: s.reply?.answer === undefined ? undefined : { body: s.reply.answer } };
 }
@@ -51,12 +59,45 @@ const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.c
   '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.xml': 'application/xml', '.txt': 'text/plain', '.jpg': 'image/jpeg', '.png': 'image/png' };
 
 export type Site = { base: string; server: Server; /** How long a picture waits, in milliseconds. */ late: { pictures: number } };
+/** The part of a file that a `Range` header asks for: [from, to], or null when it lies outside the file, or undefined without such a header. */
+export function rangeOf(header: string | undefined, size: number): [number, number] | null | undefined {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(header ?? '');
+  if (!m || (!m[1] && !m[2])) return undefined;
+  const from = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+  const to = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+  return from >= size || from > to ? null : [from, to];
+}
+
+/** The made-up archives of the engine, which stand in the place of the archives of a museum: those are not in git. */
+const STAND_INS = join(ENGINE, 'tests', 'fixtures', 'atlas', 'tiles');
+type Frame = readonly [number, number, number, number];
+/**
+ * The archives that the list of the museum names, each with the bytes of the made-up archive of its theme. The land of Testland lies at
+ * 0, 0, 10, 10. For a museum with another frame the header says that frame and the zooms 4 to 12, so that the map can go to the museum's
+ * places: they then stand on the empty ground.
+ */
+export function standIns(names: readonly string[], frame: Frame): Map<string, Buffer> {
+  const out = new Map<string, Buffer>();
+  for (const name of names) {
+    const theme = name.startsWith('dark-') ? 'dark' : 'light';
+    const bytes = readFileSync(join(STAND_INS, `${theme}-20261227.pmtiles`));
+    const [w, s, e, n] = frame;
+    if (frame.join() !== '0,0,10,10') {
+      bytes[101] = 12;
+      [w - 2, s - 1.5, e + 2, n + 1.5].forEach((x, i) => bytes.writeInt32LE(Math.round(x * 1e7), 102 + i * 4));
+    }
+    out.set(`/tiles/${name}`, bytes);
+  }
+  return out;
+}
+const tileNames = (): string[] => (existsSync(join(ROOT, TILES)) ? (JSON.parse(readFileSync(join(ROOT, TILES), 'utf8')) as { archives: { name: string }[] }).archives.map((a) => a.name) : []);
+
 /**
  * Serves a built site on a free local port. The pictures are not in it (they are in the bucket). Each page says how large
  * its pictures are, so the server remembers that and answers with an empty picture of the same shape: a page is measured
- * with its pictures in place.
+ * with its pictures in place. The archives of the map are not in the build either: a made-up land stands in for them, in parts as the bucket gives them.
  */
-export async function serveSite(dist: string): Promise<Site> {
+export async function serveSite(dist: string, tiles: ReadonlyMap<string, Buffer> = standIns(tileNames(), config().map.frame)): Promise<Site> {
   const pictures = new Map<string, [string, string]>();
   const late = { pictures: 0 };
   const remember = (html: string): void => {
@@ -70,6 +111,16 @@ export async function serveSite(dist: string): Promise<Site> {
     try { path = decodeURIComponent((req.url ?? '/').split('?')[0]!); } catch { /* A wrong address answers 404 below. */ }
     // No service stands behind this check: its address answers as the site Worker does when the service is away.
     if (path.startsWith('/api/')) { res.writeHead(503, { 'content-type': 'application/json' }); res.end('{"error":"the service is away"}'); return; }
+    const archive = tiles.get(path);
+    if (archive) {
+      const range = rangeOf(req.headers.range, archive.length);
+      const type = { 'content-type': 'application/octet-stream', 'accept-ranges': 'bytes' };
+      if (range === null) { res.writeHead(416, { ...type, 'content-range': `bytes */${archive.length}` }); res.end(); return; }
+      const [from, to] = range ?? [0, archive.length - 1];
+      res.writeHead(range ? 206 : 200, { ...type, 'content-length': to - from + 1, ...(range ? { 'content-range': `bytes ${from}-${to}/${archive.length}` } : {}) });
+      res.end(archive.subarray(from, to + 1));
+      return;
+    }
     if (path.endsWith('/')) path += 'index.html';
     const file = join(dist, normalize(path));
     const size = pictures.get(path);
@@ -133,23 +184,24 @@ async function movement(page: Page): Promise<string | undefined> {
 }
 
 /**
- * One page that a script fills, in its three states, at the sizes of `STATE_SIZES`. In each state the script must finish, the
+ * One page that a script fills, in its three states (the moving map has four), at the sizes of `STATE_SIZES`. In each state the script must finish, the
  * part that it fills must hold words that can be seen, the page keeps its heading and its layout, no error is thrown, and
  * (in Chromium, over a slow network) nothing jumps.
  */
 export async function lookAtStates(browser: Browser, base: string, s: Scripted, slow = browser.browserType().name() === 'chromium', wait = 20_000): Promise<Finding[]> {
   const findings: Finding[] = [];
-  for (const state of STATES) {
+  for (const state of statesOf(s)) {
     const { url, reply } = stateOf(s, state);
     for (const [w, hgt] of STATE_SIZES) {
       const context = await browser.newContext({ colorScheme: 'dark', viewport: { width: w, height: hgt }, serviceWorkers: 'block' });
-      const add = (message: string) => findings.push({ page: url, where: `the service "${s.service}" ${{ answer: 'answers', empty: 'answers with nothing', away: 'is away' }[state]}, ${w}×${hgt}`, message });
+      const add = (message: string) => findings.push({ page: url, where: `the service "${s.service}" ${SAYS[state]}, ${w}×${hgt}`, message });
       try {
         const page = slow ? await slowPage(context) : await context.newPage();
         page.on('pageerror', (e) => add(`the script stops with an error: ${e.message.split('\n')[0]}`));
         let asked = 0;
         await page.route((u) => SERVICES[s.service]!.test(u.pathname), (route) => {
           asked++;
+          if (state === 'no-land') return new URL(route.request().url()).pathname.startsWith('/tiles/') ? route.fulfill({ status: 404, contentType: 'text/plain', body: 'not found' }) : route.continue();
           if (reply === undefined) return route.continue();
           return reply === null ? route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"away"}' }) : route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(reply.body) });
         });
@@ -158,6 +210,12 @@ export async function lookAtStates(browser: Browser, base: string, s: Scripted, 
         if (!done) add(`the script did not finish in ${wait / 1000} s (no ${s.ready})`);
         await page.waitForTimeout(400);
         if (!asked) add(`the script asked the service "${s.service}" for nothing, so this state was not tested`);
+        if (s.service === 'map') {
+          // The map says itself in which state it is. Without its places or without its land it is away, and the still map is there.
+          const is = await page.evaluate("document.querySelector('[data-fills=\"map\"]')?.getAttribute('data-answered') ?? 'none'") as string;
+          const want = state === 'no-land' ? 'away' : state;
+          if (is !== want) add(`the map is in the state "${is}", and "${want}" is right`);
+        }
         const region = await page.evaluate(`(() => { const e = document.querySelector(${JSON.stringify(s.region)}); if (!e) return null; const r = e.getBoundingClientRect(); return r.width && r.height ? e.innerText.trim() : ''; })()`) as string | null;
         if (region === null) add(`the page has no part ${s.region}`);
         else if (!region) add(`the part ${s.region} says nothing: a visitor does not learn what happened`);
@@ -195,7 +253,9 @@ export async function runBrowser(args: readonly string[] = [], print: (line: str
   const ENGINES = { chromium, firefox, webkit };
   if (!(engine in ENGINES)) { print(`--engine is one of ${Object.keys(ENGINES).join(', ')}, not "${engine}".`); return 2; }
   const findings: Finding[] = pageListFaults(list, families, new Set(sitemapUrls(dist))).map((message) => ({ page: 'site/check-pages.json', where: 'the list', message }));
-  const scripted = (list.scripted ?? []).filter((s) => SERVICES[s.service] && (!only || only.includes(s.page) || only.includes(pathOfUrl(s.page))));
+  const parts = scriptedParts(list);
+  if (parts.length < (list.scripted?.length ?? 0)) print(`Not looked at, because the museum has no land under a map: ${list.scripted!.filter((s) => !parts.includes(s)).map((s) => s.page).join(', ')}`);
+  const scripted = parts.filter((s) => SERVICES[s.service] && (!only || only.includes(s.page) || only.includes(pathOfUrl(s.page))));
   const all = [...new Set([...Object.values(list.families), ...(list.also ?? []), ...sendsOn.keys(), '/404.html'])];
   const pages = only ?? (args.includes('--quick') ? all.slice(0, 6) : all);
 
@@ -205,7 +265,7 @@ export async function runBrowser(args: readonly string[] = [], print: (line: str
     return 2;
   }
   const { base, server, late } = await serveSite(dist);
-  print(`${engine} ${browser.version()}: ${pages.length} pages × ${SIZES.length} sizes, ${scripted.length} scripted pages × ${STATES.length} states, at ${base}${only ? ' (only the named pages, not the whole check)' : ''}`);
+  print(`${engine} ${browser.version()}: ${pages.length} pages × ${SIZES.length} sizes, ${scripted.length} scripted pages × ${STATES.length} states${scripted.some((s) => s.service === 'map') ? ' (the map: 4)' : ''}, at ${base}${only ? ' (only the named pages, not the whole check)' : ''}`);
 
   /** The controls whose focus ring was looked at already, by theme and size. */
   const rings = new Map<string, Set<string>>();

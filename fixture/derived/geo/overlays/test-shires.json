@@ -1,0 +1,5 @@
+{"v":1,"name":"Shires of Testland, 2020","date":2020,"on":false,
+ "source":"Test Dataset","licence":"CC0 1.0",
+ "credit":"Shires: Test Dataset, CC0 1.0","frame":"made up for the tests",
+ "note":"The shires of Testland are made up.",
+ "shapes":2,"lines":{"type":"MultiLineString","coordinates":[[[1.5,5],[3.2,5.2],[5,4.9],[6.8,5.1],[8.5,5]]]}}

@@ -63,7 +63,7 @@ export function loadTargets(also: Set<string> = new Set()): TargetRec[] {
     ];
     const cat = typeof r.x?.commonscat === 'string' ? r.x.commonscat : e ? strings(best(e, 'P373'))[0] : undefined;
     return {
-      id: r.id, cls: classOf(r.id), label: r.label, flags: r.flags ?? [], p18: [...new Set(p18)], ...(cat ? { commonscat: cat } : {}),
+      id: r.id, cls: classOf(r.id), label: r.label, flags: r.flags ?? [], p18: [...new Set(p18)], ...(cat ? { commonscat: cat } : {}), ...(r.ext?.wikidata ? { wikidata: r.ext.wikidata } : {}),
       imp: typeof r.imp === 'number' ? r.imp : 3, own: Boolean(r.img?.length),
     };
   });

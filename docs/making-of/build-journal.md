@@ -200,3 +200,5 @@ rough year through every answer.
 
 A third reader found the same kind of fault in four more places, one of them live in Sudan: the kingdom of Alwa began "569", and the source says only that it was first named then. The repair of a fault is a good moment to look for its brothers: the search after it found the
 position of a place, the years of a tie and the licence of a picture, each told without its doubt or its terms.
+
+One brother was left on the pages themselves: a record showed the doubt of a tie, but not its note, so the reign of Zacharias III in Makuria stood without "the years are disputed". The note now stands in the row, on both pages.

@@ -274,7 +274,7 @@ test('"any use" of Copernicus counts as the whole statement on use, and never in
 
 // ---- The notes on printed maps (contracts/maps.md, section 7b) ------------------------------------------------
 const RULES = { country: 'testland', lands: [{ id: 'east-test', name: 'East Test', words: ['east test'], box: [36, 32, 36.6, 33.5], states: ['testland'] }], notes: [] } as MapRules;
-const seen = (path: string, maker: string, rules: Partial<MapRules> = {}) => classOfLine({ source: 'pcl-maps', local_path: `maps/pcl/${path}`, license_class: 'us-gov', license: `${LIBRARY}. Producer: ${maker} (U.S. government work).` }, undefined, undefined, () => ({ ...RULES, ...rules }));
+const seen = (path: string, maker: string, rules: Partial<MapRules> = {}) => classOfLine({ source: 'pcl-maps', local_path: `maps/pcl/${path}`, license_class: 'us-gov', license: `${LIBRARY}. Producer: ${maker} (U.S. government work).` }, undefined, undefined, undefined, () => ({ ...RULES, ...rules }));
 
 test('a scan that shows a disputed border waits for the note of the museum, and then carries it', () => {
   const shows: [string, string][] = [

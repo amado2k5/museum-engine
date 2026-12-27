@@ -9,6 +9,7 @@ import { schema } from '../../lib/schema.ts';
 import { bareIgo, normaliseLicence, type Licence } from './licence.ts';
 import { mapRules, noteOfScan, type MapRules } from './map-notes.ts';
 import type { ManifestLine } from './manifest.ts';
+import type { PdReason } from './pd-reason.ts';
 import { closes, foldStatement, pattern } from './statement.ts';
 
 export { closes, foldStatement };
@@ -90,10 +91,13 @@ export type Verdict = {
 };
 export type Doubt = 'no known restrictions' | 'public domain without a reason' | 'a licence of the metadata' | 'the class and the statement disagree' | 'the statement closes the work' | 'a class that the engine does not know' | 'a detail is missing' | 'IGO licence without a version' | 'a scan of a printed map' | 'a map that needs a note';
 
-/** The class of a line, and whether its file may be copied. `read`, `law` and `maps` stand open for the tests. */
+/**
+ * The class of a line, and whether its file may be copied. `read`, `law` and `maps` stand open for the tests. `named` is the reason of the public domain that a sidecar of
+ * Wikimedia Commons names (pd-reason.ts): with it a line of the class `pd` passes the test that its own statement names one. Every other test stays.
+ */
 export function classOfLine(
   line: Pick<ManifestLine, 'license' | 'license_class'> & Partial<Pick<ManifestLine, 'source' | 'local_path'>>, read: (statement: string) => Licence = normaliseLicence,
-  law: boolean = Boolean((schema('licences').classes.official as { law?: string }).law?.trim()),
+  law: boolean = Boolean((schema('licences').classes.official as { law?: string }).law?.trim()), named?: PdReason,
   maps: () => MapRules = mapRules,
 ): Verdict {
   if (line.license_class === 'withdrawn') return { cls: 'withdrawn', copied: 'no' };
@@ -137,7 +141,7 @@ export function classOfLine(
   // An address and a number are no reason: the class pd needs words.
   const reason = row.engine === 'pd' && line.license_class === 'pd' ? line.license.replace(/https?:\/\/\S+/gi, ' ') : line.license;
   const wordless = row.engine === 'pd' && line.license_class === 'pd' && !/\p{L}{2,}/u.test(reason.replace(/public ?domain|domaine public|\b(?:the|in|is|work|image)\b/giu, ' '));
-  if (row.names && (wordless || !new RegExp(row.names, 'iu').test(reason))) return stop(row.engine === 'pd' ? 'public domain without a reason' : 'a detail is missing', `the class is "${line.license_class}", and the statement does not name ${row.names_what}`);
+  if (row.names && !(named && line.license_class === 'pd') && (wordless || !new RegExp(row.names, 'iu').test(reason))) return stop(row.engine === 'pd' ? 'public domain without a reason' : 'a detail is missing', `the class is "${line.license_class}", and the statement does not name ${row.names_what}`);
   if (row.version && !said.version) return stop('a detail is missing', 'the statement names no version of the licence');
   if (row.law && !law) return stop('a detail is missing', 'the schema of the museum names no law for official works (classes.official.law in schema/licences.json)');
   return { cls: row.engine, ...(said.version ? { version: said.version } : {}), copied: row.copied, ...metadata };

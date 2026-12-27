@@ -40,6 +40,8 @@ export type Picture = {
   /** The file names on Commons under which this picture is known, without "File:". */
   titles: string[];
   categories: string[];
+  /** The Wikidata items that the file's own statement "depicts" (P180) names. */
+  depicts?: string[];
   flags: string[];
   /** Width times height of the original, for the order. */
   pixels: number;
@@ -66,6 +68,8 @@ export type Target = {
   p18: string[];
   /** The Commons category (P373). */
   commonscat?: string;
+  /** The Wikidata item of the record, for the rule `depicts`. */
+  wikidata?: string;
   /** True for a record that has a picture of its own in its shard. */
   own?: boolean;
   /** The rank of the record, 1 the most important. */
@@ -74,9 +78,9 @@ export type Target = {
 
 /** One line of a link file: the pictures of a record, the lead picture first, and the rule that gave each one. */
 export type Link = { id: string; img: string[]; by: Rule[] };
-/** The rule that gave a picture. `hand`: a person gave it after a look. */
-export type Rule = 'hand' | 'p18' | 'category' | 'plate';
-const RULES: string[] = ['hand', 'p18', 'category', 'plate'] satisfies Rule[];
+/** The rule that gave a picture. `hand`: a person gave it after a look. `depicts`: the file's own statement names the record's item. */
+export type Rule = 'hand' | 'p18' | 'depicts' | 'category' | 'plate';
+const RULES: string[] = ['hand', 'p18', 'depicts', 'category', 'plate'] satisfies Rule[];
 
 /**
  * One link that a person looked at and refused: the picture (`img`) is in the record's category on Commons and does
@@ -437,7 +441,10 @@ function oneLeadEach(all: Found[], bump: (k: string) => void, left: { id: string
  *
  * A category that names a class of things ("Mosques in" and the name of a country) links nothing.
  *
- * The third rule, `plate`: a record that the two rules leave without a picture, and that has none of its own, gets
+ * `depicts`: the picture's own statement "depicts" (P180) names the Wikidata item of the record; it stands behind the image statement. A picture whose
+ * statement names a record that is never shown is linked to no record.
+ *
+ * The next rule, `plate`: a record that the two rules leave without a picture, and that has none of its own, gets
  * one plate of an old illustrated book as its lead picture: a plate that says it depicts the record, else a plate in the
  * record's Commons category; a view first, a plan last. One is enough: the page shows the other plates of the
  * record in its section "Early pictures". A person never gets a plate.
@@ -476,16 +483,19 @@ export function linkPictures(pictures: Picture[], targets: Target[], refused: Re
   // The pictures that may show a person who is never shown.
   const neverTitles = new Set<string>();
   const neverCats = new Set<string>();
+  const neverItems = new Set<string>();
   for (const t of targets) {
     if (!neverShown(t)) continue;
     for (const f of t.p18) neverTitles.add(commonsName(f));
     if (t.commonscat) neverCats.add(commonsName(t.commonscat));
+    if (t.wikidata) neverItems.add(t.wikidata);
   }
 
   const byId = new Map<string, Picture>();
   for (const p of [...media, ...drawn]) if (!isHidden(p)) byId.set(p.id, p);
   const byTitle = new Map<string, Picture>();
   const byCat = new Map<string, Picture[]>();
+  const byItem = new Map<string, Picture[]>();
   for (const p of [...pictures].sort((a, b) => (a.id < b.id ? -1 : 1))) {
     const flag = p.flags.find(isNeverFlag);
     if (flag) { bump(`picture flagged ${flag}: never linked`); continue; }
@@ -498,11 +508,17 @@ export function linkPictures(pictures: Picture[], targets: Target[], refused: Re
       left.push({ id: p.id, why: `"${never}" is the image statement or the category of a person who is never shown` });
       continue;
     }
+    if (p.depicts?.some((q) => neverItems.has(q))) {
+      bump('picture whose statement "depicts" names a record that is never shown: linked to no record');
+      left.push({ id: p.id, why: 'its statement "depicts" names a record that is never shown' });
+      continue;
+    }
     // Last, so that the picture of such a person is told by the statement or the category that gave it away.
     if (isHidden(p)) { bump('picture that the rule of the pictures never shows: never linked'); left.push({ id: p.id, why: `the rule of the pictures never shows it: ${rule.of(p.id).says}` }); continue; }
     byId.set(p.id, p);
     for (const x of titles) if (!byTitle.has(x)) byTitle.set(x, p);
     for (const c of new Set(cats)) byCat.set(c, [...(byCat.get(c) ?? []), p]);
+    for (const q of new Set(p.depicts ?? [])) byItem.set(q, [...(byItem.get(q) ?? []), p]);
   }
 
   const not = new Set(refused.filter((r) => r.img).map((r) => `${r.id} ${r.img}`));
@@ -516,7 +532,7 @@ export function linkPictures(pictures: Picture[], targets: Target[], refused: Re
     // A record of a class that gets pictures only by hand counts with what a person gave it, and with nothing else.
     const handOnly = HAND_ONLY.includes(x.cls);
     if (handOnly && !given.has(x.id)) continue;
-    const t: Target = handOnly ? { ...x, p18: [], commonscat: undefined } : x;
+    const t: Target = handOnly ? { ...x, p18: [], commonscat: undefined, wikidata: undefined } : x;
     // A link that a person looked at and refused is not made again.
     const allowed = (p: Picture): boolean => {
       if (!not.has(`${t.id} ${p.id}`)) return true;
@@ -534,13 +550,14 @@ export function linkPictures(pictures: Picture[], targets: Target[], refused: Re
       const p = byTitle.get(commonsName(f));
       if (p && !first.includes(p) && !hand.includes(p) && allowed(p)) first.push(p);
     }
+    const depicted = t.wikidata === undefined ? [] : inOrder((byItem.get(t.wikidata) ?? []).filter((p) => !first.includes(p) && !hand.includes(p) && allowed(p)));
     const wide = !BY_NAME_ONLY.includes(t.cls) && t.commonscat !== undefined && WIDE.test(commonsName(t.commonscat));
     if (wide && byCat.has(commonsName(t.commonscat!))) bump('record whose Commons category names a class of things: no link by category');
     const but = t.commonscat === undefined ? undefined : notCat.get(`${t.id} ${commonsName(t.commonscat)}`);
     if (but) bump('record whose Commons category was refused after a look: at most the pictures named there');
     const others = !BY_NAME_ONLY.includes(t.cls) && t.commonscat && !wide
-      ? inOrder((byCat.get(commonsName(t.commonscat)) ?? []).filter((p) => !first.includes(p) && !hand.includes(p) && (!but || but.has(p.id)) && allowed(p))) : [];
-    if (!hand.length && !first.length && !others.length) {
+      ? inOrder((byCat.get(commonsName(t.commonscat)) ?? []).filter((p) => !first.includes(p) && !hand.includes(p) && !depicted.includes(p) && (!but || but.has(p.id)) && allowed(p))) : [];
+    if (!hand.length && !first.length && !depicted.length && !others.length) {
       if (BY_NAME_ONLY.includes(t.cls) || t.own || neverShown(t) || ((t.cls === 'event' || t.cls === 'work') && prophetWords({ title: t.label }))) continue;
       const cat = t.commonscat && !wide && !but ? commonsName(t.commonscat) : undefined;
       const fit = plates.filter((p) => !p.flags.length && !isHidden(p) && !not.has(`${t.id} ${p.id}`));
@@ -571,8 +588,10 @@ export function linkPictures(pictures: Picture[], targets: Target[], refused: Re
     const rows: Row[] = [
       ...hand.map((p) => ({ p, by: 'hand' as const })),
       ...first.filter((p) => !maps.includes(p)).map((p) => ({ p, by: 'p18' as const })),
+      ...depicted.filter((p) => t.cls === 'person' || !isMap(p)).map((p) => ({ p, by: 'depicts' as const })),
       ...others.filter((p) => !isMap(p)).map((p) => ({ p, by: 'category' as const })),
       ...maps.map((p) => ({ p, by: 'p18' as const })),
+      ...(t.cls === 'person' ? [] : depicted.filter(isMap)).map((p) => ({ p, by: 'depicts' as const })),
       ...others.filter(isMap).map((p) => ({ p, by: 'category' as const })),
     ];
     const lead = rows.findIndex((x) => x.p.id === chosen.get(t.id));
@@ -596,7 +615,7 @@ export function linkPictures(pictures: Picture[], targets: Target[], refused: Re
     bump(`record with pictures: ${t.cls}`);
     bump('record with pictures');
     for (const x of kept) bump(x.by === 'plate' ? (says ? 'link by plate, which says that it depicts the record' : 'link by plate, from the category') : `link by ${x.by}`);
-    bump({ hand: 'lead picture given by a person', p18: 'lead picture from the image statement', category: 'lead picture from the category', plate: 'lead picture from a plate of an old book' }[kept[0].by]);
+    bump({ hand: 'lead picture given by a person', p18: 'lead picture from the image statement', depicts: 'lead picture from the statement "depicts" of the file', category: 'lead picture from the category', plate: 'lead picture from a plate of an old book' }[kept[0].by]);
   }
   for (const [id, list] of given) left.push({ id, why: `is no record, and has pictures given by hand: ${list.join(', ')}` });
   for (const [id, img] of chosen) left.push({ id, why: `the chosen lead picture ${img} is not among the pictures that the rules give this record` });

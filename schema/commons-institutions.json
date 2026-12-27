@@ -1,0 +1,23 @@
+{
+ "public": [
+  {"name": "the British Library", "flickr": [], "artist": ["The British Library"]},
+  {"name": "the Library of Congress", "flickr": ["library_of_congress"], "artist": ["The Library of Congress", "The Library of Congress from Washington, DC, United States"]},
+  {"name": "the National Archives of the United Kingdom", "flickr": [], "artist": ["The National Archives UK"]},
+  {"name": "the Tasmanian Archive and Heritage Office", "flickr": ["107895189@N03"], "artist": ["Tasmanian Archive and Heritage Office Commons"]},
+  {"name": "the National Library of New Zealand", "flickr": ["nationallibrarynz_commons"], "artist": ["National Library NZ on The Commons"]},
+  {"name": "the Directorate General of Press and Information of Turkey", "flickr": ["128445772@N04"], "artist": ["Directorate General of Press and Information", "Turkey in Photographs, DGPI Archive from Ankara, TURKEY"]},
+  {"name": "the State Library of New South Wales", "flickr": ["statelibraryofnsw"], "artist": ["State Library of New South Wales collection"]},
+  {"name": "the State Library of Queensland", "flickr": ["statelibraryqueensland"], "artist": ["State Library of Queensland, Australia"]},
+  {"name": "the Australian War Memorial", "flickr": ["australian-war-memorial"], "artist": ["Australian War Memorial collection"]},
+  {"name": "the National Library of Australia", "flickr": ["national_library_of_australia_commons"], "artist": ["National Library of Australia"]},
+  {"name": "the Nationaal Archief of the Netherlands", "flickr": ["nationaalarchief"], "artist": ["Nationaal Archief"]}
+ ],
+ "private": [
+  {"name": "SALT Research, Istanbul", "flickr": ["saltonline"], "artist": ["SALTOnline", "SALTOnline from Istanbul, Turkey", "Salt Research"]},
+  {"name": "the Mennonite Church USA Archives", "flickr": ["mennonitechurchusa-archives"], "artist": ["Mennonite Church USA Archives"]},
+  {"name": "Cornell University Library", "flickr": ["cornelluniversitylibrary"], "artist": ["Cornell University Library"]},
+  {"name": "Southern Methodist University Libraries", "flickr": ["smu_cul_digitalcollections"], "artist": ["SMU Central University Libraries"]},
+  {"name": "the New York Public Library", "flickr": [], "artist": ["New York Public Library"]},
+  {"name": "the Brooklyn Museum", "category": "Media contributed by the Brooklyn Museum", "credit_holds": "Brooklyn Museum"}
+ ]
+}

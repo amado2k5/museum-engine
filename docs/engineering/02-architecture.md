@@ -455,6 +455,10 @@ of an invented country that uses it; the engine's own CI builds it and runs ever
 imports from `site/reference/` and no museum ships a file of it**: the check `own-design` fails if it does. The
 reference theme shows how the kit is used; it is not a starting look.
 
+**What a source says about a tie stands beside the tie.** `Group.cert` holds, for each other record, the words of `site/lib/tie-words.ts`: the doubt (`cert`), the note, and the years of the tie where they are rough or have a note
+("820–856 CE: about; the years are disputed"). `rowOf()` puts them into `Row.doubt`, on the pages of both ends, so a template that prints `row.doubt` needs no change: with `g.cert` the row has the words of that group, and with `from` alone it finds the ties of the two records itself and names each ("Made in: in the source: probable"). It is plain text, and the template escapes it. Exact years alone give no word.
+Of several statements of one tie, one without a doubt counts and the doubted ones fall away. `visitorNote()` leaves out by rule a note that is not for a visitor: a mark of open work, a remark to an editor, the path of a file, an address of the web, of mail or of a telephone.
+
 ### 7d. The open API
 
 Every museum has an open API like the one of islam.museum (decision E36): JSON for programs, a live graph service, and an MCP server for AI. The engine makes all of it. No key, no account, any origin.
@@ -717,7 +721,7 @@ The contract is `03-data-and-ingest.md`. What exists:
 | The licence classes of the manifests | `schema/manifest-classes.json`, `tools/ingest/lib/licence-class.ts`. A museum cannot change them. `us-gov` keeps a class of its own in `schema/licences.json`; it is not `official` |
 | The gate | `tools/ingest/lib/gate.ts`: the only way for an import to write a record. It has the key of the shard writer, keeps the records and the ledger private, and applies the rules of section 7 of the contract. From a line of a link-only class it takes facts and a link, never a text, a credit line or a picture. `tools/ingest/lib/ways.ts` refuses an importer of a museum that has another way to a file |
 | The reports | `tools/ingest/lib/reports.ts`: every row passes the hard block before it is written into the repository |
-| Importers | `tools/ingest/base.ts` (the lists that the museum writes by hand), `tools/ingest/selected.ts` (chosen records), `tools/ingest/objects.ts` (the objects of twelve open collections, `03-data-and-ingest.md`, section 8a) |
+| Importers | `tools/ingest/base.ts` (the lists that the museum writes by hand), `tools/ingest/selected.ts` (chosen records), `tools/ingest/objects.ts` (the objects of twelve open collections, `03-data-and-ingest.md`, section 8a), `tools/ingest/commons.ts` (Wikimedia Commons, NASA, ESA, DVIDS, Gertrude Bell and the Australian War Memorial, section 8b), `tools/ingest/pictures.ts` (which picture belongs to which record) |
 | Contracts | `contracts/README.md`, `contracts/selected.md` |
 
 The rest of `tools/ingest/lib/` is the library that the importers use: the id registry (a re-run never changes a slug), the

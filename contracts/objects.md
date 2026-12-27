@@ -64,7 +64,7 @@ One flat object. Missing is `""`.
 | `title`, `objectName`, `classification` | `"Spear"`, `"Spear"`, `"Shafted Weapons"` | English |
 | `objectDate`, `objectBeginDate`, `objectEndDate` | `"late 18th century and early 19th century"`, `1750`, `1850` | |
 | `medium`, `dimensions`, `creditLine`, `department` | `"Wood, silver, steel"` | |
-| `geographyType` | `""`, `"Made in"`, `"Attributed to"`, `"Country of Origin"`, `"From"`, `"Found/excavated"`, `"Excavated in"`, `"Found"`, `"Probably made in"`, `"Used"` | says what the place fields mean |
+| `geographyType` | `""`, `"Made in"`, `"Attributed to"`, `"Country of Origin"`, `"From"`, `"Found/excavated"`, `"Excavated in"`, `"Found"`, `"Probably made in"`, `"Minted in"`, `"Said to be from"`, `"Used"` | says what the place fields mean |
 | `country`, `region`, `subregion`, `state`, `city`, `locale`, `locus`, `excavation`, `river` | `"Iraq or Iran"`, `"probably from Palmyra"` (`subregion`), `"probably Konya"` (`city`) | a doubt can stand inside the text |
 | `culture`, `period`, `dynasty`, `reign` | `"Aceh, Sumatra; lock, British"` | |
 | `tags[].term` | `"Horses"` | read for flags only |
@@ -240,8 +240,9 @@ One edge for each object, at most two (found and made). **The predicate says wha
 |---|---|
 | Met `Found/excavated`, `Excavated in`, `Found`; Princeton `Place excavated`; Cleveland `find_spot` | `found_at` |
 | Met `Made in`; Princeton `Place made`; Rijksmuseum `took_place_at` (it stands under `produced_by`); Smithsonian `place made`, `made in` | `made_in` |
-| Berlin `mint[0]`; a Rijksmuseum object of the kind `coin` with `took_place_at` | `minted_at` |
-| Met `""`, `Country of Origin`, `From`, `Attributed to` (these two words, and any that is not in this table, stand before the place in the fact); Cleveland `culture`; AIC `place_of_origin`; Mia `country`; Smithsonian `Origin`, `Place`; Penn `placeName` | `from_place` |
+| Berlin `mint[0]`; Met `Minted in`; a Rijksmuseum object of the kind `coin` with `took_place_at` | `minted_at` |
+| Met `""`, `Country of Origin`, `From`, `Attributed to` (these two words stand before the place in the fact); Cleveland `culture`; AIC `place_of_origin`; Mia `country`; Smithsonian `Origin`, `Place`; Penn `placeName` | `from_place` |
+| Met: a type that is not in this table ("Designed in") | no edge: nobody has said what it means. The type stands before the place in the fact, and the report lists it |
 | Met `Probably made in`, Smithsonian `possibly made in` or `probably made in` | no edge at all: the doubt is of every place that follows |
 | Any of the above with a word of doubt at the place | no edge to that place. A wider place that the same holder gives without a doubt takes the edge `from_place`; if there is none, no edge. The holder's words, with the doubt, stand in the fact `place of origin` or `find place` |
 | Met `Used`; Princeton `Place collected` | none: a fact `place used` or `place collected`. They decide the origin (rule 1) only when the holder gives nothing else, or gives another land with a doubt (then `both`) |

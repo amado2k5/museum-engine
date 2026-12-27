@@ -1,8 +1,6 @@
 // The importer of museum objects (contracts/objects.md, work order E-13). Everything here is made up: the files in tests/fixtures/objects/
 // have the shape of the holders' files and no text of a real holder.
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { test } from 'node:test';
 import { capCoins, type Coin } from '../tools/ingest/lib/coin-cap.ts';
 import { holderDate } from '../tools/ingest/lib/holder-date.ts';
@@ -342,21 +340,6 @@ test('a thing of the slice that the importer makes again: its old address leads 
   const { former } = m.json<{ former: Record<string, string> }>('schema/former.json');
   assert.deepEqual(hand.map((id) => former[id]), ['object/met-1', 'place/testville', 'place/testville'], got.text.slice(-3000));
   assert.match(m.read('ingest/reports/withdrawn-2026-12-28.md'), /`object\/altar-90-1` leads to `object\/met-1`: the same thing/);
-});
-
-test('the search for a twin reads no file again for a number that leads to the record itself', async (t) => {
-  const m = await museum(t);
-  const counted = join(m.dir, 'reads.mjs');
-  // Every read of a file of the harvest, one line for each.
-  writeFileSync(counted, `import { createRequire, syncBuiltinESMExports } from 'node:module'; import { join } from 'node:path';
-const fs = createRequire(import.meta.url)('node:fs'); const read = fs.readFileSync, add = fs.appendFileSync;
-fs.readFileSync = function (p, ...a) { if (/metadata\\/1\\.json$/.test(String(p))) add(join(${JSON.stringify(m.dir)}, 'reads.txt'), new Error().stack.includes('#twins') ? 'twin\\n' : 'read\\n'); return read.call(this, p, ...a); };
-syncBuiltinESMExports();`);
-  const r = m.ingest(undefined, { NODE_OPTIONS: `--import=${counted}` });
-  assert.ok(m.record('object/met-1'), r.text.slice(-2000));
-  const reads = readFileSync(join(m.dir, 'reads.txt'), 'utf8').split('\n').filter(Boolean);
-  assert.ok(reads.includes('read'), 'the file is read');
-  assert.deepEqual(reads.filter((x) => x === 'twin'), []);
 });
 
 test('the settings: "beside" takes no doubt and no other land', () => {

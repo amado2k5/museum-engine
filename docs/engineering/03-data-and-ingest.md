@@ -405,8 +405,6 @@ The eleven steps from the settings to exit 0 stand in `contracts/objects.md`, se
 **The old address of a thing that is made again.** The slice goes in one step, the holder's own record of the thing comes in a later one. So at the end of every step the gate asks for each record that this run took out whether the museum has the same thing (`sameThing` in `lib/ledger.ts`: same class, same holder, same accession number, one record alone), and
 `schema/former.json` leads there and not to the place. `former.ts` uses the same rule.
 
-**The search for a twin** (`#twins` in the gate) asks only for a number that leads to **another** record. It used to find each new record's own number and to read and parse its files again: 522 s of processor time for Syria, 13 s without it, with the same 4,311 records.
-
 Each rule has a test that fails when the rule is switched off (`tests/objects-rules.test.ts`).
 
 ## 9. The two import orders of each museum

@@ -146,6 +146,7 @@ test('met: "Attributed to" keeps its edge, and its words stand in the fact', () 
   const other = objectOrigin(met({ geographyType: 'Designed in' }), SETTINGS);
   assert.deepEqual([edges(other), other.facts[0]!.v], [[], 'Designed in Testland, Testville'], 'words before the place that nobody taught the importer');
 });
+test('met: "Minted in" is the mint', () => assert.deepEqual(edges(objectOrigin(met({ geographyType: 'Minted in' }), SETTINGS)), ['minted_at testville']));
 test('met: "Possibly made in" is a doubt', () => assert.deepEqual(edges(objectOrigin(met({ geographyType: 'Possibly made in' }), SETTINGS)), []));
 test('minneapolis: several countries give no edge', () => {
   const mia = (country: string) => objectOrigin(read.readMia({ record: { ...json('mia.json').record, country } }, AT), SETTINGS);

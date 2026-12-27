@@ -98,7 +98,7 @@ function marksOf(...at: Obj[]): HolderObject['marks'] {
 const DOUBTED = /\b(?:probably|possibly|perhaps|likely|said to be|uncertain|reportedly)\b|\?/i;
 
 /** What the Met's `geographyType` says of its place fields. "Current location" is no origin, like a place that is only shown. Words of another kind give no statement of a find or of a making. */
-const MET_SAYS: Record<string, PlaceSays> = { '': 'origin', 'country of origin': 'origin', from: 'origin', 'attributed to': 'origin', 'made in': 'made', 'probably made in': 'made', 'found/excavated': 'found', 'excavated in': 'found', found: 'found', used: 'used', 'current location': 'depicted' };
+const MET_SAYS: Record<string, PlaceSays> = { '': 'origin', 'country of origin': 'origin', from: 'origin', 'attributed to': 'origin', 'made in': 'made', 'probably made in': 'made', 'minted in': 'minted', 'found/excavated': 'found', 'excavated in': 'found', found: 'found', used: 'used', 'current location': 'depicted' };
 
 export function readMet(file: unknown, at: Where): HolderObject {
   const f = obj(file);

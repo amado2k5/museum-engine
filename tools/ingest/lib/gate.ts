@@ -862,9 +862,9 @@ export class Gate {
     for (const [id, { rec, opts }] of [...this.#pending]) {
       const cls = clsOf(id);
       if (rec.own || /^(?:media|source|period|area)$/.test(cls) || inner(this.run).shards.shardOf(id) === this.#shard) continue;
-      // The files of the record itself must hold its identifiers. A number that leads to this record alone names no other: no file is read for it.
+      // The files of the record itself must hold its identifiers.
       const files = [...new Set([...(opts.reads ?? []), ...(opts.lines?.flat() ?? [])])];
-      const ext = Object.fromEntries(Object.entries(rec.ext ?? {}).filter(([list, n]) => { const of = this.registry.lookup([`${list}:${n}`]); return of !== undefined && of !== id; }).map(([list, n]) =>
+      const ext = Object.fromEntries(Object.entries(rec.ext ?? {}).filter(([list, n]) => this.registry.lookup([`${list}:${n}`]) !== undefined).map(([list, n]) =>
         [list, { id: String(n), line: files.find((f) => f !== undefined && this.#proves(list, { id: String(n), line: f }, [rec.label]) === undefined) ?? '' }]));
       const other = this.join(`\`${id}\``, { name: rec.label, start: rec.start, end: rec.end, desc: rec.desc, ext }, [cls], id);
       if (!other) continue;

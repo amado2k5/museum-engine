@@ -590,7 +590,7 @@ read the records and need no package: the workflow `neo4j-sync` waits for it bef
 
 Records and sources: `hygiene`, `encoding`, `engine-pin`, `own-design`, `safety`, `honorifics`, `quran`, `ids`,
 `private-lists`, `addresses`, `gaps`, `closed`, `schema`, `sources`, `values`, `rawtext`, `lives`, `licences`, `originals`, `depiction`,
-`flags` (no protective flag has left a record without a line of two readers, and the lock is up to date), `reviewed`, `cites`, `accounts`, `written` (a text whose record gets no page is named, with what the record lacks; a text that waits for its second reader is no fault), `textlinks`, `doclinks`, `contrast`, `fingerprint` (the design shares no value with
+`flags` (no protective flag has left a record without a line of two readers, and the lock is up to date), `reviewed`, `cites`, `accounts`, `written` (a text whose record gets no page is named, with what the record lacks; a text that waits for its second reader is no fault), `textlinks`, `doclinks`, `contrast`, `map-styles` (the colours of the map belong to the design, and no key draws a border), `fingerprint` (the design shares no value with
 another museum's copy in `registry/designs/`, Egypt and Morocco included, except by a ruling; on a release of the engine the museum's own copy must be
 its design), `scripts`, `positions`, `floor`, `ledes`,
 `claims`, `class-paths`, `registry` (a shared subject is written only by its home museum), `own-voice` (no word that

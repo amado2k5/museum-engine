@@ -15,7 +15,7 @@ import { capital } from './labels.ts';
 import type { Store } from './store.ts';
 import { rowAddress } from './ways.ts';
 import { withoutUnread } from './frames.ts';
-import { dataFiles, dataLicence, dataTermsLine, licenceName, textLicence } from './licence.ts';
+import { dataFiles, dataLicence, dataTermsLine, holdsImText, IM_TEXT_LICENCE, licenceName, textLicence } from './licence.ts';
 import { TEXTS_FILE, writings } from './writings.ts';
 import type { Rec } from '../../tools/ingest/lib/types.ts';
 
@@ -128,7 +128,7 @@ ${about.length ? about.join('\n') + '\n' : ''}- Source code and data: https://gi
     return {
       class: f.cls, file: `/data/${f.name}`, records: f.ids.size, bytes: gz.length,
       terms: f.terms === 'by' ? 'credit' : f.terms, licence: f.licence,
-      im_text: [...f.ids].filter((id) => { const r = store.byId.get(id); return r?.own === 'im' && Boolean(r.desc || r.x?.summary); }).length,
+      im_text: [...f.ids].filter((id) => holdsImText(store.byId.get(id)!)).length,
       credit: f.credit.map((c) => ({ source: c.source.id, name: c.source.label, licence: licenceName(store, c.source), page: c.source.page ?? '', records: c.records })),
     };
   });
@@ -137,7 +137,7 @@ ${about.length ? about.join('\n') + '\n' : ''}- Source code and data: https://gi
   out.write(`data/${TEXTS_FILE}`, textsGz);
   out.write('data/index.json', JSON.stringify({
     v: 2,
-    about: `The work of the museum on a record is ${dataLicence()}. "terms" of a file is "cc0", "credit", "by-sa" or "odbl". A file with "credit" has records made from sources that ask for credit: credit the sources in "credit", each under its own licence. Records with texts from sources under CC BY-SA are in files of their own, one for each exact licence, which stands in the name (<class>.cc-by-sa-4.0.jsonl.gz) and in "licence": whoever changes them and passes them on does so under the same licence, with the credit. Records from OpenStreetMap are in files of their own under the ODbL 1.0. The descriptions and the summaries of the records kept by islam.museum (the fields desc and x.summary of a record with own = "im") are text of islam.museum, under CC BY-SA 4.0; "im_text" is the number of such records in a file. The description of a record with x.ds is the text of the source at that index of its src list, under the licence of that source.`,
+    about: `The work of the museum on a record is ${dataLicence()}. "terms" of a file is "cc0", "credit", "by-sa" or "odbl". A file with "credit" has records made from sources that ask for credit: credit the sources in "credit", each under its own licence. Records with texts from sources under CC BY-SA are in files of their own, one for each exact licence, which stands in the name (<class>.cc-by-sa-4.0.jsonl.gz) and in "licence": whoever changes them and passes them on does so under the same licence, with the credit. Records from OpenStreetMap are in files of their own under the ODbL 1.0. The descriptions and the summaries of the records kept by islam.museum (the fields desc and x.summary of a record with own = "im") are text of islam.museum, under ${IM_TEXT_LICENCE}: credit "islam.museum contributors" with the address of the page; "im_text" is the number of such records in a file. The description of a record with x.ds is the text of the source at that index of its src list, under the licence of that source.`,
     files: data,
     texts: { file: `/data/${TEXTS_FILE}`, texts: texts.length, bytes: textsGz.length, licence: textLicence(), about: 'The accounts, chapters and stories written for this museum by AI models: by, written, revised, the sources in cites, and the Markdown in text.' },
   }, null, 1) + '\n');

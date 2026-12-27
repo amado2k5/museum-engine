@@ -594,3 +594,20 @@ new deploy, point 1 of E32 (preview addresses only).
 
 **To reverse.** For one museum: take `opening` out of its `museum.json`. The next deploy needs a launch check without an open point, and announces every page.
 To keep crawlers away until then: `"robots": "closed"`. For UAT: the line in `registry/countries.json`.
+
+## E37. An unclear licence is a closed one, and `x.facts_only` is proved (27 December 2026)
+
+(E35 and E36 are the numbers of two decisions in open pull requests: the object importer and the open API.)
+
+**Decided.** After the second reader of order E-11, step 1:
+
+- The reader of licences gives the strictest licence of a line, never the first one; share-alike in any words is never CC0, CC BY or the ODbL; the version is the one beside the name. What nobody can sort is `unknown`.
+  This may close a line that a person would open ("CC BY 4.0, Museum of Commercial History"): a person then looks.
+- `x.facts_only` holds a closed list of what a bare fact is. A field that nobody thought of counts as words.
+- Words that a tool copied from a book under CC BY-SA take the record into the file of that licence. The sentences of a record that names its writer are the museum's own; without this line some 80 records that rest on Wikipedia or another source under CC BY-SA could have changed their file.
+- The descriptions of islam.museum are treated as CC BY-SA 4.0, the stricter of two readings, until the founder answers (`docs/work-orders/QUESTIONS.md`).
+
+**Proof on real data.** The 340,298 lines of the manifests and catalogues of the eight museums have 1,711 different statements. The new reader answers 4 of them otherwise: 26 lines of the OpenSyria data set (`cc0` before, `cc-by` now, and
+no longer copied until the class of the harvest is right), 2 withdrawn lines, and 2 notes of a catalogue. All 618 records keep their class, their terms and their data file.
+
+**To reverse.** The rules stand in `tools/ingest/lib/licence.ts`, `tools/ingest/lib/words-of.ts` and `site/lib/licence.ts`. This decision was made by Claude Opus 5.6; the founder has not looked at it.

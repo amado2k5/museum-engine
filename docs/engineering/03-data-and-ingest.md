@@ -128,6 +128,14 @@ never an open class, whatever the class of the line says. The same holds for a s
 free ("not in the public domain"). A statement that speaks of the metadata, the data or the record never lets a picture
 through: it is listed for a person. An address or a number alone is no reason for the public domain.
 
+**How a line with several licences is read** (`tools/ingest/lib/licence.ts`). Every caller of the reader gets these answers, not only the gate, which compares them with the class of the line:
+
+- What closes a work wins, in every language of `schema/manifest-classes.json`. A line that speaks of commercial use and does not allow it in clear words is `nc`.
+- A line that names CC BY-SA is `cc-by-sa`, also beside CC0 or CC BY. Beside the ODbL or the OGL it is `unknown`: one copy cannot stand under both.
+- A line that says "share alike" in other words ("CC BY 4.0 ShareAlike", "CC-BY(-SA)", "gleichen Bedingungen", GFDL) is `unknown`. Only the ODbL's own "share-alike" beside its name is no contradiction.
+- CC0 beside another open licence gives the other one. The ODbL, the OGL and CC BY beside each other give `unknown`.
+- The version is the one right after the name of the licence. When none stands there, or two different ones do, there is none, and the gate copies nothing.
+
 ## 6. The order of the tools
 
 The first run decides which record gets the plain slug, so the order is fixed, in `ingest/order.json` of the

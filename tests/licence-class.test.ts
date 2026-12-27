@@ -186,3 +186,43 @@ test('beside the notice of Copernicus every word counts as before', () => {
   }
   assert.ok(of('copernicus', `${NOTICE} Copernicus DEM licence`).look, 'the statement begins with the name of the licence');
 });
+
+// The scans of printed maps of the University of Texas (contracts/maps.md, section 7a). The lines are made up; the library's words are its own.
+const LIBRARY = "Public domain (University of Texas Libraries, Perry-Castañeda Library Map Collection FAQ: 'Most of the maps scanned ... are in the public domain. No permissions are needed to copy them'; this map is not marked as copyrighted; credit 'University of Texas Libraries')";
+const scan = (maker: string, series = 'test-100k', license_class = 'us-gov', source = 'pcl-maps') => classOfLine({ source, local_path: `maps/pcl/${series}/sheet_1.jpg`, license_class, license: `${LIBRARY}. ${maker}` });
+const AMS = 'Producer: U.S. Army Map Service, Series T1, Test 1:100,000, 1950 (U.S. government work).';
+
+test('a scan whose maker is an agency of the United States is accepted, for each of the ten', () => {
+  const { agencies } = JSON.parse(readFileSync(join(ENGINE, 'schema', 'pcl-maps.json'), 'utf8')) as { agencies: string[] };
+  assert.equal(agencies.length, 10);
+  for (const a of agencies) assert.deepEqual(scan(`Producer: ${a}, Test 1:100,000 (U.S. government work).`), { cls: 'us-gov', copied: 'yes' }, a);
+  assert.ok(mayCopy(scan(AMS), 'picture'));
+});
+
+test('a scan that fails one of the five tests is held, with that test as the reason', () => {
+  const rows: [string, ReturnType<typeof scan>, RegExp][] = [
+    ['the class pd', scan(AMS, 'test-100k', 'pd'), /the class is "pd"/],
+    ['historical', scan(AMS, 'historical'), /"historical" waits/],
+    ['no producer', scan('U.S. Army Map Service, Test 1:100,000 (U.S. government work).'), /does not say who made the map/],
+    ['a producer before the credit alone', classOfLine({ source: 'pcl-maps', local_path: 'maps/pcl/test-100k/a.jpg', license_class: 'us-gov', license: `Producer: CIA. ${LIBRARY}.` }), /does not say who made the map/],
+    ['another agency', scan('Producer: U.S. Test Survey (U.S. government work).'), /no agency of the United States of the list/],
+    ['CIA inside another word', scan('Producer: SOCIAL and CIAO Maps (U.S. government work).'), /no agency of the United States of the list/],
+    ['an agency before "Producer:"', scan('Copy of the CIA. Producer: Test House, London.'), /no agency of the United States of the list/],
+    ['reproduced', scan('Producer: Test Survey, as reproduced by the U.S. Army Map Service.'), /"reproduced by"/],
+    ['closing words', scan(`${AMS} All rights reserved.`), /closes the map/],
+    ['no folder of a series', classOfLine({ source: 'pcl-maps', local_path: 'maps/other/a.jpg', license_class: 'us-gov', license: `${LIBRARY}. ${AMS}` }), /does not lie in a folder of a series/],
+  ];
+  for (const s of ['turkey-200k-k511', 'turkey-800k', 'imw-1m']) rows.push([s, scan(AMS, s), new RegExp(`"${s}" is closed`)]);
+  for (const [what, v, why] of rows) {
+    assert.equal(v.copied, 'no', what);
+    assert.match(v.look ?? '', why, what);
+    assert.ok(!mayCopy(v, 'picture'), what);
+  }
+});
+
+test('the guard is for the source pcl-maps alone, and leaves the class read-only as it is', () => {
+  assert.ok(scan(AMS, 'test-100k', 'us-gov', 'another-library').look);
+  assert.equal(of('us-gov', `${LIBRARY}. ${AMS}`).copied, 'no', 'a line without a source');
+  const v = classOfLine({ source: 'pcl-maps', local_path: 'maps/pcl/historical/a.jpg', license_class: 'read-only', license: "read-only (producer's copyright status unclear, kept to read and cite). Producer: Test Office, 1970." });
+  assert.deepEqual([v.cls, v.copied, v.look], ['link-only', 'no', undefined]);
+});

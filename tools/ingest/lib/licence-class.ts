@@ -27,6 +27,28 @@ const METADATA = pattern(CLASS_TABLE.metadata);
 const DENIED = pattern(CLASS_TABLE.denied);
 const CLOSED = Object.values(CLASS_TABLE.closed).map(pattern);
 
+/** The scans of printed maps of the University of Texas: the maker of the map decides (contracts/maps.md, section 7a). */
+const PCL = JSON.parse(readFileSync(join(ENGINE, 'schema', 'pcl-maps.json'), 'utf8')) as { source: string; folder: string; maker_after: string; agencies: string[]; historical: string; closed: Record<string, string> };
+const PCL_AGENCY = new RegExp(`(?<![\\p{L}\\p{N}])(?:${PCL.agencies.map((a) => a.replace(/[.]/g, '\\.')).join('|')})(?![\\p{L}\\p{N}])`, 'u');
+
+/** The first of the five tests of section 7a that a scan fails; undefined when it passes them all. */
+function pclFault(line: Pick<ManifestLine, 'license' | 'license_class' | 'local_path'>): string | undefined {
+  const series = line.local_path.startsWith(PCL.folder) && line.local_path.slice(PCL.folder.length).includes('/') ? line.local_path.slice(PCL.folder.length).split('/')[0]! : undefined;
+  if (line.license_class !== 'us-gov') return `the class is "${line.license_class}", and only a map of an agency of the United States is accepted`;
+  if (series === undefined) return `the file does not lie in a folder of a series under ${PCL.folder}`;
+  if (series === PCL.historical) return 'the series "historical" waits until a person has looked at the sheet';
+  const at = line.license.indexOf(PCL.maker_after);
+  const maker = at < 0 ? '' : line.license.slice(at + PCL.maker_after.length);
+  const named = maker.indexOf('Producer:');
+  if (named < 0) return 'the line does not say who made the map ("Producer:")';
+  if (!PCL_AGENCY.test(maker.slice(named + 'Producer:'.length))) return 'the maker that the line names is no agency of the United States of the list';
+  if (/reproduced\s+by/iu.test(maker)) return 'the map is "reproduced by" an agency, so another survey made it';
+  if (Object.hasOwn(PCL.closed, series)) return `the series "${series}" is closed: ${PCL.closed[series]}`;
+  // No sixth test, but the rule of every line: what is said of this map itself must not close it.
+  if (closes(maker)) return 'what the line says after the maker closes the map';
+  return undefined;
+}
+
 /** What a file is wanted for. */
 export type Use = 'picture' | 'text' | 'data' | 'font';
 export type Verdict = {
@@ -39,14 +61,14 @@ export type Verdict = {
   /** The statement speaks of the metadata, the data or the record: what it says of the picture is not certain. */
   metadata?: boolean;
 };
-export type Doubt = 'no known restrictions' | 'public domain without a reason' | 'a licence of the metadata' | 'the class and the statement disagree' | 'the statement closes the work' | 'a class that the engine does not know' | 'a detail is missing' | 'IGO licence without a version';
+export type Doubt = 'no known restrictions' | 'public domain without a reason' | 'a licence of the metadata' | 'the class and the statement disagree' | 'the statement closes the work' | 'a class that the engine does not know' | 'a detail is missing' | 'IGO licence without a version' | 'a scan of a printed map';
 
 /** True when a statement closes the work, in any of the languages of the table. */
 export const closes = (statement: string): boolean => { const s = foldStatement(statement); return CLOSED.some((re) => re.test(s)); };
 
 /** The class of a line, and whether its file may be copied. `read` and `law` stand open for the tests. */
 export function classOfLine(
-  line: Pick<ManifestLine, 'license' | 'license_class'>, read: (statement: string) => Licence = normaliseLicence,
+  line: Pick<ManifestLine, 'license' | 'license_class'> & Partial<Pick<ManifestLine, 'source' | 'local_path'>>, read: (statement: string) => Licence = normaliseLicence,
   law: boolean = Boolean((schema('licences').classes.official as { law?: string }).law?.trim()),
 ): Verdict {
   if (line.license_class === 'withdrawn') return { cls: 'withdrawn', copied: 'no' };
@@ -54,6 +76,11 @@ export function classOfLine(
   if (line.license_class === 'copernicus') {
     if (!line.license.includes(NOTICE)) return { cls: 'link-only', copied: 'no', look: 'the notice of Copernicus is missing or changed', sort: 'a detail is missing' };
     line = { ...line, license: line.license.replace(NOTICE, ' notice ') };
+  }
+  // The library's own words are the same for every scan and close it. The founder accepted the series of the agencies of the United States, by their maker.
+  if (line.source === PCL.source && (line.license_class === 'us-gov' || line.license_class === 'pd')) {
+    const fault = pclFault({ ...line, local_path: line.local_path ?? '' });
+    return fault ? { cls: 'link-only', copied: 'no', look: `a scan of the University of Texas: ${fault}`, sort: 'a scan of a printed map' } : { cls: 'us-gov', copied: 'yes' };
   }
   let said = read(line.license);
   const folded = foldStatement(line.license);

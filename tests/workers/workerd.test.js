@@ -50,7 +50,7 @@ const OBJECTS = {
   'testland/site/assets/site.css': 'body { margin: 0; }\n',
   'testland/site/assets/fonts/a.woff2': 'font-bytes',
   'testland/site/data/a.json': '{"a":1}\n',
-  'testland/site/robots.txt': 'User-agent: *\nAllow: /\n\nSitemap: https://testland.islam.museum/sitemap.xml\n',
+  'testland/site/robots.txt': 'User-agent: *\nContent-Signal: ai-train=yes, search=yes, ai-input=yes\nAllow: /\n\nSitemap: https://testland.islam.museum/sitemap.xml\n',
   'testland/site/sitemap.xml': '<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></sitemapindex>',
   'testland/_meta/redirects.json': '{"v":1,"map":{"/place/old-aldham/":"/place/aldham/"}}',
   'testland/_meta/manifest.json': '{"v":1,"files":{}}',

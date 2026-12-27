@@ -28,11 +28,10 @@ The deploy and media workflows ask this by themselves, plan-only runs included: 
 
 ## The order of a first launch
 
-Media, then the graph, then the site. Each step needs the one before it.
+Media, then the graph, then the site. UAT is closed (E34): everything goes to production. Each step needs the one before it.
 
-**Production only.** On 27 December 2026 the founder stopped every upload and deploy to UAT, previews included: "all uploads must be
-done only to R2 production bucket and production url". The workflow **Deploy UAT** and the choice `uat` of **Media** still exist, and
-nobody starts them. A plan-only run and a build on your own machine take the place of the preview.
+The founder stopped every upload and deploy to UAT on 27 December 2026, previews included: "all uploads must be done only to R2 production
+bucket and production url". A plan-only run and a build on your own machine take the place of the preview.
 
 ### 1. The museum is ready in git
 
@@ -161,12 +160,12 @@ When the first command says "release not found", make it first: `gh release crea
 
 ### 5. Media
 
-Workflow **Media**, branch `main`, two runs. The field `environment` says `uat` until you change it: choose `production` each time.
+Workflow **Media**, branch `main`, two runs:
 
 | Run | `environment` | `plan_only` | `max_writes` |
 |---|---|---|---|
 | a | `production` | on | empty |
-| b | `production` | off | the number that run a printed |
+| b | `production` | off | the number of Class A operations that run a printed, or a little more |
 
 A plan prints the files, the bytes and the operations and writes nothing. A real run is green when both uploads end with
 a saved manifest. For scale: 88,259 files (8.3 GB) of the Egypt museum took 24 minutes.
@@ -211,6 +210,9 @@ The site can be deployed while the database is empty; the smoke test then prints
 
 ### 7. UAT (closed since 27 December 2026; kept for the day the founder opens it again)
 
+**The founder closed UAT on 27 December 2026** (decision E34). Go on with step 8. A run of **Deploy UAT**, or of any workflow with the environment `uat`, stops
+at once and says so. Only a new decision opens it again, in one place: `closed_environments` in `registry/countries.json`. Then this holds:
+
 Workflow **Deploy UAT**: first `plan_only` on, the other fields empty or off. Take the exact values from its summary, then
 `plan_only` off and `max_writes` as the plan says.
 
@@ -228,6 +230,21 @@ says, `allow_deletes` off, `announce_all` off (a first deploy tells IndexNow of 
 
 For scale: the first deploy of Egypt needed 150,628 operations and 1,145 seconds.
 
+**A museum that opens while it is still being filled** (decision E34) has this field in its `museum.json`:
+
+```json
+"opening": { "state": "filling", "since": "2026-12-27", "decided_by": "the founder", "robots": "open" }
+```
+
+- The launch check prints the open points of fullness with the word `open` and goes on. A line with `FAIL` stops the run as always.
+- Every page says "This museum is still being filled. What stands here has its sources." above its content.
+- `"robots": "open"` (the founder's choice for all eight): crawlers may read, and step 9 holds as it stands. `"closed"` keeps them out: `X-Robots-Tag: noindex, nofollow`,
+  `/robots.txt` disallows everything, and IndexNow is told nothing, with `announce_all` neither. After a change from closed to open, start one deploy with `announce_all` on.
+
+**To end it**: when `museum check:launch` prints no `open` and no `FAIL`, take the field out in a pull request, and start **Deploy production**. Every page changes once,
+so take `max_writes` from the plan. This deploy tells IndexNow of every page; then do all of step 9. If its smoke test
+fails, the pages are not announced: start the next deploy with `announce_all` on.
+
 ### 9. What to look at after the first production deploy
 
 The smoke test has asked for all of this. Look once with your own eyes:
@@ -236,7 +253,7 @@ The smoke test has asked for all of this. Look once with your own eyes:
 - `/robots.txt`: `User-agent: *`, nothing disallowed, and the address of the sitemap;
 - `/sitemap.xml`, and one sitemap that it names; give the address to the search consoles;
 - `/llms.txt`;
-- the header `X-Robots-Tag: all` on a page (developer tools → network);
+- the headers `X-Robots-Tag: all` and `Content-Signal: ai-train=yes, search=yes, ai-input=yes` on a page (developer tools → network);
 - the last step, **Tell IndexNow which pages changed**. A new host may be answered with 403 first; the tool asks again. A
   warning there does not matter to the visitor: start a later deploy with `announce_all`.
 
@@ -271,7 +288,7 @@ files, the bytes and the writes of a first publish on the machine that holds the
 | Neo4j sync | `main` | `dry_run` | on, then off |
 | | | `allow_large_delete` | off |
 | | | `min_nodes` | empty (`floors.min_nodes`) |
-| Deploy UAT | | | closed since 27 December 2026 |
+| Deploy UAT (closed) | `main` | `plan_only` | on, then off |
 | | | `max_writes` | *to be read from the plan-only run* |
 | | | `allow_deletes` | off |
 | Deploy production | `main` | `plan_only` | on, then off |
@@ -279,7 +296,7 @@ files, the bytes and the writes of a first publish on the machine that holds the
 | | | `allow_deletes` | off |
 | | | `announce_all` | off; on after a deploy whose smoke test failed |
 | Deploy countries (in the engine) | `main` | `countries` | `<slug>,<slug>` |
-| | | `environment` | `uat` or `production` |
+| | | `environment` | `production` |
 | | | `media` | off |
 | | | `plan_only` | on, then off |
 | | | `max_writes` | empty (`floors.max_writes` of each museum) |

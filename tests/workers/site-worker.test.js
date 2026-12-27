@@ -21,7 +21,7 @@ function site(extra = {}) {
     'testland/site/assets/site.js': 'void 0;',
     'testland/site/assets/fonts/a.woff2': 'font-bytes',
     'testland/site/data/a.json': '{"a":1}',
-    'testland/site/robots.txt': 'User-agent: *\nAllow: /\n\nSitemap: https://testland.islam.museum/sitemap.xml\n',
+    'testland/site/robots.txt': 'User-agent: *\nContent-Signal: ai-train=yes, search=yes, ai-input=yes\nAllow: /\n\nSitemap: https://testland.islam.museum/sitemap.xml\n',
     'testland/site/sitemap.xml': '<sitemapindex></sitemapindex>',
     'testland/site/llms.txt': '# the museum\n',
     'testland/site/icon.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>',
@@ -73,6 +73,7 @@ test('a page answers 200 with the page headers', async () => {
   assert.equal(response.headers.get('cache-control'), 'no-cache');
   assert.match(response.headers.get('etag'), /^"[0-9a-f]{32}"$/);
   assert.equal(response.headers.get('x-robots-tag'), 'all');
+  assert.equal(response.headers.get('content-signal'), 'ai-train=yes, search=yes, ai-input=yes');
   assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
   assert.equal(response.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
   assert.equal(response.headers.get('permissions-policy'), PERMISSIONS_POLICY);
@@ -381,6 +382,7 @@ test('when ROBOTS is not exactly "allow", every answer says noindex and robots.t
     const env = { SITE_BUCKET: bucket, PREFIX, ROBOTS };
     for (const path of ['/', '/place/aldham/', '/assets/site.css', '/media/met/1-960.avif', '/nothing/', '/place/aldham', '/api/graph/x']) {
       assert.equal((await ask(env, path)).headers.get('x-robots-tag'), 'noindex, nofollow', `${ROBOTS} ${path}`);
+      assert.equal((await ask(env, path)).headers.get('content-signal'), null, `${ROBOTS} ${path}`);
     }
     assert.equal((await ask(env, '/', { method: 'POST' })).headers.get('x-robots-tag'), 'noindex, nofollow');
     bucket.reads.length = 0;

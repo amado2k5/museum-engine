@@ -14,6 +14,9 @@ name: Deploy countries
 # sync runs there, with the secrets of the museum. The start needs the secret MUSEUMS_ACTIONS_TOKEN: a token that
 # reaches the workflow runs of the eight museums and nothing else. Without the input, no sync is started. Without
 # the secret, the job says so and fails, and no sync is started. A UAT run never starts a sync.
+#
+# The founder closed UAT on 27 December 2026 (docs/decisions.md, E34): a run for uat stops in its first job. A later decision opens
+# it again in one place: "closed_environments" in registry/countries.json.
 
 on:
   workflow_dispatch:
@@ -23,12 +26,12 @@ on:
         type: string
         required: true
       environment:
-        description: "Where to deploy"
+        description: "Where to deploy. uat is closed: such a run stops at once"
         type: choice
         options:
-          - uat
           - production
-        default: uat
+          - uat
+        default: production
       media:
         description: "Upload the missing media of each museum first"
         type: boolean
@@ -109,12 +112,14 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      # Every slug must be a museum of registry/countries.json; one wrong name stops the whole run.
+      # Every slug must be a museum of registry/countries.json; one wrong name stops the whole run. So does an environment
+      # that the founder has closed.
       - name: Check every museum of the list
         id: list
         env:
           COUNTRIES: ${{ inputs.countries }}
-        run: node tools/deploy/countries.mjs --countries "$COUNTRIES"
+          ENVIRONMENT: ${{ inputs.environment }}
+        run: node tools/deploy/countries.mjs --countries "$COUNTRIES" --environment "$ENVIRONMENT"
 
   media:
     name: Media of ${{ matrix.country }}

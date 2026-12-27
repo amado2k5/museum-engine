@@ -15,7 +15,7 @@ const HELP = `museum <command>
   check:records    the checks of the records that need no package: what a load of the graph waits for
   check:built      checks the built site in dist/ (--dist <folder> for another)
   check:browser    opens one page of every family in a browser (needs a build)
-  check:launch     checks that the museum is full enough to open (--list: prints the open points and never fails)
+  check:launch     checks that the museum is full enough to open; while it is still being filled, fullness may wait (--list: prints the open points and never fails)
   ingest [step …]  runs the steps of ingest/order.json that have something new, and ends with "check"
       --on <day>              the day that the ledger and the reports name (2026-12-27); an import needs it
       --plan                  says what would be imported, changed and removed, and writes nothing but ingest/reports/manifest.md
@@ -37,7 +37,7 @@ const HELP = `museum <command>
   flags:lock       writes schema/flags.lock.json: every record with each protective flag that it carries (the file only grows)
   publish:plan     says what a first publish of dist/ would send and what would stop it (no key, no network, nothing is uploaded)
       --dist <folder>         another build
-      --environment <name>    uat (without the option) or production
+      --environment <name>    production (without the option too)
       --max-writes <n>, --min-pages <n>   in the place of "floors" in museum.json
   serve            shows the built site on this machine (--port, --media, --tiles; see tools/dev/serve.mjs)
 

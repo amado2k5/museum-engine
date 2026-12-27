@@ -7,6 +7,9 @@
 // Every number is the museum's own (`floors` of museum.json, measured from its own build). The engine has no default for
 // any of them: a museum that does not state one is told which one is missing.
 //
+// A museum may stand at its public address while it is still being filled (`opening` of museum.json, docs/decisions.md, E34). Then the points of fullness of
+// the checks of MAY_WAIT stay open without a failure: they are asked, printed and counted as always. Everything else fails as always.
+//
 //   coverage          prose and pictures by class and by chapter, written to derived/coverage.json and held to the floors
 //   places-complete   every unit of the administrative list has a page, its names, a position and a line for every chapter
 //   verified          no text still holds a note "verify-at-launch"
@@ -24,7 +27,7 @@ import { ruleOf } from '../../site/lib/rule.ts';
 import { scriptsIn } from '../../site/lib/scripts.ts';
 import { load, type R, type Store } from '../../site/lib/store.ts';
 import { projectData } from '../graph/project.ts';
-import { config } from '../lib/config.mjs';
+import { config, isFilling } from '../lib/config.mjs';
 import { floorNumber } from '../lib/floors.ts';
 import { adminList, holdings, unitOf, type Unit } from '../lib/units.ts';
 import { museumSchema } from '../lib/schema.ts';
@@ -109,7 +112,7 @@ export const coverageCheck: Check = {
     mkdirSync(join(ROOT, 'derived'), { recursive: true });
     writeFileSync(join(ROOT, COVERAGE_FILE), `${JSON.stringify(c, null, 1)}\n`);
     coverageCheck.note = `measured in ${COVERAGE_FILE}`;
-    return coverageFaults(c, config().floors, (id) => store.byId.get(id)?.label ?? id).map((message) => ({ file: COVERAGE_FILE, message }));
+    return coverageFaults(c, config().floors, (id) => store.byId.get(id)?.label ?? id).map((message) => ({ file: COVERAGE_FILE, message, fullness: true }));
   },
 };
 
@@ -133,13 +136,16 @@ export function unitFaults(u: Unit, r: (Pick<R, 'label' | 'names' | 'geo' | 'x'>
   return out;
 }
 
+/** A museum that has no administrative list yet is not full. A list that is there and cannot be used is a fault, also while the museum is being filled. */
+export const noListYet = (admin: object): boolean => Object.keys(admin).length === 0;
+
 export const placesCheck: Check = {
   name: 'places-complete',
   about: 'every unit of the administrative list has a page, its names, a position and a line for every chapter',
   run() {
     const file = 'schema/admin.json';
     const admin = adminList();
-    if (!admin.unit_key || !admin.units?.length) return [{ file, message: 'the administrative list is not there: "units" must hold every unit of the country as { unit, kind, name }, and "unit_key" the key of `x` that names it on a place' }];
+    if (!admin.unit_key || !admin.units?.length) return [{ file, ...(noListYet(admin) ? { fullness: true as const } : {}), message: 'the administrative list is not there: "units" must hold every unit of the country as { unit, kind, name }, and "unit_key" the key of `x` that names it on a place' }];
     const store = load();
     const by = new Map<string, R>();
     for (const r of store.byClass.get('place') ?? []) { const u = unitOf(r, admin); if (u && (u.record !== r.id || r.x?.[admin.unit_key] === u.unit)) by.set(`${u.kind} ${u.unit}`, r); }
@@ -149,7 +155,7 @@ export const placesCheck: Check = {
     const lost = admin.units.filter((u) => !by.has(`${u.kind} ${u.unit}`)).length;
     if (lost) placesCheck.note += `; ${lost} have no record: name it in ${file} ("record"), museum unit-lines proposes`;
     const held = none ? holdings([...records()].map(({ rec }) => rec), admin) : undefined;
-    return admin.units.flatMap((u) => { const r = by.get(`${u.kind} ${u.unit}`); return unitFaults(u, r && { ...r, page: hasPage(store, r) }, chapters, (c) => held?.of(u.unit, c).length ?? 0); }).map((message) => ({ file, message }));
+    return admin.units.flatMap((u) => { const r = by.get(`${u.kind} ${u.unit}`); return unitFaults(u, r && { ...r, page: hasPage(store, r) }, chapters, (c) => held?.of(u.unit, c).length ?? 0); }).map((message) => ({ file, message, fullness: true }));
   },
 };
 
@@ -182,7 +188,7 @@ export const readyCheck: Check = {
     const out: Problem[] = [];
     const store = load();
     const g = museumSchema<Guides>('search-guides', {});
-    for (const message of wayFaults({ stories: store.stories.size, guides: g.guides?.length ?? 0, start_people: Object.keys(g.start?.people ?? {}).length, typed_queries: g.typed?.length ?? 0 })) out.push({ file: 'museum.json', message });
+    for (const message of wayFaults({ stories: store.stories.size, guides: g.guides?.length ?? 0, start_people: Object.keys(g.start?.people ?? {}).length, typed_queries: g.typed?.length ?? 0 })) out.push({ file: 'museum.json', message, fullness: true });
     if (!existsSync(join(ROOT, MEDIA_PACKS))) out.push({ file: MEDIA_PACKS, message: 'the index of the media packs is not in git, so a deploy stops before it publishes; tools/media/pack.ts writes it' });
     // The graph must not be smaller than the museum says.
     const least = floorNumber('min_nodes', 'the least number of nodes of the graph, a guard against a build that lost its records');
@@ -194,5 +200,18 @@ export const readyCheck: Check = {
     return out;
   },
 };
+
+/**
+ * The checks whose points of fullness may stay open while the museum is being filled, one by one. A check that is not here never waits, whatever its problems
+ * say, and a check that is here waits only with a problem that it marks as `fullness` itself: a check that stops, or a new problem of an old check, fails.
+ */
+export const MAY_WAIT: ReadonlySet<string> = new Set([
+  'coverage',         // prose and pictures under the floors
+  'places-complete',  // units without a page, a name, a position or a line
+  'ready',            // stories, guides, people to start with and typed queries; not the media index, the graph or the home page
+  'registry',         // shared subjects without their record here; not a fault of the list or of a record
+]);
+/** Whether a problem of a launch check may wait: only in a museum that is being filled. */
+export const mayWait = (check: string, p: Problem, c: Parameters<typeof isFilling>[0] = config()): boolean => isFilling(c) && MAY_WAIT.has(check) && p.fullness === true;
 
 export const LAUNCH: Check[] = [flagsLockCheck, verifiedCheck, coverageCheck, placesCheck, readyCheck, registryLaunchCheck, secondReaderLaunchCheck, ownVoiceLaunchCheck, protectedFolderCheck];

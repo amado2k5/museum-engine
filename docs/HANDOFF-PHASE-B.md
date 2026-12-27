@@ -27,16 +27,17 @@ After every compaction of your context, read 1, 2 and 3 again.
 
 | Thing | Where | State |
 |---|---|---|
-| The engine, version `v0.1.3` | `amado2k5/museum-engine` | Checks, generator, search, maps, media, publisher, smoke test, two Workers, graph tools, importer with ledger and gate, editorial tools, registry |
+| The engine, version `v0.1.5` | `amado2k5/museum-engine` | Checks, generator, search, maps, media, publisher, smoke test, two Workers, graph tools, importer with ledger and gate, editorial tools, registry |
 | The design of each museum | `docs/engineering/` and `site/design.json` of each museum | Finished. Change it only through a decision in the museum's `decisions.md` |
 | The thin slice of each museum | `main` of each museum | A handful of real records through every layer; every check passes |
 | The frames for hard history | `docs/engineering/05-editorial-frames.md` of each museum | Finished. Section 4 holds the sentences that the founder decided on 26 December 2026 (E25) |
 | Work orders | `docs/work-orders/` of the engine and of each museum | One file for each order; `STATE.md` says who has which |
 | The runbook for going live | `docs/runbook.md` | The founder's steps. You prepare; the founder starts |
 
-**Preview and public addresses.** Since 27 December 2026 each slice stands at `https://uat-<slug>.islam.museum`, hidden from search
-engines, with its graph loaded. The public addresses are closed. The founder decided "Fill them first": a museum goes to its public
-address only when `check:launch` passes as it stands. Never weaken it, and never offer an early opening again.
+**Public addresses.** Since 27 December 2026 the eight museums are live at `https://<slug>.islam.museum`, with their graphs loaded. They stand open
+while they are still being filled (decision E34; `opening` in `museum.json`): every page says so, search engines and AI crawlers may read them, and
+`check:launch` lets fullness alone wait. Never weaken it further. UAT is closed: every upload goes to the production bucket. The order that
+fills a museum takes the field `opening` out.
 
 ## 3. The order of the work
 
@@ -115,7 +116,7 @@ the order, the file and the line, and go on with another order. The founder swit
 
 ## 9. The state of every museum at the end of phase A
 
-Every museum stands on engine `v0.1.3`. The harvest state is the one of 27 December 2026 and changes: read
+Every museum stands on engine `v0.1.5`. The harvest state is the one of 27 December 2026 and changes: read
 `/Volumes/LaCie/country-museums/HARVEST-STATUS.md` before you start a museum.
 
 | Museum | Harvest | Records | Framed pages that two readers signed | One to learn from | Orders |
@@ -125,11 +126,11 @@ Every museum stands on engine `v0.1.3`. The harvest state is the one of 27 Decem
 | Syria | GROWING | 81 | 5 | the war since 2011 | 60 |
 | Indonesia | GROWING | 59 | 3 | Banda in 1621 | 63 |
 | Pakistan | GROWING | 71 | 10 | the crossing of the Punjab in 1947 | 62 |
-| Yemen | RUNNING | 66 | 4 | the old city of Sana’a since 2015 | 60 |
+| Yemen | RUNNING | 66 | 4 | the old city of Sana’a since 2015 | 61 |
 | Sudan | see the file | 61 | 4 | the baqt and the church of Old Dongola | 59 |
 | Algeria | see the file | 74 | 6 | May and June 1945 | 63 |
 
-Together: 488 orders in the museums and 13 in the engine. No order of a museum is taken yet. The signed pages of a museum are listed
+Together: 489 orders in the museums and 13 in the engine. No order of a museum is taken yet. The signed pages of a museum are listed
 in its `content/reviews/pages.json`; a record of a kind that no frame touches needs no line there.
 
 **What waits for the founder, for every museum:** each deploy, media run and graph sync; the first language after English;
@@ -144,7 +145,7 @@ three articles held by the code of a journal, entry 33). Until then it stays out
 | Gap | What closes it |
 |---|---|
 | The importers of the large sources are contracts, not code | The engine's orders E-01 to E-14 |
-| The moving map in the browser is not built | E-15. It comes first of the engine's orders, and before any new deploy or media run |
+| The moving map in the browser is built (E-15), and no museum shows it yet | Each museum's order for its maps cuts the land and promises the map in `site/promises.json` |
 | No door on islam.museum leads to the eight museums | E-20 prepares it; only the founder merges there |
 
 **In every museum**
@@ -154,7 +155,7 @@ three articles held by the code of a journal, entry 33). Until then it stays out
 | Few records: phase A made a slice through every layer, not a collection | The orders `X-01` to `X-69` of the museum |
 | Few framed pages: phase A wrote examples, each read by two readers. The other subjects of `05-editorial-frames.md` have no page | The museum's orders for hard history, by `docs/engineering/08-editorial-method.md`, sections 9 and 9a |
 | The articles are written in English only | The founder names the next language. No order starts a translation before that |
-| `check:launch` does not pass, and must not be made to pass by a change of the check | The content orders, then `X-70` and `X-71` |
+| `check:launch` passes only because fullness may wait (E34), and must not be made to pass by a change of the check | The content orders, then `X-70` and `X-71` |
 | `floors.min_nodes` is set from the slice | The last order of each museum sets it from real counts |
 
 **In single museums**

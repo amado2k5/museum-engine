@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import type { Check } from '../tools/check/lib.ts';
 import { listLaunchPoints } from '../tools/check/run.ts';
-import { coverageFaults, coverageOf, LAUNCH, measure, MEDIA_PACKS, openNotes, unitFaults, wayFaults, type Coverage } from '../tools/check/launch.ts';
+import { runList } from '../tools/check/runner.ts';
+import { coverageFaults, coverageOf, LAUNCH, MAY_WAIT, mayWait, measure, MEDIA_PACKS, noListYet, openNotes, unitFaults, wayFaults, type Coverage } from '../tools/check/launch.ts';
 import { load } from '../site/lib/store.ts';
 import { ENGINE, ROOT } from '../tools/lib/paths.ts';
 
@@ -85,4 +86,36 @@ test('the list of the open points names each one, a check that stops included, a
   lines.length = 0;
   assert.equal(await listLaunchPoints(say, [check('one', () => [])]), 0);
   assert.deepEqual(lines, ['Nothing stands between this museum and its launch.']);
+});
+
+test('a museum without its administrative list is not full yet, and a list that cannot be used is a fault', () => {
+  assert.equal(noListYet({}), true);
+  for (const broken of [{ units: [] }, { unit_key: 'x' }, { about: 'a list' }]) assert.equal(noListYet(broken), false);
+});
+
+test('while the museum is being filled four checks may wait, by name and by point, and nothing else ever does', async () => {
+  const filling = { opening: { state: 'filling' as const, since: '2026-12-27', decided_by: 'the founder', robots: 'open' as const } };
+  const point = { file: 'a', message: 'is open', fullness: true as const };
+  const fault = { file: 'b', message: 'is broken' };
+  // A check that is added to the launch later is not in this list, and whoever puts it there changes this test.
+  assert.deepEqual([...MAY_WAIT], ['coverage', 'places-complete', 'ready', 'registry']);
+  for (const { name } of LAUNCH) {
+    assert.equal(mayWait(name, point, filling), MAY_WAIT.has(name), name);
+    assert.equal(mayWait(name, fault, filling), false, name);
+    assert.equal(mayWait(name, point, {}), false, name);
+  }
+  assert.equal(mayWait('a-later-check', point, filling), false);
+  const ask = async (list: Check[], c: Parameters<typeof mayWait>[2] = filling) => { const lines: string[] = []; const code = await runList(list, [], (l) => lines.push(l), 'museum check:launch', (name, p) => mayWait(name, p, c)); return { code, out: lines.join('\n') }; };
+  const check = (name: string, run: Check['run']): Check => ({ name, about: name, run });
+  const open = await ask([check('coverage', () => [point]), check('verified', () => [])]);
+  assert.equal(open.code, 0);
+  assert.match(open.out, /open {2}coverage +1 point\(s\) open while the museum is being filled[^\n]*\n {6}a: is open\n/);
+  assert.match(open.out, /No check of 2 failed\.\n1 point of fullness open/);
+  assert.equal((await ask([check('coverage', () => [point])], {})).code, 1);
+  // A check of the four that stops is a check that failed, and so is one with a fault beside its points.
+  assert.equal((await ask([check('coverage', () => { throw new Error('no file'); })])).code, 1);
+  const both = await ask([check('ready', () => [point, fault])]);
+  assert.equal(both.code, 1);
+  assert.match(both.out, /FAIL {2}ready +1 problem\(s\)[^\n]*\n {6}b: is broken\nopen {2}ready +1 point/);
+  for (const name of LAUNCH.map((c) => c.name).filter((n) => !MAY_WAIT.has(n))) assert.equal((await ask([check(name, () => [point])])).code, 1, name);
 });

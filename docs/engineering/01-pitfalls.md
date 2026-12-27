@@ -108,6 +108,7 @@ promise without one is not kept (Egypt's lesson `write-the-check-the-doc-promise
 | F7 | Link rot, with no check | Internal links are checked on every build. Outbound links are cited by stable identifiers (Wikidata id, Internet Archive id and leaf, DOI, accession number). A scheduled check of outbound links is a work order | `links` |
 | F8 | A list with a limit was taken for the whole | The cut-off is written into the head of every work list; public numbers come from the full count | `claims` |
 | F9 | Flags that protect were set and read from the same data: a dropped statement once removed two of them | A protective flag has a check that does not use the flag's own data: the marks of the subject, the words of the caption, the list of names | `depiction` |
+| F10 | The reader of licences took the first licence and the first number of a line: "Data CC0, text CC BY-SA 4.0" was CC0, and "PHOIBLE 2.0, CC BY-SA 3.0" was version 2.0. The gate caught it only where the harvest's class differed; for 26 lines of a real manifest both said CC0 of a CC BY 4.0 data set | The strictest licence of a line counts, the version is the one beside its name, and an unclear line is closed for every caller (`03-data-and-ingest.md`, section 5) | `schema`; tests |
 
 ## G. The graph service
 

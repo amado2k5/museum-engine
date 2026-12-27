@@ -13,7 +13,7 @@ never take the same order. Numbers that an order hands back are written under it
 | E-07 | people who appear in more than one museum | open | | | |
 | E-09 | maps | open; its inputs are there but for the manifest lines of the extracts of Sudan and Algeria | | | |
 | E-10 | library | open | | | |
-| E-11 | inscriptions (step 1: the rule for CC BY-SA; then the importer) | open; step 1 built with decision E29, its second reader is owed | | step 1: #34 | |
+| E-11 | inscriptions (step 1: the rule for CC BY-SA; then the importer) | open; step 1 built (E29), read by its second reader, repaired (E37) | | step 1: #34; repairs: branch `wo/E-11-step-1-repairs` | |
 | E-12 | routes | open | | | |
 | E-13 | museum objects | in review | session eight-countries, 27 December 2026 | | repaired after the second reader; `npm run ci` green; each rule has a test that fails without it; the seven questions are answered |
 | E-14 | Wikimedia Commons and other pictures | open | | | |

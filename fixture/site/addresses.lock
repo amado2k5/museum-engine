@@ -1,5 +1,6 @@
 /
 /about/
+/about/api/
 /about/licences/
 /about/method/
 /about/privacy/
@@ -35,6 +36,7 @@
 /all/place/kind/ancient-city/
 /all/place/kind/commune/
 /all/place/kind/country/
+/all/place/kind/district/
 /all/place/kind/province/
 /all/place/kind/river/
 /all/place/kind/town/

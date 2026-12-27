@@ -20,10 +20,10 @@ const rec = (id: string, more: Partial<Placed> = {}): Placed => ({ id, kind: 'x'
 
 test('the test museum: the records of every class but pictures and sources, in the order that the museum states', () => {
   const p = projectData();
-  assert.deepEqual([p.records, p.nodes.length, p.rels.length], [62, 46, 69]);
+  assert.deepEqual([p.records, p.nodes.length, p.rels.length], [64, 48, 70]);
   assert.deepEqual(p.left, { never: { media: 9, source: 7 }, no_step: 0, cut: 0, cut_by: null, relationships: 0 });
-  assert.deepEqual(p.steps.map((s) => [s.name, s.records, s.loaded]), [['first rank', 14, 14], ['people, states, events', 17, 17], ['objects with a find-spot', 5, 5], ['towns', 1, 1],
-    ['other objects', 3, 3], ['villages', 5, 5], ['roads', 1, 1]]);
+  assert.deepEqual(p.steps.map((s) => [s.name, s.records, s.loaded]), [['first rank', 15, 15], ['people, states, events', 17, 17], ['objects with a find-spot', 5, 5], ['towns', 1, 1],
+    ['other objects', 3, 3], ['villages', 6, 6], ['roads', 1, 1]]);
   const coin = p.nodes.find((n) => n.id === 'object/test-coin')!;
   const { h, ...props } = coin.props;
   assert.match(String(h), /^[0-9a-f]{16}$/);
@@ -66,11 +66,11 @@ test('the same records give the same bytes, in whatever order they come', () => 
 
 test('a row holds no source, no description, no picture and no media: only the properties that the schema names', () => {
   const r = rec('person/a', { desc: 'A description', img: ['media/m'], names: [{ t: 'اسم', lang: 'ar' }], facts: [{ k: 'k', v: 'v' }], ext: { wikidata: 'Q1' }, x: { a: 1 }, flags: ['contested'], own: 'im', start: { y: -30, note: 'a note' }, geo: [1.5, 2],
-    rel: [['related_to', 'person/b', { s: 0, cert: 'probable', from: 1, to: { y: 2 }, role: 'friend', by: 'text' }]] });
+    rel: [['related_to', 'person/b', { s: 0, cert: 'probable', from: 1, to: { y: 2 }, role: 'friend', note: 'the years are disputed', by: 'text' }]] });
   const p = project([r, rec('person/b')], ALL, FREE);
   assert.deepEqual(Object.keys(p.nodes[0]!.props), ['id', 'cls', 'kind', 'label', 'key', 'imp', 'start', 'lat', 'lon', 'own', 'h']);
   const { h: _h, ...edge } = p.rels[0]!.props;
-  assert.deepEqual(edge, { from: 1, to: 2, role: 'friend' });
+  assert.deepEqual(edge, { from: 1, to: 2, role: 'friend', cert: 'probable', note: 'the years are disputed' }, 'the doubt goes with the tie');
   for (const n of projectData().nodes) for (const k of Object.keys(n.props)) assert.ok(BASE.node.includes(k), k);
 });
 
@@ -144,14 +144,14 @@ test('the budget is 85% of each limit; a museum may set a lower one and no highe
 
 test('the plan counts by label and by type, says what is left out, and fails above the share', () => {
   const { plan } = planData();
-  assert.deepEqual([plan.museum, plan.nodes, plan.relationships, plan.used_percent], ['testland', 46, 69, { nodes: 0.02, relationships: 0.02 }]);
-  assert.equal(Object.values(plan.labels).reduce((a, b) => a + b, 0), 46);
-  assert.equal(Object.values(plan.types).reduce((a, b) => a + b, 0), 69);
+  assert.deepEqual([plan.museum, plan.nodes, plan.relationships, plan.used_percent], ['testland', 48, 70, { nodes: 0.02, relationships: 0.02 }]);
+  assert.equal(Object.values(plan.labels).reduce((a, b) => a + b, 0), 48);
+  assert.equal(Object.values(plan.types).reduce((a, b) => a + b, 0), 70);
   assert.deepEqual(planFaults(plan), []);
   assert.match(planFaults({ ...plan, nodes: 170_001 })[0]!, /170001 nodes; at most 170000 may be loaded \(85% of 200000/);
   assert.match(planFaults({ ...plan, relationships: 340_001 })[0]!, /340001 relationships/);
   assert.match(planFaults({ ...plan, nodes: 0 })[0]!, /no node/);
-  assert.match(planText(plan), /^### The graph of testland: 46 of 62 records\n/);
+  assert.match(planText(plan), /^### The graph of testland: 48 of 64 records\n/);
   const cut = planText(planOf(project(chain, ALL, { nodes: 3, relationships: 9 }), ALL, 'x'));
   assert.match(cut, /Left out: 2 records from the end of the order, at the limit of nodes;/);
   assert.match(cut, /\| all \| 5 \| 3 \| 2 \|/);

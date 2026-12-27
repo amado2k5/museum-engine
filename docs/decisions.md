@@ -610,9 +610,36 @@ To keep crawlers away until then: `"robots": "closed"`. For UAT: the line in `re
 
 **To reverse.** Each rule stands in one place (`docs/engineering/03-data-and-ingest.md`, section 8a) and in `contracts/objects.md`.
 
-## E37. An unclear licence is a closed one, and `x.facts_only` is proved (27 December 2026)
+## E36. Every museum has an open API and an MCP server (27 December 2026)
 
-(E36 is kept for the decision of the open API, whose pull request is open.)
+**The founder's words.** "is there an open API for each of the museums being created, if not please create api and make sure the ai knows it exists for the website and make it accessible for the AI, the api should be like the islam museum api one."
+And later: "mention the API and mcp on the landing page bottom navigation and in any headers for AI to let the AI and crawlers know about them."
+
+**Decided.**
+
+- The engine builds the API for every museum, at the addresses and in the shapes of islam.museum. Where Egypt has another name for the same thing, a record has both names if they do not contradict. The differences are listed in
+  `docs/engineering/02-architecture.md`, section 7d.
+- It publishes what the open data publishes and nothing else. Read-only, no key, no account, any origin.
+- **A doubt of the source goes with the fact**, in every answer: the precision of a year, `cert` and `note` of a tie. So the graph database holds `cert` and `note` too. The second reader found that the first draft lost both.
+- It is named in the head, the footer and the `Link` header of every page, in `llms.txt`, in `robots.txt` and in `/.well-known/api-catalog`. The engine puts the two links into the footer; no template changes.
+- **One file for each record up to 4,096 records, then 4,096 packs.** A museum changes from one form to the other by itself.
+
+**Why this form of the records.** The numbers are for 50,000 records of 4.3 KB, the average of Turkey today:
+
+| | One file each | Packs of Egypt's form |
+|---|---|---|
+| Writes when the form of all answers changes | 50,000 | 4,096 |
+| Writes for one changed record with ten ties | about 11 and the lists | about 11 and the lists |
+| What the Worker reads for one record | 1 object of 4 KB | 2 reads, the second of 53 KB (112 KB at most) |
+| Time to find it there | none | 0.01 ms, far below the 10 ms of the free plan |
+| Proof after a deploy | the live file against the build | the live pack against the build, and the record inside it |
+
+Below 4,096 records the packs would be more files than the records: 4,096 instead of 120 in Turkey, and over the `max_writes` of 2,000 that seven museums have. So the limit is the number of the packs. A museum that comes near it needs a higher `max_writes`
+in any case: its pages alone are more. That is a line in its `museum.json`.
+
+**To reverse.** The packs: raise `PACK_FROM` in `workers/site/src/route.js`. The API: take `apiFiles` out of `site/lib/meta.ts` and the links out of `site/kit/head.ts`, `site/build.ts` and the site Worker. Programs that use it then break: a public address is a promise.
+
+## E37. An unclear licence is a closed one, and `x.facts_only` is proved (27 December 2026)
 
 **Decided.** After the second reader of order E-11, step 1:
 

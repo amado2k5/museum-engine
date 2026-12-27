@@ -75,10 +75,16 @@ test('every page says it once, just before <main>, and a museum without the fiel
   }
 });
 
-test('no search text, no list, no open data and no other file changes, but the style sheet and the two inventories', () => {
+test('no search text, no list, no open data and no other file changes, but the style sheet, the two inventories and the two files of the open API that say it', () => {
   assert.deepEqual(files(filling), files(full));
   const other = files(full).filter((f) => !f.endsWith('.html') && !readFileSync(join(full, f)).equals(readFileSync(join(filling, f))));
-  assert.deepEqual(other.filter((f) => f !== '_meta/build.json'), ['_meta/manifest.json', 'assets/site.css']);
+  assert.deepEqual(other.filter((f) => f !== '_meta/build.json'), ['_meta/manifest.json', 'api/v1/index.json', 'api/v1/meta/coverage.json', 'assets/site.css']);
+  // The front door of the open API and its counts say it to programs, in the words of the line, and say nothing else that is new.
+  for (const f of ['api/v1/index.json', 'api/v1/meta/coverage.json']) {
+    const { opening, ...rest } = JSON.parse(readFileSync(join(filling, f), 'utf8'));
+    assert.equal(opening.state, 'filling');
+    assert.deepEqual(rest, JSON.parse(readFileSync(join(full, f), 'utf8')));
+  }
   const [a, b] = [full, filling].map((dir) => readFileSync(join(dir, 'assets/site.css'), 'utf8'));
   assert.ok(b.endsWith(a) && b.startsWith('.filling{'));
   // Every colour of the line is a token of the museum, and the content security policy of a page allows the whole of it.

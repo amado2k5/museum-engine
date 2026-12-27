@@ -41,7 +41,7 @@ function museumWith(name: string, ids: readonly string[]): { dir: string; run: (
   writeFileSync(rows, `${JSON.stringify({ ...read<object>(rows), ...Object.fromEntries(ids.map((id) => [id, 'made-up'])) }, null, 1)}\n`);
   execFileSync('git', ['init', '-q'], { cwd: dir });
   const run = (...args: string[]) => {
-    try { return { code: 0, out: execFileSync(process.execPath, [join(ENGINE, 'bin/museum.ts'), ...args], { env: { ...process.env, MUSEUM_ROOT: dir, MUSEUM_EDITION_DAY: '2026-12-26' }, encoding: 'utf8', stdio: 'pipe' }) }; } catch (e) { const x = e as { status: number; stdout: string; stderr: string }; return { code: x.status, out: x.stdout + x.stderr }; }
+    try { return { code: 0, out: execFileSync(process.execPath, [join(ENGINE, 'bin/museum.ts'), ...args], { env: { ...process.env, MUSEUM_ROOT: dir, MUSEUM_OWN_RAW: join(ENGINE, 'tests/fixtures/ingest/own'), MUSEUM_EDITION_DAY: '2026-12-26' }, encoding: 'utf8', stdio: 'pipe' }) }; } catch (e) { const x = e as { status: number; stdout: string; stderr: string }; return { code: x.status, out: x.stdout + x.stderr }; }
   };
   // The run ends with every check: "frames" asks for the texts, and "licences" for packs without the pictures of these pages. Neither is the matter here.
 const said = run('ingest', '--on', '2026-12-26').out;

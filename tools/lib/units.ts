@@ -6,8 +6,8 @@ import { placeInTime, STORY_CLASSES } from '../../site/lib/place-in-time.ts';
 import type { Area, R } from '../../site/lib/store.ts';
 import { museumSchema } from './schema.ts';
 
-/** One unit of the administrative list: its key (the value of `unit_key`), its rank, its name in English, and the id of the place record that stands for it. */
-export type Unit = { unit: string; kind: string; name: string; record?: string };
+/** One unit of the administrative list: its key (the value of `unit_key`), its rank, its name in English, its Wikidata item (contracts/places.md, 3.6), and the id of the place record that stands for it. */
+export type Unit = { unit: string; kind: string; name: string; item?: string; record?: string };
 export type AdminList = { unit_key?: string; units?: Unit[]; levels?: { kind: string; words?: string[] }[] };
 export const ADMIN = 'schema/admin.json';
 export const adminList = (): AdminList => museumSchema<AdminList>('admin', {});
@@ -77,6 +77,68 @@ export function holdings(recs: Iterable<Rec>, admin: AdminList = adminList(), ar
     for (const u of of) for (const c of ages) { const at = `${u}|${c}`; found.set(at, (found.get(at) ?? new Set()).add(r.id)); }
   }
   return result;
+}
+
+// ---- The area of a place by its chain of P131 (contracts/places.md, section 3.4), for the importer of places --------------------------
+
+const ITEM = /^Q[1-9]\d*$/;
+/** From the Wikidata item of each unit to its area. `areas[].units` holds items, or keys of `units` in schema/admin.json, which lead to their `item`. It stops at the first fault, and names the value and the area. Pure. */
+export function areaByItem(areas: readonly Pick<Area, 'id' | 'units'>[], { units = [] }: AdminList): Map<string, string> {
+  const out = new Map<string, string>();
+  const stop = (value: string, area: string, why: string): never => { throw new Error(`schema/areas.json: the unit ${value} of ${area} ${why}`); };
+  for (const { id, units: values } of areas) for (const value of values) {
+    let item = value;
+    if (!ITEM.test(value)) {
+      const rows = units.filter((u) => u.unit === value);
+      if (rows.length !== 1) stop(value, id, rows.length ? `has ${rows.length} rows in ${ADMIN}` : `has no row in ${ADMIN}`);
+      const own = rows[0]!.item;
+      if (typeof own !== 'string' || !ITEM.test(own)) stop(value, id, `has no "item" in ${ADMIN}: the Wikidata item of the unit, Q and digits`);
+      if (units.some((u) => u !== rows[0] && u.item === own)) stop(value, id, `has the item ${own} of another row in ${ADMIN}`);
+      item = own!;
+    }
+    const other = out.get(item);
+    if (other !== undefined) stop(value === item ? value : `${value} (${item})`, id, `stands in ${other} too`);
+    out.set(item, id);
+  }
+  return out;
+}
+/**
+ * The areas to which the ways up from an item lead: each way stops at the first unit that it meets, at any level, so a district of its own area wins over its province.
+ * `up` gives the items of the P131 statements that hold today, best rank only. No item is asked twice, and after eight steps a way ends. One area is the answer; two or
+ * more are for a person. Pure.
+ */
+export function areasAbove(item: string, up: (item: string) => readonly string[], table: ReadonlyMap<string, string>): string[] {
+  const found = new Set<string>();
+  const seen = new Set([item]);
+  let now = [item];
+  for (let step = 0; now.length && step <= 8; step++) {
+    const next: string[] = [];
+    for (const q of now) {
+      const area = table.get(q);
+      if (area !== undefined) { found.add(area); continue; }
+      for (const p of up(q)) if (!seen.has(p)) { seen.add(p); next.push(p); }
+    }
+    now = next;
+  }
+  return [...found].sort();
+}
+type OwnArea = { wikidata: string; label: string; pred: string; target: string; targetLabel: string; alone?: boolean };
+/** The places that say their own area: the rows for `in_area` of `rels` in schema/record-fixes.json. Such a row stands in the place of the chain. `labelOf` gives the label of a place in the stored file. Pure. */
+export function ownAreas<T extends OwnArea>(rels: readonly T[], areas: readonly Pick<Area, 'id' | 'label'>[], labelOf: (item: string) => string | undefined): Map<string, T> {
+  const out = new Map<string, T>();
+  for (const r of rels) {
+    if (r.pred !== 'in_area') continue;
+    const stop = (why: string): never => { throw new Error(`schema/record-fixes.json (rels): ${r.wikidata} "${r.label}" ${why}`); };
+    if (r.alone !== true) stop('has no "alone": true, and a place has one area');
+    if (out.has(r.wikidata)) stop('has two rows for in_area');
+    const label = labelOf(r.wikidata), area = areas.find((a) => a.id === r.target);
+    if (label === undefined) stop('is no place of the stored file');
+    if (label !== r.label) stop(`has the label "${label}" in the stored file`);
+    if (!area) stop(`names ${r.target}, and there is no such area`);
+    if (area!.label !== r.targetLabel) stop(`names ${r.target} "${r.targetLabel}", whose label is "${area!.label}"`);
+    out.set(r.wikidata, r);
+  }
+  return out;
 }
 
 const bare = (name: string, words: readonly string[]): string => {

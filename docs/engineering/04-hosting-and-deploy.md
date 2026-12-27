@@ -396,7 +396,7 @@ opens a pull request. It never merges.
 | Sudan | 711 | 797 | 85 | 255 |
 | Algeria | 734 | 832 | 97 | 268 |
 
-Six rows are the measured build plus one file, the page `/about/api/`, which only Turkey and Algeria had in the test. After it, a deploy without a change writes nothing of the API. A changed record writes its own file, those of the records tied to it, the
+The museums are those of that morning, before the pages Volunteer and Donate of six of them. Six rows are the measured build plus one file, the page `/about/api/`, which only Turkey and Algeria had in the test. After it, a deploy without a change writes nothing of the API. A changed record writes its own file, those of the records tied to it, the
 lists of their classes, the four graph files and three files of counts: 11 for one place of Turkey.
 
 ## 11. The local preview

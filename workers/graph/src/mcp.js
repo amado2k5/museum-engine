@@ -84,8 +84,8 @@ export async function answerMcp(request, ctx) {
   if (text === null) return fail(413, null, CODE.invalid, `A message has at most ${BODY_MAX} bytes.`);
   let msg;
   try { msg = JSON.parse(text); } catch { return fail(400, null, CODE.parse, 'The body is not JSON.'); }
-  const isId = (x) => Number.isSafeInteger(x) || (typeof x === 'string' && x.length <= 200);
-  if (!msg || typeof msg !== 'object' || Array.isArray(msg) || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string' || (msg.id !== undefined && msg.id !== null && !isId(msg.id))
+  const fitsId = (x) => Number.isSafeInteger(x) || (typeof x === 'string' && x.length <= 200);
+  if (!msg || typeof msg !== 'object' || Array.isArray(msg) || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string' || (msg.id !== undefined && msg.id !== null && !fitsId(msg.id))
     || (msg.params !== undefined && (typeof msg.params !== 'object' || msg.params === null || Array.isArray(msg.params)))) return fail(400, null, CODE.invalid, 'Send one JSON-RPC 2.0 message for each POST, and no list of messages.');
   // A notification asks for nothing back.
   if (msg.id === undefined || msg.id === null) return { status: 202 };

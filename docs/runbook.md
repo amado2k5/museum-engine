@@ -569,4 +569,9 @@ is needed: the cutting itself runs in the tests of the engine in CI. On 27 Decem
 - Each session writes only into its own scratch folder.
 - **Look inside a disk or a folder in one command, and eject or delete it in a later one**, after reading what the first
   one showed. Another session may be using it.
+- **Before an import from the slow disk**, in the same shell: `export MUSEUM_STATES="$HOME/Library/Caches/museum-states"`. The first run
+  asks the disk for the size of every file and remembers those that are finished; the runs of the next 24 hours do not ask for them
+  again. The last lines say `the sizes of the files: <n> remembered, <n> asked on the disk`. One folder serves all museums and all helpers. Not below
+  `/Volumes/`: the build images lie on the slow disk, and the tool refuses it. Never print or copy the files in it: they hold paths.
+  For the last import before a launch leave the variable out. What it does and what it can miss: `engineering/03-data-and-ingest.md`, section 3a.
 - Commit and push small pieces often.

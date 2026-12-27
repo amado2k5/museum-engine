@@ -3,7 +3,8 @@
 import { existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { RAW, ROOT, WORK } from '../../lib/paths.ts';
-import { fileStates, manifestFiles, pathFold, pathKey, readManifest, type FileState, type Manifest, type ManifestLine } from './manifest.ts';
+import { fileStates, manifestFiles, pathFold, pathKey, readManifest, type FileState, type FileStates, type Manifest, type ManifestLine } from './manifest.ts';
+import { StatesMemory } from './states-memory.ts';
 
 export const INGEST = join(ROOT, 'ingest');
 export const LEDGER = join(INGEST, 'ledger');
@@ -12,7 +13,7 @@ export const REPORTS = join(INGEST, 'reports');
 export const OWN_MANIFEST = join(INGEST, 'own-manifest.jsonl');
 export const OWN_RAW = process.env.MUSEUM_OWN_RAW ?? join(WORK, 'own');
 
-export type HarvestPart = { name: string; raw: string; read: Manifest; state: (line: ManifestLine) => FileState };
+export type HarvestPart = { name: string; raw: string; read: Manifest; state: FileStates; /** Only where MUSEUM_STATES names a folder. */ memory?: StatesMemory };
 
 export class Harvest {
   readonly parts: readonly HarvestPart[];
@@ -20,7 +21,10 @@ export class Harvest {
   readonly started: boolean;
   constructor(raw: string = RAW, own: string = OWN_MANIFEST, ownRaw: string = OWN_RAW) {
     // The files are looked at one by one when they are asked for: a harvest has a hundred thousand of them, a step uses some.
-    const part = (name: string, at: string, files?: string[]): HarvestPart => ({ name, raw: at, read: readManifest(at, { ...(files ? { files } : {}), disk: false }), state: fileStates(at) });
+    const part = (name: string, at: string, files?: string[]): HarvestPart => {
+      const memory = StatesMemory.of(at);
+      return { name, raw: at, read: readManifest(at, { ...(files ? { files } : {}), disk: false }), state: fileStates(at, memory), ...(memory ? { memory } : {}) };
+    };
     this.started = manifestFiles(raw).length > 0;
     this.parts = [part('harvest', raw), ...(existsSync(own) ? [part(basename(own), ownRaw, [own])] : [])];
     const [all, mine] = this.parts;
@@ -36,6 +40,14 @@ export class Harvest {
     if (this.isWithdrawn(key)) return undefined;
     for (const p of this.parts) { const line = p.read.lines.get(key); if (line) return { line, raw: p.raw, get state() { return p.state(line); } }; }
     return undefined;
+  }
+  /** Keeps what the disk said of the files, where MUSEUM_STATES names a folder, and says how often it was asked. Without the variable: nothing. */
+  keepStates(): string[] {
+    const of = this.parts.flatMap((p) => p.memory ?? []);
+    if (!of.length) return [];
+    const kept = of.map((m) => m.save()).every(Boolean), n = { remembered: 0, asked: 0 };
+    for (const { counts } of of) { n.remembered += counts.remembered; n.asked += counts.asked; }
+    return [`the sizes of the files: ${n.remembered} remembered, ${n.asked} asked on the disk${kept ? '' : '; the answers could not be kept (MUSEUM_STATES), and the next run asks again'}`];
   }
   isOwn(path: string): boolean { const own = this.parts[1]?.read, key = pathKey(path); return Boolean(own && (own.lines.has(key) || own.withdrawn.has(key))); }
   /** Withdrawn, in the spelling of a line or in another one of the same file, and not live again since. */

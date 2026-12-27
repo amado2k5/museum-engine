@@ -1,0 +1,21 @@
+{
+ "about": "Land whose border or state is disputed, for the scans of printed maps (contracts/maps.md, section 7b). A map that shows one of them waits until the museum has given its note (schema/map-notes.json). `words`: small letters, without accents and marks. `box`: west, south, east, north, wide on purpose; it finds sheets, and nothing is drawn from it. `states`: the museums whose general maps show the land; `clear`: a series of sheets whose name has one of these words lies elsewhere. No entry says whose the land is. A museum adds rows in its own schema/disputed-borders.json and changes none.",
+ "lands": [
+  {"id": "golan", "name": "the Golan", "words": ["golan", "shebaa", "quneitra", "kuneitra"], "box": [35.6, 32.68, 35.95, 33.45], "states": ["syria"]},
+  {"id": "hatay", "name": "Hatay, the former Sanjak of Alexandretta", "words": ["hatay", "alexandretta", "iskenderun", "antioch", "antioche", "antakya"], "box": [35.7, 35.8, 36.75, 37.05], "states": ["syria", "turkey"]},
+  {"id": "cyprus", "name": "Cyprus", "words": ["cyprus", "kibris"], "box": [32.2, 34.5, 34.7, 35.75], "states": ["turkey"]},
+  {"id": "palestine", "name": "Palestine and Israel", "words": ["palestine", "israel", "israeli", "west bank", "gaza", "jerusalem"], "box": [34.2, 31.2, 35.6, 32.6], "states": []},
+  {"id": "kurdish-lands", "name": "the lands where Kurds live", "words": ["kurd", "kurds", "kurdish", "kurdistan"], "states": []},
+  {"id": "shatt-al-arab", "name": "the Shatt al-Arab", "words": ["shatt al arab", "shatt el arab", "arvand", "iraq iran central and southern border areas"], "box": [47.4, 29.85, 48.75, 31.0], "states": []},
+  {"id": "kashmir", "name": "Jammu and Kashmir", "words": ["kashmir", "jammu", "ladakh", "gilgit", "baltistan", "siachen", "aksai chin"], "box": [72.5, 32.2, 80.4, 37.1], "states": ["pakistan"]},
+  {"id": "durand-line", "name": "the border of Pakistan and Afghanistan", "words": ["durand"], "states": ["pakistan"]},
+  {"id": "yemen-saudi-border", "name": "the border of Yemen and Saudi Arabia before the treaty of 2000", "words": ["najran", "asir", "jizan"], "states": ["yemen"]},
+  {"id": "halaib", "name": "Halaib and Bir Tawil", "words": ["halaib", "hala ib", "bir tawil", "shalatin", "wadi halfa salient"], "box": [31.3, 21.7, 37.1, 23.2], "states": ["sudan"]},
+  {"id": "abyei", "name": "Abyei and the border of Sudan and South Sudan", "words": ["abyei", "south sudan", "southern sudan", "heglig", "kafia kingi"], "box": [27.6, 9.2, 29.2, 10.6], "states": ["sudan"]},
+  {"id": "ilemi", "name": "the Ilemi Triangle", "words": ["ilemi"], "box": [34.0, 4.4, 35.95, 5.6], "states": []},
+  {"id": "western-sahara", "name": "Western Sahara", "words": ["western sahara", "spanish sahara", "rio de oro", "tindouf", "el aaiun", "laayoune"], "box": [-17.2, 20.7, -8.6, 27.7], "states": ["algeria"]},
+  {"id": "papua", "name": "Papua", "words": ["papua", "new guinea", "irian"], "states": ["indonesia"], "clear": ["borneo", "celebes", "java", "sumatra"]},
+  {"id": "east-timor", "name": "East Timor", "words": ["timor", "baucau", "dili"], "states": []},
+  {"id": "south-china-sea", "name": "the South China Sea", "words": ["spratly", "paracel", "natuna", "south china sea"], "states": []}
+ ]
+}

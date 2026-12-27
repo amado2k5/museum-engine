@@ -346,7 +346,7 @@ of the record as it stands (`saw`), by two readers of whom neither wrote the rec
 ## 6. The base schema, and how a museum adds to it
 
 `schema/*.json` of the engine: `classes`, `kinds`, `predicates`, `flags`, `licences`, `values`, `wikidata-types`,
-`no-depiction`, `own-voice`, `graph`, `perspectives`, `quran-suras`, `quran-grams`. A museum's file of the same name adds keys; it cannot change the meaning of a base
+`no-depiction`, `own-voice`, `graph`, `perspectives`, `quran-suras`, `quran-grams`, `disputed-borders`. A museum's file of the same name adds keys; it cannot change the meaning of a base
 key (the check `schema` compares). The loader (`tools/lib/schema.ts`) merges the two, one level deep.
 
 Files that only a museum has: `periods.json`, `areas.json`, `admin.json`, `sources.json`, `holders.json`,
@@ -367,6 +367,7 @@ templates read.
 | `site/addresses.lock` | the address of every page that is not at the address of a class; `museum addresses:lock` writes it | `addresses` |
 | `museum.json`, `budgets.scripts` | the bytes of scripts that one page may load | `weight` |
 | `museum.json`, `budgets.fonts` | the bytes of typefaces that one page may load; asked of a museum that serves any | `weight` |
+| `schema/map-notes.json` | `notes`: the museum's sentence for the printed maps that show a disputed land (`land`) or for one map (`map`); without it such a map waits (`contracts/maps.md`, section 7b) | the ingest, `licences` |
 | `schema/search.json` | the spellings that are one in the museum's names, and its article (section 9) | the build, `search` |
 | `schema/graph.json` | `steps`: the order in which the records are loaded into the graph, most important first (`05-graph.md`, section 3) | `graph`, `museum graph:plan`, the sync |
 | `schema/own-voice.json` | only where a settled name holds a word that the museum's own voice does not use: the name and the reason | `own-voice` |

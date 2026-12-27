@@ -1,8 +1,8 @@
 {
-  "about": "The scans of printed maps of the University of Texas (source pcl-maps). The library says for all of them only that most are in the public domain, so the maker decides: contracts/maps.md, section 7a. Decided by the founder on 26 December 2026. A museum cannot change this list.",
+  "about": "The scans of printed maps of the University of Texas (source pcl-maps). The library says for all of them only that most are in the public domain, so the maker decides: contracts/maps.md, section 7a. Decided by the founder on 26 December 2026. A museum cannot change this list. `library` is the statement of the library, letter for letter. `with_the_work` and `after_the_maker` are the only words that may stand beside \"U.S. government work\" and behind the maker, read in the lines of four museums on 27 December 2026; every other word waits for a person.",
   "source": "pcl-maps",
   "folder": "maps/pcl/",
-  "maker_after": "credit 'University of Texas Libraries')",
+  "library": "Public domain (University of Texas Libraries, Perry-Castañeda Library Map Collection FAQ: 'Most of the maps scanned ... are in the public domain. No permissions are needed to copy them'; this map is not marked as copyrighted; credit 'University of Texas Libraries')",
   "agencies": [
     "Army Map Service",
     "Defense Mapping Agency",
@@ -14,6 +14,15 @@
     "Department of State",
     "Department of Defense",
     "U.S. Air Force"
+  ],
+  "with_the_work": [
+    "many AMS sheets of the 1940s are reproductions of Dutch Topografische Dienst surveys",
+    "compiled from Survey of India and War Office sheets, Crown copyright of 50 years expired"
+  ],
+  "after_the_maker": [
+    "; sheets over south-eastern Turkey.",
+    "; sheets over north-eastern Turkey.",
+    ". Antioche covers Hatay; Djerablous the Turkish-Syrian border."
   ],
   "historical": "historical",
   "closed": {

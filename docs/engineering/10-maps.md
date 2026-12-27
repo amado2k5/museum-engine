@@ -11,6 +11,7 @@ The contract is `contracts/maps.md`. This page says how the tools of `tools/maps
 | `build-geo.py` | the plan | `schema/geo/units-<level>.json`, `schema/geo/water.json`, `derived/geo/overlays/<name>.json` |
 | `build-locator.py` | the plan | `site/static/map-<country>.svg` |
 | `tile-list.mjs` | the two archives | `derived/tiles/tiles.json`: the credit, the names, the sizes, the hashes |
+| `simple.py` | – | nothing: makes shapes simpler within a limit in metres that is measured |
 | `geodata.py` | – | nothing: the readers of the heights, of Natural Earth, of the extract and of the shapes. The step of the heights of the places uses its class `Heights` |
 | `credit.ts` | – | nothing: the one place where the sentences of the licences stand |
 
@@ -33,8 +34,9 @@ node .engine/tools/maps/tile-list.mjs --from <folder of the archives>
 - `<work>` and the fast folder belong on the Mac's own disk. `/Volumes/country-build` is an image on the slow drive.
 - **A plan that is refused** names each group once: `held` (a licence), `missing` (a file or a line), `wrong` (a hash, a colour, a key), with the count and one example. Then nothing is written.
 - **Some layers alone**: `--layers heights` is enough for the heights of the places, `--layers units` for the shapes. A land from such a plan is a trial, and so is one with `--zooms` or `--bbox`: its files end with `-trial`.
-- **One stage again**: `--stages tiles,pack`. After a change of the plan all stages run again; the builder sees it. A change of the colours alone needs `tiles,pack`.
+- **One stage again**: `--stages tiles,pack`. After a change of the plan all stages run again; the builder sees it, also when only some stages ran since. A change of the colours or of the credit alone needs `tiles,pack`.
 - **The archives go out** by the six steps of section 6b of the contract. A builder hands over a folder and uploads nothing.
+- **Never the harvest**: `--copy`, `--work` and `--out` that lead into a raw folder, also by a link, are refused.
 - One build at a time, with at most four processes. The tools print at their end, all at once, because every line passes the redactor of the hard block. While a build runs, `<work>/report.json` shows the stages that are done.
 
 ## 3. What was measured
@@ -61,7 +63,9 @@ On 27 December 2026, on the Mac of the lead:
 
 ## 5. Borders
 
-The land and the locator have none, and no setting changes that. A border is an overlay, off at first. `ingest/maps.json` has one row for it, with all seven keys: the file, its year, the section of the museum's frames that allows it, the section that asks for it, the note. `inputs.ts` and `build-geo.py` both refuse a row without one of them, a year that is not that of the shapes, and shapes from OpenStreetMap. The shapes of `schema/geo/` serve the test whether a point lies in a unit and are never drawn; each file has one licence at its head.
+The land and the locator have none, and no setting changes that. A border is an overlay, off at first. `ingest/maps.json` has one row for it, with all seven keys: the file, its year, the section of the museum's frames that allows it (`05-editorial-frames.md, section 2, The Golan`), the section that asks for it, the note, which stands beside the switch. `inputs.ts` and `build-geo.py` both refuse a row without one of them, a section or a row of a table that the museum's frames do not have, a year that is not that of the shapes, and shapes from OpenStreetMap or from a file that is made from it. `inputs.ts` prints the country, the level and the year of the shapes: read that line.
+
+`build-geo.py` prints how far the lines moved. It stops above 300 m (contract, section 6). The shapes of `schema/geo/` serve the test whether a point lies in a unit and are never drawn; each file has one licence at its head.
 
 ## 6. The credit
 
@@ -69,11 +73,13 @@ The land and the locator have none, and no setting changes that. A border is an 
 
 ## 7. The licence of the heights
 
-Copernicus asks for a notice with the words "all rights reserved", and the reader of licences closes every file with these words. So the reader has one rule for the class `copernicus` alone: the notice of `schema/copernicus-notice.json`, letter for letter and once, closes nothing, and without it the line is held. The phrase "any use incl. commercial and derivatives" of the same lines is read the same way, because the reader holds every other line that speaks of commercial use without clear words. Heights are data: they never pass as a picture.
+Copernicus asks for a notice with the words "all rights reserved", and the reader of licences closes every file with these words. So the reader has one rule for the class `copernicus` alone: the notice of `schema/copernicus-notice.json`, letter for letter and once, closes nothing, and without it the line is held. The phrase "any use incl. commercial and derivatives" counts only in the whole statement as the harvests have it; another sentence around it is held (contract, section 3.0). Heights are data: they never pass as a picture.
 
 ## 8. The scans of printed maps
 
-The University of Texas has one statement for all its scans, "most … are in the public domain", so the maker decides (section 7a of the contract). `schema/pcl-maps.json` has the ten agencies and the three closed series. Of 1,233 scans 1,045 are accepted, 182 held and 6 `read-only`. The held ones stand by series in `docs/work-orders/notes/pcl-maps-by-series.md`. A scan is a picture for a page; no line of the land comes from one.
+The University of Texas has one statement for all its scans, "most … are in the public domain", so the maker decides (section 7a of the contract). `schema/pcl-maps.json` has the ten agencies, the three closed series, the statement of the library and the few words that may stand beside a maker; any other word holds the line. Of 1,233 scans 1,029 are accepted, 198 held and 6 `read-only`. The held ones stand by series in `docs/work-orders/notes/pcl-maps-by-series.md`. A scan is a picture for a page; no line of the land comes from one.
+
+**245 of the accepted ones wait for a note of their museum**: 175 show land whose border is disputed, 70 have a doubtful date (section 7b of the contract). The museum writes its notes into `schema/map-notes.json`, and the import prints them with the maps.
 
 ## 9. The tests
 

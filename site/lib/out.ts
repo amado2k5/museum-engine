@@ -1,5 +1,6 @@
 // Writes the built files and remembers the hash and size of each, for the manifest.
 import { createHash } from 'node:crypto';
+import { outsideRaw } from '../../tools/lib/raw-guard.ts';
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
@@ -14,6 +15,7 @@ export class Out {
   constructor(dir: string, keep = false) {
     this.dir = dir;
     // The folder itself stays (it can be a link to a faster disk); a new build empties it.
+    outsideRaw(dir);
     mkdirSync(dir, { recursive: true });
     if (!keep) for (const f of readdirSync(dir)) rmSync(join(dir, f), { recursive: true, force: true });
   }

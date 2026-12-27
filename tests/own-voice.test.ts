@@ -104,7 +104,7 @@ test('a sentence that the founder decided for one museum may stand there, whole 
   for (const [slug, sentence] of Object.entries(DECIDED_SENTENCES)) {
     const word = list.words.find((w) => new RegExp(`\\b${w}\\b`).test(sentence))!;
     assert.ok(word, slug);
-    for (const text of [sentence, `The first sentence. ${sentence} The next one.`, `- ${sentence}`, sentence.replace(' by ', '\nby '), ownWords(sentence.replace(/\.$/, ' {cite:source/a}.'))]) assert.equal(at(slug, text), 0, text);
+    for (const text of [sentence, `The first sentence. ${sentence} The next one.`, `- ${sentence}`, sentence.replace(' by ', '\nby '), ownWords(sentence.replace(/\.$/, ' {cite:test-book p.1}.'))]) assert.equal(at(slug, text), 0, text);
     for (const other of ['turkey', 'syria', 'iraq', 'yemen', 'testland'].filter((s) => s !== slug)) assert.equal(at(other, sentence), 1, `${slug} in ${other}`);
     const without = sentence.split(' ').map((_, i, all) => all.filter((_w, n) => n !== i).join(' ')).filter((s) => new RegExp(`\\b${word}\\b`).test(s));
     assert.ok(without.length > 10);

@@ -9,6 +9,8 @@
 //   --push    does the same, pushes the branch and opens a pull request with `gh`. It never merges.
 // In each museum it changes the pin of museum.json (engine.ref and engine.sha), the version of every
 // `uses: amado2k5/museum-engine/…@v1.2.3` line, and adds changelog.d/<date>-engine-<ref>.md.
+// A line that names a full commit gets the version too: the museums were pinned so before the engine had a version.
+// `tools/engine.mjs` is the same file in every museum: a copy that differs is brought back to the engine's own.
 // A caller that follows `@main` (the read-only checks; tools/workflows/callers.mjs) names no version and stays as it is.
 // A museum that has changes of its own in the working folder is left alone and named; so is one without museum.json.
 import { execFileSync } from 'node:child_process';
@@ -20,7 +22,7 @@ import { isMain, parseArgs } from '../deploy/lib/args.mjs';
 import { MUSEUMS } from '../lib/config.mjs';
 
 export const REPOS = '/Volumes/country-build/repos';
-const USES = /^(\s*(?:-\s+)?uses:\s*amado2k5\/museum-engine\/[^@\s]+@)v\d+\.\d+\.\d+(?=\s|$)/gm;
+const USES = /^(\s*(?:-\s+)?uses:\s*amado2k5\/museum-engine\/[^@\s]+@)(?:v\d+\.\d+\.\d+|[0-9a-f]{40})(?=\s|$)/gm;
 const usage = (message) => Object.assign(new Error(message), { usage: true });
 
 /** museum.json with a new pin. Only the two values change: the rest of the file keeps its bytes. */
@@ -51,6 +53,8 @@ export function changesOf(dir, { ref, sha, date }) {
     if (after !== before) out.push({ path, before, after });
   };
   add('museum.json', (text) => repin(text, { ref, sha }));
+  const tool = 'tools/engine.mjs';
+  if (existsSync(join(dir, tool))) add(tool, () => readFileSync(new URL(`../../museum-template/${tool}`, import.meta.url), 'utf8'));
   const workflows = '.github/workflows';
   if (existsSync(join(dir, workflows))) for (const name of readdirSync(join(dir, workflows)).filter((n) => /^[^.].*\.ya?ml$/.test(n)).sort()) add(`${workflows}/${name}`, (text) => reuse(text, ref));
   if (out.length) add(`changelog.d/${date}-engine-${ref}.md`, () => `The museum is built and deployed with version ${ref} of the shared engine (commit ${sha.slice(0, 7)}).\n`);

@@ -45,6 +45,8 @@ test('the pin changes, and nothing else in museum.json does', () => {
   assert.throws(() => repin('{"title":"x"}', { ref: 'v0.2.0', sha: SHA }), /no engine\.ref/);
   const yaml = 'uses: amado2k5/museum-engine/.github/workflows/deploy.yml@v0.1.0 # note\n  - uses: actions/checkout@abc\n# uses: amado2k5/museum-engine/x@v0.1.0\n';
   assert.equal(reuse(yaml, 'v0.2.0'), yaml.replace('deploy.yml@v0.1.0', 'deploy.yml@v0.2.0'));
+  // A museum that was pinned to a commit, before the engine had a version, gets the version in every line.
+  assert.equal(reuse(yaml.replace('deploy.yml@v0.1.0', `deploy.yml@${SHA}`), 'v0.2.0'), yaml.replace('deploy.yml@v0.1.0', 'deploy.yml@v0.2.0'));
   // The read-only checks follow the engine's main and are not pinned.
   const check = '    uses: amado2k5/museum-engine/.github/workflows/neo4j-check.yml@main\n';
   assert.equal(reuse(check, 'v0.2.0'), check);
@@ -64,6 +66,23 @@ test('a dry run prints the difference and changes nothing', (t) => {
   assert.equal(git(dir, 'rev-parse', 'HEAD'), before);
   assert.equal(git(dir, 'status', '--porcelain'), '');
   assert.equal(git(dir, 'branch', '--list', 'engine-*'), '');
+});
+
+test('a museum that was pinned to a commit moves to a version whole: the pin, every workflow and the tool that fetches the engine', (t) => {
+  const root = scratch(t);
+  const { dir } = museum(root, 'syria');
+  const old = 'abcdef0123'.repeat(4);
+  writeFileSync(join(dir, 'museum.json'), readFileSync(join(dir, 'museum.json'), 'utf8').replace('"v0.1.0", "sha": ""', `"${old}", "sha": "${old}"`));
+  for (const f of ['deploy', 'validate']) { const at = join(dir, `.github/workflows/${f}.yml`); writeFileSync(at, readFileSync(at, 'utf8').replaceAll('@v0.1.0', `@${old}`)); }
+  mkdirSync(join(dir, 'tools'));
+  writeFileSync(join(dir, 'tools/engine.mjs'), '// A copy that takes a commit too.\n');
+  git(dir, 'add', '.');
+  git(dir, 'commit', '--quiet', '-m', 'pinned to a commit');
+  main(['--ref', 'v0.2.0', '--sha', SHA, '--repos', join(root, 'repos'), '--countries', 'syria', '--date', '2026-12-26', '--write'], { log: () => {} });
+  const at = (file) => git(dir, 'show', `engine-v0.2.0:${file}`);
+  assert.deepEqual(JSON.parse(at('museum.json')).engine, { ref: 'v0.2.0', sha: SHA });
+  for (const f of ['deploy', 'validate']) assert.ok(at(`.github/workflows/${f}.yml`).includes('@v0.2.0') && !at(`.github/workflows/${f}.yml`).includes(old), f);
+  assert.equal(at('tools/engine.mjs'), readFileSync(join(TEMPLATE, 'tools/engine.mjs'), 'utf8').trim());
 });
 
 test('--write commits on a branch and leaves the clone where it stood; --push pushes and opens one pull request', (t) => {

@@ -192,8 +192,8 @@ test('the kit gives the core, then the accounts in the order of the frame with t
 
 test('a citation in a tension card is a numbered citation on the page, in the order of reading', () => {
   const held = tensions().get('test-first-building')!;
-  const with_ = { ...held, question: 'Which is older? {cite:source/test-book 1}', agreed: 'One town & two walls. {cite:source/test-dataset}', open: 'No date. {cite:source/test-book 4}',
-    readings: [{ ...held.readings[0]!, says: 'By its stones. {cite:source/test-book 4}' }, held.readings[1]!] };
+  const with_ = { ...held, question: 'Which is older? {cite:test-book p.1}', agreed: 'One town & two walls. {cite:test-dataset}', open: 'No date. {cite:test-book p.4}',
+    readings: [{ ...held.readings[0]!, says: 'By its stones. {cite:test-book p.4}' }, held.readings[1]!] };
   const notes = new Notes();
   const c = tensionView('test-first-building', notes, with_)!;
   assert.equal(c.question, 'Which is older?');

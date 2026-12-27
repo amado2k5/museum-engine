@@ -38,7 +38,7 @@ test('the facts of a run: museum.json and the repository must be one museum', as
     assert.equal(typeof config, 'function');
     const output = join(dir, 'output');
     factsMain(['--repository', 'amado2k5/yemen-museum', '--country', 'yemen'], { env: { GITHUB_OUTPUT: output }, log: () => {} });
-    assert.equal(await readFile(output, 'utf8'), 'country=yemen\nupper=YEMEN\nhost=yemen.islam.museum\norigin=https://yemen.islam.museum\nuat_origin=https://uat-yemen.islam.museum\n');
+    assert.equal(await readFile(output, 'utf8'), 'country=yemen\nupper=YEMEN\nhost=yemen.islam.museum\norigin=https://yemen.islam.museum\nuat_origin=https://uat-yemen.islam.museum\nopening=full\n');
     assert.throws(() => factsMain(['--repository', 'amado2k5/sudan-museum'], { env: {}, log: () => {} }), /whose repository is amado2k5\/yemen-museum/);
     assert.throws(() => factsMain(['--repository', 'amado2k5/yemen-museum', '--country', 'sudan'], { env: {}, log: () => {} }), /they must agree/);
   } finally {

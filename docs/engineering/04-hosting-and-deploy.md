@@ -285,7 +285,7 @@ museum, reads the pin of `museum.json`, checks that version of the engine out in
 |---|---|---|
 | `validate.yml` | every pull request, every push to `main`; no secret | none |
 | `deploy.yml` | owner or admin, from `main` | `plan_only`, `max_writes`, `allow_deletes`, `announce_all` |
-| `deploy-uat.yml` | owner or admin, any branch | `plan_only`, `max_writes`, `allow_deletes` |
+| `deploy-uat.yml` | closed since 27 December 2026 (E34): a run stops at the facts of the museum. When open: owner or admin, any branch | `plan_only`, `max_writes`, `allow_deletes` |
 | `media.yml` | owner or admin; production from `main` | `environment`, `plan_only`, `max_writes` |
 | `neo4j-sync.yml` | owner or admin; a run that writes from `main` of the museum's own repository | `dry_run` (true: the plan alone, no database is asked), `allow_large_delete`, `min_nodes` (empty: `floors.min_nodes`) |
 | `deploy-countries.yml` | owner or admin, from `main` of the engine | `countries`, `environment`, `media`, `graph`, and those of a deploy |
@@ -332,6 +332,11 @@ after a check of its form; the workflow file, the branch and the one field `dry_
 
 **Two queues.** A queue of GitHub is one repository wide. A run in the museum's repository and one in the engine's do
 not wait for each other. Never start both for one museum.
+
+**A museum that is still being filled** (`opening` in `museum.json`, decision E34) is deployed by the same steps. `targetOf` in
+[`environments.mjs`](../../tools/deploy/lib/environments.mjs) gives its production `noindex`: the configuration of the site Worker and the smoke test
+both read it there, and `indexnow.mjs` skips its step. Without the field every page is another file, so the next deploy announces all of them.
+The same module refuses an environment that `closed_environments` of `registry/countries.json` names.
 
 ## 8. The guards in one table
 

@@ -1,10 +1,13 @@
 {
-  "about": "The museums that this engine serves, and the sisters that it does not. A tool or a Worker accepts a country only if its slug is in `museums`. Everything about the hosting of a museum is computed from its slug (tools/lib/config.mjs): the host <slug>.islam.museum, the UAT host uat-<slug>.islam.museum, the folder <slug>/ in the two shared buckets, the Worker names and the repository amado2k5/<slug>-museum. The Wikidata id and the ISO code of each country were read back from Wikidata with their English labels on 26 December 2026. `closed` lists the bucket folders that no tool of this engine may read or write: the two sisters with engines of their own, and the folders of islam.museum itself. `live` says whether the museum is public: a museum links only to sisters that are live, so no page leads to a host that does not answer yet. The runbook changes the value when a museum goes live.",
+  "about": "The museums that this engine serves, and the sisters that it does not. A tool or a Worker accepts a country only if its slug is in `museums`. Everything about the hosting of a museum is computed from its slug (tools/lib/config.mjs): the host <slug>.islam.museum, the UAT host uat-<slug>.islam.museum, the folder <slug>/ in the two shared buckets, the Worker names and the repository amado2k5/<slug>-museum. The Wikidata id and the ISO code of each country were read back from Wikidata with their English labels on 26 December 2026. `closed` lists the bucket folders that no tool of this engine may read or write: the two sisters with engines of their own, and the folders of islam.museum itself. `live` says whether the museum is public: a museum links only to sisters that are live, so no page leads to a host that does not answer yet. The runbook changes the value when a museum goes live. `closed_environments` names an environment that the founder has closed: no workflow and no deploy tool runs for it. To open it again, take its line out; nothing else has to change (decision E34).",
   "zone": "islam.museum",
   "owner": "amado2k5",
   "buckets": {
     "production": "islam-museum-search",
     "uat": "islam-museum-uat"
+  },
+  "closed_environments": {
+    "uat": {"since": "2026-12-27", "by": "the founder"}
   },
   "parent": {
     "name": "islam.museum",

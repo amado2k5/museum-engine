@@ -28,7 +28,7 @@ The deploy and media workflows ask this by themselves, plan-only runs included: 
 
 ## The order of a first launch
 
-Media, then the graph, then the site; UAT before production. Each step needs the one before it.
+Media, then the graph, then the site. UAT is closed (E34): everything goes to production. Each step needs the one before it.
 
 ### 1. The museum is ready in git
 
@@ -157,14 +157,12 @@ When the first command says "release not found", make it first: `gh release crea
 
 ### 5. Media
 
-Workflow **Media**, branch `main`, four runs:
+Workflow **Media**, branch `main`, two runs:
 
 | Run | `environment` | `plan_only` | `max_writes` |
 |---|---|---|---|
-| a | `uat` | on | empty |
-| b | `uat` | off | the number of Class A operations that run a printed, or a little more |
-| c | `production` | on | empty |
-| d | `production` | off | the number that run c printed |
+| a | `production` | on | empty |
+| b | `production` | off | the number of Class A operations that run a printed, or a little more |
 
 A plan prints the files, the bytes and the operations and writes nothing. A real run is green when both uploads end with
 a saved manifest. For scale: 88,259 files (8.3 GB) of the Egypt museum took 24 minutes.
@@ -209,6 +207,9 @@ The site can be deployed while the database is empty; the smoke test then prints
 
 ### 7. UAT
 
+**The founder closed UAT on 27 December 2026** (decision E34). Go on with step 8. A run of **Deploy UAT**, or of any workflow with the environment `uat`, stops
+at once and says so. Only a new decision opens it again, in one place: `closed_environments` in `registry/countries.json`. Then this holds:
+
 Workflow **Deploy UAT**: first `plan_only` on, the other fields empty or off. Take the exact values from its summary, then
 `plan_only` off and `max_writes` as the plan says.
 
@@ -225,6 +226,21 @@ between the museum and its opening; a real run stops while one is open. Then `pl
 says, `allow_deletes` off, `announce_all` off (a first deploy tells IndexNow of every page by itself).
 
 For scale: the first deploy of Egypt needed 150,628 operations and 1,145 seconds.
+
+**A museum that opens while it is still being filled** (decision E34) has this field in its `museum.json`:
+
+```json
+"opening": { "state": "filling", "since": "2026-12-27", "decided_by": "the founder" }
+```
+
+- The launch check prints the open points of fullness with the word `open` and goes on. A line with `FAIL` stops the run as always.
+- Every page says "This museum is still being filled. What stands here has its sources." above its content.
+- Search engines are kept out: `X-Robots-Tag: noindex, nofollow`, and `/robots.txt` disallows everything. IndexNow is told nothing, with `announce_all` neither.
+  In step 9 look for that instead, and leave the search consoles for the end of the filling.
+
+**To end it**: when `museum check:launch` prints no `open` and no `FAIL`, take the field out in a pull request, and start **Deploy production**. Every page changes once,
+so take `max_writes` from the plan. This deploy opens the site to search engines and tells IndexNow of every page; then do all of step 9. If its smoke test
+fails, the pages are not announced: start the next deploy with `announce_all` on.
 
 ### 9. What to look at after the first production deploy
 
@@ -263,13 +279,13 @@ files, the bytes and the writes of a first publish on the machine that holds the
 
 | Workflow | Branch | Field | Value |
 |---|---|---|---|
-| Media | `main` | `environment` | `uat`, then `production` |
+| Media | `main` | `environment` | `production` |
 | | | `plan_only` | on, then off |
 | | | `max_writes` | *to be read from the plan-only run* |
 | Neo4j sync | `main` | `dry_run` | on, then off |
 | | | `allow_large_delete` | off |
 | | | `min_nodes` | empty (`floors.min_nodes`) |
-| Deploy UAT | `main` | `plan_only` | on, then off |
+| Deploy UAT (closed) | `main` | `plan_only` | on, then off |
 | | | `max_writes` | *to be read from the plan-only run* |
 | | | `allow_deletes` | off |
 | Deploy production | `main` | `plan_only` | on, then off |
@@ -277,7 +293,7 @@ files, the bytes and the writes of a first publish on the machine that holds the
 | | | `allow_deletes` | off |
 | | | `announce_all` | off; on after a deploy whose smoke test failed |
 | Deploy countries (in the engine) | `main` | `countries` | `<slug>,<slug>` |
-| | | `environment` | `uat` or `production` |
+| | | `environment` | `production` |
 | | | `media` | off |
 | | | `plan_only` | on, then off |
 | | | `max_writes` | empty (`floors.max_writes` of each museum) |

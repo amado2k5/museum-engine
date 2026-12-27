@@ -13,7 +13,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ENGINE, ZONE } from '../lib/config.mjs';
 import { isMain, parseArgs } from './lib/args.mjs';
-import { hosting, museumOf } from './lib/environments.mjs';
+import { asServed, assertOpenEnvironment, hosting, museumOf } from './lib/environments.mjs';
 
 export const WORKERS = Object.freeze(['site', 'graph']);
 const usage = (message) => Object.assign(new Error(message), { usage: true });
@@ -23,12 +23,12 @@ export function assertNoInstance(config) {
   if (config?.graph && Object.hasOwn(config.graph, 'instance')) throw new Error('museum.json holds graph.instance, which is a part of a secret address (decision E14): remove it, and commit the file without it');
 }
 
-/** The text of the configuration file. `main` of the file is the full path of the Worker in this engine. */
-export function wranglerConfig({ slug, environmentName, worker }) {
+/** The text of the configuration file. `main` of the file is the full path of the Worker in this engine. `config` is the museum.json of the museum: while it is still being filled, search engines stay away. */
+export function wranglerConfig({ slug, environmentName, worker, config = null }) {
   if (!WORKERS.includes(worker)) throw usage(`--worker is ${WORKERS.join(' or ')}, not "${worker}"`);
   const museum = hosting(slug);
   if (!Object.hasOwn(museum.environments, environmentName)) throw usage(`--environment is ${Object.keys(museum.environments).join(' or ')}, not "${environmentName}"`);
-  const env = museum.environments[environmentName];
+  const env = asServed(museum.environments[environmentName], config);
   const values = {
     SLUG: slug,
     ENVIRONMENT: env.name,
@@ -62,7 +62,8 @@ export function main(argv, { log = console.log } = {}) {
   for (const name of ['environment', 'worker', 'out']) if (!options[name]) throw usage(`--${name} is needed`);
   const { slug, config } = museumOf(options.country);
   assertNoInstance(config);
-  writeFileSync(options.out, wranglerConfig({ slug, environmentName: options.environment, worker: options.worker }));
+  assertOpenEnvironment(options.environment, slug);
+  writeFileSync(options.out, wranglerConfig({ slug, environmentName: options.environment, worker: options.worker, config }));
   log(`${options.out}: the ${options.worker} Worker of ${slug}, ${options.environment}`);
 }
 

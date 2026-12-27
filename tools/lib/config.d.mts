@@ -25,6 +25,8 @@ export type MuseumConfig = {
    * "none" (no picture flagged `human-remains` is shown, linked, uploaded or put on a card, whatever review lines exist; the record keeps its text).
    */
   pictures?: { human_remains?: 'behind-notice' | 'none' };
+  /** The museum stands at its public address while it is still being filled. Without the field it is full, or not opened yet. */
+  opening?: { state: 'filling'; since: string; decided_by: string };
   /** The folder of the harvest, where it is not on the drive of the harvest. */
   raw?: string;
   data_licence?: string;
@@ -61,12 +63,14 @@ export const USER_AGENT: string;
 export const ZONE: string;
 export const OWNER: string;
 export const BUCKETS: Readonly<{ production: string; uat: string }>;
+export const CLOSED_ENVIRONMENTS: Readonly<Record<string, { since: string; by: string }>>;
 export const CLOSED_PREFIXES: readonly string[];
 export const MUSEUMS: Readonly<Record<string, Readonly<Country & { order?: number; live?: boolean }>>>;
 export const FLOORS: Readonly<Record<string, 'count' | 'share'>>;
 export function museumRoot(from?: string): string;
 export function checkConfig(raw: unknown): MuseumConfig;
 export function config(): MuseumConfig;
+export function isFilling(c: Pick<MuseumConfig, 'opening'> | null | undefined): boolean;
 export function country(): Country;
 export function hosting(slug?: string): Hosting;
 export function environment(name: string, slug?: string): Environment;

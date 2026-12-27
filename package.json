@@ -1,6 +1,6 @@
 {
   "name": "museum-engine",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "private": true,
   "description": "The shared engine, build and deploy of the country museums of islam.museum",
   "license": "MIT",

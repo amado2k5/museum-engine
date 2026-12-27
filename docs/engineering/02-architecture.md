@@ -552,6 +552,10 @@ service away (the search with a result, with none, and with its index unreachabl
 neighbourhood, with none, and with the service down). The moving map has a fourth state: its places answer and its land does not. A
 made-up land of the engine stands in for the archives, which are not in git; a museum without a land is not asked for the entry of its map. The museum names these pages and their service under
 `scripted` in the same file; in each state the page must stay readable and must not move.
+**What a visitor can open is opened** (`tools/check/what-opens.ts`): on a phone, a tablet and a laptop, up to three of
+each kind of control with `aria-expanded="false"` and of each kind of closed `<details>`, one at a time. What opens must
+be seen, lie inside the width of the window and bring no new problem of layout, and no script may stop with an error. So
+a control that opens something on its page carries `aria-expanded`; without it the check does not know the control.
 `PLAYWRIGHT_SKIP_BROWSER_GC=1` is set wherever a browser is installed: the installer otherwise removes the browsers
 of other projects on the Mac.
 

@@ -157,3 +157,19 @@ founder took a second opinion on the brief and then decided all of them in one a
 options and the stricter reading for each question was answered in one message. Lesson:
 `docs/lessons/put-the-open-questions-in-one-brief.md`.
 
+## The browser check opens what a visitor can open (27 December 2026)
+
+**What happened.** A comparison of the eight designs by eye found that at Pakistan's museum a marked word opened its
+note outside the window at every laptop size. Every check had passed: the browser check looked at each page at 14 sizes,
+and never chose anything.
+
+**What changed.** The browser check has one more part, `opens`: a few of each kind of control that says that it opens
+something, at three sizes, opened one at a time and measured again.
+
+**Counts read from tools.**
+- On Pakistan's build before its repair the check finds the note on the first page and on the page of Lahore, at
+  1440 × 900: 10 problems for 5 marked words. On the repaired build it finds none.
+- The whole browser check on that build, twice each on a busy machine: 130 s and 118 s without the new part, 118 s and
+  119 s with it. The new part alone took 0.1 to 0.3 s on each of three pages.
+- Controls opened in the other museums: Indonesia 75, Iraq 90, Syria 34, and no fault. The pages of Algeria, Sudan and
+  Yemen have no control that opens something. (Each control is counted at each of the three sizes.)

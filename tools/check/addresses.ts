@@ -92,8 +92,10 @@ export function addressProblems(base = BASE): Problem[] {
   try { before = (JSON.parse(git('show', `${base}:./${file}`)) as Former).closed ?? 0; } catch { /* The published version has no table. */ }
   const shut = (list.closed ?? 0) - before;
   const lost = new Set(got.lost.map((x) => x.id)).size;
-  if (shut > 0 && lost > shut) problems.push({ file, message: `${lost} addresses of the published version lead nowhere, and the table counts ${shut} that were closed; "node .engine/tools/ingest/former.ts --dry-run" names them on this machine alone` });
-  if (shut <= 0) for (const { file: f, id } of got.lost) problems.push({ file: f, message: `the address ${addressOf(id)} of the published version leads nowhere; run "node .engine/tools/ingest/former.ts", or write the reason in ${file}` });
+  // The two are the same number, or somebody deleted a record beside those that were closed, or wrote the number by hand.
+  if (shut < 0) problems.push({ file, message: `the table counts ${list.closed ?? 0} closed addresses, and the published version counts ${before}: the number never goes under it; bring in the published version first` });
+  if (shut > 0 && lost !== shut) problems.push({ file, message: `${lost} addresses of the published version lead nowhere, and the table counts ${shut} that were closed; "node .engine/tools/ingest/former.ts --dry-run" names them on this machine alone` });
+  if (shut === 0) for (const { file: f, id } of got.lost) problems.push({ file: f, message: `the address ${addressOf(id)} of the published version leads nowhere; run "node .engine/tools/ingest/former.ts", or write the reason in ${file}` });
   for (const [from, to] of Object.entries(list.former)) {
     if (got.today.has(from)) problems.push({ file, message: `${from} is a living id, and is also listed as a former one` });
     if (!got.today.has(to)) problems.push({ file, message: `${from} leads to ${to}, which is no record` });

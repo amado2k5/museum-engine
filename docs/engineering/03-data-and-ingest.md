@@ -187,7 +187,7 @@ It prints four counts (files ever deleted, moved or joined, removed, rows writte
   step and the number of the item.
 - **No report of the repository tells who it was, and no gap does.** A row that holds a listed number, or the id, the label or a name of a refused record, is not written.
   A record that was public and leaves for a private list gets no row in `schema/former.json`: the file counts it under `closed`, `withdrawn-<day>.md` has one row with the number, and a plan prints
-  the number. Its address then leads to the page that says that nothing stands there, without a reason. The check `addresses` compares the count with what the published version had.
+  the number. Its address then leads to the page that says that nothing stands there, without a reason. The check `addresses` compares the count with what the published version had: `closed` has grown by exactly the addresses that are lost and have no row. An older address that led to the record adds nothing, and a record that comes back before the next publication takes its own away.
 - **What is left out of a report is not lost.** A name of the third list can be one common word, and then rows on other people go too. Every such row stands in the report outside the repository under `quiet`, by the
   report that it was meant for, and the import says how many there are. A person reads them.
 - **A row of the museum that names what is not there is counted and not named:** in `ingest/frames.json`, `ingest/alt.json`, `ingest/unit-lines.json`, `schema/admin.json`, `schema/perspectives.json` and `schema/gaps.json`. Beside

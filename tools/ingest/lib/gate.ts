@@ -17,7 +17,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { idsOf, loadFormer } from '../../check/addresses.ts';
+import { idsOf, loadFormer, lostIds, type Former } from '../../check/addresses.ts';
 import { readReviews, unreviewed } from '../../check/depiction.ts';
 import { rawLede } from '../../check/floor.ts';
 import { entriesOf } from '../../check/hard-block.ts';
@@ -34,7 +34,7 @@ import { Harvest, LEDGER, REPORTS } from './harvest.ts';
 import { identifierFits, jsonOf } from './identifiers.ts';
 import { sameSubject, type Known } from './joins.ts';
 import { recordLine, takeShardKey } from './jsonl.ts';
-import { closed, compare, numbers, readLedger, redirects, rowKey, statementHash, takeOut, withoutRecords, writeLedger, type Compared, type Entry, type LedgerLine, type State } from './ledger.ts';
+import { closed, compare, numbers, opened, readLedger, redirects, rowKey, statementHash, takeOut, withoutRecords, writeLedger, type Compared, type Entry, type LedgerLine, type State } from './ledger.ts';
 import { classOfLine, linkOnly, mayCopy, type Use, type Verdict } from './licence-class.ts';
 import { forbiddenTies } from './living.ts';
 import { manifestRows } from './manifest-report.ts';
@@ -78,6 +78,8 @@ type Inner = {
   touched: Map<string, Set<string>>;
   /** The rows that were taken out of a report or of the screen because a private list could be read from them, by the place where they were to stand. */
   quiet: Map<string, Set<string>>;
+  /** The addresses that are closed: those of before this run (`closedBefore`), and those that it closes. */
+  away: Set<string>;
 };
 const inners = new WeakMap<ImportRun, Inner>();
 const inner = (run: ImportRun): Inner => inners.get(run)!;
@@ -136,7 +138,7 @@ export class ImportRun {
   readonly steps: readonly string[];
   readonly review: MediaReview = MediaReview.load();
   #harvest?: Harvest;
-  #published?: ((id: string) => boolean);
+  #published?: { ids: ReadonlySet<string>; closed: number } | null;
   readonly #opts: RunOptions;
 
   constructor(opts: RunOptions = {}) {
@@ -145,8 +147,9 @@ export class ImportRun {
     this.steps = opts.steps ?? [];
     // First of all: without the private lists nothing is read, planned or written.
     const lists = readPrivateLists();
-    inners.set(this, { own: readOwnWords(), lists, hidden: new Map(), secret: new Set(), secretNames: new Set(), touched: new Map(), quiet: new Map(), shards: Shards.load(), entries: [], byImporter: new Map(), former: loadFormer(), joins: new Map(), said: new Map(), blocked: new Map(), rows: [], refused: new Map(), done: new Set() });
+    inners.set(this, { own: readOwnWords(), lists, hidden: new Map(), secret: new Set(), secretNames: new Set(), touched: new Map(), quiet: new Map(), away: new Set(), shards: Shards.load(), entries: [], byImporter: new Map(), former: loadFormer(), joins: new Map(), said: new Map(), blocked: new Map(), rows: [], refused: new Map(), done: new Set() });
     setEntries(this, readLedger(LEDGER));
+    if (inner(this).former.closed) inner(this).away = closedBefore(inner(this), this.published());
     if (opts.on !== undefined && (!/^\d{4}-\d\d-\d\d$/.test(opts.on) || Number.isNaN(Date.parse(opts.on)) || new Date(opts.on).toISOString().slice(0, 10) !== opts.on)) throw new Error(`"${opts.on}" is no day: write it as 2026-12-27`);
     if (opts.blockedReport) outsideRepository(opts.blockedReport);
   }
@@ -208,23 +211,28 @@ export class ImportRun {
     return { written, faults, says: openly(this, openWords(own, [...shards.recs.values()], held.held), 'the screen') };
   }
 
+  /** The addresses of the last published version, and how many it had closed. Nothing where git does not know that version. */
+  published(): { ids: ReadonlySet<string>; closed: number } | undefined {
+    if (this.#published !== undefined) return this.#published ?? undefined;
+    const base = process.env.MUSEUM_BASE_REF || 'origin/main';
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: ROOT, maxBuffer: 1 << 30, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    const classes = schema('classes').classes as Record<string, { page?: boolean }>;
+    try {
+      const ids = new Set<string>();
+      for (const f of git('ls-tree', '-r', '--name-only', '-z', base, '--', 'data').split('\0')) {
+        if (!f.endsWith('.jsonl')) continue;
+        const { ids: a, aliases } = idsOf(git('show', `${base}:./${f}`));
+        for (const x of [...a, ...aliases]) if (classes[clsOf(x)]?.page !== false) ids.add(x);
+      }
+      let closed = 0;
+      try { closed = (JSON.parse(git('show', `${base}:./schema/former.json`)) as Former).closed ?? 0; } catch { /* The published version has no table. */ }
+      return this.#published = { ids, closed };
+    } catch { this.#published = null; return undefined; }
+  }
   /** Whether an address was in the last published version. Where git does not know that version, every address counts as published. */
   wasPublished(id: string): boolean {
-    this.#published ??= (() => {
-      const base = process.env.MUSEUM_BASE_REF || 'origin/main';
-      const git = (...args: string[]) => execFileSync('git', args, { cwd: ROOT, maxBuffer: 1 << 30, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-      try {
-        const ids = new Set<string>();
-        for (const f of git('ls-tree', '-r', '--name-only', '-z', base, '--', 'data').split('\0')) {
-          if (!f.endsWith('.jsonl')) continue;
-          const { ids: a, aliases } = idsOf(git('show', `${base}:./${f}`));
-          for (const x of [...a, ...aliases]) ids.add(x);
-        }
-        return (x: string) => ids.has(x);
-      } catch { return () => true; }
-    })();
-    const classes = schema('classes').classes as Record<string, { page?: boolean }>;
-    return classes[clsOf(id)]?.page !== false && this.#published(id);
+    const was = this.published();
+    return was ? was.ids.has(id) : (schema('classes').classes as Record<string, { page?: boolean }>)[clsOf(id)]?.page !== false;
   }
 
   /** Writes a report about the harvest itself. Like every report it goes through the hard block, row by row, and a row with a number of a private list is not in it. */
@@ -257,6 +265,26 @@ function dress(run: ImportRun, rec: Rec, held = inner(run)): Rec {
 /** The ids that no new record may take: former addresses, and those that left without an heir. */
 const formerIds = (run: ImportRun): string[] => { const { former } = inner(run); return [...Object.keys(former.former), ...Object.keys(former.gone)]; };
 
+/** Every id and every older id of some records. */
+const addressesOf = (recs: Iterable<Rec>): Set<string> => { const out = new Set<string>(); for (const r of recs) { out.add(r.id); for (const a of r.aliases ?? []) out.add(a); } return out; };
+/**
+ * The addresses that are closed as a run begins: the published ones that lead nowhere without a row. The table holds their number alone. When somebody lost others by
+ * hand beside them, the two numbers differ already, and the check `addresses` fails until that is repaired. None where nothing was closed since the published version.
+ */
+function closedBefore({ former, shards }: Inner, was: ReturnType<ImportRun['published']>): Set<string> {
+  if ((former.closed ?? 0) <= (was?.closed ?? 0)) return new Set();
+  return new Set(lostIds(was?.ids ?? [], new Set([...Object.keys(schema('classes').classes as object), ...addressesOf(shards.recs.values())]), former));
+}
+/** An address that was closed and has a record again is closed no more. */
+function reopen(run: ImportRun): void {
+  const held = inner(run);
+  if (!held.former.closed) return;
+  const { away } = held, today = addressesOf(held.shards.recs.values());
+  const again = [...away].filter((id) => today.has(id));
+  for (const id of again) away.delete(id);
+  held.former = opened(held.former, again.length, run.published()?.closed ?? 0) as typeof held.former;
+}
+
 /**
  * Records that are gone: their addresses get a row. What names them waits (shards.ts). Returns what a person reads of it. A record that a private list holds back
  * gets no row, because a row in one file and none in the other would say who it is: the table counts the addresses that it closes, and each leads to the page that
@@ -272,7 +300,12 @@ function retire(run: ImportRun, step: string, all: readonly Rec[], back: readonl
   const rows = withoutRecords(shards.recs.values(), ids).map((r) => `\`${r.id}\` named a removed record and does not any more`);
   const before = held.former.former;
   held.former = redirects(held.former, removed, (id) => shards.recs.has(id), (id) => run.wasPublished(id), back) as typeof held.former;
-  if (left.length) held.former = closed(held.former, left, (id) => shards.recs.has(id), (id) => run.wasPublished(id)) as typeof held.former;
+  if (left.length) {
+    const today = addressesOf(shards.recs.values());
+    const { table, shut } = closed(held.former, left, (id) => today.has(id), (id) => run.wasPublished(id));
+    held.former = table as typeof held.former;
+    for (const id of shut) held.away.add(id);
+  }
   for (const r of removed) rows.push(`\`${r.id}\` is removed${held.former.former[r.id] ? `; its address leads to \`${held.former.former[r.id]}\`` : ''}`);
   for (const id of back) if (Object.hasOwn(before, id)) rows.push(`\`${id}\` stands again; its row in the redirect table is removed`);
   return rows;
@@ -291,6 +324,7 @@ function block(run: ImportRun, step: string, what: string, hits: readonly number
  */
 function writeRun(run: ImportRun, withdrawnRows: readonly string[], left = 0): void {
   if (run.plan) return;
+  reopen(run);
   const { shards, entries, former, said: saidOf, joins: joinsOf, rows, hidden } = inner(run);
   const plain = (of: ReadonlyMap<string, readonly string[]>, file: string) => new Map([...of].map(([step, r]) => [step, openly(run, r, `${file}, ${step}`)]));
   const [said, joins] = [plain(saidOf, 'held.md'), plain(joinsOf, 'joins.md')];

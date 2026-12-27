@@ -225,6 +225,48 @@ test('a published record that a private list takes out leaves a count in both fi
   assert.doesNotMatch(lost, /test-five|test-six/);
 });
 
+test('the count of the closed addresses is that of the addresses that are lost: an older address adds nothing, a record that comes back takes its own away, and a record deleted by hand is always found', (t) => {
+  const people = [person('test-five', 'Test Five', wd('Q999000000005')), person('test-six', 'Test Six', wd('Q999000000006')), person('test-seven', 'Test Seven', wd('Q999000000007'))];
+  const m = giving(t, people);
+  const file = 'schema/former.json';
+  const closed = () => m.json<{ closed?: number }>(file).closed;
+  const list = (...q: string[]) => writeFileSync(join(m.private, 'hard-block-ids.json'), JSON.stringify(['Q999000000001', ...q]));
+  const check = () => m.museum(['check', 'addresses']).text;
+  assert.equal(m.ingest(DAY).code, 0);
+  // An address of long ago leads to the record: the published version has no record there any more, so nothing more is lost with it.
+  const table = m.json<{ former: Record<string, string> }>(file);
+  m.write(file, { ...table, former: { ...table.former, 'person/test-of-long-ago': 'person/test-five' } });
+  m.publish();
+  const deleted = () => { const f = 'data/person/people-00.jsonl'; const was = m.read(f); m.write(f, was.split('\n').filter((l) => !l.startsWith('{"id":"person/test-seven"')).join('\n')); const text = check(); m.write(f, was); return text; };
+  list('Q999000000005');
+  m.ingest(DAY);
+  assert.equal(closed(), 1);
+  assert.match(check(), /ok +addresses/);
+  assert.match(deleted(), /2 addresses of the published version lead nowhere, and the table counts 1 that were closed/);
+  // The record comes back.
+  list();
+  m.ingest(DAY);
+  assert.ok(m.record('person/test-five'));
+  assert.equal(closed(), undefined);
+  assert.match(check(), /ok +addresses/);
+  assert.match(deleted(), /the address \/person\/test-seven\/ of the published version leads nowhere/);
+  // A count that is too high is found too.
+  m.write(file, { ...m.json<object>(file), closed: 1 });
+  assert.match(check(), /0 addresses of the published version lead nowhere, and the table counts 1 that were closed/);
+  m.write(file, { ...m.json<object>(file), closed: undefined });
+  // What the published version has closed stays closed, also when the record comes back after that.
+  list('Q999000000005');
+  m.ingest(DAY);
+  m.publish();
+  assert.match(check(), /ok +addresses/);
+  list();
+  m.ingest(DAY);
+  assert.equal(closed(), 1);
+  assert.match(check(), /ok +addresses/);
+  m.write(file, { ...m.json<object>(file), closed: undefined });
+  assert.match(check(), /the number never goes under it/);
+});
+
 test('a museum takes no lists from a folder inside a repository', () => {
   assert.throws(() => readPrivateLists(join(ENGINE, 'tests/fixtures/private'), 'yemen'), /lie outside every repository, and .* lies in one/);
 });

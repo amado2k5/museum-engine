@@ -189,10 +189,16 @@ Every import says from which commit the list was made, and on which day. It warn
 - **No report of the repository tells who it was, and no gap does.** A row that holds a listed number, or the id, the label or a name of a refused record, is not written.
   A record that was public and leaves for a private list gets no row in `schema/former.json`: the file counts it under `closed`, `withdrawn-<day>.md` has one row with the number, and a plan prints
   the number. Its address then leads to the page that says that nothing stands there, without a reason. The check `addresses` compares the count with what the published version had: `closed` has grown by exactly the addresses that are lost and have no row. An older address that led to the record adds nothing, and a record that comes back before the next publication takes its own away.
+  It does so only while the two numbers agree as the import begins. When somebody deleted another record by hand beside it, nobody can say which address is which: the number stays, and the check fails until the
+  others are back. The lock of the protective flags (`schema/flags.lock.json`) counts in the same way: the pairs of such a record leave it, and its own `closed` grows by them, for each flag.
 - **What is left out of a report is not lost.** A name of the third list can be one common word, and then rows on other people go too. Every such row stands in the report outside the repository under `quiet`, by the
   report that it was meant for, and the import says how many there are. A person reads them.
 - **A row of the museum that names what is not there is counted and not named:** in `ingest/frames.json`, `ingest/alt.json`, `ingest/unit-lines.json`, `schema/admin.json`, `schema/perspectives.json` and `schema/gaps.json`. Beside
   the number of the refused records it would say who one of them is. The import and the checks `frames` and `gaps` write such rows into `lost-rows.json` of the work folder (`MUSEUM_WORK`).
+- **No check, no build and no tool names a record that the museum does not hold.** A check runs without the lists and cannot know why a record is missing. So every line passes `tools/check/lost.ts` on its way to the
+  screen: a line with the id, the address or the file of a missing record is counted by its file, and stands whole in `lost-rows.json`. In a log of CI you find the count; run the same command on your machine and read
+  the file there. The check fails as before. The shared subjects of `registry/subjects.json` are named, because that list is public and the same for every museum.
+- **`tools/ingest/former.ts` asks the lists**, and stops without them: a lost address that a list holds back gets no row. Never write such a row by hand.
 - **A connection that was cut is looked at.** A picture or a book can hold the name in its title. Every record that lost a connection to a refused one is listed by its step under `look` in the report
   outside the repository, and the import says how many there are. A person reads their titles and texts.
 - **The mark.** CI has no private list. So `museum private:check` runs on the machine that has them, before every pull

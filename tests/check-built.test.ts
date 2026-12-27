@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import sharp from 'sharp';
+import { LOST_ROWS } from '../tools/ingest/lib/reports.ts';
 import { lockFaults, lockFormFaults, lockText, ownAddresses } from '../tools/check/addresses.ts';
 import { scriptBudget, scriptsOf, sharedHeader } from '../tools/check/built.ts';
 import { fillsFaults, fillsOf, pageListFaults, saysWhoBuilt, type CheckPages, type Scripted } from '../tools/check/check-pages.ts';
@@ -160,6 +161,7 @@ test('each fault that is put into the build of Testland is found by its check, a
     /the preview card \/share\.jpg is 600 × 315 pixels/, /search\/index\.html: the page loads \d+ bytes of scripts \(.*search-keys\.js.*\); the budget of the museum is 50000/,
     /\/areas\/ has a part that a script fills, data-fills="map"/, /about\/method\/index\.html: the page does not say who made the museum/,
     /all\/place\/t\/index\.html: "\d+ records" is a figure/, /dist\/index\.html: "40 places" is a figure/,
-    /the address \/time\/ is not in the build/, /the page \/extra\/ is not in the file/, /topic\/test-craft has neither a page/,
+    /site\/addresses\.lock: 1 row\(s\) name what the museum does not hold/, /the page \/extra\/ is not in the file/, /topic\/test-craft has neither a page/,
   ]) assert.match(bad.stdout, said);
+  assert.match(readFileSync(LOST_ROWS, 'utf8'), /the address \/time\/ is not in the build/, 'the address itself stands outside the repository');
 });

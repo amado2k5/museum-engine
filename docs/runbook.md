@@ -381,6 +381,7 @@ The table of each museum's real numbers is kept here, filled from its plan-only 
 | `it is not known whether the folder … is safe` | GitHub did not give the script, or its form has changed: start again later, then tell the engineer |
 | `are in the bucket with other bytes` | a picture or a tile archive changed under an old name: give it a new name in its list and where it is used |
 | `blocked entry N` | the text names a listed organisation. The number is the place in the list of `tools/safety/blocked.ts`; take the name out of the file and line that are given |
+| `row(s) name what the museum does not hold` | a file names a record that is not there, and the screen never says which. Run the same command on your own machine and read `lost-rows.json`, whose path it prints. Copy nothing of it into a repository |
 | `needs the flag no-depiction`, `Withhold it`, `should carry the flag`, `it must not be in a pack`, `carried the protective flag`, `run "museum flags:lock"` | see "Review the pictures" |
 
 ## Roll back
@@ -469,6 +470,8 @@ wrong, write the case to the engineer of the engine and stop there.
      version or a full commit, and run it again. "museum.json: engine.ref must be a version" from `npm run engine`: you are still on the old branch, whose `tools/engine.mjs` is older.
 2. **The museum's own code.** `.engine/node_modules/.bin/tsc --noEmit -p .`
    - No line at all. A build would say less: it stops with the bare message of the first mistake.
+   - A museum without a `tsconfig.json` (Turkey and Indonesia) cannot run it: tsc prints its help, or that it cannot find a project. Take the file of another museum, or look for the two calls below by
+     hand. When the build stops with `text.split is not a function`, it is the second of them: a `plain()` around a finished text.
    - It differs: each line names a file and a place. Two calls changed. `picturesOf(r)` is `picturesOf(store, r)`. The texts that `tensionView` gives (`agreed.text`, `open.text`, `says`) are finished HTML
      with their citations: print them as they are, and take a call of `plain()` around them away.
 3. **The private lists.** `ls "$MUSEUM_PRIVATE"` (without the variable: `/Volumes/LaCie/country-museums/private`).

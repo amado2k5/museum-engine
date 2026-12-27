@@ -19,6 +19,7 @@ import type { Rec } from '../tools/ingest/lib/types.ts';
 import { schema } from '../tools/lib/schema.ts';
 import type { OwnVoice } from '../tools/check/own-voice.ts';
 import { readLinks } from '../tools/ingest/lib/pictures.ts';
+import { LOST_ROWS } from '../tools/ingest/lib/reports.ts';
 import { CHECKS } from '../tools/check/run.ts';
 import { projectData } from '../tools/graph/project.ts';
 import { allRecords, framedRecords, lineProblems, secondReaderCheck, secondReaderLaunchCheck, waitingPages } from '../tools/check/second-reader.ts';
@@ -465,7 +466,8 @@ test('an unread framed page is in no file of the build, and the launch asks for 
   assert.match(run('addresses:lock').out, /= \/tensions\/ \(stays: its pages wait for a second reader\)/);
   assert.equal(readFileSync(join(museum, 'site', 'addresses.lock'), 'utf8'), lock);
   writeFileSync(join(museum, 'site', 'addresses.lock'), lock.replace('/tensions/\n', '/tensions/\n/test-lost/\n'));
-  assert.match(run('check:built').out, /the address \/test-lost\/ is not in the build/, 'an address that is lost is still a fault');
+  assert.match(run('check:built').out, /FAIL +addresses [^]*site\/addresses\.lock: 1 row\(s\) name what the museum does not hold/, 'an address that is lost is still a fault');
+  assert.match(readFileSync(LOST_ROWS, 'utf8'), /the address \/test-lost\/ is not in the build/);
   writeFileSync(join(museum, 'site', 'addresses.lock'), lock);
 
   assert.ok(all.some((f) => f.endsWith('.html') && bytes(f).includes('test/1-400.avif')), 'the shared picture stays');

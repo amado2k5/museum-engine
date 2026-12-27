@@ -22,7 +22,8 @@ import { graphCheck } from './graph.ts';
 import { honorificsCheck } from './honorifics.ts';
 import { hygiene } from './hygiene.ts';
 import { LAUNCH } from './launch.ts';
-import type { Check } from './lib.ts';
+import type { Check, Problem } from './lib.ts';
+import { openLines, readAgain } from './lost.ts';
 import { livesCheck } from './lives.ts';
 import { licences } from './media.ts';
 import { reviewed } from './media-review.ts';
@@ -52,16 +53,18 @@ export const CHECKS: Record<CheckSet, Check[]> = {
 };
 
 /** Runs the checks of one set, or the named ones of it, and prints the result. Returns the exit code: 0 passed, 1 failed, 2 no such check. */
-export const runChecks = (set: CheckSet, names: readonly string[] = [], say: (line: string) => void = console.log): Promise<number> => runList(CHECKS[set], names, say);
+export const runChecks = (set: CheckSet, names: readonly string[] = [], say: (line: string) => void = console.log): Promise<number> => runList(CHECKS[set], names, say, set === 'sources' ? 'museum check' : `museum check:${set}`);
 
 /** Prints what the launch checks find, one point on a line, for the summary of a workflow. It says how far the museum is; it does not judge, so nothing here fails. */
 export async function listLaunchPoints(say: (line: string) => void = console.log, checks: readonly Check[] = CHECKS.launch): Promise<number> {
   const print = redacted(say);
   let points = 0;
+  readAgain();
   for (const check of checks) {
-    let problems;
+    let problems: Problem[];
     try { problems = await check.run(); } catch (e) { problems = [{ file: 'museum', message: `the check "${check.name}" stopped: ${(e as Error).message}` }]; }
-    for (const p of problems) { points++; print(`- ${p.file}${'line' in p && p.line ? ':' + p.line : ''}: ${p.message}`); }
+    points += problems.length;
+    for (const l of openLines(`museum check:launch ${check.name}`, problems)) print(`- ${l}`);
   }
   print(points ? `\n${points} point${points > 1 ? 's' : ''} between this museum and its launch.` : 'Nothing stands between this museum and its launch.');
   return points;

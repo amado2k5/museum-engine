@@ -75,6 +75,12 @@ export class TestMuseum {
       env: { ...process.env, MUSEUM_ROOT: this.root, MUSEUM_RAW: this.raw, MUSEUM_OWN_RAW: OWN, MUSEUM_PRIVATE: this.private, MUSEUM_WORK: join(this.dir, 'work'), MUSEUM_BASE_REF: 'published', ...env } });
     return { code: r.status ?? -1, text: `${r.stdout}${r.stderr}` };
   }
+  /** Runs a tool of the engine that is no command of the museum. */
+  tool(file: string, ...args: string[]): { code: number; text: string } {
+    const r = spawnSync(process.execPath, [join(ENGINE, file), ...args], { cwd: this.root, encoding: 'utf8',
+      env: { ...process.env, MUSEUM_ROOT: this.root, MUSEUM_RAW: this.raw, MUSEUM_OWN_RAW: OWN, MUSEUM_PRIVATE: this.private, MUSEUM_WORK: join(this.dir, 'work'), MUSEUM_BASE_REF: 'published' } });
+    return { code: r.status ?? -1, text: `${r.stdout}${r.stderr}` };
+  }
   /** Runs `museum ingest`. `check` is the text of the result without the lines of the checks that passed. */
   ingest(args: string[] = ['--on', '2026-12-27'], env: Record<string, string> = {}): { code: number; text: string } {
     const r = spawnSync(process.execPath, [join(ENGINE, 'bin', 'museum.ts'), 'ingest', ...args], { cwd: this.root, encoding: 'utf8',
@@ -113,6 +119,8 @@ export const importer = {
 `);
     return { name, run: `tools/ingest/${name}.ts`, stage: 'objects' };
   }
+  /** The rows that name what the museum does not hold, as the last commands wrote them outside the repository. */
+  lost(): string { return readFileSync(join(this.dir, 'work', 'ingest', 'lost-rows.json'), 'utf8'); }
   /** Every file of the museum with its text. */
   snapshot(): Record<string, string> {
     const out: Record<string, string> = {};

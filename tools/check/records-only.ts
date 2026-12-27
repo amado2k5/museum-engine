@@ -20,4 +20,4 @@ export const RECORD_CHECKS: Check[] = [encoding, enginePinCheck, safetyCheck, ho
   rawCheck, livesCheck, depictionCheck, reviewed, positionsCheck, classPathsCheck, registryCheck, graphCheck];
 
 /** Runs them all. Returns the exit code. */
-export const runRecordChecks = (say: (line: string) => void = console.log): Promise<number> => runList(RECORD_CHECKS, [], say);
+export const runRecordChecks = (say: (line: string) => void = console.log): Promise<number> => runList(RECORD_CHECKS, [], say, 'museum check:records');

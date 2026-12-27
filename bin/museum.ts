@@ -196,6 +196,10 @@ try {
       fail(`Unknown command "${command}".\n\n${HELP}`);
   }
 } catch (error) {
-  console.error(process.env.MUSEUM_DEBUG ? error : (error as Error).message);
+  // The import asks the private lists before it says anything. Every other command can stop at a text that names a record which is not there (tools/check/lost.ts).
+  let message = (error as Error).message;
+  // Where there is no museum there is no record either, and the first error is the one to read.
+  if (command !== 'ingest') try { message = (await import('../tools/check/lost.ts')).openText(`museum ${command}`, message); } catch { /* As it is. */ }
+  console.error(process.env.MUSEUM_DEBUG ? error : message);
   process.exitCode = 1;
 }

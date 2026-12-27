@@ -1,6 +1,6 @@
 // The private lists (tools/safety/private/, docs/engineering/03-data-and-ingest.md, section 6a). Every number here is made up and far above any item of Wikidata.
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -74,6 +74,8 @@ test('an import says of what day the list of the removed biographies is, and war
   assert.deepEqual(ageLines({ from }, '2026-12-29'), ['the list of the removed biographies was made from islam.museum at aaaaaaa of 2026-11-20, on 2026-12-01']);
   assert.match(ageLines({ from }, '2026-12-30')[1]!, /^WARNING: that list is 29 days old/);
   assert.match(ageLines({ from: { commit: from.commit } }, '2026-12-28')[1]!, /^WARNING: that list does not say on which day it was made/);
+  assert.match(ageLines({ from }, '2026-11-30')[1]!, /^WARNING: .* a day that is still to come/);
+  assert.match(ageLines({ from: { ...from, day: '2026-10-01' } }, '2026-12-02')[1]!, /^WARNING: the clone of islam\.museum behind that list was 61 days old/);
   const m = giving(t, [person('test-five-free', 'Test Five Free')]);
   const file = join(m.private, 'removed-biographies.json');
   const list = { v: 1, commit: from.commit, commit_day: from.day, made: '2026-10-01', wikidata: [REMOVED], names: [] };
@@ -95,7 +97,7 @@ test('a list that is made up for the tests is no list for any museum but the tes
 });
 
 test('a number is found in every form, and a record is asked by its own number and by the item that it rests on', () => {
-  assert.deepEqual([...numbersIn('a/Q12.json wiki/Q13 "Q14", some-name-q15 Q16a xQ17 Q0 Q18')], ['Q12', 'Q13', 'Q14', 'Q15', 'Q18']);
+  assert.deepEqual([...numbersIn('a/Q12.json wiki/Q13 "Q14", some-name-q15 Q16a xQ17 Q0 Q18 Q19é Q20و')], ['Q12', 'Q13', 'Q14', 'Q15', 'Q18', 'Q19', 'Q20']);
   assert.deepEqual([...numbersIn('wd%3AQ21 a%2fQ22 %5122 "wikidata": 23, wikidata="24" "wikidata":"Q25" "geonames": 26')].sort(), ['Q21', 'Q22', 'Q23', 'Q24', 'Q25']);
   assert.deepEqual([...numbersIn(String.raw`"wikidata": [31, "Q32", 33] "qid": 34 %253AQ35 \u005136 &#81;37 &#x51;38 Special:EntityData/39 "geonames": [40]`)].sort(), ['Q31', 'Q32', 'Q33', 'Q34', 'Q35', 'Q36', 'Q37', 'Q38', 'Q39']);
   const l = readPrivateLists(join(ENGINE, 'tests/fixtures/private'));
@@ -267,7 +269,8 @@ test('the count of the closed addresses is that of the addresses that are lost: 
   assert.ok(m.record('person/test-five'));
   assert.equal(closed(), undefined);
   assert.match(check(), /ok +addresses/);
-  assert.match(deleted(), /the address \/person\/test-seven\/ of the published version leads nowhere/);
+  assert.match(deleted(), /FAIL +addresses[^]*data\/person\/people-00\.jsonl: 1 row\(s\) name what the museum does not hold; they stand in/);
+  assert.match(readFileSync(join(m.dir, 'work', 'ingest', 'lost-rows.json'), 'utf8'), /the address \/person\/test-seven\/ of the published version leads nowhere/);
   // A count that is too high is found too.
   m.write(file, { ...m.json<object>(file), closed: 1 });
   assert.match(check(), /0 addresses of the published version lead nowhere, and the table counts 1 that were closed/);
@@ -283,6 +286,53 @@ test('the count of the closed addresses is that of the addresses that are lost: 
   assert.match(check(), /ok +addresses/);
   m.write(file, { ...m.json<object>(file), closed: undefined });
   assert.match(check(), /the number never goes under it/);
+});
+
+test('a file that was deleted by hand and is imported again takes nothing off the closed addresses, and nothing names the person of the list', (t) => {
+  const m = giving(t, [person('test-five', 'Test Five', { ...wd('Q999000000005'), flags: ['no-depiction'] }), person('test-six', 'Test Six', wd('Q999000000006')), person('test-seven', 'Test Seven', wd('Q999000000007'))]);
+  const file = 'schema/former.json', lock = 'schema/flags.lock.json';
+  const table = () => m.json<{ closed?: number }>(file);
+  const flags = () => m.json<{ flags: Record<string, string[]>; closed?: Record<string, number> }>(lock);
+  const list = (...q: string[]) => writeFileSync(join(m.private, 'hard-block-ids.json'), JSON.stringify(['Q999000000001', ...q]));
+  const said: string[] = [];
+  const run = (...args: string[]) => { const { text } = m.museum(args); said.push(text); return text; };
+  m.ingest(DAY);
+  assert.equal(m.museum(['flags:lock']).code, 0);
+  assert.ok(flags().flags['no-depiction']!.includes('person/test-five'));
+  m.publish();
+  list('Q999000000005');
+  m.ingest(DAY);
+  assert.deepEqual([table().closed, flags().closed], [1, { 'no-depiction': 1 }]);
+  assert.match(run('check', 'addresses', 'flags'), /ok +addresses[^]*ok +flags /);
+  rmSync(join(m.root, 'data/person/people-00.jsonl'));
+  assert.match(run('check', 'addresses'), /3 addresses of the published version lead nowhere, and the table counts 1/);
+  rmSync(join(m.root, 'ingest/stamps.json'));
+  const again = m.ingest(DAY).text;
+  assert.ok(m.record('person/test-six'));
+  assert.deepEqual([table().closed, flags().closed, m.record('person/test-five')], [1, { 'no-depiction': 1 }, undefined]);
+  assert.match(run('check', 'addresses', 'flags'), /ok +addresses[^]*ok +flags /);
+  // The count taken away by hand, too: the check still fails, and says where the address stands.
+  m.write(file, { ...table(), closed: undefined });
+  assert.match(run('check', 'addresses'), /FAIL +addresses[^]*1 row\(s\) name what the museum does not hold; they stand in .*lost-rows\.json/);
+  assert.match(readFileSync(join(m.dir, 'work', 'ingest', 'lost-rows.json'), 'utf8'), /the address \/person\/test-five\/ of the published version leads nowhere/);
+  // The tool that finds an heir asks the lists, and writes no row for the person.
+  const former = m.tool('tools/ingest/former.ts');
+  said.push(former.text, again);
+  assert.match(former.text, /a private list holds back 1 of them/);
+  // What the museum's own files say of the person is counted by every check.
+  m.write('content/en/person/test-five.md', 'An account.\n');
+  m.write('content/en/story/test-lost.md', m.read(`content/en/story/${readdirSync(join(m.root, 'content/en/story')).filter((f) => f.endsWith('.md'))[0]!}`) + '\nA line on [somebody](/person/test-five/).\n');
+  assert.match(run('check', 'accounts', 'textlinks', 'flags'), /FAIL +accounts[^]*content\/en\/: 1 row[^]*FAIL +textlinks[^]*content\/en\/: 1 row/);
+  // `flags:lock` does not bring the id back.
+  assert.equal(m.museum(['flags:lock']).code, 0);
+  for (const text of [...said, m.read(file), m.read(lock)]) assert.doesNotMatch(text, /test-five|Test Five|Q999000000005/);
+  // Off the list again: the address and the flag are open.
+  rmSync(join(m.root, 'content/en/person/test-five.md')); rmSync(join(m.root, 'content/en/story/test-lost.md'));
+  m.write(file, { ...table(), closed: 1 });
+  list();
+  m.ingest(DAY);
+  assert.deepEqual([table().closed, flags().closed], [undefined, undefined]);
+  assert.match(run('check', 'addresses', 'flags'), /ok +addresses[^]*ok +flags /);
 });
 
 test('a museum takes no lists from a folder inside a repository', () => {

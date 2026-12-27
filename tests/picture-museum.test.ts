@@ -357,7 +357,7 @@ test('third review: a list of the readers that cannot be read stops the build, t
       writeFileSync(file, text);
       const stops = /content\/reviews\/media\.json cannot be read: [\s\S]*nothing is built, packed or uploaded/;
       for (const got of [run('build'), tool('tools/media/pack.ts'), tool('tools/media/hidden-files.ts')]) { assert.notEqual(got.code, 0, name); assert.match(got.out, stops, name); assert.match(got.out, says, name); }
-      assert.equal(existsSync(process.env.MUSEUM_WORK!), false, 'the tools read the list before they make a folder');
+      assert.equal(existsSync(join(process.env.MUSEUM_WORK!, 'media')), false, 'the tools read the list before they make a folder');
       assert.throws(() => upload(['test/h1-960.avif']), stops, name);
       const got = run('check', 'depiction');
       assert.equal(got.code, 1, name);
@@ -415,7 +415,8 @@ test('finding 4: a protective flag that leaves a record needs a line of two read
   edit('data/media/test-00.jsonl', (recs) => { byId(recs, 'media/test-5').flags = ['prophet-depiction']; });
   edit('data/object/test-00.jsonl', (recs) => { byId(recs, 'object/test-manuscript').flags = ['prophet-depiction']; });
   edit('data/topic/test-00.jsonl', (recs) => { recs.splice(recs.findIndex((r) => r.id === 'topic/test-craft'), 1); });
-  assert.match(flags().out, /topic\/test-craft carried the protective flag no-depiction, and no record has this id any more/);
+  assert.match(flags().out, /FAIL {2}flags [^]*schema\/flags\.lock\.json: 1 row\(s\) name what the museum does not hold/);
+  assert.match(readFileSync(join(process.env.MUSEUM_WORK!, 'ingest', 'lost-rows.json'), 'utf8'), /topic\/test-craft carried the protective flag no-depiction, and no record has this id any more/);
   editJson('content/reviews/flags.json', (v) => { v.removed.push(line('topic/test-craft', 'no-depiction', ['First Test Reader', 'Second Test Reader'], 'Made up: the topic left the museum, and no other record took its place.')); });
   assert.match(flags().out, /ok {4}flags /);
   edit('data/monument/test-00.jsonl', (recs) => { byId(recs, 'monument/test-mosque').flags = ['contested']; });

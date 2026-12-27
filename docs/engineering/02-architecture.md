@@ -331,7 +331,8 @@ the record, a day, and a reason of 40 characters or more. For a record that got 
 names the old id. Where no record says who wrote it (`prov`), no reader may bear the name of a tool. The check also
 fails when a record carries a protective flag that the lock does not have, and when the lock has lost a pair that the
 lock of the published version holds; where that lock cannot be read it says so, and fails in CI (a repository that never
-published a lock has nothing to compare). `museum check:launch` fails without a lock.
+published a lock has nothing to compare). One loss is counted and not named: a record that a private list holds back
+(`03-data-and-ingest.md`, section 6a). `museum check:launch` fails without a lock.
 
 **Nobody of the engine's lists is cleared by a museum.** A line under `cleared` of a museum's `schema/no-depiction.json`
 is sound only for a person record that exists, that no list of the engine names (by name or by identifier), with the hash

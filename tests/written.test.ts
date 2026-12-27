@@ -159,9 +159,13 @@ test('museum check says of a waiting page what will fail once it is read: letter
   assert.match(more.text, /addresses that the site does not have: event\/test-expulsion: \/no-such-atlas\/(?:\n|$| \()/);
   // The other two are faults at once, though no page prints the text yet.
   m.write(file, `${text}\nA sentence. {cite:no-such-source p.1}\n`);
-  assert.match(m.museum(['check', 'cites']).text, /FAIL +cites[\s\S]*test-expulsion\.md/);
+  // A source or a person that is not there is counted on the screen and named outside the repository (tools/check/lost.ts).
+  const rows = () => m.lost();
+  assert.match(m.museum(['check', 'cites']).text, /FAIL +cites[\s\S]*content\/en\/: 1 row/);
+  assert.match(rows(), /test-expulsion\.md[^"]*no-such-source/);
   m.write(file, `${text}\nA [link](/person/no-such-person/).\n`);
-  assert.match(m.museum(['check', 'textlinks']).text, /FAIL +textlinks[\s\S]*test-expulsion\.md/);
+  assert.match(m.museum(['check', 'textlinks']).text, /FAIL +textlinks[\s\S]*content\/en\/: 1 row/);
+  assert.match(rows(), /test-expulsion\.md[^"]*no-such-person/);
 });
 
 test('the links of a waiting page to addresses that no page has', () => {

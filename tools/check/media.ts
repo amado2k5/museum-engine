@@ -17,6 +17,7 @@ import { museumRule } from '../safety/pictures/read.ts';
 import { pictureRule, type PictureRule } from '../safety/pictures/rule.ts';
 import { loadStories, storyRecord } from '../../site/lib/story.ts';
 import { ROOT, type Check, type Problem } from './lib.ts';
+import { openLines } from './lost.ts';
 import { schema } from '../lib/schema.ts';
 
 const DATA = join(ROOT, 'data');
@@ -247,7 +248,7 @@ export const licences: Check = {
 // Run alone: node tools/check/media.ts
 if (import.meta.main) {
   const problems = licences.run() as Problem[];
-  for (const p of problems) console.log(`${p.file}${p.line ? `:${p.line}` : ''}: ${p.message}`);
+  for (const l of openLines('museum check licences', problems)) console.log(l);
   console.log(problems.length ? `licences: ${problems.length} problems` : 'licences: ok');
   process.exit(problems.length ? 1 : 0);
 }

@@ -27,6 +27,7 @@ import { twoReaders } from '../safety/pictures/lines.ts';
 import { museumRule } from '../safety/pictures/read.ts';
 import { clearLines, readReviews, soundLines } from './depiction.ts';
 import { records, ROOT, type Check, type Problem } from './lib.ts';
+import { openLines } from './lost.ts';
 
 const DATA = join(ROOT, 'data');
 const LIST = 'schema/media-review';
@@ -201,7 +202,7 @@ export const reviewed: Check = {
 // Run alone: node tools/check/media-review.ts
 if (import.meta.main) {
   const problems = reviewed.run() as Problem[];
-  for (const p of problems) console.log(`${p.file}${p.line ? `:${p.line}` : ''}: ${p.message}`);
+  for (const l of openLines('museum check reviewed', problems)) console.log(l);
   console.log(problems.length ? `reviewed: ${problems.length} problems` : 'reviewed: ok');
   process.exit(problems.length ? 1 : 0);
 }

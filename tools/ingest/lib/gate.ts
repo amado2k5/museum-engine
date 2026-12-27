@@ -25,6 +25,7 @@ import { RAW, ROOT } from '../../lib/paths.ts';
 import { schema } from '../../lib/schema.ts';
 import { clearedBefore, onEngineList, personClosed } from '../../safety/pictures/closed.ts';
 import { holdings, type Holdings } from '../../lib/units.ts';
+import { closedPairs, closePairs, FLAGS_LOCK, lockText, openPairs, parseLock, publishedLock, readText, type FlagsLock } from '../../safety/pictures/flags-lock.ts';
 import { mustRead } from '../../safety/pictures/read.ts';
 import { engineLists, heldMessage, pictureRule } from '../../safety/pictures/rule.ts';
 import { namesIn, nameKey, wordsOfName } from '../../safety/never-shown/names.ts';
@@ -80,6 +81,8 @@ type Inner = {
   quiet: Map<string, Set<string>>;
   /** The addresses that are closed: those of before this run (`closedBefore`), and those that it closes. */
   away: Set<string>;
+  /** The lock of the protective flags with the published one, and its closed pairs as the run began (flags-lock.ts). None where the museum has no lock. */
+  lock?: { now: FlagsLock; published?: FlagsLock; away: ReadonlyMap<string, readonly string[]> };
 };
 const inners = new WeakMap<ImportRun, Inner>();
 const inner = (run: ImportRun): Inner => inners.get(run)!;
@@ -150,6 +153,7 @@ export class ImportRun {
     inners.set(this, { own: readOwnWords(), lists, hidden: new Map(), secret: new Set(), secretNames: new Set(), touched: new Map(), quiet: new Map(), away: new Set(), shards: Shards.load(), entries: [], byImporter: new Map(), former: loadFormer(), joins: new Map(), said: new Map(), blocked: new Map(), rows: [], refused: new Map(), done: new Set() });
     setEntries(this, readLedger(LEDGER));
     if (inner(this).former.closed) inner(this).away = closedBefore(inner(this), this.published());
+    inner(this).lock = lockBefore(inner(this));
     if (opts.on !== undefined && (!/^\d{4}-\d\d-\d\d$/.test(opts.on) || Number.isNaN(Date.parse(opts.on)) || new Date(opts.on).toISOString().slice(0, 10) !== opts.on)) throw new Error(`"${opts.on}" is no day: write it as 2026-12-27`);
     if (opts.blockedReport) outsideRepository(opts.blockedReport);
   }
@@ -271,17 +275,29 @@ const formerIds = (run: ImportRun): string[] => { const { former } = inner(run);
 const addressesOf = (recs: Iterable<Rec>): Set<string> => { const out = new Set<string>(); for (const r of recs) { out.add(r.id); for (const a of r.aliases ?? []) out.add(a); } return out; };
 /**
  * The addresses that are closed as a run begins: the published ones that lead nowhere without a row. The table holds their number alone. When somebody lost others by
- * hand beside them, the two numbers differ already, and the check `addresses` fails until that is repaired. None where nothing was closed since the published version.
+ * hand beside them, the two numbers differ already: nobody can say which are which, so none counts as closed here, and the number stays. The check `addresses` fails
+ * until that is repaired, or passes when the import has written the others again. None where nothing was closed since the published version.
  */
 function closedBefore({ former, shards }: Inner, was: ReturnType<ImportRun['published']>): Set<string> {
-  if ((former.closed ?? 0) <= (was?.closed ?? 0)) return new Set();
-  return new Set(lostIds(was?.ids ?? [], new Set([...Object.keys(schema('classes').classes as object), ...addressesOf(shards.recs.values())]), former));
+  const grown = (former.closed ?? 0) - (was?.closed ?? 0);
+  if (grown <= 0) return new Set();
+  const lost = new Set(lostIds(was?.ids ?? [], new Set([...Object.keys(schema('classes').classes as object), ...addressesOf(shards.recs.values())]), former));
+  return lost.size === grown ? lost : new Set();
 }
-/** An address that was closed and has a record again is closed no more. */
+/** The lock of the flags as a run begins. A file that is no lock is left to the check `flags`. */
+function lockBefore({ shards, former }: Inner): Inner['lock'] {
+  const now = parseLock(readText(FLAGS_LOCK)).lock;
+  if (!now) return undefined;
+  const { lock: published } = publishedLock();
+  const today = addressesOf(shards.recs.values());
+  return { now, ...(published ? { published } : {}), away: closedPairs(published, now, (id) => today.has(id) || Object.hasOwn(former.former, id) || Object.hasOwn(former.gone, id)) };
+}
+/** An address that was closed and has a record again is closed no more, and its flags stand in the lock again. */
 function reopen(run: ImportRun): void {
   const held = inner(run);
+  const { away, lock } = held, today = addressesOf(held.shards.recs.values());
+  if (lock?.away.size) lock.now = openPairs(lock.now, lock.published, lock.away, (id) => today.has(id));
   if (!held.former.closed) return;
-  const { away } = held, today = addressesOf(held.shards.recs.values());
   const again = [...away].filter((id) => today.has(id));
   for (const id of again) away.delete(id);
   held.former = opened(held.former, again.length, run.published()?.closed ?? 0) as typeof held.former;
@@ -305,6 +321,9 @@ function retire(run: ImportRun, step: string, all: readonly Rec[], back: readonl
   if (left.length) {
     const today = addressesOf(shards.recs.values());
     const { table, shut } = closed(held.former, left, (id) => today.has(id), (id) => run.wasPublished(id));
+    // The lock of the flags holds the ids of these records too, and those of older addresses that led to them.
+    const gone = new Set([...left.flatMap((r) => [r.id, ...(r.aliases ?? [])]), ...Object.keys(held.former.former).filter((id) => !Object.hasOwn(table.former, id))]);
+    if (held.lock) held.lock.now = closePairs(held.lock.now, held.lock.published, gone);
     held.former = table as typeof held.former;
     for (const id of shut) held.away.add(id);
   }
@@ -338,6 +357,9 @@ function writeRun(run: ImportRun, withdrawnRows: readonly string[], left = 0): v
   const text = JSON.stringify(former, null, 1) + '\n';
   const file = join(ROOT, 'schema', 'former.json');
   if (existsSync(file) ? JSON.stringify(JSON.parse(readFileSync(file, 'utf8')), null, 1) + '\n' !== text : Object.keys(former.former).length > 0 || former.closed) writeFileSync(file, text);
+  // The file is written only when a record was closed or came back: "museum flags:lock" writes everything else.
+  const { lock } = inner(run);
+  if (lock && JSON.stringify(parseLock(readText(FLAGS_LOCK)).lock) !== JSON.stringify(lock.now)) writeFileSync(join(ROOT, FLAGS_LOCK), lockText(lock.now));
   if (day) writeReport({ file: join(REPORTS, `withdrawn-${day}.md`), title: `Taken back on ${day}`, add: true, left, rows: new Map([['', withdrawnRows]]),
     about: 'What the import took out, for the second reader. An account, a story or a list that names a removed record needs a person; `museum check` names it.' }, held);
   shards.write(KEY);

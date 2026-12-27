@@ -191,6 +191,21 @@ test('the rules of the gate hold for every record of a list', (t) => {
   assert.deepEqual([m.record('person/test-prophet')!.flags, m.record('person/test-prophet')!.img], [['no-depiction'], undefined]);
 });
 
+test('no file is read again for a number that leads to the record itself, and a number of another record is still proven', (t) => {
+  const m = new TestMuseum(t);
+  const A = 'wikidata/a.jsonl', B = 'wikidata/b.jsonl';
+  m.harvest('harvest_manifest-two.jsonl', m.file(A, '{"id":"Q90000301","labels":["Test Bowl"]}\n'), m.file(B, '{"id":"Q90000012","labels":["Test Dynasty Again"]}\n'));
+  const rec = (id: string, label: string, wikidata: string) => ({ id, kind: id.startsWith('object') ? 'artefact' : 'dynasty', label, ext: { wikidata }, src: [{ id: 'source/wikidata' }] });
+  m.steps({ name: 'first-objects', run: 'selected', stage: 'objects', list: 'first' }, m.partial('mine', [{ rec: rec('object/test-bowl', 'Test Bowl', 'Q90000301'), lines: [[A]] }, { rec: rec('state/test-dynasty-again', 'Test Dynasty Again', 'Q90000012'), lines: [[B]] }], {
+    // The importer has the id of its record from the registry, as `places` has. From here on the reads are those of the end of the step.
+    code: `gate.registry.mint('object', ['test-bowl'], ['wikidata:Q90000301']); const look = gate.look.bind(gate); const read = []; gate.look = (p) => { read.push(p); return look(p); }; process.on('exit', () => console.log('read at the end:', read.join(' ')));`,
+  }));
+  assert.match(m.ingest().text, /^read at the end: (?:wikidata\/b\.jsonl ?)+$/m);
+  assert.deepEqual(m.record('object/test-bowl')!.ext, { wikidata: 'Q90000301' });
+  assert.equal(m.record('state/test-dynasty-again'), undefined);
+  assert.match(m.read('ingest/reports/held.md'), /the museum has it as `state\/test-dynasty-two`/);
+});
+
 test('no picture of a person who is never shown, and none with a holy word that nobody looked at', (t) => {
   const m = new TestMuseum(t);
   m.list((l) => { l.records[1]!.rel = [['depicts', 'person/test-figure-never-shown', { s: 0 }]]; });

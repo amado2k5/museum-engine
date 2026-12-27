@@ -51,8 +51,13 @@ Nothing here stops an order. Each line is something that only the founder can do
    order: stop that order, write the question into `docs/work-orders/QUESTIONS.md` of the same repository, and take
    the next order that does not depend on it. Do not decide for the founder, and do not guess.
 2. **One order, one branch, one pull request.** Branch `wo/<id>-<short-name>` from `main`. Fetch and merge `main`
-   before every push. The pull request names the order, shows the proof the order asks for, and is merged when its
-   checks pass. Never merge into `amado2k5/islam-museum`: the founder merges there.
+   before every push. The pull request names the order, shows the proof the order asks for, and is merged when the
+   checks pass that you ran yourself; it does not wait for the tests on GitHub (the founder, 27 December 2026), and what they find later is
+   repaired at once. Never merge into `amado2k5/islam-museum`: the founder merges there.
+   **The same pull request documents the work.** The founder, 27 December 2026: "all work done should be documented in engineering for the
+   museum." What was built stands in the document of `docs/engineering/` that covers its subject, what was decided and why in the
+   decisions, what went wrong in the pitfalls or a lesson. A pull request without it is not finished. The repositories are public: nothing
+   private and no secret.
 3. **Never weaken, skip or delete a check or a test.** A check that fails is right until a person says otherwise.
    If you think a check is wrong, write the case into `QUESTIONS.md` with the file and the line.
 4. **No deploy.** Only the founder starts a deploy, a media upload or a graph sync, plan-only runs and dry runs

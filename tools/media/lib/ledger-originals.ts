@@ -43,9 +43,9 @@ export function originalFaults(
     if (!original || !rec.file || !verdict(rec.id).make) continue;
     const bad = (message: string) => { faults.push({ id: rec.id, message }); };
     const lacks = publishedKeys(rec, verdict(rec.id)).filter((k) => !packed.has(k));
-    if (lacks.length) bad(`has no derived file ${lacks.join(', ')} in the pack index: run tools/media/derive.ts and .engine/tools/media/pack.ts`);
+    if (lacks.length) bad(`has no derived file ${lacks.join(', ')} in the pack index: run .engine/tools/media/derive.ts and .engine/tools/media/pack.ts`);
     const from = made.get(rec.file.base);
-    if (from !== undefined && from !== original.sha256) bad(`its derived files were made from another original (SHA-256 ${from}) than the ledger names: run tools/media/derive.ts`);
+    if (from !== undefined && from !== original.sha256) bad(`its derived files were made from another original (SHA-256 ${from}) than the ledger names: run .engine/tools/media/derive.ts`);
     try {
       const file = existsSync(original.raw) ? fileIn(original.raw, original.path) : undefined;
       if (file === undefined) { away++; continue; }

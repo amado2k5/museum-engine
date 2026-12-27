@@ -337,6 +337,11 @@ test('read once: a kept text whose hash is not that of the line is not believed'
   b.ingest();
   assert.match(b.m.record('media/commons-1')!.credit!, /A Made-up Maker/);
 });
+test('read once: where the work folder lies in a repository nothing is kept', async (t) => {
+  const b = await commonsMuseum(t, (b) => b.commons(1));
+  b.m.ingest(['--plan'], { MUSEUM_WORK: join(b.m.root, 'work') });
+  assert.equal(b.m.has('work/ingest/commons-read.jsonl'), false);
+});
 test('the whole way: import, derive, the looking copy with the same hash, and the links', async (t) => {
   const b = await commonsMuseum(t, (b) => {
     b.commons(1001, { sidecar: { categories: 'Old tower of Testville', depicts: 'Q90000009' } }); b.commons(1002, { sidecar: { categories: 'Old tower of Testville' } });
@@ -372,8 +377,12 @@ test('the whole way: import, derive, the looking copy with the same hash, and th
   const plan = b.m.tool('tools/ingest/pictures.ts', '--plan');
   assert.match(plan.text, /This was a plan: nothing was written\./, plan.text);
   assert.equal(b.m.has('ingest/reports/commons-category.jsonl'), false);
+  const before = b.m.snapshot();
   const linkedNow = b.m.tool('tools/ingest/pictures.ts');
   assert.equal(linkedNow.code, 0, linkedNow.text);
+  // The linker writes the links and its one report, and no record.
+  const after = b.m.snapshot();
+  assert.deepEqual([...new Set([...Object.keys(before), ...Object.keys(after)])].filter((f) => before[f] !== after[f] && !/^derived\/pictures\/[a-z]+\.jsonl$/.test(f)), ['ingest/reports/commons-category.jsonl']);
   assert.ok(b.m.read('derived/pictures/monument.jsonl').includes('{"id":"monument/trial-tower","img":["media/commons-1001"],"by":["depicts"]}\n'));
   assert.deepEqual(rowsOf(b.m, 'commons-category.jsonl').map((r) => [r.id, r.record, r.category]), [['media/commons-1002', 'monument/trial-tower', 'Old tower of Testville']]);
 });

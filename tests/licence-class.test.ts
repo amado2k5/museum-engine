@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { CLASS_TABLE, classOfLine, closes, linkOnly, mayCopy } from '../tools/ingest/lib/licence-class.ts';
 import type { Licence } from '../tools/ingest/lib/licence.ts';
+import { ENGINE } from '../tools/lib/paths.ts';
 import { schema } from '../tools/lib/schema.ts';
+
+const NOTICE = (JSON.parse(readFileSync(join(ENGINE, 'schema', 'copernicus-notice.json'), 'utf8')) as { notice: string }).notice;
 
 const of = (license_class: string, license: string, law = true) => classOfLine({ license, license_class }, undefined, law);
 const reads = (cls: string) => (): Licence => ({ cls, copy: true, version: '1.0' });
@@ -27,7 +32,7 @@ test('the classes of the harvest map as the contract says', () => {
     ['official', 'Official document, excluded from protection by the law of Testland, Art. 8', 'official', 'yes'],
     ['official', 'Official text of a law', 'official', 'yes'],
     ['odbl', 'ODbL 1.0 (OpenStreetMap contributors)', 'odbl', 'data'],
-    ['copernicus', 'Copernicus DEM GLO-30 licence (free, with attribution)', 'copernicus', 'data'],
+    ['copernicus', `Copernicus DEM GLO-30 licence (free, with attribution; required credit: '${NOTICE}')`, 'copernicus', 'data'],
     ['read-only', 'Edition may be in copyright: read and cite only, never republish', 'link-only', 'no'],
     ['unknown', 'metadata: open API (facts); image: not saved', 'link-only', 'no'],
   ];
@@ -147,4 +152,85 @@ test('a licence for intergovernmental organisations that is named in full is ope
     assert.notEqual(v.sort, 'IGO licence without a version', s);
     assert.ok(!linkOnly({ license_class: 'cc-by' }, v), s);
   }
+});
+
+// The notice that Copernicus asks for has the words "all rights reserved" (contracts/maps.md, section 3.0).
+const COPERNICUS = (notice: string, after = '') => `Copernicus DEM GLO-30 licence (free of charge, worldwide, any use incl. commercial and derivatives; required credit: '${notice}'); copy on a test bucket${after}`;
+
+test('the exact notice of Copernicus passes, as data and never as a picture', () => {
+  assert.equal(NOTICE, '© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved');
+  const v = of('copernicus', COPERNICUS(NOTICE));
+  assert.deepEqual([v.cls, v.copied, v.look], ['copernicus', 'data', undefined]);
+  assert.deepEqual((['picture', 'text', 'data', 'font'] as const).map((u) => mayCopy(v, u)), [false, false, true, false]);
+});
+
+test('the notice of Copernicus with one word changed, or without it, is held', () => {
+  for (const s of [NOTICE.replace('2014-2018', '2017-2018'), NOTICE.replace('DLR e.V.', 'DLR'), NOTICE.replace('all rights', 'All rights'), NOTICE.replace('; ', ', '), 'with attribution']) {
+    const v = of('copernicus', COPERNICUS(s));
+    assert.deepEqual([v.copied, v.look], ['no', 'the notice of Copernicus is missing or changed'], s);
+  }
+});
+
+test('the exact notice of Copernicus closes the file in every other class', () => {
+  for (const [cls, s] of [['cc-by', 'CC BY 4.0'], ['pd', 'Public domain, published 1890'], ['cc0', 'CC0 1.0']] as const) {
+    assert.equal(of(cls, s).copied, 'yes', s);
+    assert.equal(of(cls, `${s}; ${NOTICE}`).sort, 'the statement closes the work', cls);
+  }
+});
+
+// Since the reader holds every line that names commercial use without clear words, "incl. commercial" beside "required credit" would hold all squares.
+test('the words of the Copernicus lines on their use are read letter for letter, once, and in this class alone', () => {
+  const USE = 'any use incl. commercial and derivatives';
+  assert.ok(COPERNICUS(NOTICE).includes(USE));
+  for (const s of [COPERNICUS(NOTICE).replace(USE, 'any use excl. commercial and derivatives'), COPERNICUS(NOTICE).replace(USE, 'any non-commercial use'), COPERNICUS(NOTICE, `; ${USE}`)]) assert.equal(of('copernicus', s).copied, 'no', s);
+  assert.equal(of('cc-by', `CC BY 4.0 (${USE}; required credit: 'a')`).copied, 'no');
+});
+
+test('beside the notice of Copernicus every word counts as before', () => {
+  for (const after of ['. All rights reserved', `. ${NOTICE}`, '; non-commercial use only', ', status unknown']) {
+    const v = of('copernicus', COPERNICUS(NOTICE, after));
+    assert.equal(v.copied, 'no', after);
+    assert.ok(v.look, after);
+  }
+  assert.ok(of('copernicus', `${NOTICE} Copernicus DEM licence`).look, 'the statement begins with the name of the licence');
+});
+
+// The scans of printed maps of the University of Texas (contracts/maps.md, section 7a). The lines are made up; the library's words are its own.
+const LIBRARY = "Public domain (University of Texas Libraries, Perry-Castañeda Library Map Collection FAQ: 'Most of the maps scanned ... are in the public domain. No permissions are needed to copy them'; this map is not marked as copyrighted; credit 'University of Texas Libraries')";
+const scan = (maker: string, series = 'test-100k', license_class = 'us-gov', source = 'pcl-maps') => classOfLine({ source, local_path: `maps/pcl/${series}/sheet_1.jpg`, license_class, license: `${LIBRARY}. ${maker}` });
+const AMS = 'Producer: U.S. Army Map Service, Series T1, Test 1:100,000, 1950 (U.S. government work).';
+
+test('a scan whose maker is an agency of the United States is accepted, for each of the ten', () => {
+  const { agencies } = JSON.parse(readFileSync(join(ENGINE, 'schema', 'pcl-maps.json'), 'utf8')) as { agencies: string[] };
+  assert.equal(agencies.length, 10);
+  for (const a of agencies) assert.deepEqual(scan(`Producer: ${a}, Test 1:100,000 (U.S. government work).`), { cls: 'us-gov', copied: 'yes' }, a);
+  assert.ok(mayCopy(scan(AMS), 'picture'));
+});
+
+test('a scan that fails one of the five tests is held, with that test as the reason', () => {
+  const rows: [string, ReturnType<typeof scan>, RegExp][] = [
+    ['the class pd', scan(AMS, 'test-100k', 'pd'), /the class is "pd"/],
+    ['historical', scan(AMS, 'historical'), /"historical" waits/],
+    ['no producer', scan('U.S. Army Map Service, Test 1:100,000 (U.S. government work).'), /does not say who made the map/],
+    ['a producer before the credit alone', classOfLine({ source: 'pcl-maps', local_path: 'maps/pcl/test-100k/a.jpg', license_class: 'us-gov', license: `Producer: CIA. ${LIBRARY}.` }), /does not say who made the map/],
+    ['another agency', scan('Producer: U.S. Test Survey (U.S. government work).'), /no agency of the United States of the list/],
+    ['CIA inside another word', scan('Producer: SOCIAL and CIAO Maps (U.S. government work).'), /no agency of the United States of the list/],
+    ['an agency before "Producer:"', scan('Copy of the CIA. Producer: Test House, London.'), /no agency of the United States of the list/],
+    ['reproduced', scan('Producer: Test Survey, as reproduced by the U.S. Army Map Service.'), /"reproduced by"/],
+    ['closing words', scan(`${AMS} All rights reserved.`), /closes the map/],
+    ['no folder of a series', classOfLine({ source: 'pcl-maps', local_path: 'maps/other/a.jpg', license_class: 'us-gov', license: `${LIBRARY}. ${AMS}` }), /does not lie in a folder of a series/],
+  ];
+  for (const s of ['turkey-200k-k511', 'turkey-800k', 'imw-1m']) rows.push([s, scan(AMS, s), new RegExp(`"${s}" is closed`)]);
+  for (const [what, v, why] of rows) {
+    assert.equal(v.copied, 'no', what);
+    assert.match(v.look ?? '', why, what);
+    assert.ok(!mayCopy(v, 'picture'), what);
+  }
+});
+
+test('the guard is for the source pcl-maps alone, and leaves the class read-only as it is', () => {
+  assert.ok(scan(AMS, 'test-100k', 'us-gov', 'another-library').look);
+  assert.equal(of('us-gov', `${LIBRARY}. ${AMS}`).copied, 'no', 'a line without a source');
+  const v = classOfLine({ source: 'pcl-maps', local_path: 'maps/pcl/historical/a.jpg', license_class: 'read-only', license: "read-only (producer's copyright status unclear, kept to read and cite). Producer: Test Office, 1970." });
+  assert.deepEqual([v.cls, v.copied, v.look], ['link-only', 'no', undefined]);
 });

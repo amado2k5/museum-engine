@@ -15,6 +15,8 @@ export type HolderObject = {
   kind: { name?: string; title?: string; classification?: string };
   places: PlaceSaid[];
   cultures: string[];
+  /** A line of the holder on the maker or the culture that may name another place, or a doubt of the place ("Roman; Levant or Syria"). */
+  maker?: string;
   /** `texts`: every date that the holder gives, where there are several. */
   dates: { text?: string; begin?: unknown; end?: unknown; texts?: string[] };
   /** `page`: the page for visitors, '' where the file proves none. It is never an address for machines. */
@@ -96,7 +98,7 @@ function marksOf(...at: Obj[]): HolderObject['marks'] {
 const DOUBTED = /\b(?:probably|possibly|perhaps|likely|said to be|uncertain|reportedly)\b|\?/i;
 
 /** What the Met's `geographyType` says of its place fields. "Current location" is no origin, like a place that is only shown. Words of another kind give no statement of a find or of a making. */
-const MET_SAYS: Record<string, PlaceSays> = { '': 'origin', 'country of origin': 'origin', from: 'origin', 'attributed to': 'origin', 'made in': 'made', 'probably made in': 'made', 'found/excavated': 'found', 'excavated in': 'found', found: 'found', used: 'used', 'current location': 'depicted' };
+const MET_SAYS: Record<string, PlaceSays> = { '': 'origin', 'country of origin': 'origin', from: 'origin', 'attributed to': 'origin', 'made in': 'made', 'probably made in': 'made', 'minted in': 'minted', 'found/excavated': 'found', 'excavated in': 'found', found: 'found', used: 'used', 'current location': 'depicted' };
 
 export function readMet(file: unknown, at: Where): HolderObject {
   const f = obj(file);
@@ -225,12 +227,14 @@ export function readBerlin(file: unknown, at: Where): HolderObject {
   // From the widest to the most exact.
   const place = some(mint.country_name_en ?? mint.country_name_de, mint.region_name ?? mint.region_name_en ?? mint.region_name_de,
     mint.mint_name_en ?? mint.mint_name ?? mint.mint_name_de);
+  // A coin may have a find place beside its mint.
+  const finds = list(f.findspot).map(obj).map((s) => some(s.country_name_en ?? s.country_name_de, s.region_name ?? s.region_name_en ?? s.region_name_de, s.findspot_name ?? s.findspot_name_en ?? s.findspot_name_de).join(', ')).filter(Boolean);
   const year = (v: unknown) => (Number(words(v)) ? words(v) : undefined);
   const sides = [f.avers, f.revers].map(obj).flatMap((x) => Object.entries(x).filter(([k]) => /^(?:image_description|leg_)/.test(k)).flatMap(([, v]) => texts(v)));
   return {
     source: 'berlin-muenzkabinett', number, titles: titled(f.title, 'de'),
     kind: { name: words(item.item_en) || undefined, title: words(f.title) || undefined },
-    places: place.length ? [{ text: place.join(', '), says: 'minted' }] : [], cultures: [],
+    places: [...(place.length ? [{ text: place.join(', '), says: 'minted' as const }] : []), ...finds.map((text) => ({ text, says: 'found' as const }))], cultures: [],
     dates: { text: words(f.date_verbal) || undefined, begin: year(f.year_start), end: year(f.year_end) },
     facts: facts(['object name', item.item_en], ['medium', material], ['dimensions', dimensions], ['date in the words of the holder', f.date_verbal],
       ['acquisition', some(f.accession, obj(f.access_type).access_type_name).join(', ')]).concat(texts(f.provenienz_extern).map((v) => ({ k: 'provenance', v }))),
@@ -296,10 +300,13 @@ export function readWalters(file: unknown, at: Where): HolderObject {
 export function readAic(file: unknown, at: Where): HolderObject {
   const f = obj(file);
   const number = words(f.id);
+  // For a named person the field has the name in one line and the nationality and the years in the next: that is no word on the place.
+  const [first = '', ...more] = typeof f.artist_display === 'string' ? f.artist_display.split(/\r?\n/).filter((t) => t.trim()) : [];
+  const maker = more.length && words(first) === words(f.artist_title) ? '' : words(f.artist_display);
   return {
     source: 'aic', number, accession: words(f.main_reference_number) || undefined, titles: titled(f.title),
     kind: { title: words(f.title) || undefined, classification: words(f.classification_title) || undefined },
-    places: words(f.place_of_origin) ? [{ text: words(f.place_of_origin), says: 'origin' }] : [], cultures: [],
+    places: words(f.place_of_origin) ? [{ text: words(f.place_of_origin), says: 'origin' }] : [], cultures: [], ...(maker ? { maker } : {}),
     dates: { text: words(f.date_display) || undefined, begin: f.date_start, end: f.date_end },
     facts: facts(['accession number', f.main_reference_number], ['classification', f.classification_title], ['medium', f.medium_display], ['dimensions', f.dimensions], ['inscription', f.inscriptions], ['date in the words of the holder', f.date_display], ['credit line', f.credit_line], ['provenance', f.provenance_text]),
     ext: { aic: number }, page: pageBy('aic', number), ...closedBy(f.is_public_domain === false && 'is_public_domain: false', stated('copyright_notice', f.copyright_notice)),

@@ -35,7 +35,7 @@ slug and the order of the museum in [`registry/countries.json`](../../registry/c
 workflow holds a host, a bucket, a Worker name or a folder of its own.
 [`lib/environments.mjs`](../../tools/deploy/lib/environments.mjs) is a thin layer over it.
 
-**The form of a slug** (decision E39): small letters, with single hyphens between them (`saudi-arabia`). Host, Worker names, folder and repository
+**The form of a slug** (decision E40): small letters, with single hyphens between them (`saudi-arabia`). Host, Worker names, folder and repository
 keep the hyphen. The name of the secret has an underscore, because GitHub allows no hyphen there: `SAUDI_ARABIA_INDEXNOW_KEY`.
 
 **Which museum.** A tool works on the museum of `museum.json` (from the folder that it stands in upward, or the

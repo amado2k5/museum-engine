@@ -68,17 +68,19 @@ One YAML file for each record: `data/<class>/<slug>.yaml`. Read it with a YAML r
 | `id` | the same slug, in the class of the table below. Only when the museum has the slug for another thing, `<slug>-im` |
 | `label` | `label.en` |
 | `names[]` | `label` in the languages and scripts of `name_languages` in `ingest/places.json`; `names[].value` as `variant`, for `kunya`, `laqab` and `nisba` with `type` `kunya`, `variant`, `nisba`; `historical_names` as `old` |
+| `tie` | one line made from the statements that brought the record in: "Born and died in Baghdad", "It took place at …", "It lies in Iraq". A statement with `confidence` medium or low has "(not certain)". The page of a record of another museum must have this line (the check `floor`) |
 | `desc` | `firstSentence(summary.en)`: at most 300 letters, without `{cite:…}`. islam.museum wrote it. It is published as CC BY-SA 4.0, and each data file that holds such a text says so (section 1, "The licence"). The gate still refuses the first sentence of an encyclopedia |
 | `start`, `end` | person `born`, `died`; building `built`; event `date`; polity `start`, `end`; group `founded`, `dissolved`; work `composed`; object `made`. Section 3.1 |
 | `rel` | section 3.2 |
-| `facts` | `occupation` from `roles`, through `schema/values.json`; `material`; `accession number` |
+| `facts` | `occupation` from `roles`, through `schema/values.json`; `material`; `accession number`; `present location` of an object; `date` for a date that islam.museum has in the Hijri calendar alone ("died AH 604") |
 | `geo`, `geop` | `coordinates`: `exact` for "site", else `approx`. The kinds region, river and sea: `centroid` |
 | `ext` | `im` (the id), `wikidata`, `pleiades`, `geonames`, `viaf`, `nomisma` |
 | `flags` | section 5 |
 | `imp` | `importance`; missing is 3 |
 | `src` | row 0 is `{ "id": "source/islam-museum", "loc": "<id>", "url": "https://islam.museum/en/<id>/", "at": "<first 11 letters of the commit>" }`. Then the sources that the record cites, at most 12, as records of the class `source` with `own: "im"` |
 | `own` | `"im"` |
-| `x.im` | `{ "sensitivity", "issue", "perspectives": true }`, when the record has them |
+| `x.im` | `{ "sensitivity", "issue", "perspectives": true }`, when the record has them. `kind`: the kind there, when ours is another word. `dates.<start, end or floruit>`: the words of the note of a date with their language, and the time of the work of a person |
+| `x.s` | besides the usual fields: `notes` and `im` are 0. islam.museum wrote these words itself; the cited book gave the fact alone. Without this the check `sources` reads the words as the book's, and the unknown licence of a book closes the record. A label has no such number: a record whose label has more than 12 words (about 50 of Iraq, 6 of Turkey) names `source/islam-museum` alone |
 
 Classes: person → person, event → event, building → monument, polity → state, group → group, object → object, place → place, work → work, source → source. Kinds are mapped by Egypt's table
 `KIND` in `/Volumes/egypt-build/egypt-museum/tools/ingest/islam-museum.ts`, line 41. Take it over as it is. A kind that is in no table stops the run.
@@ -90,10 +92,10 @@ The chosen records cite 773 (Turkey), 506 (Iraq), 494 (Syria) and 311 (Indonesia
 1. `YYYY`, `YYYY-MM`, `YYYY-MM-DD`: year, month, day. Three digits are a year too.
 2. `~` or `?` anywhere: `p: "circa"`.
 3. `A/B`: the first year, "circa", and the note "between A and B". `A/..`: A, and the note "or later".
-4. `12XX`: 1200, century. `127X`: 1270, decade.
+4. `12XX`: **1201**, century. (Built so: the engine counts the year 1200 to the 12th century, and `12XX` is the 13th.) `127X`: 1270, decade.
 5. A negative year is the year before the common era, as it stands: `-0384` is 384 BCE and becomes `y: -384` (Aristotle's birth, and the note of his death says "322 BCE" for `-0322`). The EDTF standard counts otherwise, with a year 0. islam.museum does not follow it here, so take nothing off.
-6. `calendar` is copied. `hijri` goes into the note: "AH 604". Without `edtf`, `hijri` alone gives **no** year. The note keeps it, and the record counts as undated.
-7. `status` "legend", "tradition" or "debated" goes into the note in plain words: "by tradition".
+6. `calendar` is copied. `hijri` goes into the note: "AH 604". Without `edtf`, `hijri` alone gives **no** year. The fact `date` keeps it ("died AH 604"), and the record counts as undated. A person with a Hijri year of death is dead.
+7. `status` "legend", "tradition" or "debated" goes into the note in plain words: "by tradition". So does all else that makes a date less sure: `derived: true` is "a converted date", `?` is "uncertain", and a `precision` that is coarser than the date is "known to the decade"; a day or month that `precision` does not vouch for is not copied. The note of islam.museum itself, often in Arabic, goes to `x.im.dates`.
 8. Anything else: no date, listed.
 
 ### 3.2 Relations
@@ -122,6 +124,10 @@ If the other record is not copied in this run, a relation "on the other record" 
 
 Of the relations of the chosen records only few lead to another chosen record: 242 of 1,917 in Turkey, 458 of 4,173 in Iraq, 437 of 3,005 in Syria, 17 of
 175 in Indonesia. (These four pairs were counted before records without an English label were taken out.) The places of the museum and the records of later steps add many more.
+
+**Built so.** An edge to a record that no step has made yet names the Wikidata number: `wikidata:Q902957`. It waits in `ingest/state.json`, is never written into `data/`, and is led to the record as soon as a step
+makes one (`lib/shards.ts`). A plan shows it resolved. When the number stands in a private list the edge is dropped at once, so no such number enters a file. The years of a relation go into `from` and `to`, and what
+makes them less sure into `note`.
 
 ## 4. Which records are copied
 
@@ -152,7 +158,7 @@ islam.museum has **no field for a country**. `regions` is too wide: "levant-iraq
 - It has an English label.
 - Not the kinds `fatwa`, `lecture-series` and `website` of the class work.
 - Not the classes concept, practice, question, passage, quote, media, period, job and the like. They belong to no country.
-- Not a place that the museum has already (same Wikidata number). The museum's own record gets `ext.im` and keeps everything else.
+- Not a place that the museum has already (same Wikidata number). The museum's own record gets `ext.im` and keeps everything else. (Built so for every class: a record of another step with the same number is the museum's record, and relations lead to it. `places` writes `ext.im` on its own places, because a record belongs to the step that made it.)
 
 | | Turkey | Iraq | Syria | Indonesia |
 |---|---|---|---|---|
@@ -178,7 +184,7 @@ The polities were found with the lists `states` and `also_states` of the ground 
 
 **The living.** A person without a death and born in or after `born_from` of `schema/living.json`, or without any date, may be living. That is about 72 (Turkey), 64 (Iraq), 45 (Syria) and 48 (Indonesia) of the chosen.
 The engine's guard `mayBeLiving` looks only at records of `ingest/wikidata`. So this importer does it itself: such a record keeps the label, the names, the year of birth, the occupations, the
-works and public offices. It loses the day and month of birth, kin, `lived_in`, and `desc`. In its place stands `lineOfWork`, when there is one.
+works and public offices. It loses the day and month of birth, kin, `lived_in`, and `desc`. In its place stands `lineOfWork`, when there is one. The line `tie` never says where such a person lived. An edge of kin is dropped when either end may be living.
 
 ## 6. A biography that islam.museum removed is never brought back
 
@@ -242,8 +248,10 @@ The number Q43347 has the label "Rumi" in Turkey's harvest, and the same day of 
 The record:
 
 ```json
-{"id":"person/jalal-al-din-rumi","kind":"person","label":"Jalal al-Din Rumi","names":[{"t":"جلال الدين الرومي","lang":"ar","s":0},{"t":"جلال الدين محمد بن محمد البلخي الرومي","lang":"ar","type":"variant","s":0},{"t":"مولانا","lang":"ar","type":"variant","s":0}],"desc":"Jalal al-Din Muhammad al-Balkhi al-Rumi, known as Mawlana: a Persian poet and founder of the Mawlawiyya order, born at Balkh in 604/1207, whose family moved west with his father Baha al-Din Walad until settling at Konya.","start":{"y":1207,"m":9,"d":30,"p":"circa","cal":"gregorian","note":"AH 604"},"end":{"y":1273,"m":12,"d":17,"p":"day","cal":"gregorian","note":"AH 672"},"rel":[["born_in","place/balkh",{"s":1}],["died_in","place/konya",{"s":1}],["participated_in","event/rumi-family-settles-konya-625",{"s":1}]],"ext":{"im":"person/jalal-al-din-rumi","wikidata":"Q43347","viaf":"98930150"},"src":[{"id":"source/islam-museum","loc":"person/jalal-al-din-rumi","url":"https://islam.museum/en/person/jalal-al-din-rumi/","at":"dd36d8908e1"},{"id":"source/britannica-rumi"},{"id":"source/wikidata"},{"id":"source/archnet-turbat-mawlana-konya"}],"prov":{"by":"ingest/im","v":1},"own":"im","imp":1}
+{"id":"person/jalal-al-din-rumi","kind":"person","label":"Jalal al-Din Rumi","names":[{"t":"جلال الدين الرومي","lang":"ar","s":0},{"t":"جلال الدين محمد بن محمد البلخي الرومي","lang":"ar","type":"variant","s":0},{"t":"مولانا","lang":"ar","type":"variant","s":0}],"desc":"Jalal al-Din Muhammad al-Balkhi al-Rumi, known as Mawlana: a Persian poet and founder of the Mawlawiyya order, born at Balkh in 604/1207, whose family moved west with his father Baha al-Din Walad until settling at Konya.","start":{"y":1207,"m":9,"d":30,"p":"circa","cal":"gregorian","note":"AH 604; a converted date"},"end":{"y":1273,"m":12,"d":17,"p":"day","cal":"gregorian","note":"AH 672; a converted date"},"rel":[["born_in","place/balkh",{"s":1}],["died_in","place/konya",{"s":1}],["participated_in","event/rumi-family-settles-konya-625",{"s":1}]],"ext":{"im":"person/jalal-al-din-rumi","wikidata":"Q43347","viaf":"98930150"},"src":[{"id":"source/islam-museum","loc":"person/jalal-al-din-rumi","url":"https://islam.museum/en/person/jalal-al-din-rumi/","at":"dd36d8908e1"},{"id":"source/britannica-rumi"},{"id":"source/wikidata"},{"id":"source/archnet-turbat-mawlana-konya"}],"prov":{"by":"ingest/im","v":1},"own":"im","imp":1}
 ```
+
+The record that is built has more: `tie`, the facts `occupation`, the number `s` beside each date, `x.im.dates` with the two notes of islam.museum, `x.s`, and more cited sources.
 
 What the example shows:
 
@@ -263,6 +271,8 @@ The other countries: Samarra, Palmyra and Aceh have no published record at islam
 
 - `keep`, `leave_out`: rows `["<id at islam.museum>", "<its English label>", "reason"]`. A wrong label stops the run. `keep` can bring in a record that the rule misses, but not a draft.
 - `lived_in: true` is the default: persons known only by `lived_in` are copied. A museum that sets `false` needs a decision in its `decisions.md`.
+- `made_up`: a day. For Testland alone: its islam.museum is made up (`tests/lib/im-repo.ts`), so its commit has no row in `IM_VERSIONS` and no frozen list.
+- `schema/sources.json` of the museum needs `source/islam-museum` (kind `reference`, `lic` `cc-by-sa`, `terms` "CC BY-SA 4.0"). Without it the step stops.
 - `expect.records`: Turkey 472, Iraq 1085, Syria 709, Indonesia 98.
 
 ## 9. Its report
@@ -292,4 +302,5 @@ Everything else was decided by the lead on 26 December 2026 and stands in the se
 
 1. **Waits for the founder: removed biographies.** The private list holds them back (section 6), and it must exist before `wikidata` runs for any museum. Only the founder can say whether a removed person may be named at all in a country's museum.
 2. **Waits for the founder: one record with another person's years.** The engine's port note names it. It is on the founder's list. If the record belongs to a country, it is copied as it is until islam.museum corrects it, and the find stands in `im-suggestions.md`.
-3. **Waits for the ground work: the manifest line of Turkey's shapes**, from which E-09 makes the outline. Without it the step `im` cannot run for Turkey (section 1).
+3. **Waits for a decision: an end before a start.** Such a record is copied as it is and stands in `im-suggestions.md`; the check `records` refuses it, so the import is red until islam.museum corrects the record or `leave_out` names it. No published record of this commit has one.
+4. **Waits for the ground work: the manifest line of Turkey's shapes**, from which E-09 makes the outline. Without it the step `im` cannot run for Turkey (section 1).

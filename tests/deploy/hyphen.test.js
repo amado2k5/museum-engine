@@ -1,5 +1,5 @@
 // A museum whose slug holds a hyphen, from its slug to its host, its Workers, its folder, its secret, the matrix of the list deploy, its callers and
-// the guard of its folder (docs/decisions.md, E39). The registry holds no such museum yet. So this test makes a copy of the engine's tools in a
+// the guard of its folder (docs/decisions.md, E40). The registry holds no such museum yet. So this test makes a copy of the engine's tools in a
 // temporary folder, as tests/graph/records-only.test.ts does, and puts made-up rows into the registry of the copy: the tools run as they are, and no
 // invented museum stands in registry/countries.json. Only the slugs matter here; a row of the same slug in the registry is left out of the copy.
 import assert from 'node:assert/strict';

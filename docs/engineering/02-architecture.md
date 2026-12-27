@@ -88,7 +88,7 @@ The one file that names the museum. `tools/lib/config.mjs` is the only reader; i
 **Everything about hosting is computed from the slug** by `hosting(slug)`: the hosts `<slug>.islam.museum` and
 `uat-<slug>.islam.museum`, the folder `<slug>/` in the buckets `islam-museum-search` and `islam-museum-uat`, the
 Worker names `<slug>-museum`, `<slug>-museum-uat`, `<slug>-museum-graph`, `<slug>-museum-graph-uat`, the repository
-`amado2k5/<slug>-museum`, the secret name `<SLUG>_INDEXNOW_KEY` (a hyphen of the slug is an underscore there: `upperOf(slug)`, decision E39), the rate-limit namespace of the graph Worker
+`amado2k5/<slug>-museum`, the secret name `<SLUG>_INDEXNOW_KEY` (a hyphen of the slug is an underscore there: `upperOf(slug)`, decision E40), the rate-limit namespace of the graph Worker
 (7300 + 10 × the museum's order in the family + 1 for production or 2 for UAT; Egypt and Morocco hold 7311, 7312,
 7321 and 7322) and the minute of its daily heartbeat. The slug must be in `registry/countries.json`, with the same
 Wikidata id and ISO code. `egypt/` and `morocco/` are closed: a tool that is asked for them stops (decision E4).
@@ -147,7 +147,7 @@ The record is Egypt's and Morocco's, unchanged, so their ingest library reads an
 | `stops[]` | For a route: ordered stops, each a record id or a named point, with its source |
 | `ext` | Identifiers in other systems (`wikidata`, `pleiades`, `geonames`, `viaf`, `im` for islam.museum, …) |
 | `img[]` | Media record ids; the first is the lead picture |
-| `src[]` | The sources of the record. Every fact, name, edge, stop and date points to one by index, and so do the fields in `x.s`; only a record with one source may leave the index out. At least one is required |
+| `src[]` | The sources of the record. Every fact, name, edge, stop and date points to one by index, and so do the fields in `x.s` (there `notes` and `im` say who wrote the words, where that is not the source of the fact); only a record with one source may leave the index out. At least one is required |
 | `prov` | Which tool or model wrote the record, and its version |
 | `own` | `"im"` when islam.museum owns the record; `"<slug>"` when a sister museum is its home (section 5d). Such a record is never edited here |
 | `imp` | Importance: 1 cornerstone, 2 major, 3 the rest |

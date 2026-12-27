@@ -54,7 +54,7 @@ export function museumRoot(from = process.cwd()) {
 /**
  * The form of a slug: words of small letters with one hyphen between two of them (`turkey`, `saudi-arabia`), and nothing else. The slug becomes a
  * host, a Worker name and a folder of a shared bucket. The site Worker (workers/site/src/route.js) and deploy-countries.yml cannot import this
- * line and ask the same form again; tests/deploy/hyphen.test.js holds the three together (docs/decisions.md, E39).
+ * line and ask the same form again; tests/deploy/hyphen.test.js holds the three together (docs/decisions.md, E40).
  */
 export const SLUG_FORM = /^[a-z]+(?:-[a-z]+)*$/;
 

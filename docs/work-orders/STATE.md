@@ -7,7 +7,7 @@ never take the same order. Numbers that an order hands back are written under it
 | Order | Title | State | By, since | Pull request | Numbers handed back |
 |---|---|---|---|---|---|
 | E-01 | places | in review: steps 1 to 12; the trial on Iraq goes on; step 18 (heights) is a later pull request | session eight-countries, 27 December 2026 | #58 | |
-| E-02 | records of islam.museum | open | | | |
+| E-02 | records of islam.museum | in review; built, and tried with plans of Iraq and Turkey; open: a plan of Iraq with the step `places` before it (E-01) | session eight-countries, 27 December 2026 | #65 | 48 tests. Plans on the harvest, the contract's counts in brackets. **Iraq** 1,057 (1,085): person 902 (928), event 138 (138), building 4 (4), place 2 (2), polity 0 (2), work 7 (7), object 2 (2), group 2 (2). **Turkey** 504 (472): person 379 (348), event 69 (69), building 33 (33), place 14 (14), polity 2 (3), work 3 (3), group 4 (2). Sources 465 and 794; flags `no-depiction` 44 and 0, `contested` 22 and 4; persons who may be living 61 and 78; relations dropped 940 and 376 (the other record is not copied and has no Wikidata number: 742 and 274), waiting for a later step 2,245 and 1,154; rows of `im-suggestions.md` 21 and 11; held back by the private lists 0 and 1. The tool for removed biographies was not run again; its check says "found" twice |
 | E-03 | Wikidata | open | | | |
 | E-06 | the registry's missing identifiers | open | | | |
 | E-07 | people who appear in more than one museum | open | | | |
@@ -15,7 +15,7 @@ never take the same order. Numbers that an order hands back are written under it
 | E-10 | library | open | | | |
 | E-11 | inscriptions (step 1: the rule for CC BY-SA; then the importer) | open; step 1 built (E29), read by its second reader, repaired (E37) | | step 1: #34; repairs: branch `wo/E-11-step-1-repairs` | |
 | E-12 | routes | open | | | |
-| E-13 | museum objects | in review | session eight-countries, 27 December 2026 | | repaired after the second reader; `npm run ci` green; each rule has a test that fails without it; the seven questions are answered |
+| E-13 | museum objects | merged (#49); repairs after the third reader in review | session eight-countries, 27 December 2026 | | repaired after the second reader; `npm run ci` green; each rule has a test that fails without it; the seven questions are answered |
 | E-14 | Wikimedia Commons and other pictures | in review | session eight-countries, 27 December 2026 | #64 | built with 125 tests; a plan over 256 pictures of Turkey and all of NASA, ESA and Bell for Iraq (`docs/engineering/notes/port.md`); waits for a second reader and for the first whole import of a country |
 | E-15 | the moving map in the browser | in review | session eight-countries, 27 December 2026 | #43 | scripts of the page: 60,837 bytes compressed, of 75,000; Testland: 4 points in 2 files, 9 records left out (8 not sure, 1 by `no_points`); layout shift 0 in the four states at 390 and 1440 px; 85 new tests |
 | E-20 | doors on islam.museum | open | | | |

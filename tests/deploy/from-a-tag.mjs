@@ -14,8 +14,7 @@ const VERSION = 'v999.0.0';
 const root = mkdtempSync(join(tmpdir(), 'museum-from-a-tag-'));
 const dir = join(root, 'testland-museum');
 const remote = join(root, 'engine.git');
-// The machine of CI has no name for git, and roll.mjs makes a commit.
-const env = Object.fromEntries(Object.entries({ ...process.env, GIT_AUTHOR_NAME: 'Test', GIT_AUTHOR_EMAIL: 'test@example.org', GIT_COMMITTER_NAME: 'Test', GIT_COMMITTER_EMAIL: 'test@example.org', MUSEUM_ENGINE_URL: `file://${remote}` }).filter(([k]) => !['MUSEUM_ROOT', 'MUSEUM_ENGINE_DEV'].includes(k)));
+const env = Object.fromEntries(Object.entries({ ...process.env, MUSEUM_ENGINE_URL: `file://${remote}` }).filter(([k]) => !['MUSEUM_ROOT', 'MUSEUM_ENGINE_DEV'].includes(k)));
 const git = (at, ...args) => execFileSync('git', ['-C', at, '-c', 'user.name=Test', '-c', 'user.email=test@example.org', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const run = (cwd, command, ...args) => {
   const got = spawnSync(command, args, { cwd, env, encoding: 'utf8' });
@@ -41,6 +40,8 @@ try {
   writeFileSync(pin, readFileSync(pin, 'utf8').replace(/("ref": ")[^"]*"/, `$1${old}"`));
   for (const f of ['deploy', 'deploy-uat', 'media', 'neo4j-sync', 'validate']) { const at = join(dir, `.github/workflows/${f}.yml`); writeFileSync(at, readFileSync(at, 'utf8').replace(/(museum-engine\/\S+@)v[\d.]+/g, `$1${old}`)); }
   execFileSync('git', ['init', '--quiet', '--initial-branch=main', dir]);
+  // The machine of CI has no name for git, and roll.mjs makes a commit in this repository.
+  for (const [key, value] of [['user.name', 'Test'], ['user.email', 'test@example.org'], ['commit.gpgsign', 'false']]) git(dir, 'config', key, value);
   git(dir, 'add', '.');
   git(dir, 'commit', '--quiet', '-m', 'A museum that is pinned to a commit');
 

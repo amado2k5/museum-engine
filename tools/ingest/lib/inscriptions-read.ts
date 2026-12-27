@@ -135,7 +135,8 @@ export function readPalmyra(r: Row, w: Words): Stone | undefined {
   const point = pointOf(`${one(r.Latitude)},${one(r.Longitude)}`);
   return {
     slug: `palmyra-${slugify(number)}`, loc: number, number,
-    label: `${upper(thing || 'fragment')} with ${language ? `a ${language}` : 'an'} inscription, ${building || 'Palmyra'} (${number})`,
+    // Without a type the label says only that it is an inscription: "fragment" would be a word that the edition does not use of it.
+    label: `${thing ? `${upper(thing)} with ${language ? `a ${language}` : 'an'} inscription` : `${language ? `${language} i` : 'I'}nscription`}, ${building || 'Palmyra'} (${number})`,
     date: palmyraDate(r.Year_min!, r.Year_max!),
     facts: [...fact('object type', thing), ...fact('material', material), ...fact('type of text', topics), ...fact('language', language), ...fact('building', building), ...fact('place of finding', there),
       ...(numbers.length > 1 ? fact('edition', numbers.map((n) => n.join(' ')).join('; ')) : [])],

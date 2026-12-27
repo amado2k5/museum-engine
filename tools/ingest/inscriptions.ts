@@ -127,10 +127,10 @@ type Ctx = {
 type From = { name: SetName; path: string; url: string; site?: string };
 
 /** The place that EDH names, joined by its number in Pleiades and never by its name alone. */
-function placeOf(c: Ctx, s: Stone, path: string, report: Report): string | undefined {
+function placeOf(c: Ctx, s: Stone, path: string, report?: Report): string | undefined {
   const { name, pleiades } = s.place ?? { name: '' };
-  if (!name) { report.count('without the name of a place'); return undefined; }
-  if (!pleiades) { report.list('places that did not join: the edition gives them no number', name); return undefined; }
+  if (!name) { report?.count('without the name of a place'); return undefined; }
+  if (!pleiades) { report?.list('places that did not join: the edition gives them no number', name); return undefined; }
   const key = `${name}\n${pleiades}`;
   if (!c.joined.has(key)) {
     const id = c.gate.join(`\`object/${s.slug}\``, { name, ext: { pleiades: { id: pleiades, line: path } } }, ['place']);
@@ -138,7 +138,7 @@ function placeOf(c: Ctx, s: Stone, path: string, report: Report): string | undef
     c.joined.set(key, id && c.run.record(id)?.ext?.pleiades === pleiades ? id : undefined);
   }
   const id = c.joined.get(key);
-  if (!id) report.list('places that did not join: the museum has no place with their number', `${name} (Pleiades ${pleiades})`);
+  if (!id) report?.list('places that did not join: the museum has no place with their number', `${name} (Pleiades ${pleiades})`);
   return id;
 }
 
@@ -149,7 +149,7 @@ function rowsIn(rows: readonly PlaceRow[], title: string): PlaceRow[] {
   return found.filter((r) => !found.some((o) => o !== r && o.words.length > r.words.length && o.words.includes(r.words)));
 }
 
-/** A person whom the edition names by a number of Wikidata, when the museum has that person and the name stands in the row. */
+/** A person whom the edition names by a number of Wikidata, when the museum has that person and a word of the name stands in the text or in the columns of names. */
 function personOf(c: Ctx, q: string, row: string): string | undefined {
   const id = c.gate.registry.lookup([`wikidata:${q}`]), rec = id?.startsWith('person/') ? c.run.record(id) : undefined;
   if (!rec) return undefined;
@@ -174,15 +174,16 @@ function write(c: Ctx, s: Stone, from: From, row: string): void {
     if (at && s.point && km(at, s.point) > 10) report.list('points that lie far from the site: not used', `${s.number}: ${Math.round(km(at, s.point))} km`);
   } else if (from.name === EDH) {
     const keep = settings.keep.includes(s.loc);
-    const place = spot.is === 'at' || spot.is === 'from' ? placeOf(c, s, from.path, report) : undefined;
-    if (spot.is === 'between') report.list('found between two places: written with the point alone', `${s.number}: ${spot.words}`);
-    const away = s.point ? c.outline!.away(...s.point) : undefined;
-    if (away !== undefined && away > NEAR_KM && !keep) {
+    const away = s.point ? c.outline!.away(...s.point) : undefined, out = away !== undefined && away > NEAR_KM && !keep;
+    // The place of a row outside is asked for one line of the report alone: when the museum has it, a person looks whether the point is wrong ("keep").
+    const place = spot.is === 'at' || spot.is === 'from' ? placeOf(c, s, from.path, out ? undefined : report) : undefined;
+    if (out) {
       report.count('outside the country, not written');
       report.list('outside the country of today, by place', s.place?.name ?? 'no name');
-      report.list('outside the country of today, by number', `${s.number}: ${s.place?.name ?? 'no name'}, ${Math.round(away)} km${place ? `; the museum has the place as \`${place}\`` : ''}`);
+      report.list('outside the country of today, by number', `${s.number}: ${s.place?.name ?? 'no name'}, ${Math.round(away!)} km${place ? `; the museum has the place as \`${place}\`` : ''}`);
       return;
     }
+    if (spot.is === 'between') report.list('found between two places: written with the point alone', `${s.number}: ${spot.words}`);
     if (away === undefined && !place) { report.count('without a point and without a joined place, not written'); report.list('without a point and without a joined place, not written', `${s.number}: ${s.place?.name ?? 'no name'}`); return; }
     if (away && !keep) report.count(`up to ${NEAR_KM} km outside the shape of the country, written`);
     if (keep) report.list('kept by the settings: its point is not used', s.number);
@@ -277,13 +278,15 @@ export const importer: Importer = {
     const bytes = (path: string): Buffer | undefined => {
       if (!gate.usable(path)) return undefined;
       if (!gate.licence(path, 'text').copy) { gate.hold(`\`${path}\``, 'not read: its licence does not let its text be copied'); return undefined; }
-      // The step gives all its records in each run. When a file is away or is not that of its line, its records would go: the step stops, and nothing is changed.
-      return gate.look(path) ?? ((): never => { throw new Error(`${path}: its file is away, or is not that of its line. Nothing was changed`); })();
+      const read = gate.look(path);
+      // The step gives all its records in each run. When a file that was imported is away, or is not that of its line, its records would go: the step stops, and nothing is changed.
+      if (!read && gate.usable(path)) throw new Error(`${path}: its file is away, or is not that of its line, and the museum has records of it. Nothing was changed`);
+      return read;
     };
 
     for (const n of read) {
       const report = c.reports.get(n)!, { url: _none, ...at } = { name: n, url: '', ...(SETS[n].site ? { site: settings.sites[n]!.place } : {}) };
-      const stones: { s: Stone; from: From; row: string }[] = [];
+      const stones: { s: Stone; from: From; /** The text and the names of the row. */ row: string }[] = [];
       /** One row or file. What cannot be read is held, and the others go on. */
       const take = (what: string, from: From, make: () => Stone | undefined, row = ''): void => {
         report.count('rows or files');
@@ -295,7 +298,7 @@ export const importer: Importer = {
         if (n === EDH) {
           const table = tableRows(path, b);
           needColumns(path, table, EDH_COLUMNS);
-          for (const r of table) take(r.hd_nr!, { ...at, path, url: `https://edh.ub.uni-heidelberg.de/edh/inschrift/${r.hd_nr}` }, () => { if (!/^HD\d{6}$/.test(r.hd_nr!)) throw new Error('its number is none of EDH'); return readEdh(r, words); }, Object.values(r).join(' '));
+          for (const r of table) take(r.hd_nr!, { ...at, path, url: `https://edh.ub.uni-heidelberg.de/edh/inschrift/${r.hd_nr}` }, () => { if (!/^HD\d{6}$/.test(r.hd_nr!)) throw new Error('its number is none of EDH'); return readEdh(r, words); }, ['atext', 'name', 'nomen', 'cognomen'].map((k) => r[k] ?? '').join(' '));
         } else if (n === PALMYRA) {
           const table = tableRows(path, b);
           needColumns(path, table, PALMYRA_COLUMNS);

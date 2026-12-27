@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TEI xmlns="http://www.tei-c.org/ns/1.0" xml:lang="eng"><teiHeader><fileDesc><titleStmt><title>Test charter of a made-up village, 829 Śaka (907-11-18 CE)</title>
+<respStmt><resp>intellectual authorship of edition</resp><persName><forename>Test</forename> <surname>Editor</surname></persName></respStmt></titleStmt>
+<publicationStmt><availability><licence target="https://creativecommons.org/licenses/by-sa/4.0/"><p>CC BY-SA 4.0</p></licence></availability></publicationStmt></fileDesc></teiHeader>
+<text><body><div type="edition" xml:lang="kaw-Latn"><p><lb n="1"/>testa testā <supplied reason="lost">tes</supplied>ta <lb n="2" break="no"/>tana <gap reason="lost"/> testa</p></div>
+<div type="translation" xml:lang="eng"><p>A made-up text of a made-up stone.</p></div></body></text></TEI>

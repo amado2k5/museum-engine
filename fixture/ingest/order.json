@@ -21,6 +21,11 @@
    "run": "selected",
    "stage": "objects",
    "list": "first"
+  },
+  {
+   "name": "inscriptions",
+   "run": "inscriptions",
+   "stage": "inscriptions"
   }
  ]
 }

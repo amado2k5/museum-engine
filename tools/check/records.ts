@@ -3,7 +3,7 @@
 import { forbiddenTies } from '../ingest/lib/living.ts';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { dataSources } from '../../site/lib/licence.ts';
+import { closedFault, closedSources, dataSources } from '../../site/lib/licence.ts';
 import type { R, Store } from '../../site/lib/store.ts';
 import { licenceDisagreements, normaliseLicence } from '../ingest/lib/licence.ts';
 import { sourceRecordFaults } from './source-records.ts';
@@ -316,6 +316,13 @@ export function versionFaults(rec: Rec, sources: ReadonlyMap<string, Rec>): stri
   }).map((s) => `${rec.id}: its data is under the licence of ${s.id}, CC BY-SA, and x.terms of that source does not say which version (for example "CC BY-SA 4.0")`);
 }
 
+/** A record that takes more than facts from a source whose licence is closed or unknown. The build refuses it too (site/lib/licence.ts). Pure. */
+export function closedFaults(rec: Rec, sources: ReadonlyMap<string, Rec>): string[] {
+  if (rec.id.startsWith('source/') || rec.id.startsWith('media/')) return [];
+  const store = { byId: sources, schema: { licences: schema('licences').classes } } as unknown as Store;
+  return closedSources(store, rec as unknown as R).map((s) => closedFault(rec, s as unknown as R));
+}
+
 export const sourcesCheck: Check = {
   name: 'sources',
   about: 'every record has a source that exists; with two sources or more, every name, fact, edge, stop, date, description, position and identifier says which one it comes from; a source record has a title and a way to find the source; a record that takes facts alone from a source holds no words of it; a source under CC BY-SA that gives data or texts says the version',
@@ -325,7 +332,7 @@ export const sourcesCheck: Check = {
     eachLine((_f, _n, _t, rec, cls) => { if (cls === 'source' && rec?.id) known.set(rec.id, rec); });
     const sources = new Set(known.keys());
     eachLine((file, line, _t, rec, cls) => {
-      if (rec?.id) for (const message of [...sourceFaults(rec, sources), ...factsOnlyFaults(rec, (id) => known.get(id)?.lic), ...(rec.src ? versionFaults(rec, known) : []), ...(cls === 'source' ? sourceRecordFaults(rec) : [])]) problems.push({ file, line, message });
+      if (rec?.id) for (const message of [...sourceFaults(rec, sources), ...factsOnlyFaults(rec, (id) => known.get(id)?.lic), ...(rec.src ? [...versionFaults(rec, known), ...closedFaults(rec, known)] : []), ...(cls === 'source' ? sourceRecordFaults(rec) : [])]) problems.push({ file, line, message });
     });
     return problems;
   },

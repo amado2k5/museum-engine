@@ -197,3 +197,6 @@ The smoke test of the first draft read a field of the index that only its own in
 
 The second reader found no leak, but a doubt that was lost: "found at Palmyra", where the record says "probable", and 232, where it says "about 232". Each short form of a record is a place where a doubt can fall out. The tests now follow one doubtful tie and one
 rough year through every answer.
+
+A third reader found the same kind of fault in four more places, one of them live in Sudan: the kingdom of Alwa began "569", and the source says only that it was first named then. The repair of a fault is a good moment to look for its brothers: the search after it found the
+position of a place, the years of a tie and the licence of a picture, each told without its doubt or its terms.

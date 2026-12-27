@@ -621,6 +621,8 @@ And later: "mention the API and mcp on the landing page bottom navigation and in
   `docs/engineering/02-architecture.md`, section 7d.
 - It publishes what the open data publishes and nothing else. Read-only, no key, no account, any origin.
 - **A doubt of the source goes with the fact**, in every answer: the precision of a year, `cert` and `note` of a tie. So the graph database holds `cert` and `note` too. The second reader found that the first draft lost both.
+  The third reader found four more places: the note of a date ("before"), the way upward in a provenance, answers of more than 25 records, and the terms of borrowed words. An answer that leaves something out now names what, and how to ask for it.
+- **Unknown is closed.** A record that rests on a source whose licence nobody knows stops the build; it never comes out as CC0. Words of islam.museum are CC BY-SA 4.0 with credit until the founder answers.
 - It is named in the head, the footer and the `Link` header of every page, in `llms.txt`, in `robots.txt` and in `/.well-known/api-catalog`. The engine puts the two links into the footer; no template changes.
 - **One file for each record up to 4,096 records, then 4,096 packs.** A museum changes from one form to the other by itself.
 

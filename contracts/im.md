@@ -108,15 +108,20 @@ target has no record after the last step is left out and counted.
 
 | There | Here | There | Here |
 |---|---|---|---|
-| `born_in`, `died_in`, `buried_in`, `lived_in`, `located_in`, `part_of`, `occurred_at`, `child_of`, `spouse_of`, `sibling_of`, `successor_of`, `student_of`, `teacher_of`, `member_of`, `founder_of`, `founded_by`, `patron_of`, `built`, `commissioned_by`, `participated_in`, `had_participant`, `about`, `depicts`, `capital_of` | the same | `ruled_over`, `ruler_of` | `ruler_of` |
+| `born_in`, `died_in`, `buried_in`, `lived_in`, `located_in`, `part_of`, `occurred_at`, `child_of`, `spouse_of`, `sibling_of`, `successor_of`, `student_of`, `teacher_of`, `member_of`, `founder_of`, `founded_by`, `patron_of`, `built`, `commissioned_by`, `participated_in`, `had_participant`, `about`, `depicts`, `capital_of`, `made_in`, `commissioned` | the same | `ruled_over`, `ruler_of` | `ruler_of` |
 | `authored` | `author_of` | `during_reign` | `in_reign_of` |
 | `authored_by` | `written_by` | `traveled_to` | `travelled_to` |
 | `parent_of` | `child_of` on the other record | `influenced` | `influenced_by` on the other record |
 | `site_of` | `occurred_at` on the other record | `built_by` | `built` on the other record |
-| `had_capital` | the same (new, order E-03) | all others | dropped, counted |
+| `had_capital` | the same (new, order E-03) | `influenced_by` | the same, only with its source (below) |
+| all others | dropped, counted | | |
 
 Egypt's importer turned `influenced` and `site_of` into the opposite predicate on the **same** record, which says the reverse. Do not copy that.
 If the other record is not copied in this run, a relation "on the other record" is dropped and counted: a record of another step cannot be written here.
+
+**`influenced_by` stands only with its source.** Who learned from whom is a judgement. So `influenced` and `influenced_by` are copied only when islam.museum names a source for the relation; else the relation is dropped and counted.
+The record that gets the relation gets that source too. A record that names islam.museum alone (a long label, or no source of its own) gets neither.
+Its `confidence` goes with it, as with every relation.
 
 - `confidence: medium` or `low` gives `cert: "medium"` or `"low"`. `start` and `end` give `from` and `to`.
 - `role` and `note` are often Arabic or notes to a worker ("pending a second source"). They are not copied.
@@ -281,7 +286,7 @@ The other countries: Samarra, Palmyra and Aceh have no published record at islam
 the museum); relations dropped, by predicate and by reason; dates that could not be read, with the text; flags given; persons who may be living; records held back by the private lists (one number for all lists together).
 Outside every repository: hard-block cases by entry number and id.
 
-`ingest/reports/im-suggestions.md`: what we would tell islam.museum. **A copied record is never corrected here.** A mistake that somebody finds, for example a record with the years of another person, goes into this file: the record, what is wrong, and the
+`ingest/reports/im-suggestions.md`: what we would tell islam.museum. **A copied record is never corrected here**; two dates that exclude each other are left out (section 11, point 3). A mistake that somebody finds, for example a record with the years of another person, goes into this file: the record, what is wrong, and the
 source that shows it. This importer writes the finds that it can see itself: an end before a start, and a year of birth or death that differs from the item with the same Wikidata number by more than two years. The importer `wikidata` adds what a copy lacks (`contracts/wikidata.md`, section 9).
 Each importer writes a part with its own heading. The founder can pass the file to islam.museum. No name of the list and no removed biography ever stands in it.
 
@@ -302,5 +307,6 @@ Everything else was decided by the lead on 26 December 2026 and stands in the se
 
 1. **Waits for the founder: removed biographies.** The private list holds them back (section 6), and it must exist before `wikidata` runs for any museum. Only the founder can say whether a removed person may be named at all in a country's museum.
 2. **Waits for the founder: one record with another person's years.** The engine's port note names it. It is on the founder's list. If the record belongs to a country, it is copied as it is until islam.museum corrects it, and the find stands in `im-suggestions.md`.
-3. **Waits for a decision: an end before a start.** Such a record is copied as it is and stands in `im-suggestions.md`; the check `records` refuses it, so the import is red until islam.museum corrects the record or `leave_out` names it. No published record of this commit has one.
+3. **Decided on 27 December 2026: an end before a start.** One of the two dates is wrong, and nobody here can say which. The record is copied without both and without what islam.museum notes of them. The row in `im-suggestions.md` has both dates and their sources. In one year the month and the day decide, when both dates have them in one calendar.
+   Since nobody knows then that the record ended before 1900, a caught name holds the whole record. The check `records` is not changed. No published record of this commit has such dates.
 4. **Waits for the ground work: the manifest line of Turkey's shapes**, from which E-09 makes the outline. Without it the step `im` cannot run for Turkey (section 1).

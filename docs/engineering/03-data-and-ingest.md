@@ -446,6 +446,8 @@ Three parts of the engine changed with it:
 - **`places` gives `ext.im`** to its own place when islam.museum has published it, with a row in `src`.
 - **`x.s` can say who wrote the words**: `notes` (of dates and edges) and `im`. Words that rest on a source without a known licence close a record (`site/lib/licence.ts`). The books that islam.museum cites have no licence class, and gave the fact, not the words. A record that does not say so is read as strictly as before; the number is checked like every other.
 
+A record that ends before it begins loses both dates here, and its row in `im-suggestions.md` has both with their sources. `influenced_by` stands only with a source for the relation itself, which comes into the record with it.
+
 For the tests, `tests/lib/im-repo.ts` makes a small islam.museum from `tests/fixtures/ingest/im/`, always with the same commit. After a change there run `node tests/lib/im-repo.ts`, write the commit into `fixture/ingest/im.json`, and make the fixture again (`tests/lib/fixture.ts`) with `IM_REPO` set.
 
 ## 9. The two import orders of each museum

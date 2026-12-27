@@ -148,5 +148,7 @@ test('the command prints four counts and nothing else, and has no default for th
   assert.match(bare.err, /usage/);
   assert.ok(!existsSync(join(h.to, 'removed-biographies.json')));
   assert.deepEqual(run(h.repo, '--to', h.to), { code: 0, out: 'files ever deleted: 1\nmoved or joined: 0\nremoved: 1\nrows written: 2\n', err: '' });
+  const made = listIn(h.to) as unknown as { commit_day: string; made: string };
+  assert.ok([made.commit_day, made.made].every((d) => /^\d{4}-\d\d-\d\d$/.test(d)));
   assert.equal(countLines({ deleted: 1, moved: 0, removed: 1, rows: 2 }).length, 4);
 });

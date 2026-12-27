@@ -101,6 +101,7 @@ export async function ingest({ on, plan = false, quick = false, blockedReport, o
   if (unknown.length) throw new Error(`no such step: ${unknown.join(', ')}. The steps are ${steps.map((s) => s.name).join(', ')}`);
   if (!plan && !on) throw new Error('an import writes its day into the ledger: say which (--on 2026-12-27), or ask for a plan (--plan)');
   const run = new ImportRun({ ...(on ? { on } : {}), plan, ...(blockedReport ? { blockedReport } : {}), steps: steps.map((s) => s.name) });
+  for (const line of run.listAge) print(line);
   const old = new Map((existsSync(STAMPS) ? (JSON.parse(readFileSync(STAMPS, 'utf8')) as { steps: Stamp[] }).steps : []).map((s) => [s.name, s]));
   // What the manifests say is about the harvest, so a plan writes it too.
   await run.reportManifests(!quick);

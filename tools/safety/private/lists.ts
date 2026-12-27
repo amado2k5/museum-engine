@@ -21,7 +21,19 @@ export type PrivateLists = {
   names: ReadonlySet<string>;
   /** One hash over the three lists together. It says that they changed, and nothing of what is in them. */
   hash: string;
+  /** Of what day the third list is: the commit of islam.museum and its day, and the day on which the list was made. A list made up for the tests has none, and an older one has the commit alone. */
+  from?: { commit: string; day?: string; made?: string };
 };
+/** After so many days somebody makes the third list again: islam.museum can have removed another biography since. */
+export const LIST_DAYS = 28;
+/** What an import says of the age of the third list on its day (`on`; a plan has none). Pure. */
+export function ageLines({ from }: Pick<PrivateLists, 'from'>, on?: string): string[] {
+  if (!from) return [];
+  const again = `make it again with tools/safety/private/removed.ts (docs/engineering/03-data-and-ingest.md, section 6a)`;
+  const days = from.made && on ? Math.floor((Date.parse(on) - Date.parse(from.made)) / 86_400_000) : 0;
+  return [`the list of the removed biographies was made from islam.museum at ${from.commit.slice(0, 7)}${from.day ? ` of ${from.day}` : ''}${from.made ? `, on ${from.made}` : ''}`,
+    ...(!from.made ? [`WARNING: that list does not say on which day it was made: ${again}`] : days > LIST_DAYS ? [`WARNING: that list is ${days} days old, and islam.museum can have removed another biography since: ${again}`] : [])];
+}
 
 /** The folder of the lists. The test museum has made-up numbers of its own, so no test ever reads the real ones. */
 export const privateFolder = (): string =>
@@ -53,19 +65,22 @@ export function readPrivateLists(folder: string = privateFolder(), slug: string 
   // The ground work always has entries here: an empty list is a file that broke, and it would let everybody in.
   if (!tied.length) stop(tiedFile, 'is empty');
   const office = ids(officeFile, read(officeFile));
-  const r = read(removedFile) as { v?: unknown; commit?: unknown; wikidata?: unknown; names?: unknown; made_up?: unknown } | null;
+  const r = read(removedFile) as { v?: unknown; commit?: unknown; commit_day?: unknown; made?: unknown; wikidata?: unknown; names?: unknown; made_up?: unknown } | null;
   if (r?.v !== 1 || !isTextList(r.names)) stop(removedFile, 'is not { "v": 1, "commit", "wikidata": […], "names": […] }');
   const removed = ids(removedFile, r!.wikidata);
   // A list of the tests says so itself. Only the test museum takes it; for every other museum it is no list, whatever stands in it.
   const madeUp = r!.made_up !== undefined;
   if (madeUp && slug !== 'testland') stop(removedFile, 'is made up for the tests');
   if (!madeUp && !/^[0-9a-f]{40}$/.test(String(r!.commit))) stop(removedFile, 'names no commit of islam.museum: tools/safety/private/removed.ts makes it');
+  const day = (v: unknown): string | undefined => (v === undefined ? undefined : typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && !Number.isNaN(Date.parse(v)) ? v : stop(removedFile, 'has a "commit_day" or a "made" that is no day'));
+  const [commitDay, made] = [day(r!.commit_day), day(r!.made)];
   // An empty list would switch the protection off without a word.
   if (!madeUp && !removed.length && !(r!.names as string[]).length) stop(removedFile, 'is empty: tools/safety/private/removed.ts makes it');
   const names = (r!.names as string[]).map(nameKey).filter(Boolean);
   const h = createHash('sha256');
   for (const list of [tied, office, removed, names]) h.update(JSON.stringify([...new Set(list)].sort())).update('\n');
-  return { tied: new Set(tied), office: new Set(office), removed: new Set(removed), names: new Set(names), hash: h.digest('hex') };
+  return { tied: new Set(tied), office: new Set(office), removed: new Set(removed), names: new Set(names), hash: h.digest('hex'),
+    ...(madeUp ? {} : { from: { commit: String(r!.commit), ...(commitDay ? { day: commitDay } : {}), ...(made ? { made } : {}) } }) };
 }
 
 /** Every Wikidata number in a text, once. In a slug it is written small ("some-name-q123"), in an address it can stand behind a percent sign ("wd%3AQ123"), and under the key "wikidata" without its letter. */

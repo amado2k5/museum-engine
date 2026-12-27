@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { CHECKS } from '../tools/check/run.ts';
 import { markFaults } from '../tools/safety/private/check.ts';
-import { LIST_FILES, numbersIn, privateFolder, privateHit, readPrivateLists } from '../tools/safety/private/lists.ts';
+import { ageLines, LIST_FILES, numbersIn, privateFolder, privateHit, readPrivateLists } from '../tools/safety/private/lists.ts';
 import { ENGINE, TestMuseum } from './lib/ingest-museum.ts';
 
 const [TIED, OFFICE, REMOVED] = ['Q999000000001', 'Q999000000003', 'Q999000000004'];
@@ -66,6 +66,23 @@ test('the lists of the tests are made up, and a list that is missing, broken or 
     put({ ...good, 'hard-block-ids.json': '["Q999000000001"]' });
     assert.notEqual(readPrivateLists(dir).hash, hash);
   } finally { rmSync(dir, { recursive: true }); }
+});
+
+test('an import says of what day the list of the removed biographies is, and warns when it is old or does not say it', (t) => {
+  const from = { commit: 'a'.repeat(40), day: '2026-11-20', made: '2026-12-01' };
+  assert.deepEqual(ageLines({}, '2026-12-28'), []);
+  assert.deepEqual(ageLines({ from }, '2026-12-29'), ['the list of the removed biographies was made from islam.museum at aaaaaaa of 2026-11-20, on 2026-12-01']);
+  assert.match(ageLines({ from }, '2026-12-30')[1]!, /^WARNING: that list is 29 days old/);
+  assert.match(ageLines({ from: { commit: from.commit } }, '2026-12-28')[1]!, /^WARNING: that list does not say on which day it was made/);
+  const m = giving(t, [person('test-five-free', 'Test Five Free')]);
+  const file = join(m.private, 'removed-biographies.json');
+  const list = { v: 1, commit: from.commit, commit_day: from.day, made: '2026-10-01', wikidata: [REMOVED], names: [] };
+  writeFileSync(file, JSON.stringify(list));
+  const { code, text } = m.ingest(DAY);
+  assert.equal(code, 0, text);
+  assert.match(text, /made from islam\.museum at aaaaaaa of 2026-11-20, on 2026-10-01\nWARNING: that list is 88 days old/);
+  writeFileSync(file, JSON.stringify({ ...list, made: 'yesterday' }));
+  assert.match(m.ingest(DAY).text, /removed-biographies\.json has a "commit_day" or a "made" that is no day/);
 });
 
 test('a list that is made up for the tests is no list for any museum but the test museum', (t) => {

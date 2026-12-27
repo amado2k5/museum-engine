@@ -16,7 +16,8 @@ import { inRepository, LIST_FILES } from './lists.ts';
 
 type Yaml = Record<string, unknown>;
 export type Counts = { deleted: number; moved: number; removed: number; rows: number };
-export type RemovedList = { v: 1; commit: string; wikidata: string[]; names: string[] };
+/** `commit_day` is the day of the commit from which the list was made, and `made` the day on which somebody made it: an import says the first and warns when the second is long ago. */
+export type RemovedList = { v: 1; commit: string; commit_day?: string; made?: string; wikidata: string[]; names: string[] };
 
 // Git reads its own files alone: no variable of the caller turns it to another repository, and a clone with holes is not filled from the network.
 const ENV = Object.fromEntries(Object.entries({ ...process.env, GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0' }).filter(([k]) => !/^GIT_(?:DIR|WORK_TREE|INDEX_FILE|OBJECT_DIRECTORY|COMMON_DIR)$/.test(k)));
@@ -141,9 +142,11 @@ export function makeRemoved(clone: string, to: string): Counts {
   if (!files.length) fail('the clone has no records');
   const { list, counts } = removedOf(deleted, readAll(clone, files.map((f) => `${commit}:${f}`)).values(), commit);
   if (!counts.rows) fail('nobody was removed, and an empty list would switch the protection off');
+  const { v, commit: from, ...rows } = list;
+  const dated: RemovedList = { v, commit: from, commit_day: git(clone, ['log', '-1', '--format=%cs', commit]).toString().trim(), made: new Date().toISOString().slice(0, 10), ...rows };
   const file = join(folder, LIST_FILES[2]);
   const part = `${file}.part`;
-  try { writeFileSync(part, `${JSON.stringify(list, null, 1)}\n`, { mode: 0o600 }); renameSync(part, file); } catch { rmSync(part, { force: true }); fail('the list could not be written'); }
+  try { writeFileSync(part, `${JSON.stringify(dated, null, 1)}\n`, { mode: 0o600 }); renameSync(part, file); } catch { rmSync(part, { force: true }); fail('the list could not be written'); }
   return counts;
 }
 export const countLines = (c: Counts): string[] => [`files ever deleted: ${c.deleted}`, `moved or joined: ${c.moved}`, `removed: ${c.removed}`, `rows written: ${c.rows}`];

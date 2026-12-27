@@ -28,7 +28,7 @@ import { holdings, type Holdings } from '../../lib/units.ts';
 import { mustRead } from '../../safety/pictures/read.ts';
 import { engineLists, heldMessage, pictureRule } from '../../safety/pictures/rule.ts';
 import { namesIn, nameKey, wordsOfName } from '../../safety/never-shown/names.ts';
-import { isListed, numbersIn, privateHit, readPrivateLists, type PrivateLists } from '../../safety/private/lists.ts';
+import { ageLines, isListed, numbersIn, privateHit, readPrivateLists, type PrivateLists } from '../../safety/private/lists.ts';
 import { flagsFor, isHumanRemainsCaption, type FlagText } from './flags.ts';
 import { Harvest, LEDGER, REPORTS } from './harvest.ts';
 import { identifierFits, jsonOf } from './identifiers.ts';
@@ -189,6 +189,8 @@ export class ImportRun {
   get touchedCount(): number { return new Set([...inner(this).touched.values()].flatMap((s) => [...s])).size; }
   /** How many rows were taken out of the reports and of the screen, because they hold a number, an id or a name of a private list. */
   get quietCount(): number { return new Set([...inner(this).quiet.values()].flatMap((s) => [...s])).size; }
+  /** Of what day the list of the removed biographies is, for the screen, with a warning when it is old. */
+  get listAge(): string[] { return ageLines(inner(this).lists, this.#opts.on); }
   /** One hash over the private lists: when they change, every step runs again. */
   get privateHash(): string { return inner(this).lists.hash; }
   /** Whether the content-safety rule held something back in a step or in a report. */

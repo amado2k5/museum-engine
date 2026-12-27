@@ -163,7 +163,7 @@ The exact forms. Another form is refused, and so is a folder that lies inside a 
 |---|---|---|
 | `hard-block-ids.json` | `["Q…", "Q…"]` | never: an empty one is a file that broke, and it stops the import |
 | `office-only-ids.json` | `["Q…"]` | `[]`, when there is nobody |
-| `removed-biographies.json` | `{ "v": 1, "commit": "<40 letters>", "wikidata": ["Q…"], "names": ["…"] }`; `commit` is that of islam.museum from which it was made | never: without a number and without a name it is refused. It would switch the protection off without a word |
+| `removed-biographies.json` | `{ "v": 1, "commit": "<40 letters>", "commit_day": "2026-12-26", "made": "2026-12-26", "wikidata": ["Q…"], "names": ["…"] }`; `commit` is that of islam.museum from which it was made, `commit_day` its day, and `made` the day on which the tool ran | never: without a number and without a name it is refused. It would switch the protection off without a word |
 
 The lists of the tests carry `"made_up": true` in the third file. Only the test museum takes them.
 
@@ -175,6 +175,7 @@ node tools/safety/private/removed.ts <clone> --to <folder outside every reposito
 ```
 
 It prints four counts (files ever deleted, moved or joined, removed, rows written) and no name, slug, number or path. Whoever keeps the folder of `MUSEUM_PRIVATE` puts the file there. The next import of every museum runs every step again.
+Every import says from which commit the list was made, and on which day. It warns when the list is older than 28 days, or does not say its day (a list of the first form): then somebody makes it again.
 
 - **Nothing made from a list enters a repository:** no number, no name, no part of a list, no hash of a single entry,
   with a salt or without. A Wikidata number is short: every number can be hashed and compared.

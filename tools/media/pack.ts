@@ -157,7 +157,7 @@ function main(): void {
   if (missing.length) {
     writeFileSync(join(MEDIA_WORK, 'pack-missing.txt'), missing.join('\n') + '\n');
     console.error(`${missing.length} files are not made yet (first: ${missing.slice(0, 5).join(', ')}).`);
-    console.error(`The list is in ${join(MEDIA_WORK, 'pack-missing.txt')}. Run "node tools/media/${FAMILY.name === 'cards' ? 'share.ts <folder of packs>' : 'derive.ts'}" first.`);
+    console.error(`The list is in ${join(MEDIA_WORK, 'pack-missing.txt')}. Run "node .engine/tools/media/${FAMILY.name === 'cards' ? 'share.ts <folder of packs>' : 'derive.ts'}" first.`);
     process.exit(1);
   }
 

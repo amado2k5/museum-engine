@@ -10,6 +10,8 @@
 //   node tools/media/derive.ts                 every media record in data/media/, without the pictures that only an unread framed page uses
 //   node tools/media/derive.ts --all met       every usable original of the named sources, before the records
 //                                              exist (a head start; the pack tool leaves out what no record names)
+//   node tools/media/derive.ts --waiting           only the pictures that a line of a reader could open (content/reviews/media.json): copies to look at on this
+//                                              machine, each with its file and the SHA-256 for "saw". The pack tool leaves them out until the line is there
 //   node tools/media/derive.ts --workers 3     pictures in work at a time: 1 to 4, 4 unless given
 //   node tools/media/derive.ts --sets <set>,<set>             only the media records of these Commons sets (`x.set`)
 //   node tools/media/derive.ts --family later                 only the pictures of one family of packs
@@ -19,6 +21,7 @@
 // and must have the hash that the ledger holds. When the original changed, the files are made again. Every other
 // original comes from the probe index.
 import '../lib/raw-flag.ts';
+import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import sharp, { type Sharp } from 'sharp';
@@ -29,7 +32,9 @@ import { SOURCES } from './lib/originals.ts';
 import { familyNamed, familyOfKey, type Family } from './lib/pack-family.ts';
 import { FAILED_FILE, loadProbe, MEDIA_WORK, usablePictures } from './lib/probe.ts';
 import { originalOf } from './lib/published.ts';
+import { records } from '../check/lib.ts';
 import { museumRule, mustRead } from '../safety/pictures/read.ts';
+import type { Verdict } from '../safety/pictures/rule.ts';
 import { openMedia } from './lib/unread.ts';
 import { fileKey, VEIL_WIDTH, widthsFor } from './lib/widths.ts';
 import { schema } from '../lib/schema.ts';
@@ -61,6 +66,12 @@ function familyWanted(argv: string[]): Family | undefined {
   return f;
 }
 const ARGS = process.argv.slice(2);
+const WAITING = ARGS.includes('--waiting');
+if (WAITING) ARGS.splice(ARGS.indexOf('--waiting'), 1);
+/** True for a picture that a line of a reader could open. One that a flag, a refusal or the date of its dead closes stays closed, whatever a line says. */
+const looksFor = (v: Verdict): boolean => v.state === 'waiting' || (v.state === 'never' && !['flag', 'look', 'photograph'].includes(v.why ?? ''));
+/** The pictures of `--waiting`, with the largest copy of each. */
+const LOOKS: { id: string; file: string }[] = [];
 const FAMILY = familyWanted(ARGS);
 const WORKERS = workerCount(ARGS);
 const SETS_WANTED = setsWanted(ARGS);
@@ -84,14 +95,15 @@ function jobs(): Job[] {
   const imported = ledgerOriginals();
   const licences = schema('licences').classes;
   const { rule } = mustRead(museumRule());
-  for (const rec of openMedia()) {
+  for (const rec of WAITING ? [...records(['media'])].map((x) => x.rec) : openMedia()) {
     // The rule of the pictures says which files may be made: a picture that is never shown has none, and a picture that waits for a look is not made yet.
-    if (!rec.file || rec.file.fmt !== FORMAT || !rule.of(rec.id).make) continue;
+    if (!rec.file || rec.file.fmt !== FORMAT || !(WAITING ? looksFor(rule.of(rec.id)) : rule.of(rec.id).make)) continue;
     // The still of a model or a film is made with the model or the film (tools/media/models.py, tools/media/av.ts).
     if (rec.play) continue;
     if (!rec.lic || !licences[rec.lic]?.copy) continue;
     if (FAMILY && familyOfKey(`${rec.file.base}-0`) !== FAMILY) continue;
     if (SETS_WANTED && !SETS_WANTED.has(String((rec.x as { set?: unknown } | undefined)?.set))) continue;
+    if (WAITING) LOOKS.push({ id: rec.id, file: join(MEDIA_OUT, fileKey(rec.file.base, Math.max(...rec.file.w), FORMAT)) });
     const original = imported.get(originalOf(rec)!);
     if (original) { out.push({ base: rec.file.base, path: original.path, widths: rec.file.w, veil: Boolean(rec.flags?.includes('human-remains')), original }); continue; }
     const p = probe.get(originalOf(rec)!);
@@ -165,4 +177,5 @@ await Promise.all(Array.from({ length: WORKERS }, async () => {
 const summary = { pictures: total, alreadyThere: skipped, filesMade: made, bytesMade: madeBytes, failed: failures, seconds: Math.round((Date.now() - t0) / 1000) };
 writeFileSync(join(MEDIA_WORK, 'derive-last-run.json'), JSON.stringify(summary, null, 1) + '\n');
 console.log(summary);
+for (const { id, file } of LOOKS) console.log(have(file) ? `look  ${id}  ${file}\n      "saw": "${createHash('sha256').update(readFileSync(file)).digest('hex')}"` : `look  ${id}  has no copy: ${FAILED_FILE} says why`);
 if (failures) console.log(`Failures are in ${FAILED_FILE}. Run the object ingest again so that they lose their media records.`);

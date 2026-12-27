@@ -505,3 +505,22 @@ test('a picture that only an unread framed page uses is not derived, and the che
   assert.ok(existsSync(made), 'the same picture without the unread page is made');
   assert.match(run(m, 'bin/museum.ts', 'check', 'originals'), /FAIL {2}originals/);
 });
+
+test('derive --waiting makes the copies for a reader, says their hash, and the line that names it opens the picture', (t) => {
+  const m = new TestMuseum(t);
+  m.ingest();
+  const list = 'content/reviews/media.json';
+  const lines = m.json<{ v: 1; reviewed: { id: string }[] }>(list);
+  const mine = lines.reviewed.find((l) => l.id === 'media/test-cup')!;
+  m.write(list, { ...lines, reviewed: lines.reviewed.filter((l) => l !== mine) });
+  const made = join(m.dir, 'work/media/test/cup-480.avif');
+  run(m, 'tools/media/derive.ts');
+  assert.ok(!existsSync(made), 'a picture that waits is not made');
+  const text = run(m, 'tools/media/derive.ts', '--waiting');
+  assert.ok(existsSync(made), text);
+  assert.match(text, /look {2}media\/test-cup {2}\S+cup-480\.avif\n {6}"saw": "([0-9a-f]{64})"/);
+  assert.equal(/look {2}media\/test-cup[^\n]*\n[^\n]*"([0-9a-f]{64})"/.exec(text)![1], createHash('sha256').update(readFileSync(made)).digest('hex'));
+  // A refusal closes the picture for good: there is nothing to look at.
+  m.write(list, { ...lines, reviewed: [{ ...mine, answer: 'refuse' }] });
+  assert.doesNotMatch(run(m, 'tools/media/derive.ts', '--waiting'), /look {2}media\/test-cup/);
+});

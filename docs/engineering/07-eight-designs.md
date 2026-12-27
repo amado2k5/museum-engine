@@ -272,7 +272,8 @@ fault. The lead set these numbers from the table of all pairs of the ten designs
 `tests/fingerprint.test.ts` (`OPEN`) is empty, and a new likeness fails that test and the check in the museum.
 
 A design states a colour by its role, in `tokens` and in a surface; the three must agree. `check painted` then holds the built style
-sheets to them: the custom properties, the background of the page, the colour of a link and the second ground.
+sheets to them: the custom properties, the background of the page, the colour of a link and the second ground. The page has the `ground`. A design whose reading surface
+lies on another one, like Iraq's tablet on its table, says `"page": "ground2"`: the page must then have the second ground, and the ground must be painted too.
 
 A museum changes its design in two places: its own `site/design.json`, and the engine's copy, by
 `MUSEUM_ENGINE_DEV=1 node .engine/bin/museum.ts design:copy` and a pull request in the engine. The footer words and the

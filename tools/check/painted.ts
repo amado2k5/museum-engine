@@ -5,7 +5,8 @@
 // - every colour of `tokens` is a custom property of the root with the same name (capitals, "-" and "_" do not count: `onAccent` is
 //   --on-accent) and the same value, wherever it is stated;
 // - the page (`html` or `body`) has the ground as its background, a link (`a`) has the colour of the link, and at least one rule paints the
-//   second ground.
+//   second ground. A design whose page lies on its second ground says so (`"page": "ground2"`, a tablet on a table): then `html` or `body`
+//   has the second ground, and at least one rule paints the ground.
 // A value is followed through `var()`. Limits: the check does not lay out a page. A rule for one part of a page may paint that part in another
 // colour of the design; `contrast` holds every colour of the sheets to a surface.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -20,11 +21,12 @@ const ROOTS = new Set(['', 'body', 'html', ':root']);
 const LINK = /^(?:body |html )?(?:a|a:link|:link|a:any-link|:any-link|a\[href\]|:where\(a\)|:is\(a\))$/;
 
 /** What the sheets paint otherwise than the design says. `css` is all the sheets that a page loads, in their order. */
-export function paintedFaults(css: string, design: Pick<DesignFile, 'themes'>): string[] {
+export function paintedFaults(css: string, design: Pick<DesignFile, 'themes' | 'page'>): string[] {
   const all = declarations(css);
   const out: string[] = [];
   for (const theme of ['light', 'dark'] as const) {
     const { tokens, ground, link } = design.themes[theme];
+    const [page, other] = design.page === 'ground2' ? [tokens.ground2!, { what: 'the ground', colour: ground }] : [ground, { what: 'the second ground', colour: tokens.ground2! }];
     /** The declarations that hold in this theme. Those that name the theme replace the others: one for the device and one for the switch, and both count. */
     const holding = (list: readonly Declared[]) => { const mine = list.filter((d) => d.themes.includes(theme)); const own = mine.filter((d) => d.themes.length === 1); return own.length ? own : mine; };
     const vars = new Map<string, string[]>();
@@ -48,9 +50,9 @@ export function paintedFaults(css: string, design: Pick<DesignFile, 'themes'>): 
       for (const [key, rules] of Map.groupBy(list, (d) => d.key)) for (const c of new Set(holding(rules).flatMap(coloursOf))) if (!same(c, want)) out.push(`${theme}: ${what} is painted ${c} by the rule "${key || ':root'}", and the design says ${want}`);
     };
     const back = (d: Declared) => d.prop === 'background' || d.prop === 'background-color';
-    painted('the page', all.filter((d) => back(d) && ROOTS.has(d.key)), ground);
+    painted('the page', all.filter((d) => back(d) && ROOTS.has(d.key)), page);
     painted('a link', all.filter((d) => d.prop === 'color' && LINK.test(d.key)), link);
-    if (!all.filter((d) => back(d) && d.themes.includes(theme)).some((d) => coloursOf(d).some((c) => c.split(' ').some((x) => same(x, tokens.ground2!))))) out.push(`${theme}: no rule of the built styles paints the second ground ${tokens.ground2}`);
+    if (!all.filter((d) => back(d) && d.themes.includes(theme)).some((d) => coloursOf(d).some((c) => c.split(' ').some((x) => same(x, other.colour))))) out.push(`${theme}: no rule of the built styles paints ${other.what} ${other.colour}`);
   }
   return out;
 }

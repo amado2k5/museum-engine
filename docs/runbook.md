@@ -525,7 +525,7 @@ wrong, write the case to the engineer of the engine and stop there.
    - Another open branch that cut the typefaces conflicts in `site/fonts/` and `site/styles/fonts.css`. Merge `main`, take its files, and cut again; do not mend the files by hand.
 9. **The checks.** `museum check`, `museum build`, `museum check:built`, `museum publish:plan`.
    - `All <n> checks passed.` twice, and `Plan only: nothing was written.`
-   - `painted`: the page paints another ground than `site/design.json` names. Change the style or the file, so that the two agree; nobody takes the check away.
+   - `painted`: the page paints another ground than `site/design.json` names. Change the style or the file, so that the two agree; nobody takes the check away. `"page": "ground2"` in the design is only for a museum whose design document says that the reading surface lies on the second ground.
    - Repair what a check names, and begin this duty again. After any change of `data/`, `content/`, `schema/` or `ingest/`, duty 4 comes first.
 10. **The pull request.** Commit, push the branch, open it, and let CI run. Nobody merges it but the one who may.
 

@@ -14,7 +14,7 @@ export type StonePart = { lang?: string; t: string; /** Signs of the text that a
 const NOT_THE_TEXT = new Set(['note', 'head', 'label', 'certainty', 'link', 'fw', 'bibl', 'ptr', 'citedRange', 'figure', 'figDesc', 'desc']);
 /** Elements that stand apart from what is beside them. A verse is no line of the stone. */
 const APART = new Set(['p', 'ab', 'l', 'lg', 'item', 'list', 'div', 'q', 'space']);
-const LINE = '\u0001', BROKEN = '\u0002';
+const LINE = '\u0001', BROKEN = '\u0002', ERASED = '\u0004', ERASED_END = '\u0005';
 const langOf = (n: Xml): string | undefined => (n.attrs['xml:lang'] ?? n.attrs.lang)?.trim() || undefined;
 const kid = (n: Xml, ...names: string[]): Xml | undefined => names.map((x) => n.kids.find((k): k is Xml => typeof k !== 'string' && k.name === x)).find(Boolean);
 const hasLetter = (s: string): boolean => /[\p{L}\p{N}]/u.test(s);
@@ -37,7 +37,7 @@ function read(n: Xml, inside: '' | '[' | '(' | '⟨'): string {
       const t = inner(kind);
       return hasLetter(t) || t.includes('…') ? `${kind}${t}${n.attrs.cert === 'low' ? '?' : ''}${{ '(': ')', '⟨': '⟩', '[': ']' }[kind]}` : t;
     }
-    case 'del': { const t = inner(); return t.trim() ? `[[${t}]]` : ''; }
+    case 'del': { const t = inner(); return t.trim() ? `${ERASED}${t}${ERASED_END}` : ''; }
     // The stone has the first of the two; the second is what the editor would write.
     case 'choice': { const own = kid(n, 'sic', 'orig', 'abbr') ?? n.kids.find((k): k is Xml => typeof k !== 'string'); return own ? read(own, inside) : inner(); }
     // A correction with nothing beside it: these letters are the editor's.
@@ -61,6 +61,7 @@ function tidy(raw: string): string {
   // Brackets of one kind that touch are one: "[τό][πο]". "[[" and "]]" are signs of their own.
   t = t.replace(/(?<![\]?])\]\[(?!\[)/g, '').replace(/⟩⟨|\)\((?=\p{Ll})/gu, '').replace(/…(?:\s?…)+/g, '…').replace(/\[…\](?: \[…\])+/g, '[…]');
   t = t.replace(new RegExp(` ?${BROKEN} ?`, 'g'), '/').replace(new RegExp(`(?: ?${LINE} ?)+`, 'g'), ' / ').replace(/ \/ ?\/ ?|(?<! )\/ \/ /g, ' / ');
+  t = t.replaceAll(ERASED, '[[').replaceAll(ERASED_END, ']]');
   return t.replace(/ {2,}/g, ' ').replace(/^(?:[ /])+|(?: \/|\/| )+$/g, '').trim();
 }
 
@@ -76,7 +77,7 @@ export function stoneParts(edition: Xml): StonePart[] {
       const t = tidy(raw);
       // A part that says no language, but whose blocks all say the same one, is in that language.
       const one = new Set(blocks), of = lang ?? (one.size === 1 ? blocks[0] : undefined);
-      if (hasLetter(t.replace(/…/g, ''))) out.push({ ...(of ? { lang: of } : {}), t, signs: [...(t.includes('[[') ? ['[[ ]]' as const] : []), ...(t.includes('⟨') ? ['⟨ ⟩' as const] : [])] });
+      if (hasLetter(t.replace(/…/g, ''))) out.push({ ...(of ? { lang: of } : {}), t, signs: [...(raw.includes(ERASED) ? ['[[ ]]' as const] : []), ...(t.includes('⟨') ? ['⟨ ⟩' as const] : [])] });
       raw = ''; blocks = [];
     };
     for (const k of div.kids) {

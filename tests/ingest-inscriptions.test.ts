@@ -193,7 +193,9 @@ test('DHARMA: the label loses the number of a list and a bracket with a date, an
 });
 test('DHARMA: an edition without words has no text; the credit of the edition stands beside each text', () => {
   assert.deepEqual(dharma().texts, [{ role: 'transliteration', lang: 'kaw-Latn', t: 'svasti/testa', by: 'Test Editor' }, { role: 'translation', lang: 'en', t: 'Hail, a test.', by: 'Test Editor' }]);
-  for (const e of ['<lb n="1"/>', '<p>Blank.</p>']) assert.deepEqual(listed(dharma({ edition: e }), /without a text/), ['INSIDENK00001']);
+  for (const e of ['<lb n="1"/>', '<p>Blank.</p>', '<p>Illegible.</p>']) assert.deepEqual(listed(dharma({ edition: e }), /without a text/), ['INSIDENK00001']);
+  const side = dharma({ edition: '<p>Blank <lb n="1"/>svasti [[2 letters illegible]]</p>' });
+  assert.deepEqual([side.texts[0]!.t, side.signs], ['svasti [[2 letters illegible]]', []], 'brackets that the editor typed are not the mark for erased words');
   assert.equal(dharma({ lang: '' }).texts[0]!.lang, 'und', 'a language that the file does not say is not guessed');
 });
 test('DHARMA: a translation that the file took from a printed book is not copied, and is listed', () => {

@@ -211,7 +211,9 @@ export function readDharma(path: string, x: Xml, w: Words): Stone {
   /** The names beside a kind of work, each once: they are the credit of the text. */
   const people = (what: RegExp): string => [...new Set(all(x, 'respStmt').filter((r) => what.test(textOf(all(r, 'resp')[0] ?? r))).flatMap((r) => all(r, 'persName').map((p) => p.kids.filter((k): k is Xml => typeof k !== 'string').map(textOf).join(' ') || textOf(p))))].join(', ');
   const by = people(/^intellectual authorship of edition$/i) || people(/^authors? of digital edition$/i);
-  const parts = div(x, 'type', 'edition').flatMap(stoneParts).filter((p) => !/^blank\.?$/i.test(p.t));
+  const parts = div(x, 'type', 'edition').flatMap(stoneParts)
+    // "Blank" beside a side without a text, and "Illegible.", are words of the editor.
+    .map((p) => ({ ...p, t: p.t.replace(/^(?:Blank|Illegible)\b\.?(?: \/ |$)|(?:^| )(?:Blank|Illegible)\.?$/g, '').trim() })).filter((p) => p.t);
   if (!parts.length) says.push(['editions without a text', id]);
   if (parts.some((p) => !p.lang)) says.push(['texts whose language the edition does not say', id]);
   const translations = div(x, 'type', 'translation').flatMap((d): Text[] => {

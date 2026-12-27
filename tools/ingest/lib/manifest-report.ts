@@ -3,7 +3,7 @@
 import { lstat } from 'node:fs/promises';
 import { join, posix } from 'node:path';
 import type { Harvest, HarvestPart } from './harvest.ts';
-import { classOfLine, type Doubt } from './licence-class.ts';
+import { classOfLine, type Doubt, ofTheLibrary } from './licence-class.ts';
 import { EXAMPLES, type ManifestLine } from './manifest.ts';
 
 /** Asks a slow disk for many files at once; the reader then finds each answer in the memory of the system, or in that of MUSEUM_STATES, which is not asked for what it knows. */
@@ -45,7 +45,7 @@ export async function manifestRows(harvest: Harvest, files = true, shown: (path:
     const doubt = new Map<Doubt, string[]>();
     const put = <K>(m: Map<K, string[]>, k: K, path: string) => { const of = m.get(k); if (of) of.push(path); else m.set(k, [path]); };
     const verdicts = new Map<string, ReturnType<typeof classOfLine>>();
-    const verdict = (l: ManifestLine) => { const k = `${l.source}\n${l.source === 'pcl-maps' ? l.local_path : ''}\n${l.license_class}\n${l.license}`; let v = verdicts.get(k); if (!v) verdicts.set(k, v = classOfLine(l)); return v; };
+    const verdict = (l: ManifestLine) => { const k = `${l.source}\n${ofTheLibrary(l) ? l.local_path : ''}\n${l.license_class}\n${l.license}`; let v = verdicts.get(k); if (!v) verdicts.set(k, v = classOfLine(l)); return v; };
     let left = 0;
     for (const [path, line] of lines) {
       const is = files ? part.state(line) : 'finished';

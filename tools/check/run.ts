@@ -25,6 +25,7 @@ import { LAUNCH, mayWait } from './launch.ts';
 import type { Check, Problem } from './lib.ts';
 import { openLines, readAgain } from './lost.ts';
 import { livesCheck } from './lives.ts';
+import { mapStylesCheck } from './map-styles.ts';
 import { licences } from './media.ts';
 import { reviewed } from './media-review.ts';
 import { classPathsCheck, enginePinCheck, ownDesignCheck, registryCheck } from './museum.ts';
@@ -46,7 +47,7 @@ export type CheckSet = 'sources' | 'built' | 'launch';
 export const CHECKS: Record<CheckSet, Check[]> = {
   sources: [hygiene, encoding, enginePinCheck, ownDesignCheck, safetyCheck, privateListsCheck, honorificsCheck, quranCheck, idsCheck, addressesCheck, gapsCheck, closedCheck,
     schemaCheck, sourcesCheck, valuesCheck, rawCheck, livesCheck, licences, originalsCheck, depictionCheck, flagsCheck, reviewed, cites, accounts, writtenCheck, textlinks, doclinks,
-    contrastCheck, fingerprintCheck, scriptsCheck, positionsCheck, floorCheck, ledesCheck, claimsCheck, classPathsCheck, registryCheck, ownVoiceCheck,
+    contrastCheck, mapStylesCheck, fingerprintCheck, scriptsCheck, positionsCheck, floorCheck, ledesCheck, claimsCheck, classPathsCheck, registryCheck, ownVoiceCheck,
     framesCheck, secondReaderCheck, graphCheck],
   built: [...BUILT, writtenBuiltCheck, paintedCheck, fontsCheck, searchCheck, textCheck],
   launch: LAUNCH,

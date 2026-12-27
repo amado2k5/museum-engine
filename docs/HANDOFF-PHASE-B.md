@@ -35,8 +35,8 @@ After every compaction of your context, read 1, 2 and 3 again.
 | The runbook for going live | `docs/runbook.md` | The founder's steps. You prepare; the founder starts |
 
 **Preview and public addresses.** Since 27 December 2026 each slice stands at `https://uat-<slug>.islam.museum`, hidden from search
-engines, with its graph loaded. The public addresses are closed. The founder decided "Fill them first": a museum goes to its public
-address only when `check:launch` passes as it stands. Never weaken it, and never offer an early opening again.
+engines, with its graph loaded. Later that day the founder closed UAT and opened the public addresses to museums that are still being filled
+(decision E34; `opening` in `museum.json`). `check:launch` lets fullness alone wait there. Never weaken it further.
 
 ## 3. The order of the work
 

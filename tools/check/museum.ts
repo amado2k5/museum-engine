@@ -278,6 +278,6 @@ export const registryLaunchCheck: Check = {
   run() {
     const { faults, subjects, waiting } = askRegistry();
     registryLaunchCheck.note = subjects ? `${subjects} shared subjects` : undefined;
-    return [...faults, ...waiting.map(({ message }) => ({ file: 'data/', message }))];
+    return [...faults, ...waiting.map(({ message }) => ({ file: 'data/', message, fullness: true as const }))];
   },
 };

@@ -453,6 +453,22 @@ test('deploy-uat.yml: UAT is never announced and has no IndexNow key; deploy.yml
   assert.match(run(stepsOf(EVERY['deploy.yml']), PUBLISH), /if \[ "\$ANNOUNCE_ALL" = "true" \]; then args\+=\(--announce-all\); fi/);
 });
 
+test('UAT is closed in one place: every workflow asks the engine before it builds or uploads, and production is the default', () => {
+  for (const file of ['deploy-uat.yml', 'media.yml']) {
+    const steps = stepsOf(EVERY[file]);
+    const at = steps.findIndex((s) => s.name === 'Read the facts of the museum');
+    assert.match(steps[at].run, file === 'media.yml' ? /if \[ "\$ENVIRONMENT" != "production" \]; then args\+=\(--environment "\$ENVIRONMENT"\); fi/ : /args=\(--repository "\$MUSEUM_REPOSITORY" --environment uat\)/, file);
+    assert.deepEqual([steps[at].if, steps[at].goesOn], [null, null], file);
+    // Nothing before that step can write: no tool of a deploy, no build and no Wrangler.
+    for (const step of steps.slice(0, at)) assert.doesNotMatch(step.run, /publish|wrangler|museum\.ts/, `${file} ${step.name}`);
+  }
+  // The list deploy asks in its first job, and every other job needs that one.
+  for (const [name, job] of Object.entries(jobsOf(EVERY['deploy-countries.yml']))) if (name !== 'countries') assert.match(job, /\n    needs: (countries|\[countries, )/, name);
+  assert.match(headOf(EVERY['media.yml']), / {6}environment:\n.*\n {8}type: string\n {8}default: production\n/);
+  assert.match(headOf(EVERY['deploy-countries.yml']), / {6}environment:\n.*\n {8}type: choice\n {8}options:\n {10}- production\n {10}- uat\n {8}default: production\n/);
+  assert.match(CALLERS['media.yml'], /environment: \{ type: choice, options: \[production, uat\], default: production,/);
+});
+
 test('media.yml: the two uploads, the land first, and no Cloudflare token', () => {
   const text = EVERY['media.yml'];
   const steps = stepsOf(text);
@@ -563,7 +579,7 @@ const INPUT_GRAPH = `      graph:\n        description: "Production only: also s
 
 test('deploy-countries.yml: one matrix from the registry, two at a time, and no graph but in the one input and the one job that start a sync', () => {
   const text = EVERY['deploy-countries.yml'];
-  assert.equal(run(stepsOf(text), 'Check every museum of the list'), 'node tools/deploy/countries.mjs --countries "$COUNTRIES"');
+  assert.equal(run(stepsOf(text), 'Check every museum of the list'), 'node tools/deploy/countries.mjs --countries "$COUNTRIES" --environment "$ENVIRONMENT"');
   // No connection of a graph database is here, in any job.
   assert.doesNotMatch(bare(text), /NEO4J/);
   const jobs = jobsOf(text);

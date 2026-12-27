@@ -109,6 +109,10 @@ preview, and the picture only after the visitor opens the notice) or `"none"`. W
 `human-remains` is shown, linked, uploaded or put on a preview card, whatever review lines exist; the record keeps its
 text, and its page says that this museum shows no such pictures. There is no third value, and `pictures` has no other key.
 
+`opening` stands only in a museum that is at its public address while it is still being filled (decision E34): `{ "state": "filling", "since": "2026-12-27",
+"decided_by": "the founder", "robots": "open" }`. The launch check then lets fullness wait, and every page says so in one line (`site/lib/filling.ts`).
+`robots` says whether crawlers may read it already (`"open"`) or wait until it is full (`"closed"`).
+
 A museum may keep keys of its own in `museum.json` for its templates (its name in its scripts, the names of its
 navigation). `raw`, the whole path of the folder of the harvest, is needed only where it is not on the drive of the harvest. The engine reads only the keys of `MuseumConfig`.
 

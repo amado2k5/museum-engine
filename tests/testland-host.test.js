@@ -27,11 +27,15 @@ test('the smoke test of a deploy passes on the build of Testland', async (t) => 
   const cards = readdirSync(index).filter((f) => /^files-.*\.jsonl$/.test(f)).flatMap((f) => readFileSync(join(index, f), 'utf8').trim().split('\n').map((l) => JSON.parse(l).k)).filter((k) => k.startsWith('cards/'));
   assert.ok(cards.length > 0);
   for (const key of cards) { mkdirSync(dirname(join(media, key)), { recursive: true }); copyFileSync(join(dist, 'share.jpg'), join(media, key)); }
-  const { origin, close } = await listen({ slug: 'testland', dist, media });
+  const { origin, close } = await listen({ slug: 'testland', dist, media, tiles: join(ENGINE, 'tests', 'fixtures', 'atlas', 'tiles') });
   t.after(close);
   const lines = [];
-  const code = await smoke(['--country', 'testland', '--origin', origin, '--dist', dist, '--promises', join(FIXTURE, 'site', 'promises.json')], { env: {}, log: (line) => lines.push(line) });
+  const code = await smoke(['--country', 'testland', '--origin', origin, '--dist', dist, '--promises', join(FIXTURE, 'site', 'promises.json'), '--tiles', join(FIXTURE, 'derived', 'tiles', 'tiles.json')], { env: {}, log: (line) => lines.push(line) });
   assert.deepEqual(lines.filter((l) => l.startsWith('FAIL')), []);
   assert.equal(code, 0, lines.join('\n'));
   assert.ok(lines.some((l) => l.startsWith('ok    the texts: a search for "walk" finds passages')));
+  // The map: the page, the index, both files of points, and the first and the last part of both archives.
+  const map = lines.filter((l) => /^ok {4}the (?:atlas|land under the atlas):/.test(l)).join('\n');
+  for (const said of ['its page answers and names the land under it', 'its index /map/index.json answers and lists places', 'the points of /map/first.json', 'the points of /map/old.json',
+    ...['light', 'dark'].flatMap((x) => ['first', 'last'].map((y) => `the ${y} part of /tiles/${x}-20261227.pmtiles`))]) assert.ok(map.includes(said), `${said}\n${map}`);
 });

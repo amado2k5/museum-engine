@@ -1,0 +1,16 @@
+{
+ "v": 1,
+ "credit": "Land and water: made up for the tests of the engine, from no map. The map of a museum names its sources here, © OpenStreetMap contributors, ODbL 1.0, for example.",
+ "archives": [
+  {
+   "name": "dark-20261227.pmtiles",
+   "sha256": "e436816a0d29d25c7aafb3101e665a7e59e53064a8c74bdf6b0dfd6e91f48900",
+   "bytes": 6954
+  },
+  {
+   "name": "light-20261227.pmtiles",
+   "sha256": "8f36aa64e3d18b416a499a6d4aacd052066d23eb4eefe327b47b312f1770d81e",
+   "bytes": 6954
+  }
+ ]
+}

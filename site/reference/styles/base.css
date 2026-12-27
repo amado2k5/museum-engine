@@ -49,3 +49,11 @@ mark { background: none; color: inherit; font-weight: bold; }
 .status { min-height: 1.6em; }
 /* The page keeps the room for the answer of the search, so that nothing moves when it comes; also when it is empty. */
 [data-js][data-asked]:not([data-broken]) #results { min-height: 100vh; }
+/* The moving map (site/kit/atlas.css has its structure): the four properties of the contract, and the look of its parts. */
+.map-part { --map-text: var(--text); --map-face: system-ui, sans-serif; --map-size: .8125rem; --map-room: clamp(20rem, 70vh, 44rem); }
+.map-room { border: 1px solid var(--line); }
+.map-shore { fill: var(--panel); stroke: var(--line); stroke-width: .5; }
+.map-dot { fill: var(--text); }
+.map-card { border: 1px solid var(--line); }
+.map-switches { border: 1px solid var(--line); margin: 1rem 0; }
+[data-js] .map-list { border: 1px solid var(--line); padding: 0 1rem; }

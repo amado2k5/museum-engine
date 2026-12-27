@@ -764,3 +764,14 @@ number in `tools/safety/blocked.ts`.
 - The kind D (a community's own strand) has the community's account first, as section 2 says, and so has an order of its own.
 - `registry` asked for a missing record as soon as a museum had one of the class. With 142 subjects that would have asked for dozens at the first state, so `museum check` lists
   what waits and `museum check:launch` asks for it.
+
+## Order E-15: the moving map
+
+27 December 2026. What came from Egypt's atlas, and what differs.
+
+- **`basemap.js`** is Egypt's `basemap-layer.js`. The zooms come from the header of the archive; no number of a country is left in it. `minNativeZoom` lets the map go below the archive's first zoom.
+- **`atlas.js`** is new, with Egypt's `nameSides` without its two numbers for seats. Leaflet's popups, tooltips, controls and markers are not used.
+- **Leaflet forbids the page to scroll under one finger** with a rule of three classes, so `atlas.css` answers with the id `#map-moving`. The test sends the fingers through the debugging protocol of Chromium.
+- **"One group alone"** counts only where the museum has two groups or more. Else a museum with one group would load all its files at the first view.
+- **The made-up land** (`tests/fixtures/atlas/make-archives.mjs`) is not compared with the files in git when the tests run, because another build of `sharp` may write other bytes. Two runs are compared, and the files in git with their list.
+- **For a museum with another frame** the browser check writes that frame and the zooms 4 to 12 into the header of the made-up land: its places then stand on the empty ground, and the map can go to them.

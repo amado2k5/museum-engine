@@ -425,11 +425,18 @@ export function mapPart(ctx: Ctx, o: MapOptions): MapParts;
 export function readAddress(hash, index) { return { group: 'coast' }; }   // or { view: [8, 34.5522, 38.2695] }, or both
 ```
 
-`group` switches the other groups off. While one group alone is on, its files are loaded and its steps 1 and 2 are seen at every zoom. A form behind `?` is not possible: it would reach the server.
+`group` switches the other groups off. While one group alone is on, of two or more, its files are loaded and its steps 1 and 2 are seen at every zoom. A form behind `?` is not possible: it would reach the server.
 
 **The words** are strings of the engine that a museum says in its own way in `site/strings/en.json`: `map.label`, `map.wait`, `map.off`, `map.part-off`, `map.count`, `map.count-most`, `map.none`, `map.groups`, `map.lines`, `map.list`, `map.to-list`, `map.close`, `map.credit`, `map.in`, `map.out`, `map.north`, `map.south`, `map.west`, `map.east`, `map.whole`.
 
 **The three states** (`data-fills="map"`, service `map` in `site/check-pages.json`): the places are there; this view holds none (`map.none`); the map did not load, and the still map stays (`map.off`).
+
+**What the build of E-15 settled.**
+
+- The label of an overlay on its switch is the `name` in its file, and beside it stand its source and its licence.
+- The highest zoom of the map is two above the last zoom of the archive, on every screen. Below the first zoom of the archive its tiles are drawn smaller, so that a wide country is whole on a small phone.
+- The option `address` names a file of `site/scripts/`. The kit prints it as a script of the page, so it counts in the budget.
+- In a museum without a land the check `fills` and the browser check pass over an entry of the service `map`. Every other entry counts.
 
 **Look.** The museum's sheet gives four custom properties to `.map-part`: `--map-text` (names and lines of the overlays), `--map-face` (the interface face), `--map-size` (the size of the names, at least 12 px) and `--map-room` (the height of the map). The colours of the points and of the ring come from `site/map-styles.json`, so they cannot differ from the land.
 
@@ -460,7 +467,7 @@ The archives are not in git. They travel as the packs of the pictures do: as fil
 
 - **A file that is attached to a public release is public at once.** So step 3 is an upload and a publication, and nobody but the founder does it.
 - A name never means other bytes. A changed land gets a new day in its name. Nobody replaces a file of the release.
-- `tile-list.mjs` and `publish-tiles.mjs` exist. `release-tiles.mjs` does not: before E-15 no tool stood between the folder and the release. E-15 builds it.
+- `tile-list.mjs` and `publish-tiles.mjs` exist. `release-tiles.mjs` was built with E-15: before it no tool stood between the folder and the release.
 - **A museum without a land** has no `tiles.json` and says `"atlas": false` in `site/promises.json`. The step for the tiles then prints one line, asks the bucket nothing and ends well, in Media and in both deploys. A museum without the list whose promise is anything else stops there.
 
 ## 7. What is left out, and why

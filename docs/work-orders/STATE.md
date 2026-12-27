@@ -17,5 +17,5 @@ never take the same order. Numbers that an order hands back are written under it
 | E-12 | routes | open | | | |
 | E-13 | museum objects | taken | session eight-countries, 27 December 2026 | | |
 | E-14 | Wikimedia Commons and other pictures | open | | | |
-| E-15 | the moving map in the browser | taken; the colours and the behaviour are decided (E30) | session eight-countries, 27 December 2026 | | |
+| E-15 | the moving map in the browser | in review | session eight-countries, 27 December 2026 | #43 | scripts of the page: 60,837 bytes compressed, of 75,000; Testland: 4 points in 2 files, 9 records left out (8 not sure, 1 by `no_points`); layout shift 0 in the four states at 390 and 1440 px; 85 new tests |
 | E-20 | doors on islam.museum | open | | | |

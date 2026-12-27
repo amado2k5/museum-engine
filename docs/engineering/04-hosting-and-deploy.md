@@ -218,6 +218,8 @@ The packs are plain tar files of the release `media-packs` of the museum's own r
 - `--require-complete` writes nothing and fails when a file of the index is not in the bucket.
 - **The release must be public.** GitHub answers 404 for every file of a draft.
 - **Only the founder attaches a file to the release or publishes it.** For the archives of the map: `contracts/maps.md`, section 6b.
+  [`release-tiles.mjs`](../../tools/maps/release-tiles.mjs) stands between the two: `--from <folder>` compares the folder with the list and prints the founder's commands,
+  and `--check` asks GitHub once, without a token, whether the public release holds the files of the list. It has no option that uploads.
 - **`derived/tiles/tiles.json` must be there** for Media and for both deploys, unless `site/promises.json` says `"atlas": false`: then the
   museum has no land, and the publisher says so and ends well. Without the list and without that promise it stops. (Built with the second
   pull request on the slices; order E-15, step 2, only looks that its four tests are there.)
@@ -255,7 +257,7 @@ makes the run red. There is no "if it exists": a museum without a part writes `f
 |---|---|
 | `families` | one page under each address; a family without a page is a failure |
 | `search` | each file of the search, compared with the build |
-| `atlas` | the page, its index, files of points, the first and last part of each tile archive |
+| `atlas` | the page, its index (`first` is a string, `files` a list that may be empty), `first` and the first of `files`, the first and last part of each tile archive |
 | `media` | one picture of each pack family, and one file of each other kind that is named |
 | `texts` | the index, a search for the word, the passage that it finds and its page |
 | `graph` | `/api/graph/health` and the neighbours of the record |

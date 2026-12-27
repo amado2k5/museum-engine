@@ -63,6 +63,12 @@ function walk(dir: string, base = ''): string[] {
   return out;
 }
 
+/** A file of a package of the engine (its place below node_modules), as the museum serves it. The source maps are not served, so the line of a script that names one is taken out. */
+export function vendorFile(from: string): Buffer {
+  const body = readFileSync(join(ENGINE, 'node_modules', from));
+  return from.endsWith('.js') ? Buffer.from(body.toString('utf8').replace(/\n\/\/# sourceMappingURL=\S+\s*$/, '\n')) : body;
+}
+
 /** Writes the stylesheet, the scripts, the typefaces and the static files of the museum. */
 export function buildAssets(museum: Pick<Museum, 'styles' | 'engineScripts' | 'vendor' | 'site'>, out: Out): void {
   const site = museum.site ?? join(ROOT, 'site');
@@ -84,10 +90,7 @@ export function buildAssets(museum: Pick<Museum, 'styles' | 'engineScripts' | 'v
   for (const f of walk(join(site, 'scripts'))) if (f.endsWith('.js')) out.write(`assets/${f}`, readFileSync(join(site, 'scripts', f)));
   // Files of other makers, as their packages give them.
   for (const [to, from] of museum.vendor ?? []) {
-    let body = readFileSync(join(ENGINE, 'node_modules', from));
-    // The source maps are not served, so the lines that name them are taken out.
-    if (to.endsWith('.js')) body = Buffer.from(body.toString('utf8').replace(/\n\/\/# sourceMappingURL=\S+\s*$/, '\n'));
-    out.write(to, body);
+    out.write(to, vendorFile(from));
   }
   // The full typefaces in src/ are what the files are cut from: no page asks for them.
   for (const f of walk(join(site, 'fonts'))) if (f.endsWith('.woff2') && !f.startsWith('src/')) out.write(`assets/fonts/${f}`, readFileSync(join(site, 'fonts', f)));

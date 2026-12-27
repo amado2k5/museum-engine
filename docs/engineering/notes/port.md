@@ -777,4 +777,5 @@ number in `tools/safety/blocked.ts`.
 - **For a museum with another frame** the browser check writes that frame and the zooms 4 to 12 into the header of the made-up land: its places then stand on the empty ground, and the map can go to them.
 - **After the second reader:** `basemap.js` is imported inside the start, or its absence would end in no state at all; the page names it too, so the budget counts it. The address is written 120 ms after the
   last move and may be refused, because Safari allows 100 calls in 10 seconds. The list and the status speak of the view at once, and again when its files are there.
+- **Links to a view of the map** (branch `map-view-links`): the check imports the built file of the museum's `readAddress`. That is the museum's own code, as its templates are, and it is pure by the contract.
 - **Each test of these repairs was proven by its fault**, planted in a copy of the repository.

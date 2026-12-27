@@ -87,7 +87,10 @@ test('the page check accepts a good page and names each defect of a bad one', ()
   assert.match(bad((s) => s.replace('<h3>B</h3>', '<h3 style="color:red">B</h3>')), /style attribute/);
   assert.match(bad((s) => s.replace('<h3>B</h3>', '<script>x()</script>')), /inline script/);
   assert.match(bad((s) => s.replace('<h3>B</h3>', '<h3 id="a">B</h3>')), /used twice/);
-  assert.match(bad((s) => s.replace('<h3>B</h3>', '<a href="#nowhere">z</a>')), /missing anchor/);
+  assert.match(bad((s) => s.replace('<h3>B</h3>', '<a href="#nowhere">z</a>')), /missing anchor "#nowhere"$/);
+  const onMap = (fragment: string) => pageProblems('x/index.html', GOOD.replace('<h3>B</h3>', `<h3>B</h3><a href="#${fragment}">z</a>`), 'https://e.example', (x) => (x === '8/1/2' ? undefined : 'is no view'));
+  assert.deepEqual(onMap('8/1/2'), []);
+  assert.match(onMap('nowhere').join(), /missing anchor "#nowhere", which is no view/);
   assert.match(bad((s) => s.replace('https://e.example/x/', 'https://e.example/y/')), /canonical/);
   assert.match(bad((s) => s.replace('<head>', '<head><meta name="robots" content="noindex">')), /noindex/);
   assert.match(bad((s) => s.replace('<h3>B</h3>', '<a href="/x/"></a>')), /no text/);
@@ -111,6 +114,12 @@ test('built site: a link to a place inside a page needs that place on the page',
   // A redirect leads to another page: the place must be there.
   assert.deepEqual(fragmentProblems([{ file: 'f', path: '/old/', fragment: 'h-regions' }], { '/old/': '/land/' }, (file) => (pages[file] === undefined ? undefined : idsOf(pages[file]))).length, 1);
   assert.deepEqual(fragmentProblems([{ file: 'f', path: '/old/', fragment: 'h-lands' }], { '/old/': '/land/' }, (file) => (pages[file] === undefined ? undefined : idsOf(pages[file]))), []);
+  // On the page of the moving map a fragment may be a view of it; the same fragment on another page is still a fault.
+  const map = { page: '/land/', viewOf: (x: string) => (x === '8/1/2' ? undefined : 'is no view') };
+  const ask = (path: string, fragment: string) => fragmentProblems([{ file: 'f', path, fragment }], { '/old/': '/land/' }, (file) => (pages[file] === undefined ? undefined : idsOf(pages[file])), map).map((p) => p.message).join();
+  assert.deepEqual([ask('/land/', '8/1/2'), ask('/land/', 'h-lands'), ask('/old/', '8/1/2')], ['', '', '']);
+  assert.match(ask('/land/', 'cost'), /has no element with the id "cost", and the address is no view/);
+  assert.match(ask('/stories/', '8/1/2'), /the page \/stories\/ has no element with the id "8\/1\/2": print/);
 });
 
 test('built site: no empty landmark and no empty list', () => {

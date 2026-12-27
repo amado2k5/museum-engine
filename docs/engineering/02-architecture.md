@@ -515,6 +515,8 @@ as a described figure with its source, never as invented characters.
 - The kit is `mapPart()` of `site/kit/atlas.ts`; the points are cut by `site/lib/map-points.ts`; the browser runs `site/scripts/atlas.js` and `basemap.js`. `site/kit/atlas.css`
   holds structure alone. The licences of Leaflet, PMTiles and fflate are served at `/assets/vendor/licences.txt`, and the museum's page on licences links to it.
 - `tools/maps/release-tiles.mjs` compares the archives with their list before the founder attaches them, and the public release with the list afterwards. It uploads nothing.
+- **A page may link to a view of the map**, `/map/#8/34.55/38.27` or the museum's own form `/map/#coast`. The checks ask the address what the browser will ask it (`viewFault` in
+  `tools/check/map.ts`, with the script's own `readHash`), so a misspelt group, a place outside the frame or a zoom that the map does not have is a fault. The rule is in `contracts/maps.md`, section 6a.
 
 A museum decides what its maps look like and where they stand; the tile tools and the reader are the engine's.
 
@@ -535,7 +537,7 @@ has its core and its labels, in order and with sources), `second-reader` (the re
 into the graph database, and its fixed questions name only what the sync writes).
 
 Built site: `html`, `head` (the elements of the kit's head in their order, and preview cards of the right size),
-`links`, `empty`, `images`, `weight`, `shell`, `sitemaps`, `manifest`, `fills` (every part that a script fills is tested in
+`links` (every link leads to a page of the build and to a place that the page has; on the page of the moving map also to a view of it, section 10), `empty`, `images`, `weight`, `shell`, `sitemaps`, `manifest`, `fills` (every part that a script fills is tested in
 its three states), `map` (the page of the moving map holds the still map, the lists, the note and the credit; its index, its points and its promise fit; its scripts are inside their budget; and every file that `search` of `site/promises.json` names is in the build, with a map or without), `method` (one page says that AI agents built the museum), `addresses` (every locked address is a page
 or a redirect), `class-paths` (every record answers at `/<class>/<slug>/`), `claims` (a figure stands in an element with `data-claim`; beside the counts of the classes and kinds it can name
 the total of one age, area, crossing or holder: `all:chapter:<slug>`, `all:holder:<slug>`, or of one class there: `records:object:holder:<slug>`; a year in a name, "1923 Document", is no count), `written` (the page of a unit prints a line for every age that its record has), `painted` (the colours of the

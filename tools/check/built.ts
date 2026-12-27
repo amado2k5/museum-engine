@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, posix } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { loadMuseum } from '../../site/build.ts';
 import { isFileName } from '../../site/lib/pictext.ts';
 import { classAddress } from '../../site/lib/address.ts';
@@ -24,7 +25,8 @@ import { ruleOf } from '../../site/lib/rule.ts';
 import { namer, withheldOf } from '../media/lib/withheld.ts';
 import { leaksIn } from './depiction-built.ts';
 import { DIST, records, ROOT, type Check, type Problem } from './lib.ts';
-import { isMapPage, mapPageOf, mapProblems, mapPartOfPage, mapSettings, MAP_SCRIPTS, packedBytes } from './map.ts';
+import { addressFileOf, isMapPage, lastZoom, mapPageOf, mapProblems, mapPartOfPage, mapSettings, MAP_SCRIPTS, packedBytes, viewFault, type ReadAddress } from './map.ts';
+import type { MapIndex } from '../../site/lib/map-points.ts';
 import { classAddressFaults } from './museum.ts';
 import { neverShownOf, neverShownProblems } from './never-shown.ts';
 import { waitingPages } from './second-reader.ts';
@@ -79,7 +81,7 @@ export function withoutLangElements(html: string): string {
   return out + html.slice(at);
 }
 
-export function pageProblems(file: string, html: string, origin: string): string[] {
+export function pageProblems(file: string, html: string, origin: string, viewOf?: ViewOf): string[] {
   const p: string[] = [];
   if (!html.startsWith('<!doctype html>')) p.push('the page does not start with <!doctype html>');
   if (!/<html lang="[a-z-]+"/.test(html)) p.push('<html> has no lang');
@@ -130,7 +132,9 @@ export function pageProblems(file: string, html: string, origin: string): string
     for (const id of m[1].split(/\s+/)) if (id && !ids.has(id)) { p.push(`a reference to the missing id "${id}"`); }
   }
   for (const m of html.matchAll(/\shref="#([^"]+)"/g)) {
-    if (!ids.has(m[1])) { p.push(`a link to the missing anchor "#${m[1]}"`); break; }
+    if (ids.has(m[1])) continue;
+    const fault = viewOf ? viewOf(unescaped(m[1])) : '';
+    if (fault !== undefined) { p.push(`a link to the missing anchor "#${m[1]}"${fault && `, which ${fault}`}`); break; }
   }
   if (/<a\b[^>]*>\s*<\/a>/.test(html)) p.push('a link with no text');
   const noindex = /<meta name="robots" content="noindex">/.test(html);
@@ -222,11 +226,17 @@ export function fragmentLinks(html: string): [path: string, fragment: string][] 
     // A fragment that begins with ":~:" asks the browser to find words on the page, and "q=" asks the search page: they name no element.
     if (/^(?::~:|q=)/.test(m[2]) || seen.has(`${m[1]}#${m[2]}`)) continue;
     seen.add(`${m[1]}#${m[2]}`);
-    let fragment = m[2].replace(/&amp;/g, '&');
-    try { fragment = decodeURIComponent(fragment); } catch { /* The fragment stays as it is written, and no element has such an id. */ }
-    out.push([m[1], fragment]);
+    out.push([m[1], unescaped(m[2])]);
   }
   return out;
+}
+
+/** What is wrong with a fragment on the page of the moving map, or undefined when it is a view of the map (`viewFault` of map.ts). */
+export type ViewOf = (fragment: string) => string | undefined;
+/** A fragment as the browser reads it. */
+function unescaped(fragment: string): string {
+  const s = fragment.replace(/&amp;/g, '&');
+  try { return decodeURIComponent(s); } catch { return s; } // It stays as it is written, and no element has such an id.
 }
 
 /** The ids of a page: the places that a link can lead to. */
@@ -239,9 +249,10 @@ export function idsOf(html: string): Set<string> {
 /**
  * The links that lead to a place which its page does not have ("/land/#h-regions" when the Land hall has no list
  * of regions). `idsOfFile` gives the ids of a built file ("land/index.html"), or undefined when the build did not
- * make it: a missing page is reported by the check of the addresses, once.
+ * make it: a missing page is reported by the check of the addresses, once. `map` is the page of the moving map: there alone a fragment
+ * may also be a view of the map.
  */
-export function fragmentProblems(links: { file: string; path: string; fragment: string }[], redirects: Record<string, string>, idsOfFile: (file: string) => Set<string> | undefined): Problem[] {
+export function fragmentProblems(links: { file: string; path: string; fragment: string }[], redirects: Record<string, string>, idsOfFile: (file: string) => Set<string> | undefined, map?: { page: string; viewOf: ViewOf }): Problem[] {
   const problems: Problem[] = [];
   for (const { file, path, fragment } of links) {
     const fileOf = (address: string) => (address.endsWith('/') ? `${address.slice(1)}index.html` : address.slice(1));
@@ -250,7 +261,9 @@ export function fragmentProblems(links: { file: string; path: string; fragment: 
     // A file that is no page has no places inside it, and the folders that this build does not make are not read.
     if (NOT_BUILT.some((x) => to.startsWith(x)) || !fileOf(to).endsWith('.html')) continue;
     const ids = idsOfFile(fileOf(to));
-    if (ids && !ids.has(fragment)) problems.push({ file, message: `a link to ${path}#${fragment}, and the page ${to} has no element with the id "${fragment}": print the link only when its target is built` });
+    if (!ids || ids.has(fragment)) continue;
+    const fault = map && to === map.page ? map.viewOf(fragment) : '';
+    if (fault !== undefined) problems.push({ file, message: `a link to ${path}#${fragment}, and the page ${to} has no element with the id "${fragment}"${fault && `, and the address ${fault}`}: print the link only when its target is built` });
   }
   return problems;
 }
@@ -298,6 +311,30 @@ export function scriptsOf(html: string, read: (path: string) => string | undefin
 export function scriptBudget(budgets: unknown): number | string {
   const n = (budgets as { scripts?: unknown } | undefined)?.scripts;
   return Number.isSafeInteger(n) && (n as number) > 0 ? n as number : 'the museum states no budget for the scripts of one page: "budgets": { "scripts": <bytes> }';
+}
+
+/**
+ * The page of the moving map, and how a fragment is read there: by the script of the map, with the built index and the museum's own
+ * reader. undefined when the page, its mark or its index is not there: the check `map` says so, and every fragment keeps the old rule.
+ */
+async function viewsOf(page: string | undefined, say: (message: string) => void): Promise<{ page: string; viewOf: ViewOf } | undefined> {
+  const atlas = mapSettings().promises?.atlas as { index: string } | undefined;
+  if (page === undefined || !existsSync(join(DIST, page, 'index.html')) || !existsSync(join(DIST, atlas!.index))) return undefined;
+  const html = readFileSync(join(DIST, page, 'index.html'), 'utf8');
+  if (!isMapPage(html)) return undefined;
+  let index: MapIndex;
+  try { index = JSON.parse(readFileSync(join(DIST, atlas!.index), 'utf8')) as MapIndex; } catch { return undefined; }
+  if (!Array.isArray(index.frame) || !Array.isArray(index.groups)) return undefined;
+  let readAddress: ReadAddress | null = null;
+  const file = addressFileOf(html);
+  if (file) {
+    try {
+      readAddress = ((await import(pathToFileURL(join(DIST, file)).href)) as { readAddress?: ReadAddress }).readAddress ?? null;
+      if (!readAddress) say(`${file} exports no readAddress, so the map knows no address of the museum's own`);
+    } catch (error) { say(`${file} cannot be read outside a browser (${(error as Error).message}): it exports one pure function, and asks for no page and no network`); }
+  }
+  const last = lastZoom();
+  return { page, viewOf: (fragment) => viewFault(fragment, { index, readAddress, lastZoom: last }) };
 }
 
 /** Reads the build once. Every check of this file reports its own part. */
@@ -360,6 +397,7 @@ async function readBuild(): Promise<Found> {
   // Whether the museum has a land under a moving map: without one, a page with data-fills="map" is an outline map of the museum's own.
   const settings = mapSettings();
   const land = settings.list !== undefined;
+  const map = land ? await viewsOf(mapPageOf(settings.promises), (message) => found.map.push({ file: 'dist/map/', message })) : undefined;
   const withMap: [page: string, does: string][] = [];
   const pages: string[] = [];
   // The links that lead to a place inside a page: the page that links, the page it leads to, and the place there.
@@ -385,7 +423,7 @@ async function readBuild(): Promise<Found> {
     const html = buf.toString('utf8');
     const file = `dist/${f}`;
     if (f !== '404.html') pages.push('/' + f.replace(/index\.html$/, ''));
-    for (const message of pageProblems(f, html, origin)) found.html.push({ file, message });
+    for (const message of pageProblems(f, html, origin, map && `/${f}` === `${map.page}index.html` ? map.viewOf : undefined)) found.html.push({ file, message });
     for (const message of headProblems(html, orderOf)) found.head.push({ file, message });
     const address = `/${f.replace(/index\.html$/, '')}`;
     for (const card of cardsOf(html, origin)) {
@@ -443,7 +481,7 @@ async function readBuild(): Promise<Found> {
   found.links.push(...fragmentProblems(fragments, redirects, (target) => {
     if (!idsOfPage.has(target)) idsOfPage.set(target, have.has(target) ? idsOf(readFileSync(join(DIST, target), 'utf8')) : undefined);
     return idsOfPage.get(target);
-  }));
+  }, map));
   for (const f of Object.keys(manifest ?? {})) if (!have.has(f)) found.manifest.push({ file: `dist/${f}`, message: 'the manifest names a file that is not there' });
   for (const [from, to] of Object.entries(redirects)) {
     if (!exists(to)) found.links.push({ file: 'dist/_meta/redirects.json', message: `${from} redirects to ${to}, which the build did not make`, ...(locked.has(to) ? { lost: true } : {}) });
@@ -520,7 +558,7 @@ async function readBuild(): Promise<Found> {
 const part = (k: (typeof PARTS)[number]): Check['run'] => async function (this: Check) { const found = await scan(); this.note = found.notes[k]; return found[k]; };
 export const htmlCheck: Check = { name: 'html', about: 'every built page is well formed: a title of its own, one h1, headings in order, alt text, no inline code', run: part('html') };
 export const headCheck: Check = { name: 'head', about: 'the head of every page has the elements of the head of the kit in their order; <html> has lang and dir; every preview card is a JPEG of 1200 × 630', run: part('head') };
-export const linksCheck: Check = { name: 'links', about: 'every link inside the site leads to a page that the build made, and to a place that the page has', run: part('links') };
+export const linksCheck: Check = { name: 'links', about: 'every link inside the site leads to a page that the build made, and to a place that the page has; on the page of the moving map also to a view of it', run: part('links') };
 export const emptyCheck: Check = { name: 'empty', about: 'no built page holds an empty landmark or list: a nav without a link, a list without an item', run: part('empty') };
 export const imagesCheck: Check = { name: 'images', about: 'no picture of a prophet or a Companion is shown, and none of a person who is never shown, whatever the markup; human remains stand behind their notice; the open data, the search, the sitemap and llms.txt name no withheld picture', run: part('images') };
 export const weightCheck: Check = { name: 'weight', about: 'pages, the stylesheets and all scripts and typefaces that a page loads are inside their budgets', async run() { return [...(await scan()).weight, ...fontWeight()]; } };

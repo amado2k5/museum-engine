@@ -12,14 +12,15 @@
 // release; the deploy job downloads them and puts the files into R2. This tool does not upload anything.
 // The index is in git: `derived/media/packs.json` and `derived/media/files-<nn>.jsonl`.
 //
-// Only the files that the media records in `data/media/` publish are packed: the list of files comes from the
-// records, never from the folder. A picture that only an unread framed page uses is not in it (lib/unread.ts). A file below `$MUSEUM_WORK/media/` that no record publishes (a picture that lost
+// Only the files that the media records in `data/media/` publish are packed, and in the family "cards" the preview cards of the
+// records that have one: the list of files comes from the records, never from the folder. A picture that only an unread framed page uses is not in it (lib/unread.ts). A file below `$MUSEUM_WORK/media/` that no record publishes (a picture that lost
 // its record, or that was flagged and must not be shown) is counted and left out. `--prune` removes those files;
 // do not use it while `derive.ts` runs.
 import { createHash } from 'node:crypto';
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, WORK } from '../lib/paths.ts';
+import { cardKeys } from './lib/card-keys.ts';
 import { familyNamed, familyOfKey, familyOfPack } from './lib/pack-family.ts';
 import { readIndex, writeIndex, type PackInfo } from './lib/pack-index.ts';
 import { packNumber, planPacks, type FileEntry, type IndexLine } from './lib/pack-plan.ts';
@@ -69,11 +70,14 @@ function onDisk(): string[] {
 function expected(): Set<string> {
   const licences = schema('licences').classes as Record<string, { copy?: boolean }>;
   const keys = new Set<string>();
-  const { rule } = mustRead(museumRule());
+  const museum = mustRead(museumRule());
+  const { rule } = museum;
   for (const rec of openMedia()) {
     if (!rec.lic || !licences[rec.lic]?.copy) continue;
     for (const k of publishedKeys(rec, rule.of(rec.id))) if (familyOfKey(k) === FAMILY) keys.add(k);
   }
+  // A preview card belongs to a record of any class, so no media record names it.
+  for (const k of cardKeys(museum)) if (familyOfKey(k) === FAMILY) keys.add(k);
   return keys;
 }
 
@@ -146,14 +150,14 @@ function main(): void {
   const extra = disk.filter((k) => familyOfKey(k) === FAMILY && !want.has(k));
   const prune = args.has('--prune') && !dry;
   if (extra.length) {
-    console.log(`${extra.length} files below ${MEDIA_OUT} belong to no media record: ${prune ? 'removed' : 'left out of the packs (--prune removes them)'}`);
+    console.log(`${extra.length} files below ${MEDIA_OUT} belong to no record that publishes them: ${prune ? 'removed' : 'left out of the packs (--prune removes them)'}`);
     if (prune) for (const k of extra) rmSync(join(MEDIA_OUT, k));
   }
   const missing = [...want].filter((k) => !have.has(k)).sort();
   if (missing.length) {
     writeFileSync(join(MEDIA_WORK, 'pack-missing.txt'), missing.join('\n') + '\n');
     console.error(`${missing.length} files are not made yet (first: ${missing.slice(0, 5).join(', ')}).`);
-    console.error(`The list is in ${join(MEDIA_WORK, 'pack-missing.txt')}. Run "node tools/media/derive.ts" first.`);
+    console.error(`The list is in ${join(MEDIA_WORK, 'pack-missing.txt')}. Run "node tools/media/${FAMILY.name === 'cards' ? 'share.ts <folder of packs>' : 'derive.ts'}" first.`);
     process.exit(1);
   }
 

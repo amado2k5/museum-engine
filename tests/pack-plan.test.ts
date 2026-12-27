@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { familyNamed, familyOfIndexFile, familyOfKey, familyOfPack } from '../tools/media/lib/pack-family.ts';
 import { cutIndex, indexLine, readIndex, writeIndex } from '../tools/media/lib/pack-index.ts';
@@ -207,4 +207,37 @@ test('the pack tool stops on an option that it does not know, before it reads or
 test('the original of a plate is the harvested file that its record names', () => {
   assert.equal(originalOf({ file: { base: 'met/5', w: [400], fmt: 'avif' } }), 'met/5');
   assert.equal(originalOf({ file: { base: 'description/1', w: [400], fmt: 'avif' }, x: { original: 'commons/7' } }), 'commons/7');
+});
+
+// A card belongs to a record and no media record names it: the family "cards" once planned 0 files, and `check licences` asked for the cards all the same.
+test('the pack tool packs the preview cards that the check asks for, of records and of stories', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pack-cards-'));
+  try {
+    const engine = join(import.meta.dirname, '..');
+    const museum = join(dir, 'museum');
+    cpSync(join(engine, 'fixture'), museum, { recursive: true, filter: (f) => !f.startsWith(join(engine, 'fixture', 'dist')) });
+    const env = { ...process.env, MUSEUM_ROOT: museum, MUSEUM_WORK: join(dir, 'work') };
+    const run = (...args: string[]) => { const r = spawnSync(process.execPath, args, { cwd: museum, env, encoding: 'utf8' }); return { code: r.status, out: `${r.stdout}${r.stderr}` }; };
+    const pack = (...args: string[]) => run(join(engine, 'tools/media/pack.ts'), '--family', 'cards', ...args);
+    const licences = () => run(join(engine, 'bin/museum.ts'), 'check', 'licences');
+    const index = join(museum, 'derived/media');
+    const wanted = readFileSync(join(index, 'files-cards00.jsonl'), 'utf8').trim().split('\n').map((l) => (JSON.parse(l) as IndexLine).k);
+    assert.ok(wanted.length > 3 && wanted.some((k) => k.startsWith('cards/story/')) && wanted.some((k) => k.startsWith('cards/person/')));
+    // Before the cards are packed the check misses them.
+    rmSync(join(index, 'files-cards00.jsonl'));
+    const packs = JSON.parse(readFileSync(join(index, 'packs.json'), 'utf8')) as { packs: { name: string }[] };
+    writeFileSync(join(index, 'packs.json'), JSON.stringify({ ...packs, packs: packs.packs.filter((p) => !p.name.startsWith('cards-')) }));
+    assert.match(licences().out, new RegExp(`FAIL {2}licences {8}${wanted.length} problem`));
+    // Nothing is made yet: the tool names what is missing and how it is made.
+    const none = pack();
+    assert.equal(none.code, 1);
+    assert.match(none.out, new RegExp(`${wanted.length} files are not made yet[\\s\\S]*share\\.ts`));
+    for (const k of [...wanted, 'cards/object/test-nobody.jpg']) { const f = join(dir, 'work/media', k); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, `card ${k}`); }
+    assert.match(pack('--dry').out, new RegExp(`plan: ${wanted.length} files`));
+    const got = pack();
+    assert.equal(got.code, 0, got.out);
+    assert.match(got.out, /1 files below .* belong to no record that publishes them: left out/);
+    assert.deepEqual(readIndex(index).lines.filter((l) => l.k.startsWith('cards/')).map((l) => l.k), wanted);
+    assert.equal(licences().code, 0, licences().out);
+  } finally { rmSync(dir, { recursive: true }); }
 });

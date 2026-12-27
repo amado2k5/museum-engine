@@ -32,6 +32,10 @@ const HELP = `museum <command>
       --dist <folder>         the built pages, when they are not in dist/
   addresses:lock   writes site/addresses.lock from the build: the addresses of all pages that are not of a record
   flags:lock       writes schema/flags.lock.json: every record with each protective flag that it carries (the file only grows)
+  publish:plan     says what a first publish of dist/ would send and what would stop it (no key, no network, nothing is uploaded)
+      --dist <folder>         another build
+      --environment <name>    uat (without the option) or production
+      --max-writes <n>, --min-pages <n>   in the place of "floors" in museum.json
   serve            shows the built site on this machine (--port, --media, --tiles; see tools/dev/serve.mjs)
 
 Work on the engine and a museum at once: MUSEUM_ENGINE_DEV=1. Install the browser of check:browser with
@@ -145,6 +149,18 @@ try {
       if (rest.length) fail(`"flags:lock" takes no word: ${rest.join(' ')}`);
       const { writeFlagsLock } = await import('../tools/safety/pictures/flags-lock.ts');
       process.exitCode = writeFlagsLock();
+      break;
+    }
+    case 'publish:plan': {
+      const { values, words } = flags(rest, ['dist', 'environment', 'max-writes', 'min-pages']);
+      if (words.length) fail(`"publish:plan" takes no word: ${words.join(' ')}`);
+      const { join } = await import('node:path');
+      const { ROOT } = await import('../tools/lib/paths.ts');
+      // @ts-expect-error The tools of the deploy are plain JavaScript and have no types.
+      const { main } = await import('../tools/deploy/publish.mjs');
+      const { dist = join(ROOT, 'dist'), ...more } = values;
+      const got = await main(['--offline', '--plan-only', '--dist', dist, ...Object.entries(more).flatMap(([k, v]) => [`--${k}`, v])]);
+      process.exitCode = got.refused.length ? 1 : 0;
       break;
     }
     case 'serve': {

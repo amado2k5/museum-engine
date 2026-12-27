@@ -177,6 +177,12 @@ export function pictureRules(by: { rule: Pick<PictureRule, 'of' | 'noCard'>; rec
   return rules;
 }
 
+/**
+ * The header of a page without the marks that may differ from page to page: `aria-current="page"` on the link to this very page, and `aria-current="true"` on
+ * the link to the page above it (a chapter below "Chapters"). Every other value is a difference.
+ */
+export const sharedHeader = (html: string): string | undefined => /<header class="site-head">[\s\S]*?<\/header>/.exec(html)?.[0].replace(/ aria-current="(?:page|true)"/g, '');
+
 const EMPTY_TAG = /<(\/?)(nav|ul|ol|dl|li|dt|dd|a)\b[^>]*>/g;
 /**
  * The landmarks and lists of a page that hold nothing: a `<nav>` with no link, a `<ul>` or an `<ol>` with no `<li>`,
@@ -415,7 +421,7 @@ async function readBuild(): Promise<Found> {
     }
     // The shared parts must be the same on every page, or one change would rewrite every page for no reason.
     const foot = /<footer class="site-foot">[\s\S]*?<\/footer>/.exec(html)?.[0];
-    const head = /<header class="site-head">[\s\S]*?<\/header>/.exec(html)?.[0].replace(/ aria-current="page"/g, '');
+    const head = sharedHeader(html);
     if (!foot || !head) { found.shell.push({ file, message: 'the page has no header or no footer' }); continue; }
     if (footer === undefined) { footer = foot; header = head; footerFile = file; }
     else if (foot !== footer) found.shell.push({ file, message: `the footer differs from the footer of ${footerFile}` });

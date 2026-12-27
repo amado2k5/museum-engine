@@ -6,6 +6,9 @@
 //   node tools/deploy/publish.mjs --environment <production|uat> [--dist dist] [--plan-only]
 //        [--country <slug>] [--max-writes <n>] [--min-pages <n>] [--allow-deletes] [--concurrency 32]
 //        [--commit <sha>] [--time <ISO time>] [--run <id>] [--changed-out <file>] [--announce-all]
+//   node tools/deploy/publish.mjs --offline --plan-only [--environment uat] [--country <slug>] [--dist dist] [--max-writes <n>] [--min-pages <n>]
+//        the plan of a first publish into an empty folder, on any machine: no key is read, no network is asked and nothing can be written
+//        (`museum publish:plan` calls it).
 //   Environment variables: CLOUDFLARE_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY.
 //
 // The museum is the one of museum.json, or --country (lib/environments.mjs). Two numbers belong to the museum and
@@ -42,7 +45,7 @@ import { hosting, missingNumber, museumOf, numberOf, targetOf } from './lib/envi
 import { assertKey } from './lib/guard.mjs';
 import { runPool, sleep } from './lib/pool.mjs';
 import { createS3, r2Endpoint } from './lib/s3.mjs';
-import { classAOf, createStore } from './lib/store.mjs';
+import { classAOf, createOfflineStore, createStore } from './lib/store.mjs';
 import { MANIFEST_PATH, byCodeUnit, hashFile, parseManifest } from './manifest.mjs';
 
 /** The keys that a publish of the museum `slug` reads and writes besides the files of the site. */
@@ -284,6 +287,16 @@ function remoteManifest(value, key) {
   return value;
 }
 
+/** The files that a plan would send and that are not there with the size of the manifest, one sentence for each. */
+async function filesNotAsStated(plan, dir) {
+  const out = [];
+  await runPool(plan.writes, async (w) => {
+    const found = await stat(join(dir, w.path)).catch(() => null);
+    if (!found?.isFile() || found.size !== w.n) out.push(`${w.path} is ${found ? `${found.size} bytes` : 'missing'} in ${dir}; its manifest gives ${w.n} bytes`);
+  }, { concurrency: 64 });
+  return out.sort(byCodeUnit);
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // The publish
 
@@ -296,6 +309,8 @@ export async function publish({
   concurrency = 32, commit = null, time = new Date().toISOString(), run = null, id = deployId(time, commit),
   checkpointWrites = CHECKPOINT_WRITES, sameKeySpacingMs = SAME_KEY_SPACING_MS, log = console.log, now = Date.now, pause = sleep,
 }) {
+  // An offline store knows nothing of the bucket: a publish that starts from it would be a publish from a guess.
+  if (store.offline && planOnly !== true) throw new Error('refusing: an offline run makes a plan and never publishes (--offline needs --plan-only)');
   if (!/^[0-9A-Za-z][0-9A-Za-z._-]{5,80}$/.test(id)) throw new Error(`"${id}" is not a deploy id`);
   const { slug } = store;
   const keys = keysOf(slug);
@@ -309,6 +324,11 @@ export async function publish({
   const refused = refusals(plan, { slug, maxWrites, minPages, allowDeletes });
   if (planOnly) {
     log('');
+    if (store.offline) {
+      log('This plan was made offline: no bucket was asked, and an empty folder was taken for granted. A museum that is live sends less.');
+      const wrong = await filesNotAsStated(plan, dir);
+      if (wrong.length) refused.push(`${count(wrong.length)} file(s) of the build are not those of its manifest (${wrong[0]})`);
+    }
     if (refused.length) for (const r of refused) log(`A real run would be REFUSED: ${r}.`);
     else log('A real run would pass every guard.');
     log('Plan only: nothing was written.');
@@ -317,10 +337,8 @@ export async function publish({
   if (refused.length) throw new Error(`refused: ${refused.join('; ')}`);
 
   // Every file to send must be there with the size its manifest gives, before the first byte leaves.
-  await runPool(plan.writes, async (w) => {
-    const found = await stat(join(dir, w.path)).catch(() => null);
-    if (!found?.isFile() || found.size !== w.n) throw new Error(`${w.path} is ${found ? `${found.size} bytes` : 'missing'} in ${dir}; its manifest gives ${w.n} bytes. Build again.`);
-  }, { concurrency: 64 });
+  const wrong = await filesNotAsStated(plan, dir);
+  if (wrong.length) throw new Error(`${wrong[0]}. Build again.`);
 
   // `current` is what is known of the bucket, at every moment of the run. At the start, every path that this run will
   // write or delete is in doubt. A write that succeeded gives the path its hash; a delete that succeeded removes it.
@@ -417,14 +435,21 @@ export async function publish({
 // ---------------------------------------------------------------------------------------------------------------
 // The command line
 
-const USAGE = 'usage: node tools/deploy/publish.mjs --environment <production|uat> [--country <slug>] [--dist dist] [--plan-only] [--max-writes <n>] [--min-pages <n>] [--allow-deletes] [--concurrency 32] [--commit <sha>] [--time <ISO time>] [--run <id>] [--changed-out <file>] [--announce-all]';
+const USAGE = 'usage: node tools/deploy/publish.mjs --environment <production|uat> [--country <slug>] [--dist dist] [--plan-only] [--max-writes <n>] [--min-pages <n>] [--allow-deletes] [--concurrency 32] [--commit <sha>] [--time <ISO time>] [--run <id>] [--changed-out <file>] [--announce-all]\n   or: node tools/deploy/publish.mjs --offline --plan-only [--environment <production|uat>] [--country <slug>] [--dist dist] [--max-writes <n>] [--min-pages <n>]';
 
 /** The command line. `makeStore` and `env` are replaced in tests. */
 export async function main(argv, { env = process.env, log = console.log, makeStore = null } = {}) {
   const options = parseArgs(argv, {
     values: ['environment', 'country', 'dist', 'max-writes', 'min-pages', 'concurrency', 'commit', 'time', 'run', 'changed-out'],
-    flags: ['plan-only', 'allow-deletes', 'announce-all'],
+    flags: ['plan-only', 'allow-deletes', 'announce-all', 'offline'],
   });
+  if (options.offline) {
+    if (!options['plan-only']) throw Object.assign(new Error('--offline makes a plan and never publishes: it needs --plan-only'), { usage: true });
+    const strange = ['allow-deletes', 'announce-all', 'changed-out', 'run'].filter((name) => options[name] !== undefined && options[name] !== false);
+    if (strange.length) throw Object.assign(new Error(`--${strange[0]} belongs to a run that asks the bucket, not to --offline`), { usage: true });
+    // The numbers of the plan are the same for both. A slice is published to UAT first.
+    options.environment ??= 'uat';
+  }
   if (!options.environment) throw Object.assign(new Error('--environment is needed'), { usage: true });
   const museum = museumOf(options.country);
   const target = targetOf(options.environment, museum);
@@ -436,7 +461,8 @@ export async function main(argv, { env = process.env, log = console.log, makeSto
   if (!options['plan-only']) {
     for (const [name, value] of [['max_writes', maxWrites], ['min_pages', minPages]]) if (value === null) throw new Error(missingNumber(name, museum.slug));
   }
-  const store = makeStore
+  // Offline, no key is read and no client is made, whatever stands in the environment.
+  const store = options.offline ? createOfflineStore({ slug: museum.slug, bucket: target.bucket }) : makeStore
     ? makeStore(target, museum.slug)
     : createStore(createS3({
       endpoint: r2Endpoint(env.CLOUDFLARE_ACCOUNT_ID), bucket: target.bucket,
@@ -450,6 +476,7 @@ export async function main(argv, { env = process.env, log = console.log, makeSto
     concurrency: wholeNumber(options.concurrency, 'concurrency', { fallback: 32, min: 1 }),
     commit: options.commit ?? null, time, run: options.run ?? null, log,
   });
+  if (options.offline) return result;
   if (options['changed-out']) {
     const every = options['announce-all'] ? Object.keys((await loadBuild(options.dist ?? 'dist')).files).map(pageAddress).filter((address) => address !== null) : [];
     const addresses = [...new Set([...result.plan.changedPages, ...every])].sort(byCodeUnit);

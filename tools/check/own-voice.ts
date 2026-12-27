@@ -38,9 +38,17 @@ export function nameFaults(list: OwnVoice): string[] {
   });
 }
 
-/** A text without the settled names that hold a word of the list. */
+/**
+ * The rule on armed groups as the founder approved it, word for word (E25, number 12). It says which list the museum asks, so it holds a word that the museum's own
+ * voice does not use. It may stand whole and unchanged, and in no other form: a museum that shortens or changes it is read like any other text.
+ */
+export const FOUNDERS_SENTENCE = 'This museum names an armed group of the modern period only if it became a government, an army or a legal party, or signed a published agreement with a state, and no official list of terrorist organisations holds it. For every other group it tells what was done, where, when and to whom.';
+/** The sentence where a sentence can begin: at the start of a text or of a line, also of a list, or behind the end of another sentence. */
+const WHOLE = new RegExp(`(?<=^|\\n|[.!?:]\\s)(\\s*(?:[-*]\\s+|\\d+\\.\\s+)?)${FOUNDERS_SENTENCE.split(' ').map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+')}(?=\\s|$)`, 'gu');
+
+/** A text without the founder's sentence, and without the settled names that hold a word of the list. */
 export function withoutNames(text: string, names: OwnVoice['names']): string {
-  let rest = text.normalize('NFC');
+  let rest = text.normalize('NFC').replace(WHOLE, '$1 · ');
   for (const name of names.map((n) => n.name.normalize('NFC')).sort((a, b) => b.length - a.length)) rest = rest.split(name).join(' · ');
   return rest;
 }
@@ -54,10 +62,11 @@ export function voiceFaults(said: Iterable<Said>, list: OwnVoice): Problem[] {
   const re = wordRe(listed(list));
   const out: Problem[] = [];
   for (const { file, what, text } of said) {
-    const at = re.exec(withoutNames(text, list.names));
+    const plain = withoutNames(text, list.names);
+    const at = re.exec(plain);
     if (!at) continue;
-    const from = Math.max(0, text.indexOf(at[0]) - 60);
-    out.push({ file, message: `${what} says "${at[0]}" in the museum's own voice ("${from ? '…' : ''}${text.slice(from, from + 100)}"): the word belongs to the one who uses it, inside a labelled account. Say what happened in plain words` });
+    const from = Math.max(0, at.index - 60);
+    out.push({ file, message: `${what} says "${at[0]}" in the museum's own voice ("${from ? '…' : ''}${plain.slice(from, from + 100)}"): the word belongs to the one who uses it, inside a labelled account. Say what happened in plain words` });
   }
   return out;
 }

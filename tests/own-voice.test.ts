@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { labelFaults, labelsReport, nameFaults, ownVoice, ownVoiceCheck, ownVoiceLaunchCheck, recordVoice, textVoice, voiceFaults, writtenVoice, type OwnVoice } from '../tools/check/own-voice.ts';
+import { FOUNDERS_SENTENCE, labelFaults, labelsReport, nameFaults, ownVoice, ownVoiceCheck, ownVoiceLaunchCheck, recordVoice, textVoice, voiceFaults, writtenVoice, type OwnVoice } from '../tools/check/own-voice.ts';
+import { wordFaults } from '../tools/check/frames.ts';
 import { ENGINE } from '../tools/lib/paths.ts';
 import type { Rec } from '../tools/ingest/lib/types.ts';
 import { mergeSchema, schema } from '../tools/lib/schema.ts';
@@ -80,4 +81,24 @@ test('a label with such a word fails at once under a frame, and waits for the la
   assert.deepEqual(of({ ...list, names: [{ name: 'The Conquest of B', why: 'x' }] }).waiting, []);
   assert.match(labelsReport([{ id: 'event/b', label: 'The Conquest of B', file: 'f', line: 1 }]), /- `event\/b`: The Conquest of B\n/);
   assert.deepEqual(await ownVoiceLaunchCheck.run(), []);
+});
+
+test('the founder\'s sentence on armed groups may stand, whole and unchanged; a changed word and the word anywhere else are refused', () => {
+  const word = list.words.find((w) => new RegExp(`\\b${w}\\b`).test(FOUNDERS_SENTENCE))!;
+  assert.ok(word, 'the sentence holds a word of the list: without the rule it would be refused');
+  const folded = FOUNDERS_SENTENCE.replace(/ (?=only|state,|tells)/g, '\n');
+  for (const text of [FOUNDERS_SENTENCE, `${FOUNDERS_SENTENCE} The next sentence.`, `The first sentence. ${FOUNDERS_SENTENCE}`, `- ${FOUNDERS_SENTENCE}`, `4. ${folded}`]) assert.equal(of(text), 0, text);
+  const [first, second] = FOUNDERS_SENTENCE.split(/(?<=\.) /);
+  const changed = [
+    ...FOUNDERS_SENTENCE.split(' ').map((_, i, all) => all.filter((_w, n) => n !== i).join(' ')).filter((s) => new RegExp(`\\b${word}\\b`).test(s)),
+    FOUNDERS_SENTENCE.replace('This museum', 'The museum'), FOUNDERS_SENTENCE.replace('names an', 'names no'), FOUNDERS_SENTENCE.replace('This', 'this'), FOUNDERS_SENTENCE.replace('published agreement', 'agreement'),
+    first!, `${second} ${first}`, `They say that ${FOUNDERS_SENTENCE}`, FOUNDERS_SENTENCE.replace(/\.$/, ', as we hold.'),
+  ];
+  assert.ok(changed.length > 50);
+  for (const text of changed) assert.equal(of(text), 1, text);
+  for (const text of [`A ${word} group.`, `${FOUNDERS_SENTENCE} It was a ${word} group.`, `A ${word} group. ${FOUNDERS_SENTENCE}`]) assert.equal(of(text), 1, text);
+  // On a framed page the same rule reads the same list.
+  const voice = { words: list.words, feeling: list.feeling, names: [] };
+  assert.deepEqual(wordFaults([{ what: 'the text', text: FOUNDERS_SENTENCE }], { left_to_others: [] }, voice), []);
+  assert.equal(wordFaults([{ what: 'the text', text: FOUNDERS_SENTENCE.replace('army', 'force') }], { left_to_others: [] }, voice).length, 1);
 });

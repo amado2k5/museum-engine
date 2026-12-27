@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import sharp from 'sharp';
 import { lockFaults, lockFormFaults, lockText, ownAddresses } from '../tools/check/addresses.ts';
-import { scriptBudget, scriptsOf } from '../tools/check/built.ts';
+import { scriptBudget, scriptsOf, sharedHeader } from '../tools/check/built.ts';
 import { fillsFaults, fillsOf, pageListFaults, saysWhoBuilt, type CheckPages, type Scripted } from '../tools/check/check-pages.ts';
 import { cardFault, headKinds, headProblems, jpegSize, kitOrder } from '../tools/check/head.ts';
 import { classAddressFaults } from '../tools/check/museum.ts';
@@ -53,6 +53,15 @@ test('weight: every script that a page loads counts, with the ones that it impor
   assert.deepEqual(of('<script src="https://x.example/a.js"></script><script src="/assets/gone.js"></script>'), { paths: ['/assets/gone.js'], foreign: ['https://x.example/a.js'], missing: ['/assets/gone.js'] });
   assert.equal(scriptBudget({ scripts: 100 }), 100);
   for (const wrong of [undefined, {}, { scripts: 0 }, { scripts: '9' }]) assert.match(String(scriptBudget(wrong)), /states no budget/);
+});
+
+test('shell: a header may mark its own page and the page above it, and nothing else may differ', () => {
+  const header = (more: string) => `<body><header class="site-head"><a href="/">Home</a><a href="/chapters/"${more}>Chapters</a></header><main></main>`;
+  const plain = sharedHeader(header(''));
+  assert.ok(plain?.includes('Chapters'));
+  for (const same of [' aria-current="page"', ' aria-current="true"']) assert.equal(sharedHeader(header(same)), plain, same);
+  for (const other of [' aria-current="step"', ' aria-current="false"', ' aria-current', ' class="now"', ' aria-current="true" class="now"']) assert.notEqual(sharedHeader(header(other)), plain, other);
+  assert.equal(sharedHeader('<main></main>'), undefined);
 });
 
 test('method: the page says in one sentence that AI agents or models built or wrote the museum', () => {
@@ -117,12 +126,16 @@ test('each fault that is put into the build of Testland is found by its check, a
   const env = { ...process.env, MUSEUM_ROOT: join(engine, 'fixture') };
   const museum = join(engine, 'bin', 'museum.ts');
   execFileSync(process.execPath, [museum, 'build', '--out', dist], { env, stdio: 'pipe' });
-  const names = ['head', 'weight', 'fills', 'method', 'addresses', 'class-paths', 'claims', 'images'];
+  const names = ['head', 'weight', 'shell', 'fills', 'method', 'addresses', 'class-paths', 'claims', 'images'];
   const run = () => spawnSync(process.execPath, [museum, 'check:built', '--dist', dist, ...names], { env, encoding: 'utf8' });
+  const change = (file: string, f: (s: string) => string) => { const at = join(dist, file); const old = readFileSync(at, 'utf8'); const now = f(old); assert.notEqual(now, old, file); writeFileSync(at, now); };
+  // A page below a page of the header says so on its link: that is no other header.
+  const marked = (value: string) => (s: string) => s.replace(/(<header class="site-head">[\s\S]*?<nav[\s\S]*?<a href="[^"]*")/, `$1 aria-current="${value}"`);
+  change('place/test-town-alpha/index.html', marked('true'));
   const good = run();
   assert.equal(good.status, 0, good.stdout + good.stderr);
+  change('place/test-town-beta/index.html', marked('step'));
 
-  const change = (file: string, f: (s: string) => string) => { const at = join(dist, file); const old = readFileSync(at, 'utf8'); const now = f(old); assert.notEqual(now, old, file); writeFileSync(at, now); };
   change('stories/index.html', (s) => s.replace('<meta charset="utf-8">\n', '').replace(' dir="ltr"', ''));
   change('object/test-remains/index.html', (s) => s.replaceAll('/share.jpg', '/media/cards/place/test-town-alpha.jpg'));
   // No figure of the kit: a museum lays out its own, and the address of the file tells whose picture it is.
@@ -141,6 +154,7 @@ test('each fault that is put into the build of Testland is found by its check, a
   const bad = run();
   assert.equal(bad.status, 1);
   for (const said of [
+    /place\/test-town-beta\/index\.html: the header differs from the header of/,
     /stories\/index\.html: the head differs from the head of the kit .* element 1/, /stories\/index\.html: <html> has no dir/,
     /object\/test-remains\/index\.html: the record is under a caution/, /test-figure-never-shown\/index\.html: an image in <main> is a picture of which no record says whose it is.*\/plates\/figure\.avif/, /all\/index\.html: the preview card \/media\/cards\/place\/nobody\.jpg is not in the media index/,
     /the preview card \/share\.jpg is 600 × 315 pixels/, /search\/index\.html: the page loads \d+ bytes of scripts \(.*search-keys\.js.*\); the budget of the museum is 50000/,

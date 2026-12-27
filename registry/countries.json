@@ -14,18 +14,18 @@
     "url": "https://islam.museum/"
   },
   "museums": [
-    {"slug": "turkey", "name": "Turkey", "wikidata": "Q43", "iso": "TR", "order": 3, "live": false},
-    {"slug": "iraq", "name": "Iraq", "wikidata": "Q796", "iso": "IQ", "order": 4, "live": false},
-    {"slug": "syria", "name": "Syria", "wikidata": "Q858", "iso": "SY", "order": 5, "live": false},
-    {"slug": "indonesia", "name": "Indonesia", "wikidata": "Q252", "iso": "ID", "order": 6, "live": false},
-    {"slug": "pakistan", "name": "Pakistan", "wikidata": "Q843", "iso": "PK", "order": 7, "live": false},
-    {"slug": "yemen", "name": "Yemen", "wikidata": "Q805", "iso": "YE", "order": 8, "live": false},
-    {"slug": "sudan", "name": "Sudan", "wikidata": "Q1049", "iso": "SD", "order": 9, "live": false},
-    {"slug": "algeria", "name": "Algeria", "wikidata": "Q262", "iso": "DZ", "order": 10, "live": false}
+    {"slug": "turkey", "name": "Turkey", "wikidata": "Q43", "iso": "TR", "order": 3, "live": true},
+    {"slug": "iraq", "name": "Iraq", "wikidata": "Q796", "iso": "IQ", "order": 4, "live": true},
+    {"slug": "syria", "name": "Syria", "wikidata": "Q858", "iso": "SY", "order": 5, "live": true},
+    {"slug": "indonesia", "name": "Indonesia", "wikidata": "Q252", "iso": "ID", "order": 6, "live": true},
+    {"slug": "pakistan", "name": "Pakistan", "wikidata": "Q843", "iso": "PK", "order": 7, "live": true},
+    {"slug": "yemen", "name": "Yemen", "wikidata": "Q805", "iso": "YE", "order": 8, "live": true},
+    {"slug": "sudan", "name": "Sudan", "wikidata": "Q1049", "iso": "SD", "order": 9, "live": true},
+    {"slug": "algeria", "name": "Algeria", "wikidata": "Q262", "iso": "DZ", "order": 10, "live": true}
   ],
   "sisters": [
     {"slug": "egypt", "name": "Egypt", "url": "https://egypt.islam.museum/", "order": 1, "live": true},
-    {"slug": "morocco", "name": "Morocco", "url": "https://morocco.islam.museum/", "order": 2, "live": false}
+    {"slug": "morocco", "name": "Morocco", "url": "https://morocco.islam.museum/", "order": 2, "live": true}
   ],
   "test_museum": {
     "slug": "testland",

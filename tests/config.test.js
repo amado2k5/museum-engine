@@ -5,10 +5,16 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { BUCKETS, CLOSED_PREFIXES, ENGINE, FLOORS, MUSEUMS, checkConfig, family, hosting, ownsKey } from '../tools/lib/config.mjs';
+import { BUCKETS, CLOSED_PREFIXES, ENGINE, FLOORS, MUSEUMS, checkConfig, family, hosting, ownsKey, upperOf } from '../tools/lib/config.mjs';
 
 const REGISTRY = JSON.parse(readFileSync(join(ENGINE, 'registry', 'countries.json'), 'utf8'));
-const EIGHT = ['turkey', 'iraq', 'syria', 'indonesia', 'pakistan', 'yemen', 'sudan', 'algeria'];
+/** Every museum of the registry, however many there are. */
+const EVERY = REGISTRY.museums.map((m) => m.slug);
+/**
+ * Eight is right here and stays so: these museums are deployed, with the orders 3 to 10. The order gives the rate-limit namespace and the minute of the
+ * heartbeat, so a museum that is added stands behind them, and none of them moves or goes.
+ */
+const FIRST_EIGHT = ['turkey', 'iraq', 'syria', 'indonesia', 'pakistan', 'yemen', 'sudan', 'algeria'];
 // What the two sisters with engines of their own hold in the shared account (their Wrangler files, 26 December 2026).
 const SISTERS = {
   prefixes: ['egypt/', 'morocco/'],
@@ -17,19 +23,20 @@ const SISTERS = {
   namespaces: ['7311', '7312', '7321', '7322'],
 };
 
-test('the registry names exactly the eight museums, each once', () => {
-  assert.deepEqual(REGISTRY.museums.map((m) => m.slug), EIGHT);
-  assert.equal(new Set(REGISTRY.museums.map((m) => m.wikidata)).size, 8);
-  assert.equal(new Set(REGISTRY.museums.map((m) => m.iso)).size, 8);
-  assert.equal(new Set([...REGISTRY.museums, ...REGISTRY.sisters].map((m) => m.order)).size, 10);
+test('the registry names the first eight museums in their places, and every museum once', () => {
+  assert.deepEqual(REGISTRY.museums.slice(0, 8).map((m) => [m.slug, m.order]), FIRST_EIGHT.map((slug, i) => [slug, i + 3]));
+  assert.equal(new Set(EVERY).size, EVERY.length);
+  assert.equal(new Set(REGISTRY.museums.map((m) => m.wikidata)).size, EVERY.length);
+  assert.equal(new Set(REGISTRY.museums.map((m) => m.iso)).size, EVERY.length);
+  assert.equal(new Set([...REGISTRY.museums, ...REGISTRY.sisters].map((m) => m.order)).size, EVERY.length + REGISTRY.sisters.length);
 });
 
 test('every value of the hosting follows from the slug', () => {
-  for (const slug of EIGHT) {
+  for (const slug of EVERY) {
     const h = hosting(slug);
     assert.equal(h.prefix, `${slug}/`);
     assert.equal(h.repository, `amado2k5/${slug}-museum`);
-    assert.equal(h.indexnowSecret, `${slug.toUpperCase()}_INDEXNOW_KEY`);
+    assert.equal(h.indexnowSecret, `${upperOf(slug)}_INDEXNOW_KEY`);
     const { production: p, uat: u } = h.environments;
     assert.equal(p.bucket, 'islam-museum-search');
     assert.equal(u.bucket, 'islam-museum-uat');
@@ -41,7 +48,7 @@ test('every value of the hosting follows from the slug', () => {
     assert.equal(u.prefix, h.prefix);
     assert.equal(p.robots, 'allow');
     assert.equal(u.robots, 'noindex');
-    assert.match(p.rateLimitNamespace, /^7[34]\d[12]$/);
+    assert.deepEqual([p.rateLimitNamespace, u.rateLimitNamespace], [1, 2].map((n) => String(7300 + MUSEUMS[slug].order * 10 + n)));
     assert.match(p.heartbeatCron, /^\d{1,2} 4 \* \* \*$/);
     assert.ok(Number(p.heartbeatCron.split(' ')[0]) < 60 && Number(u.heartbeatCron.split(' ')[0]) < 60);
   }
@@ -49,7 +56,7 @@ test('every value of the hosting follows from the slug', () => {
 
 test('no two museums share a folder, a host, a Worker or a rate-limit namespace, and none takes a sister\'s', () => {
   const seen = { prefixes: [...SISTERS.prefixes], workers: [...SISTERS.workers], hosts: [...SISTERS.hosts], namespaces: [...SISTERS.namespaces] };
-  for (const slug of EIGHT) {
+  for (const slug of EVERY) {
     const h = hosting(slug);
     seen.prefixes.push(h.prefix);
     for (const e of Object.values(h.environments)) {
@@ -76,7 +83,7 @@ test('a museum owns only the keys of its own folder', () => {
   for (const key of ['egypt/site/index.html', 'morocco/site/index.html', 'iraq/site/index.html', 'site/index.html', 'turkey', 'turkey/', '/turkey/site/x', 'turkey/../egypt/site/x', 'turkey-uat/site/x', 'Turkey/site/x', '', undefined, null, 7]) {
     assert.equal(ownsKey(key, 'turkey'), false, `turkey must not own ${String(key)}`);
   }
-  for (const a of EIGHT) for (const b of EIGHT) assert.equal(ownsKey(`${b}/site/index.html`, a), a === b);
+  for (const a of EVERY) for (const b of EVERY) assert.equal(ownsKey(`${b}/site/index.html`, a), a === b);
 });
 
 test('the two buckets are the two shared buckets of islam.museum', () => {

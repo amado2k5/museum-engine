@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { MUSEUMS } from '../../tools/lib/config.mjs';
 import * as tool from '../../tools/deploy/indexnow.mjs';
 import { BATCH, ENDPOINT, MAX_ATTEMPTS, batchesOf, main } from '../../tools/deploy/indexnow.mjs';
-import { SLUG } from './helpers.js';
+import { REGISTERED, SLUG } from './helpers.js';
 
 const KEY = 'abcdef0123456789abcdef0123456789';
 const ORIGIN = 'https://testland.islam.museum';
@@ -111,7 +111,7 @@ test('only the production host is ever announced, and only with a key', async ()
 
 test('each museum announces its own host and no other, and the test museum is never announced for real', async () => {
   const slugs = Object.keys(MUSEUMS).filter((slug) => slug !== SLUG);
-  assert.equal(slugs.length, 8);
+  assert.deepEqual(slugs, REGISTERED);
   for (const slug of slugs) {
     const { send, requests } = fakeFetch();
     const own = `https://${slug}.islam.museum`;

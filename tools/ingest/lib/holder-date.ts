@@ -20,8 +20,18 @@ function hijri(text: string): Span | undefined {
   return d ? { start: d, end: d } : undefined;
 }
 
-/** The date of a holder: its words first, its two numbers second. */
+const DOUBT = /\?|(?<!\p{L})(?:possibly|probably|perhaps|likely|uncertain|vermutlich|wahrscheinlich|mogelijk|waarschijnlijk)(?!\p{L})/iu;
+
+/** The date of a holder: its words first, its two numbers second. A doubt of the holder ("2nd century?") stands beside the years as a note. */
 export function holderDate(given: string | undefined, b?: unknown, e?: unknown): HolderDate {
+  const d = readDate(given, b, e);
+  if (d.how !== 'text' || !given || !DOUBT.test(given)) return d;
+  const note = `in doubt at the holder: "${given.trim()}"`;
+  const marked = (at: Span['start']): Span['start'] => at && (at.note ? at : { ...at, note });
+  return { ...d, span: { ...(d.span.start ? { start: marked(d.span.start) } : {}), ...(d.span.end ? { end: marked(d.span.end) } : {}) } };
+}
+
+function readDate(given: string | undefined, b?: unknown, e?: unknown): HolderDate {
   const words = (given ?? '').trim();
   // "1800s" is the century for most writers and the ten years for some. The 19th century is true of both.
   const text = words.replace(/\b(\d{1,2})00s\b(?!\s*B)/g, (_, n: string) => `${nth(Number(n) + 1)} century`);

@@ -243,7 +243,7 @@ One edge for each object, at most two (found and made). **The predicate says wha
 | Met `""`, `Country of Origin`, `From`, `Attributed to` (these two words, and any that is not in this table, stand before the place in the fact); Cleveland `culture`; AIC `place_of_origin`; Mia `country`; Smithsonian `Origin`, `Place`; Penn `placeName` | `from_place` |
 | Met `Probably made in`, Smithsonian `possibly made in` or `probably made in` | no edge at all: the doubt is of every place that follows |
 | Any of the above with a word of doubt at the place | no edge to that place. A wider place that the same holder gives without a doubt takes the edge `from_place`; if there is none, no edge. The holder's words, with the doubt, stand in the fact `place of origin` or `find place` |
-| Met `Used`; Princeton `Place collected` | none: a fact `place used` or `place collected`. They decide the origin (rule 1) only when the holder gives nothing else |
+| Met `Used`; Princeton `Place collected` | none: a fact `place used` or `place collected`. They decide the origin (rule 1) only when the holder gives nothing else, or gives another land with a doubt (then `both`) |
 | Princeton `Place depicted` | none, and it is no origin |
 
 `from_place` is new: "comes from", as the holder states it. It says neither made nor found. Order E-13 adds it to `schema/predicates.json`, after `minted_at`:
@@ -344,8 +344,9 @@ The function `holderDate(text, begin, end)` stands in `tools/ingest/lib/holder-d
    or when it is a decade, a century or a millennium that holds both. Else the numbers are taken, `circa`, with the note. When words and numbers have no year in common, there is no date: `against the numbers`.
 2. A side that the words leave open ("before 1350") stays open, when the number of that side agrees.
 3. `1100s` is the 12th century, for every holder. For one who means the ten years it is still true.
-4. Without numbers, a year before our era needs the words for it: "1925-04" is not read as a span.
-5. **Several texts must agree:** one of them holds all the others, and a year of the Hijra must be that of the years beside it. Else there is no date (`several`), and all of them stand in the fact.
+4. A doubt of the holder ("2nd century?", "possibly 16th century") stands as a note beside the years: `in doubt at the holder: "2nd century?"`.
+5. Without numbers, a year before our era needs the words for it: "1925-04" is not read as a span.
+6. **Several texts must agree:** one of them holds all the others, and a year of the Hijra must be that of the years beside it. Else there is no date (`several`), and all of them stand in the fact.
 
 What it gives (these are the tests to write):
 

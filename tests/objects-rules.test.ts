@@ -88,6 +88,7 @@ test('place: a town of another land that is called after the town of the lists',
 test('place: where a thing was collected is no origin when the holder says where it was made', () => {
   assert.equal(from([{ text: 'Otherland', says: 'made' }, { text: 'Testland', says: 'collected' }]).origin, 'elsewhere');
   assert.equal(from([{ text: 'Testland', says: 'collected' }]).origin, 'home');
+  assert.equal(from([{ text: 'possibly Otherland', says: 'made' }, { text: 'Testland', says: 'collected' }]).origin, 'both', 'a doubt stays a doubt');
 });
 
 // ── The adapters: the words of the holder before the place. ───────────────────────────────────────────────
@@ -150,6 +151,10 @@ test('date: a bound of the words stays a bound where the number agrees', () => {
   assert.deepEqual(years(holderDate('after 600 CE', 600, 0)), [600, undefined]);
 });
 test('date: "1800s" is the century for every holder', () => assert.deepEqual([years(holderDate('1800s')), holderDate('1800s').span.start!.p], [[1801, 1900], 'century']));
+test('date: a doubt of the holder stands beside the years', () => {
+  for (const t of ['2nd century?', 'possibly 2nd century']) assert.deepEqual([years(holderDate(t)), holderDate(t).span.start!.note], [[101, 200], `in doubt at the holder: "${t}"`]);
+  assert.equal(holderDate('2nd century').span.start!.note, undefined);
+});
 test('date: a span that runs back into another era without its word is not read', () => {
   assert.deepEqual(holderDate('1925-04'), { span: {}, how: 'unread' });
   assert.deepEqual(years(holderDate('1539–1075 BCE')), [-1539, -1075]);

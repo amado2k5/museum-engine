@@ -151,7 +151,9 @@ export function objectOrigin(o: Pick<HolderObject, 'places' | 'cultures'>, setti
   // Where a thing was used or collected is no origin: it is asked only when nothing says where the thing comes from.
   const from = places.filter((p) => p.says !== 'used' && p.says !== 'collected');
   const byFrom = from.length ? classOf(from.map(textOf)) : 'neither';
-  const answer = byFrom !== 'neither' ? byFrom : classOf(places.length ? places.map(textOf) : o.cultures);
+  // "Made in: possibly Italy. Collected in: Syria": the holder does not say for certain that it is made elsewhere.
+  const perhaps = byFrom === 'elsewhere' && from.every((p) => p.doubt !== undefined || DOUBT.test(p.text)) && classOf(places.map(textOf)) === 'both';
+  const answer = perhaps ? 'both' : byFrom !== 'neither' ? byFrom : classOf(places.length ? places.map(textOf) : o.cultures);
   const origin: Origin = answer !== 'neither' ? answer
     : o.cultures.some((c) => wordPattern(settings.cultures).test(c)) ? 'culture' : 'held';
 

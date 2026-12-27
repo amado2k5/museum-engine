@@ -180,7 +180,8 @@ A tool proves only that a sentence stands on its page. It cannot see what a page
 - The reader's name (a model and its role), the date, the answers and a note on the sources that the reader opened are
   written to `content/reviews/pages.json`. The reader is not the writer of the text and nobody who revised it.
 - Each answer is one of a closed list (`review` of the engine's `schema/perspectives.json`). A free "yes" is no answer. A
-  page for which none of the answers is true gets no line: it is corrected and read again.
+  page for which none of the answers is true gets no line: it is corrected and read again. For the first question two
+  answers can be true of one page. When `gap-stated` and `nothing-serious` are both true, the line says `gap-stated`.
 - **A program cannot prove that somebody read.** The rule holds the form: the names, the days, the answers, the note and
   the hash of the text. The fresh reader holds the substance.
 - A tension card is read in the same way before a page shows it.
@@ -228,6 +229,9 @@ question in Turkey. The sentences are in each museum's frames, in a section with
   sources the reader opened) and `second` (`reader`, `date`). Both readers differ from the text's `by` and `revised`, and
   both days lie between the last change of the text and today. A card has its own `by` and
   `written`, both required.
+  Its note says of each page and card that waits **what will fail once it is read**, so that the writer repairs it before the
+  readers start: letters that no cut typeface holds, and links to addresses that the site does not have. The citations and the
+  links to records of a waiting page are read by `cites` and `textlinks`, which fail at once.
 - **The text that is read.** `node tools/check/second-reader.ts <id>` prints it with its hash, `saw`: what the page prints of
   its record, with the names of the records that it names and that name it; the caption, alt text, file, credit and
   licence of each picture; the title of each source and the address of each citation; the way out; and the account.

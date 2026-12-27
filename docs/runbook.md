@@ -189,7 +189,7 @@ The site can be deployed while the database is empty; the smoke test then prints
 | `places-complete` | `units` and `unit_key` in `schema/admin.json`; the key and the lines on the place records | `record` of each unit by hand, after the proposals of `museum unit-lines`; the lines by hand in `ingest/unit-lines.json`; `museum unit-lines --fill` for the ages of which the museum holds nothing; then `museum ingest` puts both on the records |
 | `ready` | the stories, `schema/search-guides.json`, `derived/media/packs.json`, the graph, `dist/index.html` | the writers; by hand; `node .engine/tools/media/pack.ts`; `museum ingest`; `museum build` |
 | `registry` | `registry/subjects.json` of the engine and the records | the museum's orders write the record of each subject that it owes, through `museum ingest` |
-| `second-reader` | `content/reviews/pages.json` | the second reader writes a line for each page; `node .engine/tools/check/second-reader.ts <id>` prints the text and the hash `saw` |
+| `second-reader` | `content/reviews/pages.json` | the second reader writes a line for each page; `node .engine/tools/check/second-reader.ts <id>` prints the text and the hash `saw`. When `gap-stated` and `nothing-serious` are both true, the line says `gap-stated` |
 | `own-voice` | the labels of the museum's own records, `schema/own-voice.json` | a person gives another label or a settled name with its reason; `node .engine/tools/check/own-voice.ts` writes the list of those that wait |
 | `protected-folder` | the clean-up script of islam.museum on `main` | the founder; nothing in the museum |
 

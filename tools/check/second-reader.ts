@@ -9,7 +9,10 @@ import { fontFiles, type FontFile } from '../../site/lib/assets.ts';
 import { nameOf } from '../fonts/text.ts';
 import { statedCodes } from '../fonts/faces.ts';
 import { around, cardId, cardText, PAGE_REVIEWS, pageHash, pageText, perspectives, readPageReviews, tensions, textOf, unreadPages, waitingCards, type Unread } from '../../site/lib/frames.ts';
+import { idOfAddress } from '../../site/lib/address.ts';
 import { loadStories, storyRecord } from '../../site/lib/story.ts';
+import { schema } from '../lib/schema.ts';
+import { lockLines, readLock } from './addresses.ts';
 import { readLinks } from '../ingest/lib/pictures.ts';
 import type { Rec } from '../ingest/lib/types.ts';
 import { records, type Check, type Problem } from './lib.ts';
@@ -40,7 +43,23 @@ export function lineProblems(read: ReturnType<typeof readPageReviews>, framed: R
 /** The words of a page as a visitor will see them: its title, its line, its names and its text, without the citations and the addresses. */
 const wordsOf = (rec: Rec): string => [rec.label, rec.desc, rec.tie, ...(rec.names ?? []).map((n) => n.t), (textOf(rec.id) ?? '').replace(/\{cite:[^{}]*\}/g, ' ').replace(/\]\([^)]*\)/g, ' ')].filter(Boolean).join('\n');
 /** The words of every page that waits: `museum fonts:subset` cuts their letters too, though no built page shows them yet. */
-export const waitingWords = (all = allRecords()): Map<string, string> => new Map([...waitingPages(all).keys()].map((id) => [id, wordsOf(all.get(id)!)]));
+export const waitingWords = (all = allRecords()): Map<string, string> => new Map([...[...waitingPages(all).keys()].map((id) => [id, wordsOf(all.get(id)!)] as const),
+  ...[...waitingCards().keys()].map((id) => { const c = tensions().get(id.slice('tension/'.length))!; return [id, [c.question, c.agreed, c.open, ...(c.readings ?? []).flatMap((r) => [r.label, r.says])].filter(Boolean).join('\n')] as const; })]);
+/**
+ * The links of a text to an address of the site that is no page of a record and stands in no list of addresses (site/addresses.lock): the check `links` finds them on a built
+ * page alone. A link to a record that is not there is a fault for `textlinks` already. `paged`: whether a record is there and its class has pages. Pure.
+ */
+export function deadLinks(text: string, paged: (id: string) => boolean | undefined, locked: ReadonlySet<string>): string[] {
+  if (!locked.size) return [];
+  return [...new Set([...text.matchAll(/\]\((\/[^)#?\s]*)(?:[#?][^)]*)?\)/g)].map((m) => m[1]!))].filter((href) => {
+    // A file, such as /data/index.json, is no page.
+    if (/\.[a-z0-9]+$/i.test(href)) return false;
+    const url = href.endsWith('/') ? href : `${href}/`;
+    const id = idOfAddress(url);
+    const known = id ? paged(id) : undefined;
+    return !known && !locked.has(url) && !locked.has(url.replace(/[1-9]\d*\/$/, ''));
+  });
+}
 /**
  * The letters of a waiting page that no cut typeface holds. No built page shows it, so the check `fonts` is silent today, and would fail on the day on which the
  * second reader's line lets the page in. The citations and the links of a waiting text are read by `cites` and `textlinks` like those of every other. Pure.
@@ -65,6 +84,10 @@ export const secondReaderCheck: Check = {
     const rows = fontFiles();
     const later = [...waitingWords(all)].flatMap(([id, text]) => { const lost = lettersMissing(text, rows); return lost.length ? [`${id}: ${lost.slice(0, 12).join(', ')}${lost.length > 12 ? ` and ${lost.length - 12} more` : ''}`] : []; });
     if (later.length) secondReaderCheck.note += `. Once they are read, the check fonts will fail for letters that no cut typeface holds (run museum fonts:subset, which reads the waiting pages too): ${later.join('; ')}`;
+    const locked = new Set(lockLines(readLock() ?? ''));
+    const classes = schema('classes').classes as Record<string, { page?: boolean }>;
+    const dead = [...pages.keys()].flatMap((id) => { const lost = deadLinks(textOf(id) ?? '', (x) => (all.has(x) ? classes[x.slice(0, x.indexOf('/'))]?.page !== false : undefined), locked); return lost.length ? [`${id}: ${lost.join(', ')}`] : []; });
+    if (dead.length) secondReaderCheck.note += `. Once they are read, the check links will fail for addresses that the site does not have: ${dead.join('; ')}`;
     return lineProblems(readPageReviews(), new Set([...framed.keys(), ...cards]), waiting).map((message) => ({ file: PAGE_REVIEWS, message }));
   },
 };

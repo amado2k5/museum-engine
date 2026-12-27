@@ -437,7 +437,9 @@ work; where the specification does not say which of the two asked, the table say
 | O | `ingest/unit-lines.json`, `record` of a unit, `museum unit-lines`; the runbook says what writes what `check:launch` reads | nothing wrote what `places-complete` reads | a cold reader, and the writer of Pakistan's orders |
 | Q | The check `written` names a text whose record gets no page | such a text passed every check in silence | a cold reader |
 | R | The runbook says that a museum's numbers come from its own order of the first publish | the table was read as if it had them | a cold reader |
-| S | `second-reader` names the letters of a waiting page that no cut typeface holds, and `fonts:subset` cuts them | the check `fonts` sees built pages alone, and would fail on the day on which the page is read | not recorded |
+| S | `second-reader` says of each page and card that waits what will fail once it is read: letters that no cut typeface holds, and links to addresses that the site does not have; `fonts:subset` cuts the letters | `fonts` and `links` see built pages alone, and would fail on the day on which the page is read | not recorded |
+| T | When `gap-stated` and `nothing-serious` are both true, the line of a second reader says `gap-stated` | two readers of Iraq gave one each | not recorded |
+| – | `tools/cite/verify.py` leaves a file alone that holds the same results in another order or form | one changed sentence rewrote 21 files of Algeria | the coordinator, from Algeria's slice |
 
 **Set aside.** `museum proof <order>`: Pakistan's `docs/work-orders/proof.py` has 506 lines and 14 commands, and most of them read files that only that museum has (its table of accounts, its list of stories, its
 base lists, the form of its orders). What is general in it (words and citations of a text, distances of a road, names that must have a page) is not small, and is worth an order of its own. An

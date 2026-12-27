@@ -1,12 +1,13 @@
 // A text whose record gets no page, the lines of the units on their pages, and what a page that waits for its reader will need.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { agesOfPlace, textsOfStone } from '../site/kit/parts.ts';
 import { recordView } from '../site/kit/views.ts';
 import { load, type R, type Store } from '../site/lib/store.ts';
 import { unitFaults } from '../tools/check/launch.ts';
 import { agesNotPrinted, noPageWhy, silentTexts } from '../tools/check/written.ts';
-import { lettersMissing } from '../tools/check/second-reader.ts';
+import { deadLinks, lettersMissing } from '../tools/check/second-reader.ts';
 import { filled, unitTable } from '../tools/places/unit-lines.ts';
 import type { OwnWords } from '../tools/ingest/lib/own-words.ts';
 import type { Rec } from '../tools/ingest/lib/types.ts';
@@ -147,9 +148,30 @@ test('museum check says of a waiting page what will fail once it is read: letter
   const got = m.museum(['check', 'second-reader']);
   assert.equal(got.code, 0, got.text);
   assert.match(got.text, /letters that no cut typeface holds .*event\/test-expulsion: .*U\+1E25/);
+  // A tension card waits in the same way, and so does a link to an address that the site does not have.
+  m.write(file, `${text}\nThe [atlas](/no-such-atlas/) and [the museum](/about/).\n`);
+  const card = m.json<{ open: string }>('content/tensions/test-first-building.json');
+  m.write('content/tensions/test-first-building.json', { ...card, open: `${card.open} \u1e25` });
+  const more = m.museum(['check', 'second-reader']);
+  assert.equal(more.code, 0, more.text);
+  assert.match(more.text, /no cut typeface holds .*tension\/test-first-building: .*U\+1E25/);
+  assert.match(more.text, /addresses that the site does not have: event\/test-expulsion: \/no-such-atlas\/(?:\n|$| \()/);
   // The other two are faults at once, though no page prints the text yet.
   m.write(file, `${text}\nA sentence. {cite:no-such-source p.1}\n`);
   assert.match(m.museum(['check', 'cites']).text, /FAIL +cites[\s\S]*test-expulsion\.md/);
   m.write(file, `${text}\nA [link](/person/no-such-person/).\n`);
   assert.match(m.museum(['check', 'textlinks']).text, /FAIL +textlinks[\s\S]*test-expulsion\.md/);
+});
+
+test('the links of a waiting page to addresses that no page has', () => {
+  const paged = (id: string) => ({ 'place/a': true, 'media/a': false })[id];
+  const locked = new Set(['/', '/about/', '/all/place/t/']);
+  assert.deepEqual(deadLinks('[a](/place/a/) [b](/about/#x) [c](/) [d](/all/place/t/2/) [e](/data/index.json) [f](https://a.example/x/)', paged, locked), []);
+  assert.deepEqual(deadLinks('[a](/media/a/) [b](/abuot/) [b](/abuot/?q=1) [c](/place/none/)', paged, locked), ['/media/a/', '/abuot/', '/place/none/']);
+  assert.deepEqual(deadLinks('[b](/abuot/)', paged, new Set()), [], 'without the list nothing can be said');
+});
+
+test('the closed list of the second readers says which answer stands when two are true', () => {
+  const p = JSON.parse(readFileSync(new URL('../schema/perspectives.json', import.meta.url), 'utf8')) as { review: { left_out: { answers: Record<string, string> } } };
+  assert.match(p.review.left_out.answers['gap-stated']!, /When this and nothing-serious are both true, the line says gap-stated\.$/);
 });

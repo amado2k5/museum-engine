@@ -357,6 +357,7 @@ templates read.
 | `registry/designs/rulings.json` (engine) | the values that two or more museums may share, each with its reason (`09-eight-designs-compared.md`, section 7) | `fingerprint` |
 | `site/fonts/sources.json`, `site/fonts/src/` | the full typefaces with their licences, and what to cut from each (`tools/fonts/subset-text.py` explains the keys) | `museum fonts:subset`, `fonts` |
 | `site/fonts/fonts.json`, `site/fonts/text/`, `site/styles/fonts.css` | written by `museum fonts:subset`: the manifest (for each file its characters, the scripts that its family sets and the mark of its source), the files, and their `@font-face` rules | the build, `scripts`, `fonts`, `weight` |
+| `schema/closed-sites.json` | `sites`: rows of host, reason and day; a fourth word `"programs"` where only `robots.txt` closes the site. A source from such a site says in `schema/sources.json` `"read": "chrome"` and `"read_on": "<day>"` (E33) | `closed` |
 | `site/check-pages.json` | `families`: one address of every page family, and under `method` the page that says how the museum was made; `scripted`: the parts that a script fills, each with the name of the part in `fills` (the value of `data-fills`) | `fills`, `fonts`, `method`, the browser check |
 | `site/addresses.lock` | the address of every page that is not at the address of a class; `museum addresses:lock` writes it | `addresses` |
 | `museum.json`, `budgets.scripts` | the bytes of scripts that one page may load | `weight` |

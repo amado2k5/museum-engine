@@ -60,7 +60,7 @@ Nothing here stops an order. Each line is something that only the founder can do
 5. **No harvest.** The ground-work session downloads and reads scans (OCR). If an order needs material that is
    not in `/Volumes/LaCie/<country>-museum-raw/`, send a message to `ground-work` through the mailbox
    (`/Volumes/LaCie/country-museums/messages/README.md`) and take another order. A single page opened to cite a fact
-   needs no request, but its host's `robots.txt` is read first and obeyed.
+   needs no request; it is opened in Chrome, as the section "How a website is opened" below says.
 6. **The rules of content bind every order.** They are in `docs/engineering/08-editorial-method.md`,
    `docs/engineering/03-data-and-ingest.md` (section 7) and the museum's `docs/engineering/05-editorial-frames.md`.
    The shortest form: every fact has a source; nothing is invented; only open licences are copied; no figurative
@@ -142,3 +142,18 @@ Nothing here stops an order. Each line is something that only the founder can do
 `docs/work-orders/STATE.md` in each repository has one line for each order: open, taken (by whom, since when),
 in review, merged (pull request), blocked (the question). The agent that takes an order writes its line first, in
 a commit of its own on `main` through a pull request, so that two agents never take the same order.
+
+## How a website is opened
+
+The founder decided on 27 December 2026 that every website is opened in Chrome on their Mac, single pages and large collections alike.
+
+- **In Chrome, with the browser tools.** No API of a website, no `curl`, no `wget`, no script that asks a website for pages, and no header of our own: Chrome sends its own.
+- **`https://<host>/robots.txt` first,** in Chrome too, and written down with its day. **It no longer closes a site to a visit in Chrome:** the founder decided on 27 December 2026, in this project's own chat, that sites whose `robots.txt` turns AI readers or programs away may be visited in Chrome on their Mac, and files downloaded from them, under their authority. It still binds every script and program, without exception. Where an order says that a host is "closed to us" because of its `robots.txt` or names `schema/closed-sites.json`, this line goes before it. Go gently there: one page at a time, only the pages that a named account needs, never a whole collection.
+- **No login, no paywall, no bot check, no CAPTCHA.** Where one appears, or the site refuses the page (403), the page is closed to us, and no other way in is tried: write it down and go on. The licence of a file still decides whether it is published or only cited.
+- **An AI is never denied.** If a site or a person asks whether an AI is at work, the answer is yes.
+- **Tabs of your own,** closed when you are done. One session at a time works in the browser: ask for it by the mailbox. Never sign out, never change an account.
+- **A download goes through Chrome too,** books included: the founder agreed to it on 27 December 2026. Only a work that is free to download and that its licence or its age lets us keep; no pirate copy; nothing that the manifests, the catalogue or the queues of the ground work already hold. The file goes from the download folder to `MUSEUM_OWN_RAW`, with its line in the manifest.
+- **A scan without a text layer is read with Apple Vision** on the Mac, with `country-museums/tools/ocr_book.py`, one book at a time. The ground work reads its books on the same Mac: ask it by the mailbox before you start.
+- **A large collection is the ground work's.** Its own downloads go on by script (the founder, 27 December 2026: "Keep downloads running"). Ask it by the mailbox for what is missing, write the request into `QUESTIONS.md`, and go on with what the harvest already holds.
+
+This passage stands above every other line of these orders that speaks of opening a page.

@@ -95,7 +95,9 @@ export function addressProblems(base = BASE): Problem[] {
   const lost = new Set(got.lost.map((x) => x.id)).size;
   // The two are the same number, or somebody deleted a record beside those that were closed, or wrote the number by hand.
   if (shut < 0) problems.push({ file, message: `the table counts ${list.closed ?? 0} closed addresses, and the published version counts ${before}: the number never goes under it; bring in the published version first` });
-  if (shut > 0 && lost !== shut) problems.push({ file, message: `${lost} addresses of the published version lead nowhere, and the table counts ${shut} that were closed. Bring back what somebody deleted by hand (git checkout ${base} -- data ${file}) and run "museum ingest" again, which counts anew` });
+  // The lock and the stamps go back too: with the marks of a later import, the next one says "nothing new" and counts nothing.
+  const back = ['schema/flags.lock.json', 'ingest/stamps.json'].filter((f) => { try { git('cat-file', '-e', `${base}:./${f}`); return true; } catch { return false; } });
+  if (shut > 0 && lost !== shut) problems.push({ file, message: `${lost} addresses of the published version lead nowhere, and the table counts ${shut} that were closed. Bring back what somebody deleted by hand (git checkout ${base} -- ${['data', file, ...back].join(' ')}) and run "museum ingest" again, which counts anew` });
   // A row for a person of a private list would say who it is. So the tool that asks the lists comes first, and the screen names no lost address (lost.ts).
   if (lost !== shut) for (const { file: f, id } of got.lost) problems.push({ file: f, lost: true, message: `the address ${addressOf(id)} of the published version leads nowhere; run "node .engine/tools/ingest/former.ts" on the machine that has the private lists; for a record that no list holds, the reason can stand in ${file}` });
   for (const [from, to] of Object.entries(list.former)) {

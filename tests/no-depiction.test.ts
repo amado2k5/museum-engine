@@ -161,7 +161,7 @@ test('the check licences reports a person who is never shown and has a picture',
   // The picture that such a person names is shown nowhere (the rule of the pictures): its file is in no pack, and no other record takes its card from it.
   assert.deepEqual(messages(['no-depiction'], ['media/commons-1']), ['person/a: is flagged no-depiction (a person who is never shown) and has a picture in img',
     'commons/1-400.avif is a file of a picture that the rule of the pictures holds back (media/commons-1: it is a picture of person/a, who is never shown); it must not be in a pack: run .engine/tools/media/pack.ts',
-    'cards/object/b.jpg is a preview card of a record that has none (no such record, no picture, or a record that is never shown)']);
+    'cards/object/b.jpg is a preview card of a record that has none (no such record, no picture, or a record that is never shown); run .engine/tools/media/pack.ts --family cards, which leaves it out']);
   assert.deepEqual(messages(['no-depiction'], []), []);
   // A contested person has pictures on the page and no card; any other person who may be shown has a card, and the index of this test has none.
   assert.deepEqual(messages(['contested'], ['media/commons-1']), []);

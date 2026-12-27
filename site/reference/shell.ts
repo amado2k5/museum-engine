@@ -11,7 +11,7 @@ import { repositoryUrl } from '../kit/views.ts';
 export const LOOK = { firstFonts: [], themeColour: { dark: '#16181c', light: '#ffffff' } } as const;
 const ABOUT = ['method', 'sources', 'licences', 'privacy'] as const;
 
-export type FrameOpts = HeadOpts & { scripts?: readonly string[] };
+export type FrameOpts = HeadOpts & { scripts?: readonly string[]; /** Script elements as a part of the kit gives them (`scripts` of mapPart). */ after?: Raw };
 
 const crumbList = (items: readonly (readonly [string, string])[]): Raw => h`<nav class="crumbs" aria-label="${t('crumb.label')}"><ol><li><a href="/">${t('crumb.home')}</a></li>${items.map(([href, label]) => h`<li><a href="${href}">${label}</a></li>`)}</ol></nav>`;
 export { crumbList as crumbs };
@@ -37,7 +37,8 @@ ${body}
 <footer class="site-foot"><nav aria-label="${t('foot.museum')}"><h2>${t('foot.museum')}</h2><ul><li><a href="/about/">${t('about.title')}</a></li>${ABOUT.map((k) => h`<li><a href="/about/${k}/">${t(`about.${k}.title`)}</a></li>`)}<li><a href="${repositoryUrl()}" rel="external">${t('foot.code')}</a></li></ul></nav>
 <nav aria-label="${t('foot.family')}"><h2>${t('foot.family')}</h2><ul><li><a href="${parent.url}" rel="external">${parent.name}</a></li>${sisters.map((s) => h`<li><a href="${s.url}" rel="external">${s.name}</a></li>`)}</ul></nav>
 <p>${t('foot.line', textLicence(), dataTermsLine(store))}</p></footer>
-${['/assets/site.js', ...(o.scripts ?? [])].map((s) => h`<script type="module" src="${s}"></script>`)}
+${['/assets/site.js', ...(o.scripts ?? [])].map((s) => h`<script type="module" src="${s}"></script>`)}${o.after ? h`
+${o.after}` : ''}
 </body>
 </html>
 `.s;

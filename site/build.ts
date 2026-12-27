@@ -9,6 +9,7 @@ import { config } from '../tools/lib/config.mjs';
 import { ENGINE, ROOT } from '../tools/lib/paths.ts';
 import type { Ctx, Museum } from './kit/museum.ts';
 import { buildAssets } from './lib/assets.ts';
+import { fillingOf } from './lib/filling.ts';
 import { hasPage } from './lib/floor.ts';
 import { firstNames, guideFile, guides } from './lib/guides.ts';
 import { useStandsFor } from './lib/address.ts';
@@ -77,6 +78,9 @@ export async function build(o: BuildOptions = {}): Promise<{ pages: number; file
 
   const out = new Out(outDir);
   buildAssets(museum, out);
+  // From here on every page is written by the engine or the museum. A museum that is still being filled says so on each.
+  const finish = fillingOf();
+  if (finish) out.finish = finish;
   lap('assets');
 
   const counts: Record<string, number> = {};

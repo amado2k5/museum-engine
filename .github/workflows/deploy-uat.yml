@@ -1,5 +1,9 @@
 name: Deploy UAT
 
+# The founder closed UAT on 27 December 2026 (docs/decisions.md, E34). A run stops at the step "Read the facts of the museum" and says
+# so, before anything is built or uploaded. A later decision opens it again in one place: "closed_environments" in
+# registry/countries.json of the engine. What follows describes UAT when it is open.
+#
 # Builds a museum from the chosen branch and makes it live at https://uat-<slug>.islam.museum,
 # the test copy that search engines may not index.
 # Called by the workflow of the same name in a museum's repository, and by deploy-countries.yml of the engine.
@@ -183,6 +187,7 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       # Which museum this is: museum.json, the input `country` and the repository must all say the same.
+      # An environment that the founder has closed stops here.
       - name: Read the facts of the museum
         id: museum
         env:
@@ -190,7 +195,7 @@ jobs:
           MUSEUM_REPOSITORY: ${{ inputs.repository || github.repository }}
         run: |
           set -euo pipefail
-          args=(--repository "$MUSEUM_REPOSITORY")
+          args=(--repository "$MUSEUM_REPOSITORY" --environment uat)
           if [ -n "$COUNTRY" ]; then args+=(--country "$COUNTRY"); fi
           node .engine/tools/deploy/facts.mjs "${args[@]}"
 

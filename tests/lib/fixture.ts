@@ -50,7 +50,7 @@ add('place/test-town-alpha', 'town', 'Test Town Alpha', { imp: 1, geo: [7.1, 4.1
 // Its two pictures are the examples of the rule of the pictures: a photograph of 1950 that a reader has looked at, and a work of art that waits for a look.
 add('place/test-town-beta', 'town', 'Test Town Beta', { geo: [3.1, 6.1], geop: 'exact', names: [{ t: 'بيتا', lang: 'ar', s: 0 }], rel: [['located_in', 'place/test-commune-two']], img: ['media/test-7', 'media/test-8'] });
 add('place/test-village-gamma', 'village', 'Test Village Gamma', { geo: [7.3, 4.6], names: [{ t: 'جاما', lang: 'ar', s: 0 }], rel: [['located_in', 'place/test-commune-one']] });
-add('place/test-ruin-delta', 'ancient-city', 'Test Ruin Delta', { geo: [3.4, 6.7], names: [{ t: '𒀀𒁀', lang: 'akk', type: 'ancient', s: 0 }], start: { y: -900, p: 'century' }, rel: [['located_in', 'place/test-commune-two']] });
+add('place/test-ruin-delta', 'ancient-city', 'Test Ruin Delta', { geo: [3.4, 6.7], geop: 'exact', names: [{ t: '𒀀𒁀', lang: 'akk', type: 'ancient', s: 0 }], start: { y: -900, p: 'century' }, rel: [['located_in', 'place/test-commune-two']] });
 add('place/test-river', 'river', 'Test River', { geo: [5.5, 5.5], geop: 'approx', rel: [['located_in', 'place/test-country']] });
 
 // States, people, groups, events.
@@ -76,9 +76,9 @@ add('event/test-treaty', 'treaty', 'Test Treaty', { start: { y: 1800, m: 5, d: 6
 add('event/test-expulsion', 'expulsion', 'Test Expulsion of 1900', { start: { y: 1900 }, desc: 'A made-up removal of the people of Test Village Gamma', x: { frame: 'test-expulsion' }, rel: [['occurred_at', 'place/test-village-gamma']] });
 
 // Monuments, objects, works, subjects, a road.
-add('monument/test-temple', 'temple', 'Test Temple', { imp: 1, geo: [3.2, 6.3], start: { y: 120 }, rel: [['located_in', 'place/test-town-beta'], ['commissioned_by', 'person/test-ruler-one']], img: ['media/test-3'] });
+add('monument/test-temple', 'temple', 'Test Temple', { imp: 1, geo: [3.2, 6.3], geop: 'exact', start: { y: 120 }, rel: [['located_in', 'place/test-town-beta'], ['commissioned_by', 'person/test-ruler-one']], img: ['media/test-3'] });
 add('monument/test-mosque', 'mosque', 'Test Mosque', { geo: [7.15, 4.2], start: { y: 700 }, names: [{ t: 'مسجد الاختبار', lang: 'ar', s: 0 }], rel: [['located_in', 'place/test-town-alpha'], ['commissioned_by', 'person/test-ruler-two']] });
-add('monument/test-church', 'church', 'Test Church', { geo: [3.05, 6.05], start: { y: 560 }, names: [{ t: 'ܥܕܬܐ', lang: 'syc', s: 0 }], rel: [['located_in', 'place/test-town-beta'], ['near', 'monument/test-temple']] });
+add('monument/test-church', 'church', 'Test Church', { geo: [3.05, 6.05], geop: 'approx', flags: ['rough-position'], start: { y: 560 }, names: [{ t: 'ܥܕܬܐ', lang: 'syc', s: 0 }], rel: [['located_in', 'place/test-town-beta'], ['near', 'monument/test-temple']] });
 add('object/test-tool', 'stone-tool', 'Test Tool', { start: { y: -300000, p: 'ka' }, rel: [['found_at', 'place/test-ruin-delta'], ['held_by', 'holder/test-holder-one']], facts: [{ k: 'accession number', v: 'T.1', s: 0 }] });
 add('object/test-tablet', 'inscription', 'Test Tablet', { start: { y: -800, p: 'century' }, names: [{ t: '𒁾', lang: 'akk', s: 0 }], rel: [['found_at', 'place/test-ruin-delta'], ['held_by', 'holder/test-holder-one']], facts: [{ k: 'accession number', v: 'T.2', s: 0 }], img: ['media/test-1'] });
 // An inscription with its text from an edition under CC BY-SA: it stands in a data file of its own (contracts/inscriptions.md, section 1a).

@@ -10,13 +10,14 @@
 //
 // What it will and will not do:
 //   - It announces pages of the museum's production host and of no other host. UAT is never announced, and neither is
-//     the test museum.
+//     the test museum. While museum.json says that crawlers wait until the museum is full, nothing is announced.
 //   - At most 10,000 addresses go in one request.
 //   - The key is never printed: not the key, and not the address of the key file, which contains it.
 //   - A failure of IndexNow is reported as a warning and never fails the deploy: the pages are live either way.
 //   - "Received" is all it ever reports. Whether and when a search engine reads a page is that engine's decision.
 import { existsSync, readFileSync } from 'node:fs';
 import { safeSegments } from '../../workers/site/src/route.js';
+import { robotsWait } from '../lib/config.mjs';
 import { isMain, parseArgs } from './lib/args.mjs';
 import { hosting, museumOf } from './lib/environments.mjs';
 import { TEST_MUSEUM } from './lib/guard.mjs';
@@ -110,8 +111,12 @@ const USAGE = 'usage: node tools/deploy/indexnow.mjs --paths <file> [--country <
 export async function main(argv, { env = process.env, log = console.log, fetch: send = fetch, pause = sleep } = {}) {
   const options = parseArgs(argv, { values: ['paths', 'country'], flags: ['dry-run'] });
   if (!options.paths) throw Object.assign(new Error('--paths is needed'), { usage: true });
-  const { slug } = museumOf(options.country);
+  const { slug, config } = museumOf(options.country);
   const origin = announcedOrigin(slug);
+  if (robotsWait(config)) {
+    log(`IndexNow: skipped. ${origin} is still being filled and keeps crawlers away ("opening.robots" is "closed" in museum.json), so no page is announced, with announce_all neither. The first deploy of the full museum announces every page. To announce before that, set "open" and start a deploy with announce_all.`);
+    return 0;
+  }
   if (!existsSync(options.paths)) {
     log(`::warning::IndexNow: ${options.paths} is not there, so nothing is announced.`);
     return 0;

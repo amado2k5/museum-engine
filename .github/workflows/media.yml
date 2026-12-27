@@ -1,7 +1,9 @@
 name: Media
 
 # Uploads a museum's media (image derivatives, sound, film, 3D models) and the land under the atlas (tile
-# archives) to R2, for production or UAT.
+# archives) to R2, for production. The founder closed UAT on 27 December 2026 (docs/decisions.md, E34): a run for uat stops at the
+# step "Read the facts of the museum", before anything is uploaded. A later decision opens it again in one place:
+# "closed_environments" in registry/countries.json of the engine.
 # Called by the workflow of the same name in a museum's repository, and by deploy-countries.yml of the engine.
 # It is started by hand only, by the owner or an admin; production only from main.
 # The media are not in git. They are tar packs attached to the release "media-packs" of the museum's repository, and
@@ -26,9 +28,9 @@ on:
         type: string
         default: ""
       environment:
-        description: "Where the media go: uat or production"
+        description: "Where the media go: production (uat is closed)"
         type: string
-        default: uat
+        default: production
       plan_only:
         description: "Plan only: print what a run would write, and change nothing"
         type: boolean
@@ -161,14 +163,18 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       # Which museum this is: museum.json, the input `country` and the repository must all say the same.
+      # An environment that the founder has closed stops here.
       - name: Read the facts of the museum
         id: museum
         env:
           COUNTRY: ${{ inputs.country }}
           MUSEUM_REPOSITORY: ${{ inputs.repository || github.repository }}
+          ENVIRONMENT: ${{ inputs.environment }}
         run: |
           set -euo pipefail
           args=(--repository "$MUSEUM_REPOSITORY")
+          # The tool of an older engine does not know this option, and stops a run for uat too.
+          if [ "$ENVIRONMENT" != "production" ]; then args+=(--environment "$ENVIRONMENT"); fi
           if [ -n "$COUNTRY" ]; then args+=(--country "$COUNTRY"); fi
           node .engine/tools/deploy/facts.mjs "${args[@]}"
 

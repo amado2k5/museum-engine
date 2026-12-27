@@ -218,6 +218,8 @@ The packs are plain tar files of the release `media-packs` of the museum's own r
 - `--require-complete` writes nothing and fails when a file of the index is not in the bucket.
 - **The release must be public.** GitHub answers 404 for every file of a draft.
 - **Only the founder attaches a file to the release or publishes it.** For the archives of the map: `contracts/maps.md`, section 6b.
+  [`release-tiles.mjs`](../../tools/maps/release-tiles.mjs) stands between the two: `--from <folder>` compares the folder with the list and prints the founder's commands,
+  and `--check` asks GitHub once, without a token, whether the public release holds the files of the list. It has no option that uploads.
 - **`derived/tiles/tiles.json` must be there** for Media and for both deploys, unless `site/promises.json` says `"atlas": false`: then the
   museum has no land, and the publisher says so and ends well. Without the list and without that promise it stops. (Built with the second
   pull request on the slices; order E-15, step 2, only looks that its four tests are there.)
@@ -255,7 +257,7 @@ makes the run red. There is no "if it exists": a museum without a part writes `f
 |---|---|
 | `families` | one page under each address; a family without a page is a failure |
 | `search` | each file of the search, compared with the build |
-| `atlas` | the page, its index, files of points, the first and last part of each tile archive |
+| `atlas` | the page, its index (`first` is a string, `files` a list that may be empty), `first` and the first of `files`, the first and last part of each tile archive |
 | `media` | one picture of each pack family, and one file of each other kind that is named |
 | `texts` | the index, a search for the word, the passage that it finds and its page |
 | `graph` | `/api/graph/health` and the neighbours of the record |
@@ -285,7 +287,7 @@ museum, reads the pin of `museum.json`, checks that version of the engine out in
 |---|---|---|
 | `validate.yml` | every pull request, every push to `main`; no secret | none |
 | `deploy.yml` | owner or admin, from `main` | `plan_only`, `max_writes`, `allow_deletes`, `announce_all` |
-| `deploy-uat.yml` | owner or admin, any branch | `plan_only`, `max_writes`, `allow_deletes` |
+| `deploy-uat.yml` | closed since 27 December 2026 (E34): a run stops at the facts of the museum. When open: owner or admin, any branch | `plan_only`, `max_writes`, `allow_deletes` |
 | `media.yml` | owner or admin; production from `main` | `environment`, `plan_only`, `max_writes` |
 | `neo4j-sync.yml` | owner or admin; a run that writes from `main` of the museum's own repository | `dry_run` (true: the plan alone, no database is asked), `allow_large_delete`, `min_nodes` (empty: `floors.min_nodes`) |
 | `deploy-countries.yml` | owner or admin, from `main` of the engine | `countries`, `environment`, `media`, `graph`, and those of a deploy |
@@ -332,6 +334,11 @@ after a check of its form; the workflow file, the branch and the one field `dry_
 
 **Two queues.** A queue of GitHub is one repository wide. A run in the museum's repository and one in the engine's do
 not wait for each other. Never start both for one museum.
+
+**A museum that is still being filled** (`opening` in `museum.json`, decision E34) is deployed by the same steps. `targetOf` in
+[`environments.mjs`](../../tools/deploy/lib/environments.mjs) gives its production `noindex` when `opening.robots` is `"closed"`: the configuration of the
+site Worker and the smoke test both read it there, and `indexnow.mjs` skips its step. With `"open"` it is served as a full museum. Without the field every page is another file, so the next deploy announces all of them.
+The same module refuses an environment that `closed_environments` of `registry/countries.json` names.
 
 ## 8. The guards in one table
 

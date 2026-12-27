@@ -99,7 +99,8 @@ Which graph database belongs to the museum stands in no file, because a part of 
 (decision E14). The database says it itself: the sync writes the museum's stamp (`<slug>-museum`) into it, and the
 deploy (`tools/deploy/graph-stamp.mjs`) and the graph Worker refuse a database that carries another stamp.
 
-`budgets.scripts` is the number of bytes of all scripts that one page may load, with the ones they import.
+`budgets.scripts` is the number of bytes of all scripts that one page may load, with the ones they import. One page has another budget: the page of the
+moving map, known by `data-fills="map"`, may load 75,000 bytes, each file counted as gzip at level 9 makes it. The check `map` holds it, and `weight` passes over it (section 10).
 `budgets.fonts` is the number of bytes of all typeface files that one page may load: those that its head asks for, and
 every file whose `unicode-range` holds a character of the page, in every weight and style.
 
@@ -107,6 +108,10 @@ every file whose `unicode-range` holds a character of the page, in every weight 
 preview, and the picture only after the visitor opens the notice) or `"none"`. With `"none"` no picture that carries
 `human-remains` is shown, linked, uploaded or put on a preview card, whatever review lines exist; the record keeps its
 text, and its page says that this museum shows no such pictures. There is no third value, and `pictures` has no other key.
+
+`opening` stands only in a museum that is at its public address while it is still being filled (decision E34): `{ "state": "filling", "since": "2026-12-27",
+"decided_by": "the founder", "robots": "open" }`. The launch check then lets fullness wait, and every page says so in one line (`site/lib/filling.ts`).
+`robots` says whether crawlers may read it already (`"open"`) or wait until it is full (`"closed"`).
 
 A museum may keep keys of its own in `museum.json` for its templates (its name in its scripts, the names of its
 navigation). `raw`, the whole path of the folder of the harvest, is needed only where it is not on the drive of the harvest. The engine reads only the keys of `MuseumConfig`.
@@ -506,7 +511,10 @@ as a described figure with its source, never as invented characters.
 - **Without scripts**, without the archives, or in a museum that has no land yet, the page is the still map and the lists of the places.
 - The colours are in `site/map-styles.json` of each museum; the check `map-styles` (order E-09) compares them with `site/design.json`.
 - The archives are not in git. `derived/tiles/tiles.json` lists them; the founder brings them to the visitor (`docs/runbook.md`, step 4).
-- The page has a budget of its own: 75,000 bytes of compressed script.
+- The page has a budget of its own: 75,000 bytes of compressed script. The check `map` counts them and prints them.
+- The kit is `mapPart()` of `site/kit/atlas.ts`; the points are cut by `site/lib/map-points.ts`; the browser runs `site/scripts/atlas.js` and `basemap.js`. `site/kit/atlas.css`
+  holds structure alone. The licences of Leaflet, PMTiles and fflate are served at `/assets/vendor/licences.txt`, and the museum's page on licences links to it.
+- `tools/maps/release-tiles.mjs` compares the archives with their list before the founder attaches them, and the public release with the list afterwards. It uploads nothing.
 
 A museum decides what its maps look like and where they stand; the tile tools and the reader are the engine's.
 
@@ -528,7 +536,7 @@ into the graph database, and its fixed questions name only what the sync writes)
 
 Built site: `html`, `head` (the elements of the kit's head in their order, and preview cards of the right size),
 `links`, `empty`, `images`, `weight`, `shell`, `sitemaps`, `manifest`, `fills` (every part that a script fills is tested in
-its three states), `method` (one page says that AI agents built the museum), `addresses` (every locked address is a page
+its three states), `map` (the page of the moving map holds the still map, the lists, the note and the credit; its index, its points and its promise fit; its scripts are inside their budget; and every file that `search` of `site/promises.json` names is in the build, with a map or without), `method` (one page says that AI agents built the museum), `addresses` (every locked address is a page
 or a redirect), `class-paths` (every record answers at `/<class>/<slug>/`), `claims` (a figure stands in an element with `data-claim`; beside the counts of the classes and kinds it can name
 the total of one age, area, crossing or holder: `all:chapter:<slug>`, `all:holder:<slug>`, or of one class there: `records:object:holder:<slug>`; a year in a name, "1923 Document", is no count), `written` (the page of a unit prints a line for every age that its record has), `painted` (the colours of the
 design are the custom properties and the paint of the built styles), `fonts` (every character is in the face of the museum that sets it,
@@ -545,7 +553,8 @@ pictures (150 ms a request, pictures half a second late), failing above 0.1. A m
 one address of each in `site/check-pages.json`; the check fails if a family that the build made is missing from
 the list. **Every page that a script fills is tested in three states**: an answer, an empty answer, and the
 service away (the search with a result, with none, and with its index unreachable; the graph explorer with a
-neighbourhood, with none, and with the service down). The museum names these pages and their service under
+neighbourhood, with none, and with the service down). The moving map has a fourth state: its places answer and its land does not. A
+made-up land of the engine stands in for the archives, which are not in git; a museum without a land is not asked for the entry of its map. The museum names these pages and their service under
 `scripted` in the same file; in each state the page must stay readable and must not move.
 `PLAYWRIGHT_SKIP_BROWSER_GC=1` is set wherever a browser is installed: the installer otherwise removes the browsers
 of other projects on the Mac.

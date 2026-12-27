@@ -3,6 +3,11 @@ name: Deploy production
 # Builds a museum from main and makes it live at https://<slug>.islam.museum.
 # Called by the workflow of the same name in a museum's repository, and by deploy-countries.yml of the engine.
 # It is started by hand only, by the owner or an admin, and only from main. It uploads only the files that changed.
+#
+# A museum may stand at its public address while it is still being filled: "opening" in its museum.json says so (docs/decisions.md,
+# E34). The tools read that field, and this file needs no input for it: the launch check lets the points of fullness wait. With
+# "robots": "closed" in it the site Worker keeps crawlers away, the smoke test expects that, and IndexNow is told nothing; with
+# "open" the museum is as open to them as a full one. The first run without the field announces every page.
 # How it works, the guards and the roll-back are in docs/engineering/04-hosting-and-deploy.md.
 #
 # It does not upload media and does not load the graph database: those are "Media" and "Neo4j sync".
@@ -259,8 +264,9 @@ jobs:
       - name: Run the checks of the built site
         run: node .engine/bin/museum.ts check:built
 
-      # The public host shows a whole museum: no empty hall, no claim that still waits to be verified. In a plan-only run
-      # the open points are printed and the plan follows.
+      # The public host shows a whole museum: no empty hall, no claim that still waits to be verified. While the museum is being
+      # filled, its points of fullness are printed and counted and do not stop the run; every other check stops it as always.
+      # In a plan-only run the open points are printed and the plan follows.
       - name: Run the launch check
         continue-on-error: ${{ inputs.plan_only }}
         run: node .engine/bin/museum.ts check:launch
@@ -397,6 +403,8 @@ jobs:
           MUSEUM: ${{ steps.museum.outputs.country }}
           ORIGIN: ${{ steps.museum.outputs.origin }}
           ENGINE: ${{ steps.pin.outputs.ref }}
+          OPENING: ${{ steps.museum.outputs.opening }}
+          ROBOTS: ${{ steps.museum.outputs.robots }}
           DEPLOY_ID: ${{ steps.publish.outputs.deploy_id }}
           WRITES: ${{ steps.publish.outputs.writes }}
           DELETES: ${{ steps.publish.outputs.deletes }}
@@ -407,13 +415,15 @@ jobs:
             echo
             echo "- Museum: $MUSEUM"
             echo "- Environment: production ($ORIGIN)"
+            if [ "$OPENING" = "filling" ]; then echo "- The museum is still being filled. Crawlers: $ROBOTS"; fi
             echo "- Deploy: \`$DEPLOY_ID\` (in the bucket: \`$MUSEUM/_meta/deploys/$DEPLOY_ID.json\`)"
             echo "- Commit: \`$(git rev-parse HEAD)\`. Engine: \`$ENGINE\`"
             echo "- Files written: $WRITES. Files deleted: $DELETES. Page addresses changed: $CHANGED_PAGES."
             echo "- Smoke test: passed"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # A failure of IndexNow is a warning. The pages are live either way.
+      # A failure of IndexNow is a warning. The pages are live either way. While a museum that is being filled keeps crawlers
+      # away, the tool says that it skips the step, with announce_all too.
       - name: Tell IndexNow which pages changed
         if: ${{ !inputs.plan_only }}
         env:

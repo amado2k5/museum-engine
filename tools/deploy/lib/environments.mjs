@@ -7,7 +7,7 @@
 // they must agree: a tool that is told one museum and stands in another stops.
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { BUCKETS as BY_NAME, MUSEUMS, checkConfig, environment as environmentOf, hosting as hostingOf, museumRoot } from '../../lib/config.mjs';
+import { BUCKETS as BY_NAME, CLOSED_ENVIRONMENTS, MUSEUMS, checkConfig, environment as environmentOf, hosting as hostingOf, museumRoot, robotsWait } from '../../lib/config.mjs';
 
 export { USER_AGENT } from '../../lib/config.mjs';
 
@@ -49,8 +49,27 @@ export function museumOf(country, from = process.cwd()) {
   return { slug, root, config };
 }
 
-/** One environment of the museum of a run. */
-export const targetOf = (name, museum) => environment(name, museum.slug);
+const day = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+/**
+ * Refuses an environment that is closed (`closed_environments` of registry/countries.json, the one place that closes it and opens it again).
+ * The workflows ask here before they build or upload anything, and every deploy tool asks again. The test museum has no host and no bucket, so its tests go on.
+ */
+export function assertOpenEnvironment(name, slug) {
+  const closed = Object.hasOwn(CLOSED_ENVIRONMENTS, name) ? CLOSED_ENVIRONMENTS[name] : null;
+  if (!closed || slug === 'testland') return;
+  const who = closed.by.charAt(0).toUpperCase() + closed.by.slice(1);
+  throw new Error(`${who} closed ${name.toUpperCase()} on ${day(closed.since)}. Nothing was uploaded and nothing was deployed: choose production. A later decision opens it again in one place, "closed_environments" in registry/countries.json of the engine`);
+}
+
+/** An environment as it is served today: production keeps crawlers away while museum.json (`config`) says that they wait until the museum is full (`opening.robots` is "closed"), and is open to them otherwise. */
+export const asServed = (env, config) => (robotsWait(config) ? Object.freeze({ ...env, robots: 'noindex' }) : env);
+
+/** One environment of the museum of a run. A closed one is refused. */
+export function targetOf(name, museum) {
+  const env = environment(name, museum.slug);
+  assertOpenEnvironment(name, museum.slug);
+  return asServed(env, museum.config);
+}
 
 /**
  * A number that belongs to the museum and that the engine never guesses: the option of the command line, else

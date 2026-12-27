@@ -91,16 +91,16 @@ function rulesOfToday(privateHash: string): string {
   return sha(...parts);
 }
 
-export type IngestOptions = { on?: string; plan?: boolean; /** Do not compare every line of the manifests with its file. */ quick?: boolean; blockedReport?: string; only?: readonly string[]; print?: (line: string) => void; check?: () => Promise<number> };
+export type IngestOptions = { on?: string; plan?: boolean; /** Do not compare every line of the manifests with its file. */ quick?: boolean; blockedReport?: string; /** With a plan: a folder outside every repository for the reports and the planned records. */ planOut?: string; only?: readonly string[]; print?: (line: string) => void; check?: () => Promise<number> };
 
 /** Runs the import. Returns the exit code: that of `museum check`, or 0 for a plan. */
-export async function ingest({ on, plan = false, quick = false, blockedReport, only = [], print = console.log, check }: IngestOptions): Promise<number> {
+export async function ingest({ on, plan = false, quick = false, blockedReport, planOut, only = [], print = console.log, check }: IngestOptions): Promise<number> {
   if (!existsSync(join(ROOT, ORDER))) throw new Error(`the museum has no ${ORDER}`);
   const steps = readOrder(JSON.parse(fileText(ORDER)));
   const unknown = only.filter((n) => !steps.some((s) => s.name === n));
   if (unknown.length) throw new Error(`no such step: ${unknown.join(', ')}. The steps are ${steps.map((s) => s.name).join(', ')}`);
   if (!plan && !on) throw new Error('an import writes its day into the ledger: say which (--on 2026-12-27), or ask for a plan (--plan)');
-  const run = new ImportRun({ ...(on ? { on } : {}), plan, ...(blockedReport ? { blockedReport } : {}), steps: steps.map((s) => s.name) });
+  const run = new ImportRun({ ...(on ? { on } : {}), plan, ...(blockedReport ? { blockedReport } : {}), ...(planOut !== undefined ? { planOut } : {}), steps: steps.map((s) => s.name) });
   for (const line of run.listAge) print(line);
   const old = new Map((existsSync(STAMPS) ? (JSON.parse(readFileSync(STAMPS, 'utf8')) as { steps: Stamp[] }).steps : []).map((s) => [s.name, s]));
   // What the manifests say is about the harvest, so a plan writes it too.
@@ -108,6 +108,7 @@ export async function ingest({ on, plan = false, quick = false, blockedReport, o
   const stamps: Stamp[] = [];
   const rules = rulesOfToday(run.privateHash);
   let after = '';
+  const planned: string[] = [];
   for (const step of steps) {
     const importer = await importerOf(step);
     const inputs = sha(rules, JSON.stringify(step), String(importer.v), ...await importer.inputs({ run, fileText }, step));
@@ -122,6 +123,7 @@ export async function ingest({ on, plan = false, quick = false, blockedReport, o
     else {
       for (const r of await importer.run(run, step)) {
         print(`${step.name}: lines: ${r.fresh} new, ${r.changed} changed, ${r.same} as before, ${r.gone} taken back, ${r.waiting} not finished; records: ${r.records} given, ${r.written.length} ${plan ? 'to write' : 'written'}, ${r.removed.length + r.left} ${plan ? 'to remove' : 'removed'}`);
+        planned.push(...r.written);
         if (plan) { for (const id of r.written) print(`  write  ${id}`); for (const id of r.removed) print(`  remove ${id}`); if (r.left) print(`  remove ${r.left} record(s) that a private list holds back`); }
       }
       if (plan) for (const held of run.held(step.name)) print(`  held   ${held}`);
@@ -137,6 +139,7 @@ export async function ingest({ on, plan = false, quick = false, blockedReport, o
   }
   // After the steps: the alt texts, the records of the units and their lines, on whichever record they belong to.
   const own = run.settle(stamps.length === steps.length);
+  if (planOut !== undefined) run.writePlanned([...planned, ...own.written]);
   if (own.written.length) print(`the museum's own words: ${own.written.length} record(s) ${plan ? 'to write' : 'written'}`);
   if (plan) for (const id of own.written) print(`  write  ${id}`);
   for (const row of own.says) print(`  look   ${row}`);
@@ -145,7 +148,8 @@ export async function ingest({ on, plan = false, quick = false, blockedReport, o
   if (run.touchedCount) print(`${run.touchedCount} record(s) lost a connection to one of them: a person reads their titles and texts for the name${plan ? '' : ` ("look" in ${blockedReport ?? BLOCKED_FILE})`}`);
   const open = run.open();
   if (run.quietCount) print(`${run.quietCount} row(s) are left out of the reports and of this screen, because they hold a number, an id or a name that a private list holds, also where somebody else bears the name: a person reads them${plan ? '; an import writes them outside the repository' : ` ("quiet" in ${blockedReport ?? BLOCKED_FILE})`}`);
-  if (plan) { for (const row of open) print(`  waits  ${row}`); for (const row of own.faults) print(`  fault  ${row}`); print('This was a plan: nothing was written but ingest/reports/manifest.md.'); return 0; }
+  if (plan) { for (const row of open) print(`  waits  ${row}`); for (const row of own.faults) print(`  fault  ${row}`); run.keepBlocked();
+    print(planOut === undefined ? 'This was a plan: nothing was written but ingest/reports/manifest.md.' : `This was a plan: nothing was written into the museum. The records and the reports are in ${planOut}.`); return 0; }
   if (!run.keepBlocked()) print('the count of what the content-safety rule held back could be kept nowhere: name a file (--blocked-report)');
   // Pages print the count of the stored plan of the graph. A museum without one gets none here.
   if (existsSync(join(ROOT, 'derived', 'graph-plan.json'))) (await import('../graph/plan.ts')).writePlan();

@@ -79,15 +79,16 @@ shown or uploaded. The reader is never the importer of the record (`prov.by`).
 
 ```json
 { "v": 1, "reviewed": [
-  { "id": "media/…", "reader": "who looked, or the model with its version", "date": "2026-12-26", "answer": "no-people",
+  { "id": "media/…", "reader": "Claude Opus 5.6, reader A", "date": "2026-12-26", "answer": "no-people",
     "saw": "the SHA-256 of the file that the reader looked at, as derived/media/ gives it" },
-  { "id": "media/…", "reader": "who looked", "date": "2026-12-26", "answer": "no-figure",
+  { "id": "media/…", "reader": "Claude Opus 5.6, reader A", "date": "2026-12-26", "answer": "no-figure",
     "reason": "The door of the mosque with a line of calligraphy; no person is in the picture.",
-    "saw": "…", "second": { "reader": "somebody else", "date": "2026-12-26" } }] }
+    "saw": "…", "second": { "reader": "Claude Opus 5.6, reader B", "date": "2026-12-26" } }] }
 ```
 
-`saw` is the hash of a derived file of that picture: make looking copies on your own machine (`node .engine/tools/media/derive.ts --all <source>`
-makes the files of every usable original of a source, also of a picture that waits), look at them, and take the SHA-256 of the file you looked at. A line whose file is not in the pack index yet lets the file be made and packed; the
+`reader` is a name and its role behind a comma: a model with its version, or a person (`docs/engineering/08-editorial-method.md`, section 9).
+
+`saw` is the hash of a derived file of that picture. `node .engine/tools/media/derive.ts --waiting` makes looking copies on your own machine of every picture that a line could open, and prints for each the file and its hash. Look at the file, and copy the hash. A line whose file is not in the pack index yet lets the file be made and packed; the
 picture opens when the index holds the file and the hash is the same. When the file changes, the line no longer holds. A line for a picture
 that does not exist is a fault. A fault takes away the power of a line to open a picture, never its power to refuse it: a line with `refuse` closes
 the picture whatever its fault is, and every answer that begins with "refus" counts as `refuse`. **A list that cannot be read stops the build, the
@@ -95,7 +96,7 @@ pack and the upload** ("content/reviews/media.json cannot be read: …"): the fi
 none of the five, or a line names no picture. Repair the line that the message names; `museum check depiction` shows every fault. A picture whose
 record does not say who wrote it (`prov`) needs two readers and a reason for any answer. A line without `"answer"` is the older form: it needs two readers and a reason, and says `no-figure`.
 The reason has 30 characters and five words or more. Two lines may have the same reason only when both show one building or one object.
-Two readers are two only when, after folding case, spaces and punctuation, neither name holds the other.
+Two readers are two only when, after folding case, spaces and punctuation, neither name with its role holds the other: "reader A" and "reader B" of one model are two.
 
 **A holder's picture of its own object needs no look for people.** The rule exempts a picture from the first row of the table when all of
 these hold: the objects importer made its record (`prov.by` is `ingest/objects-<source>`); every record that it depicts is an `object/` of the
@@ -441,20 +442,70 @@ Another session owns all downloading and all text recognition. The engine has no
 
 ## When a museum takes a new version of the engine
 
-In this order. Nothing here starts a deploy.
+For the builder of a museum, from top to bottom. It is no part of the launch: the steps of the founder stand above. Nothing here starts a deploy, and nothing is uploaded.
+`museum <x>` is `node .engine/bin/museum.ts <x>` in the folder of the museum. `<day>` is the day of today. Set `MUSEUM_WORK`, and mount the harvest: duties 4 and 5 read it.
+A duty that a museum does not have says so in its first words; then go on with the next one.
 
-1. **The pin**: `node tools/roll/roll.mjs --ref <version> --sha <commit> --countries <slug> --write` in the engine changes `ref` and `sha` in `museum.json`, the `uses:` lines and
-   `tools/engine.mjs`, on a branch of its own. `--ref <commit>` alone does it for a commit that has no version. It stops at a `uses:` line that it cannot move. Then `npm run engine` in the museum.
-2. **The private lists**: all three files are in the folder of `MUSEUM_PRIVATE`. Without one of them no import runs. A person puts them there.
-3. **`schema/caution.json`** has its three patterns. `"(?!)"` is a pattern that matches nothing.
-4. **`museum ingest --on <day>`**: it makes the stamps, the note of the areas and the mark of the private lists again. Then `museum flags:lock`.
-5. **The units**: `record` for each unit of `schema/admin.json`, after the proposals of `museum unit-lines`; lines in `ingest/unit-lines.json`; `museum unit-lines --fill`; `museum ingest --on <day>` again.
-6. **The page of a record**: a museum with a template of its own prints `agesOfPlace(store, v.lines)` and `textsOfStone(v.texts)` of `site/kit/parts.ts`. `check:built written` fails when a line of a unit is on no page.
-   The founder's sentence on armed groups stands whole and unchanged where the frames ask for it.
-7. **The typefaces**: `museum build`, then `museum fonts:subset`. Where it says that a name is reserved, put the served name into the styles and into `firstFonts` of `site/museum.ts`, and the lines of
-   `typefaceCredits()` into the colophon. A face that no page uses yet needs `"used": "when a record needs it"` in `site/design.json`. Build again.
-8. **The preview cards**: `node .engine/tools/media/pack.ts --family cards`. A tool of the museum's own that packed them goes (Syria: `tools/pack-cards.ts`).
-9. **The checks**: `museum check`, `museum check:built`, `museum check:launch --list`, and `museum publish:plan`.
+**No duty is met by silencing a check.** When `second-reader`, `depiction` or `private-lists` stops you, do not set a flag, take away a flag or change a list to get past it. When you think that the check is
+wrong, write the case to the engineer of the engine and stop there.
+
+1. **The pin.** In the engine: `node tools/roll/roll.mjs --ref <version> --sha <commit> --countries <slug> --repos <folder of the clones> --write`. For a commit that has no version: `--ref <commit>` alone.
+   - Last line: `<slug>: committed (branch engine-<version>)`. The tool leaves your clone on the branch that it had, so go on with `git switch engine-<version>`, then `npm run engine`.
+     Last line: `.engine is <version> (<commit>).`
+   - It differs: "left (no clone here)": the folder of the clone is called `<slug>-museum`. "left (its working folder has changes of its own)": commit your own work first. A `uses:` line that it names: point that line at the engine by a
+     version or a full commit, and run it again. "museum.json: engine.ref must be a version" from `npm run engine`: you are still on the old branch, whose `tools/engine.mjs` is older.
+2. **The museum's own code.** `.engine/node_modules/.bin/tsc --noEmit -p .`
+   - No line at all. A build would say less: it stops with the bare message of the first mistake.
+   - It differs: each line names a file and a place. Two calls changed. `picturesOf(r)` is `picturesOf(store, r)`. The texts that `tensionView` gives (`agreed.text`, `open.text`, `says`) are finished HTML
+     with their citations: print them as they are, and take a call of `plain()` around them away.
+3. **The private lists.** `ls "$MUSEUM_PRIVATE"` (without the variable: `/Volumes/LaCie/country-museums/private`).
+   - `hard-block-ids.json`, `office-only-ids.json` and `removed-biographies.json`. Their forms are in `engineering/03-data-and-ingest.md`, section 6a. Do not open them, and never write one by hand.
+   - One is missing, or a command says that one "is empty" or "is made up for the tests": stop, and tell the founder's session. The first two come from the ground work, the third from
+     `tools/safety/private/removed.ts` (order E-02, step 3). No import runs without all three, and that is right.
+4. **The import.** Only when the museum imports from Wikidata: `schema/caution.json` is there with its three patterns (`"(?!)"` matches nothing). Then `museum ingest --on <day>`.
+   - `0 Wikidata numbers of this museum stand in a private list. Written: ingest/reports/private-lists.json`, and as the last line `All <n> checks passed.` The checks may still name what duties 5 and 6 repair.
+   - "the disk" or "no manifest": the harvest is not mounted. A number other than 0 in a private list: the records leave the museum with the next import; when the number stands in a text of the museum's own, take it
+     out there. "x.frame is the museum's own word": the row goes into `ingest/frames.json`. "must carry `own`": `museum shared` prints the home of each shared subject.
+   - Then `museum flags:lock`. Last line: `schema/flags.lock.json: <n> flags (…)`.
+5. **The pictures.** `museum check licences reviewed`.
+   - `All 2 checks passed.` Go on with duty 6.
+   - "it waits for a look": `node .engine/tools/media/derive.ts --waiting` makes copies on your own machine, and prints for each the file and its hash for `saw`. Somebody who did not write the record looks at each one and
+     writes the line into `content/reviews/media.json` (step 3 of the launch above has the form and the answers).
+   - Then, or when nobody can look now: `node .engine/tools/media/derive.ts`, `node .engine/tools/media/pack.ts`. A picture without its line leaves the pack, and comes back with it.
+   - "is a preview card of a record that has none": a card whose picture waits must leave the pack too. `node .engine/tools/media/share.ts <folder with the packs>`, then `node .engine/tools/media/pack.ts --family cards`.
+     The folder is `$MUSEUM_WORK/media-packs`; on another machine it holds the packs of the release `media-packs` of the museum. A tool of the museum's own that packed the cards goes (Syria: `tools/pack-cards.ts`).
+6. **The readers.** `museum check second-reader depiction`.
+   - `All 2 checks passed.`
+   - "wrote the text or a part of it": a reader is named by the model **and its role**, as in "Claude Opus 5, reader A" (`engineering/08-editorial-method.md`, section 9). When the line names the same person or
+     the same role as the text, somebody else reads the page. When it only lacks the role, whoever keeps the record of that reading adds it; nobody invents one.
+     The text that a reader reads: `node .engine/tools/check/second-reader.ts <id>`.
+7. **The page of a record.** Only a museum with templates of its own. `museum build`, then `museum check:built written`.
+   - `All 1 checks passed.`
+   - "does not print the line": in the template of a **place** print the ages, `${agesOfPlace(store, view.lines)}`. A template of an **object** with texts prints `${textsOfStone(view.texts)}`. Both come from
+     `#engine/site/kit/parts.ts`.
+   - The build stops with "cannot stand on the home page": the record has no open picture any more. Finish duty 5, or choose another one in `content/home-pairs.json`.
+8. **The typefaces.** Once for each machine: `python3 -m venv .venv && .venv/bin/pip install -r .engine/tools/fonts/requirements.txt` (`fonttools` and `brotli` in exact versions; `MUSEUM_PYTHON` names another
+   Python). Then `museum build`, `museum fonts:subset`, `museum build`, `museum check:built fonts weight`.
+   - `All 2 checks passed.`
+   - "must list the faces", or `sources.json` is missing: write `site/fonts/sources.json` with one entry for each face (`family`, `file`, `weight`, `style`, `subsets`, `fallback`, `licence`), put the **uncut** files and
+     their licence texts into `site/fonts/src/`, and say in its `README.md` from which package and version each came. A file that was cut before is no source.
+   - "its licence reserves": put the served name that the message gives into the styles and into `firstFonts` of `site/museum.ts`, and the lines of `typefaceCredits()` into the colophon.
+   - "does not name: delete …": old files that lie directly in `site/fonts/` are still served. Delete them.
+   - "states no budget": `"budgets": { "fonts": <bytes> }` in `museum.json`, a little above what the heaviest page needs. A face that no page shows yet: `"used": "when a record needs it"` at that face in `site/design.json`.
+   - "holds no built site": before the first build of a museum, `museum fonts:subset --whole` cuts the faces without pages. Cut again after the build. A build of some pages alone (`--only`) does not know all letters.
+9. **The checks.** `museum check`, `museum build`, `museum check:built`, `museum publish:plan`.
+   - `All <n> checks passed.` twice, and `Plan only: nothing was written.`
+   - Repair what a check names, and begin this duty again. After any change of `data/`, `content/`, `schema/` or `ingest/`, duty 4 comes first.
+10. **The pull request.** Commit, push the branch, open it, and let CI run. Nobody merges it but the one who may.
+
+**What does not stop you, and waits.** `museum check:launch --list` names more, and none of it belongs to the new pin:
+
+- *The units.* `record` for each unit of `schema/admin.json` waits for the order that makes the places: before it, `museum unit-lines` says "no place has this name". Only `check:launch` asks for it. Leave `museum unit-lines
+  --fill` until the records are there; each `none` for a unit without a record prints a line with every import.
+- *The shared subjects.* `museum shared` prints them: the id, the home, whether the record is there, and what is missing.
+
+This list was walked from top to bottom on copies of Syria and of Pakistan on 26 December 2026. Their harvest was a copy, their private lists and the looks were made up, and duty 8 was walked only to the point where Python
+is needed: the cutting itself runs in the tests of the engine in CI.
 
 ## The machine
 

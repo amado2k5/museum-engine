@@ -66,7 +66,7 @@ label "mul", the ranks of statements, population, elevation, and the qualifiers 
 | P131, lies in | Q81551 (from 1923), Q1410367 (1867 to 1923) | missing: the unit is found from the position (section 5) |
 | P625, position | 37.872769, 32.492139; and 37.847054, 32.5161 | a list is usual. `pointOf` in `lib/geo.ts` chooses |
 | P1082, population | 2232374 with P585 = 2019, preferred | missing: no fact |
-| P2044, elevation | 1019, unit metre | without a unit in the table of `lib/wd.ts`: no fact |
+| P2044, elevation (and whether the statement names a source: section 3.7) | 1019, unit metre | without a unit in the table of `lib/wd.ts`: no fact |
 | P571, founded | the year -700 (Konya); 7 December 1956 (Aceh) | section 3 |
 | P1448 official name, P1705 native name | "Konya", language `tr` | missing: no official name |
 | P1584, P1566 | Pleiades "648647"; GeoNames "306571" | missing: no identifier |
@@ -80,8 +80,9 @@ position off the Earth is dropped; positions have five decimals. Add:
 1. Properties: P300 (the ISO code of a unit), P2561 (name), and those by which an organisation is tied to people and people to it: P945, P1416, P488, P3975, P169, P1037, P35, P6 (`contracts/wikidata.md`, section 3.1).
 2. Qualifiers kept: P580 P582 P585 P1545 P1365 P1366 P642 P1326 P1319 P518 P2241 P1480 P5102 P1039 P1001, and the unit. They are written into `compact.meta.json` as `quals`, for `needQualifiers`.
 3. Two new keys: `l` (labels by language) and `al` (aliases by language), **only** for the languages of section 3.2. `en`, `ar`, `aen` and `aar` stay, because the shared library reads them. P18 and P373 stay too: the importer writes them as identifiers in `x` (section 3).
-4. A new key `f`: the path of the part file. It becomes the manifest line of the record.
-5. Items of `wikidata/entities-extra/` too. An item that stands in two files is taken from the file whose `modified` is newer.
+4. For P2044 a mark `r: 1` on a statement with a reference that is more than "imported from" a Wikipedia (P143): section 3.7 asks it. No reference itself is kept.
+5. A new key `f`: the path of the part file. It becomes the manifest line of the record.
+6. Items of `wikidata/entities-extra/` too. An item that stands in two files is taken from the file whose `modified` is newer.
 
 ### 2.3 Pleiades
 
@@ -145,7 +146,7 @@ How many lines say "CC BY-IGO" without a version, all of them from `hdx` (26 Dec
 | `end` | nothing, except P576 of the kind `former-settlement` | none |
 | `geo`, `geop` | section 3.3 | none, counted |
 | `rel` | section 3.4 | none |
-| `facts` | `population` with `at` (the year of P585), `elevation` with `u` "m" | none. A population without a year is left out |
+| `facts` | `population` with `at` (the year of P585), `elevation` with `u` "m" (without a sourced number at Wikidata: section 3.7) | none. A population without a year is left out |
 | `ext` | `wikidata`, `pleiades`, `geonames`; `thurayya`, `iq-admin` and `ocha` after a join (section 5) | none |
 | `x.p18`, `x.commonscat` | P18 and P373, as identifiers only, by the rule of `contracts/wikidata.md`, section 3.7 | none |
 | `src` | row 0 `source/wikidata`; then `source/pleiades`, `source/al-thurayya`, `source/iraq-admin-divisions`, `source/ocha-iraq`, `source/ocha-syria` where a statement rests on it. `s` on every name, fact, date and relation names the row | – |
@@ -329,6 +330,37 @@ The key of the unit is not a line of the ledger: when the row goes, the key goes
 
 **`museum unit-lines`** prints the units by age: how many records the museum holds there (by the tie to a place, by the area when it has one unit alone, and by the dates), and whether a line stands.
 `museum unit-lines --fill` writes the entry `none` where the museum holds nothing and no line stands, and takes it away where the museum holds something now. It never touches a line that a person wrote.
+
+### 3.7 The height of a place
+
+Yemen's museum is built on height, and Wikidata has a height for few of its places. So a second source fills the gap: the heights of Copernicus, the tiles of the ground work for the maps (`contracts/maps.md`, section 2.1).
+
+**Which number a record gets.**
+
+1. Wikidata's P2044 when the statement names a source of its own (`r: 1`, section 2.2). It always wins.
+2. Else the height model, for a place that rule 3 lets through. `elevation` then rests on `source/copernicus-dem-glo30`, and the row of `src` says so on the page: `{ "id": "source/copernicus-dem-glo30", "loc": "N15 E044", "note": "from the height model" }`.
+3. The model is read only for a point that is `exact`, of a settlement or a site. A unit, a region, a river, a range, an island, a point with `rough-position` or `doubtful-position`: none, because one point does not say its height. A mountain: none, because a square of 30 m cuts its top off.
+4. Else Wikidata's number without a source, as before. Else no height, and the report counts it. No height is ever guessed from a neighbour.
+
+**How it is read.** By the reader of tiles of the maps, `tools/maps/geodata.py` (order E-09, step 5), and by no second one: it knows the names of the squares with S and W, the two sizes of squares and the hash of each file. The height is the middle value of the nine cells round the point, so that one roof or one tree does not decide. It is rounded to 10 m: the model holds the surface with its houses and trees, and a finer number would be invented. A cell without a value counts for nothing; without five cells with a value there is no height.
+
+**The licence.** The class `copernicus` is open as data alone, and only with the notice of `contracts/maps.md`, section 3.0. A height that was read and rounded is changed data: the record of the source carries the sentences of articles 6(b) and 6(c) as its credit, for each size of squares that was used (`contracts/maps.md`, section 3.1). The page of the licences and the file of the places in `data/index.json` print them.
+
+**The command, the output and the check.** The tool is not built yet: order E-01, step 18, builds it when E-09, step 5, is merged.
+
+```sh
+museum ingest --on <day>                                            # first: the places and their points
+node tools/maps/inputs.ts --layers heights --work <work>            # which squares may be used: class, hash, size
+uv run tools/maps/heights.py --work <work>                          # reads the points of data/place/, writes ingest/heights.json
+museum ingest --on <day>                                            # puts the heights on the records
+```
+
+- **Output**: `ingest/heights.json` of the museum, in git, sorted by id, the same bytes for the same input:
+  `{ "v": 1, "heights": { "place/<slug>": { "m": <a multiple of 10>, "geo": [<lat>, <lon>], "square": "N15 E044", "cell": 30 } } }`. The importer `places` reads it, and nothing else writes a height of the model.
+- **Last line of the tool**: `heights: <n> read, <n> with a sourced number at Wikidata, <n> not read by rule 3, <n> without a square`.
+- **The check** `heights` of `museum check` needs no raster. It fails when a row names a record that is not there; when `geo` is not the point of the record today (the place moved: read it again); when the point does not lie in the square that the row names; when `m` is no multiple of 10 or lies outside -450 to 8,900; and when a record says "from the height model" and has no row, or the row has another number.
+- **In the report `places.md`**: the counts of the last line, and each place whose sourced number at Wikidata lies more than 100 m from the model, for a person. Nothing is corrected by it: often the point is wrong, and not the height.
+- **What it needs of the ground work**: the squares of the country, with their manifest lines, in the raw folder of the museum. Yemen's had none on 26 December 2026. Without them the tool stops, names the folder that it looked in, and writes nothing.
 
 ## 4. Which places become records
 
@@ -542,6 +574,7 @@ section pass the engine's writer (`recordLine`). The builder's run decides the f
 - records by kind and by rule (a to f, abroad, Pleiades only); items left out, by kind and reason;
 - types that are in no table, with their counts, the largest first;
 - records without a position, without a name in a language of the country, without a unit, without an area; places whose chain leads to two areas;
+- heights: from Wikidata with a source, from the height model, from Wikidata without a source, none (section 3.7);
 - positions from OCHA; types without a label, by number (nothing is guessed from a number); held types, by number and count;
 - joins refused, with both identifiers; pairs within 3 km; aliases and founding dates for a person (at most 200 rows each, and the count);
 - the items of must-not-miss that did not become a record, each with its reason. On 26 December, 54 (Turkey), 95 (Iraq), 115 (Syria) and 38 (Indonesia) of the 1,000 have another class or no type.

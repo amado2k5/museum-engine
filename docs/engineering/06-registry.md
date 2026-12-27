@@ -166,6 +166,8 @@ Every key is required and no other key is allowed. The check `registry` reads th
 - **When a missing record is a fault.** In `museum check` a record that exists must agree with the registry, and one
   that is not written yet is listed as waiting, with a count. In `museum check:launch` every subject of the two
   points above must have its record: a missing one fails the launch.
+- **What a museum owes.** `museum shared` prints a table of its shared subjects: the id, the home, whether the record is there, and what is missing. A record of such a subject comes from an importer or from a list by hand, whose key
+  `own` is checked against this file (`contracts/selected.md`, section 2).
 
 The file holds the 142 subjects of section 2, sorted by id. 32 of them have a Wikidata identifier;
 `registry/subjects.check.tsv` has a line for each subject, with the label and the description that came back, or why

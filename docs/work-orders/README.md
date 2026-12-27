@@ -87,7 +87,7 @@ Nothing here stops an order. Each line is something that only the founder can do
 | File | Who writes it | How |
 |---|---|---|
 | `ingest/order.json` | each order that adds a step | by hand: its own row, in the place of its stage |
-| `ingest/alt.json`, `ingest/unit-lines.json` | each order that shows a picture or writes on a unit | by hand: its own rows. `museum unit-lines --fill` writes the entries `none` |
+| `ingest/alt.json`, `ingest/unit-lines.json`, `ingest/frames.json` | each order that shows a picture, writes on a unit or frames an imported record | by hand: its own rows. `museum unit-lines --fill` writes the entries `none` |
 | `content/reviews/pages.json` | each second reader | by hand: one line for each page that they read |
 | `site/data/pages.json` | each order that adds a page of its own | by hand: its own rows |
 | `ingest/stamps.json`, `ingest/state.json`, `ingest/reports/private-lists.json` | every import | `museum ingest --on <day>`; the last one also `museum private:check --on <day>` |

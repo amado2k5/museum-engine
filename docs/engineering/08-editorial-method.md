@@ -80,6 +80,8 @@ evidence.
 - The same holds for the title of an age, the heading of a page and the printed kind of an event: "Sindh in 711
   and 712", not a title with one of those words. The museum's strings and its `schema/periods.json` are checked for
   them.
+- **Three sentences stand as the founder wrote them** (decision E25): the closing sentence on armed groups in every museum, one sentence in Turkey's frames and one in Syria's. `own-voice` lets each pass whole and word for word, the last two
+  in their own museum alone. A changed word is refused (`tools/check/own-voice.ts`).
 - No adjectives of feeling: tragic, barbaric, heroic, glorious, shameful.
 - The title of a source, a book, a work or a picture is its author's own word and not the museum's voice. It stays as it
   is, also with a word of these lists.
@@ -178,7 +180,11 @@ A tool proves only that a sentence stands on its page. It cannot see what a page
   its sources and answers five questions: Is anything serious left out? Does each perspective stand under the right
   label, in the frame's order? Does the museum's own voice use a word of section 5? Does anything name, quote or
   point to a listed organisation? Does any picture break section 7?
-- The reader's name (a model and its role), the date, the answers and a note on the sources that the reader opened are
+- **The form of a reader's name** is the model, a comma and the role: "Claude Opus 5.6, reader A", "Claude Opus 5.6, reader B". Several agents can be one model, so the role tells them apart. Two readers are two
+  when, after folding case, spaces and punctuation, neither name with its role holds the other; the same rule tells a reader from the writer, also of the same model. A name without a role is refused, and "writer" and "reviser" are no roles of a reader. The writer of a text
+  (`by:`) and whoever revised it (`revised:`) may have a role too: "Claude Opus 5.6, writer"; a name alone there is the writer or the reviser. The same form holds for the looks at pictures, for the flags and for the cards.
+  A role says who read. Nobody writes one for a reading that did not happen.
+- The reader's name, the date, the answers and a note on the sources that the reader opened are
   written to `content/reviews/pages.json`. The reader is not the writer of the text and nobody who revised it.
 - Each answer is one of a closed list (`review` of the engine's `schema/perspectives.json`). A free "yes" is no answer. A
   page for which none of the answers is true gets no line: it is corrected and read again. For the first question two
@@ -201,7 +207,7 @@ question in Turkey. The sentences are in each museum's frames, in a section with
 
 - **The lists.** `schema/perspectives.json` of the engine holds the forms of section 3, the orders of section 4 and the
   kinds of section 2. A museum's file of the same name holds `labels`, its closed list, and `frames`: for the id of each
-  framed record or story its `frame` (the slug that the record carries in `x.frame`), `kind`, `order` (only where the
+  framed record or story its `frame` (the slug that the record carries in `x.frame`; a record of an importer gets it from `ingest/frames.json`, `03-data-and-ingest.md`, section 7a), `kind`, `order` (only where the
   kind may have several), `labels` in their order (two or more), `left_to_others` (the words of section 5 for this page) and `way_out`.
 - **What needs a frame** (`needs_frame` of the engine's list): an event of the kind `massacre`, `expulsion`, `famine` or
   `persecution`, and any record with the flag `contested`. Without the frame, `frames` fails and the page is left out of the build.

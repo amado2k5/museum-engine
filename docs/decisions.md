@@ -447,3 +447,28 @@ automatic flag `contested` from Wikidata: a tool does not decide what is contest
 
 **To reverse.** Each point is one module or one key, named in the documents of its part. Point N cannot be reversed without the permission of the holders of the names. This decision was made by Claude Opus 5.6
 after the coordinator's specification; the founder has not looked at it.
+
+## E31. The second half of what the first slices asked, and the last repairs before the first version (26 December 2026)
+
+**Decided.** The engine gets the points of this table. The coordinator's specification gave the points; the last column says what the builder of the pull request, Claude Opus 5.6, decided where it left something open. A museum's duties
+with the new pin stand in the runbook ("When a museum takes a new version of the engine").
+
+| Point | What | Decided by the builder |
+|---|---|---|
+| Private lists | The third list is made by `tools/safety/private/removed.ts` and by nobody's hand; an empty one is refused. Real lists lie in no repository | the lists of the tests say `made_up`, and only the test museum takes them |
+| Who is hidden | No report, plan or table tells which record left for a private list, also not by a gap: a count stands in both files. Records that lost a connection are listed outside the repository | the count in `schema/former.json` is called `closed`, and the check `addresses` compares it with the published version |
+| The mark | `museum private:check` reads `docs/`, `registry/`, `derived/` and the root too | the mark holds a hash of the numbers that were asked, and no longer of all bytes: a changed sentence asks for nothing, a new number does |
+| Readers | A reader is a model and its role: "Claude Opus 5.6, reader A". A name alone in an older text is its writer | "writer" and "reviser" are no roles of a reader. The hash of what a reader read did not change |
+| Names | The name guard knows dynasties that end in "Rasul", Persian letters, and years in names. A year that ends a block and a word that begins the next are two things | – |
+| The founder's sentences | One sentence of Turkey and one of Syria pass `own-voice`, whole, each in its museum alone (E25, number 24) | – |
+| Share-alike data | The licence stands in the name of the file, in `data/index.json` and in `data/LICENCES.txt` | one file for each exact licence, so CC BY-SA 3.0 and 4.0 are two files; the ODbL file has the same form; `texts.jsonl.gz` keeps its name |
+| Text of a law | The class `law-text`: the text as a state published it, never a private translation | a translation by the state has the class |
+| Records with another home | A list by hand may say `own`, checked against the registry; `museum shared` prints what a museum owes | an `own` that the registry does not have is refused too; such a record is written by the museum, so the rules for its own voice hold |
+| A frame on an imported record | `ingest/frames.json` puts it there, and the record has no page until two readers have read | a record of a list by hand keeps its frame in the list; the flag `below-floor` holds for a place and a state too, and is not in the text that readers read |
+| Heights | Wikidata's sourced number, else the height model of Copernicus, rounded to 10 m | only for the exact point of a settlement or a site, by the middle of nine cells; the tool is built with order E-01, step 18 |
+| Looking copies | `derive.ts --waiting` makes them and prints the hash that the line of a reader needs | asked by nobody: the walk of the duties on Syria could not be finished without it |
+| The first version | A museum can be pinned to a version or to a full commit, and `tests/deploy/from-a-tag.mjs` proves both in CI | a branch is never taken for a version |
+
+**Why.** A stop without a way out, a duty that names no command, and a report that hides a name but shows its place all cost a museum more than the repair costs the engine.
+
+**To reverse.** Each point is one module or one key, named in the documents of its part. The founder has not looked at this decision.

@@ -4,6 +4,7 @@
 |---|---|
 | Museum | engine |
 | Needs | manifest lines for `index/` (`manifests/harvest_manifest-index.jsonl`; the ground work wrote them for Turkey, Iraq, Syria and Indonesia on 26 December 2026). Steps 1 to 11 can be built without them; the trial cannot run for a museum that has none |
+| Step 18 needs | E-09, step 5 (the reader of the tiles of heights), and the squares of the country in the harvest. It is a pull request of its own after that step; steps 1 to 17 do not wait for it |
 | May run beside | any order that does not touch `tools/ingest/run.ts`, `tools/ingest/lib/wd.ts`, `schema/kinds.json`. E-02 and E-03 start after it is merged |
 | Model | Opus |
 | Size | 2 tools, 1 new option of the runner, 2 changes in the shared library, 4 new kinds, about 30 tests. Input: 617 part files (Turkey), 90 (Iraq), 75 (Syria), 1,443 (Indonesia), measured on 26 December 2026. Output under rule A: 4,901, 1,706, 1,433 and 10,018 records, without places abroad and without places that only Pleiades has |
@@ -70,6 +71,9 @@ importer points to places, so this one comes first. A visitor needs it to find a
 15. Give the 60 records and the refused joins to the second reader. Repair what they find.
 16. **The units.** The trial's `schema/admin.json` names the record of each of its units under `record` (contract, section 3.6): `museum unit-lines` proposes, and you compare each proposal with the label, the kind and the position before you write it. The gate then puts the unit's key on the record. The importer itself does not write that key and has no table of units of its own.
 17. Copy `contracts/places.md` into the repository's `contracts/`, with what the build taught. Update the table in `contracts/README.md`.
+18. **The heights** (contract, section 3.7), when E-09, step 5, is merged: `--layers heights` of `tools/maps/inputs.ts`, `tools/maps/heights.py` on top of `tools/maps/geodata.py` (no second reader of tiles), `ingest/heights.json` as an input of the importer `places`, the check `heights`, and `source/copernicus-dem-glo30` with its credit. In steps 3 and 9 the mark `r` of P2044 is there from the start, so that Wikidata's sourced number wins.
+    Tests, on made-up squares of 50 × 50 cells in Testland: a sourced number at Wikidata stays; one without a source gives way to the model; a unit, a mountain and a rough point get no height of the model; a point on the edge of two squares, and one south of the equator; four cells with a value are too few; 1,004 gives 1,000 and 1,005 gives 1,010; a place that moved after the reading fails the check; a museum without squares stops with the name of the folder; two runs give the same bytes.
+    Trial: a country whose squares are there. Compare the model with every place that has a sourced number at Wikidata, and give the differences as counts (under 20 m, under 100 m, more) in the pull request.
 
 ## Rules of this order
 

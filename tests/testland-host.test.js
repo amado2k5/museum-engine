@@ -17,6 +17,11 @@ test('the smoke test of a deploy passes on the build of Testland', async (t) => 
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const [dist, media] = [join(root, 'dist'), join(root, 'media')];
   execFileSync(process.execPath, [join(ENGINE, 'bin', 'museum.ts'), 'build', '--out', dist], { env: { ...process.env, MUSEUM_ROOT: FIXTURE }, stdio: 'pipe' });
+  // Each data file says its licence in words too, and a licence that asks to share alike stands in the name of its file.
+  const files = JSON.parse(readFileSync(join(dist, 'data', 'index.json'), 'utf8')).files;
+  const words = readFileSync(join(dist, 'data', 'LICENCES.txt'), 'utf8');
+  for (const f of files) assert.ok(words.includes(`${f.file.slice(6)}: ${f.licence}\n${f.credit.map((c) => `  credit: ${c.name}, ${c.licence}`).join('')}`), f.file);
+  assert.ok(files.some((f) => f.file === '/data/object.cc-by-sa-4.0.jsonl.gz' && f.licence === 'CC BY-SA 4.0'));
   // The media index of Testland names files that do not exist. The preview cards are the ones that a page names.
   const index = join(FIXTURE, 'derived', 'media');
   const cards = readdirSync(index).filter((f) => /^files-.*\.jsonl$/.test(f)).flatMap((f) => readFileSync(join(index, f), 'utf8').trim().split('\n').map((l) => JSON.parse(l).k)).filter((k) => k.startsWith('cards/'));

@@ -113,6 +113,7 @@ for a person.
 | `cc-by-sa` | `cc-by-sa` | yes | The same licence is stated on the museum's page of that file |
 | `us-gov` | `us-gov` | yes | A work of the United States government; the statement must name that government |
 | `official` | `official` | yes, when the museum's schema names the law | A free work of another government |
+| `official`, with the statement "Official text of a law" (a law, a decree, a constitution, a treaty) | `law-text` | yes, when the museum's schema names the law | Only the text as a state published it. An official translation, which the state made, has the class too; the translation of a private person is read and cited, and never copied |
 | `odbl` | `odbl` | data only | Map data, with share-alike kept; never a picture or a text |
 | `copernicus` | `copernicus` | data only | Terrain; the exact credit line stands on every map made from it |
 | `ofl` | `ofl` | fonts only | |
@@ -152,27 +153,51 @@ environment variable `MUSEUM_PRIVATE` (without it: `/Volumes/LaCie/country-museu
 
 | File | Who writes it | What the gate does |
 |---|---|---|
-| `hard-block-ids.json`, a plain list of Wikidata numbers | the ground work, and it says when it ran again | refuses the record, of every class |
+| `hard-block-ids.json` | the ground work, and it says when it ran again | refuses the record, of every class |
 | `office-only-ids.json` | the ground work | refuses the record; a list of rulers may give the office and the dates, with no name, number or link |
-| `removed-biographies.json` | order E-02 | refuses the person by the number; by a name alone it holds the record for a person |
+| `removed-biographies.json` | `tools/safety/private/removed.ts`, never a hand | refuses the person by the number; by a name alone it holds the record for a person |
+
+The exact forms. Another form is refused, and so is a folder that lies inside a git repository.
+
+| File | Form | Empty |
+|---|---|---|
+| `hard-block-ids.json` | `["Q…", "Q…"]` | never: an empty one is a file that broke, and it stops the import |
+| `office-only-ids.json` | `["Q…"]` | `[]`, when there is nobody |
+| `removed-biographies.json` | `{ "v": 1, "commit": "<40 letters>", "wikidata": ["Q…"], "names": ["…"] }`; `commit` is that of islam.museum from which it was made | never: without a number and without a name it is refused. It would switch the protection off without a word |
+
+The lists of the tests carry `"made_up": true` in the third file. Only the test museum takes them.
+
+**To make the third list, and to make it again** when islam.museum removes another page or brings one back:
+
+```sh
+git clone https://github.com/amado2k5/islam-museum.git <clone>      # the whole history; or: git -C <clone> pull
+node tools/safety/private/removed.ts <clone> --to <folder outside every repository>
+```
+
+It prints four counts (files ever deleted, moved or joined, removed, rows written) and no name, slug, number or path. Whoever keeps the folder of `MUSEUM_PRIVATE` puts the file there. The next import of every museum runs every step again.
 
 - **Nothing made from a list enters a repository:** no number, no name, no part of a list, no hash of a single entry,
   with a salt or without. A Wikidata number is short: every number can be hashed and compared.
 - The gate asks the lists for every record of every step, in `gate.add`. A relation to a refused record is dropped,
   as for every record that is not there.
-- **It fails closed.** When a file is not there, or is no list, the import stops before it writes anything. An empty list
-  is a list: whoever keeps the lists writes `[]` when there is nobody to name. No tool of the engine makes a missing file.
+- **It fails closed.** When a file is not there, or has not its form, the import stops before it writes anything.
   The test museum and the tests set `MUSEUM_PRIVATE` to a folder of made-up numbers.
 - A new list, or a changed one, makes every step run again: its hash is part of the stamp of a step.
 - The report in the repository gives one number for all lists and all steps together. The report outside gives the
   step and the number of the item.
+- **No report of the repository tells who it was, and no gap does.** A row that holds a listed number, or the id, the label or a name of a refused record, is not written.
+  A record that was public and leaves for a private list gets no row in `schema/former.json`: the file counts it under `closed`, `withdrawn-<day>.md` has one row with the number, and a plan prints
+  the number. Its address then leads to the page that says that nothing stands there, without a reason. The check `addresses` compares the count with what the published version had.
+- **A connection that was cut is looked at.** A picture or a book can hold the name in its title. Every record that lost a connection to a refused one is listed by its step under `look` in the report
+  outside the repository, and the import says how many there are. A person reads their titles and texts.
 - **The mark.** CI has no private list. So `museum private:check` runs on the machine that has them, before every pull
-  request that changes `data/`. It reads every Wikidata number in `data/`, `content/`, `schema/`, `ingest/` and `site/`,
-  prints only how many stand in a list, and stops when that is not 0. When it is 0, it writes
+  request that changes `data/`. It reads every Wikidata number in the text files of `data/`, `content/`, `schema/`, `ingest/`, `site/`, `docs/`,
+  `registry/`, `derived/` and the root, also one behind a percent sign (`wd%3AQ…`) and one that stands without its letter under the key `wikidata`. `manifests/` and `catalogue/` belong to the
+  ground work, which has a check of its own. It prints only how many stand in a list, and stops when that is not 0. When it is 0, it writes
   `ingest/reports/private-lists.json`: the day (`--on`), one hash over the three lists joined together, and one hash over the
-  files that it read. The check `private-lists` in CI fails when the mark is missing or when the files have changed since.
+  numbers that it asked. The check `private-lists` in CI fails when the mark is missing or when the museum has other numbers since. CI itself reads no list.
 - `museum ingest` ends with the same question and writes the mark itself. Run `museum private:check --on <day>` after any other
-  change of those files.
+  change that brings or takes a Wikidata number.
 - When the ground work says that a list has changed, `museum private:check` runs again in every museum.
 
 ## 7. Rules that every importer keeps
@@ -266,21 +291,25 @@ Each rule names the engine module that holds it. An importer that does not call 
 
 ## 7a. The museum's own words on a record
 
-An importer writes what a source says. Three things on a record are the words or the choice of a person, and stand in files of the
+An importer writes what a source says. Four things on a record are the words or the choice of a person, and stand in files of the
 museum. The gate puts them on the records at the end of every run, whichever step wrote the record (`tools/ingest/lib/own-words.ts`):
 
 | File | Holds | On the record |
 |---|---|---|
 | `ingest/alt.json` | rows `["media/<id>", "<title of the file>", "<text, 20 to 160 signs>"]`: what the picture shows, for people who do not see it | `x.alt`; the page says it in the place of the holder's title |
 | `ingest/unit-lines.json` | a line for each age of an administrative unit, with its source, or `{"none": true}` | `x.chapter_lines`, `x.chapter_none`, and rows of `src` (`contracts/places.md`, section 3.6) |
+| `ingest/frames.json` | `{ "<id of the record>": "<slug of the frame>" }`: the editorial frame of a record that an importer makes | `x.frame`, and the flag `below-floor` until the page has its line of two readers |
 | `schema/admin.json`, `record` of a unit | the place record that stands for the unit | `x[<unit_key>]` |
 
 - **The title in a row of `alt.json` is the label of the media record.** When they differ, the run stops: the id may have gone to another file.
-- **The files decide.** A row that is taken out goes from the record with the next import. An importer that writes `x.alt` or `x.chapter_none` itself is refused.
+- **The files decide.** A row that is taken out goes from the record with the next import. An importer that writes `x.alt`, `x.chapter_none` or `x.frame` itself is refused.
+- **A frame.** `schema/perspectives.json` holds the frame, and `ingest/frames.json` puts it on the record: both name the same slug for the same id, or the run stops. A list by hand (`ingest/selected/`) says the frame
+  of its records itself, as before, and a row for such a record is refused. A story needs no row. Until `content/reviews/pages.json` has a sound line for the page, the record has the flag `below-floor`, so it has no page and
+  no link, whatever else a build asks. When the line is there, run the import again. The flag is not in the text that the readers read, so their line stays true.
 - `own-voice` and the hard block read every text; a text that they refuse stops the run before anything is written, and an entry of the block is named by its number alone.
 - A row whose record is not there after the last step makes the run fail at its end, when it has said what it held back. Repair the file and run again.
   So when the content-safety rule or a withdrawal takes a picture away, its row in `alt.json` goes too.
-- The hashes of the first two files are part of the stamps, so a changed row makes the import run.
+- The hashes of the first three files are part of the stamps, so a changed row makes the import run.
 
 ## 8. Contracts for each family of source
 

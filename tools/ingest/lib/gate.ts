@@ -36,7 +36,7 @@ import { Harvest, LEDGER, REPORTS } from './harvest.ts';
 import { identifierFits, jsonOf } from './identifiers.ts';
 import { sameSubject, type Known } from './joins.ts';
 import { recordLine, takeShardKey } from './jsonl.ts';
-import { closed, compare, numbers, opened, readLedger, redirects, rowKey, statementHash, takeOut, withoutRecords, writeLedger, type Compared, type Entry, type LedgerLine, type State } from './ledger.ts';
+import { closed, compare, numbers, opened, readLedger, redirects, rowKey, sameThing, statementHash, takeOut, withoutRecords, writeLedger, type Compared, type Entry, type LedgerLine, type State } from './ledger.ts';
 import { rawCategories, type Sidecar } from './commons-media.ts';
 import { classOfLine, linkOnly, mayCopy, type Use, type Verdict } from './licence-class.ts';
 import { institutionReason, pdGroup, pdReason, templateNames, type InstitutionReason, type PdGroup, type PdReason } from './pd-reason.ts';
@@ -84,6 +84,8 @@ type Inner = {
   quiet: Map<string, Set<string>>;
   /** Names that the hard block caught and that the importer left out of a record that stays, by step. */
   cases: Map<string, BlockedCase[]>;
+  /** The records that this run took out, but for the private ones, and the old addresses that led to each: a later step may bring the same thing under another id. */
+  retired: { rec: Rec; from: string[] }[];
   /** The addresses that are closed: those of before this run (`closedBefore`), and those that it closes. */
   away: Set<string>;
   /** The lock of the protective flags with the published one, and its closed pairs as the run began (flags-lock.ts). None where the museum has no lock. */
@@ -157,7 +159,7 @@ export class ImportRun {
     this.steps = opts.steps ?? [];
     // First of all: without the private lists nothing is read, planned or written.
     const lists = readPrivateLists();
-    inners.set(this, { own: readOwnWords(), lists, hidden: new Map(), secret: new Set(), secretNames: new Set(), touched: new Map(), quiet: new Map(), cases: new Map(), away: new Set(), shards: Shards.load(), entries: [], byImporter: new Map(), former: loadFormer(), joins: new Map(), said: new Map(), blocked: new Map(), rows: [], refused: new Map(), done: new Set() });
+    inners.set(this, { own: readOwnWords(), lists, hidden: new Map(), secret: new Set(), secretNames: new Set(), touched: new Map(), quiet: new Map(), cases: new Map(), away: new Set(), retired: [], shards: Shards.load(), entries: [], byImporter: new Map(), former: loadFormer(), joins: new Map(), said: new Map(), blocked: new Map(), rows: [], refused: new Map(), done: new Set() });
     setEntries(this, readLedger(LEDGER));
     if (inner(this).former.closed) inner(this).away = closedBefore(inner(this), this.published());
     inner(this).lock = lockBefore(inner(this));
@@ -373,6 +375,7 @@ function retire(run: ImportRun, step: string, all: readonly Rec[], back: readonl
   for (const r of withoutRecords(shards.recs.values(), new Set(left.map((x) => x.id)))) touch(run, step, r.id);
   const rows = withoutRecords(shards.recs.values(), ids).map((r) => `\`${r.id}\` named a removed record and does not any more`);
   const before = held.former.former;
+  for (const rec of removed) held.retired.push({ rec, from: [rec.id, ...(rec.aliases ?? []), ...Object.keys(before).filter((id) => before[id] === rec.id)] });
   held.former = redirects(held.former, removed, (id) => shards.recs.has(id), (id) => run.wasPublished(id), back) as typeof held.former;
   if (left.length) {
     const today = addressesOf(shards.recs.values());
@@ -385,6 +388,28 @@ function retire(run: ImportRun, step: string, all: readonly Rec[], back: readonl
   }
   for (const r of removed) rows.push(`\`${r.id}\` is removed${held.former.former[r.id] ? `; its address leads to \`${held.former.former[r.id]}\`` : ''}`);
   for (const id of back) if (Object.hasOwn(before, id)) rows.push(`\`${id}\` stands again; its row in the redirect table is removed`);
+  return rows;
+}
+
+/**
+ * The address of a record that went leads to the record of the same thing, where the museum has one (`sameThing`), and not to its place. It is asked at the end of
+ * every step: the slice goes in one step, and the holder's own record of the thing comes in a later one. Returns the rows for a person.
+ */
+function followThings(run: ImportRun): string[] {
+  const held = inner(run), { shards } = held;
+  if (!held.retired.length) return [];
+  const find = sameThing(shards.recs.values());
+  const rows: string[] = [];
+  for (const { rec, from } of held.retired) {
+    const to = shards.recs.has(rec.id) ? undefined : find(rec);
+    // Two records that the published museum had side by side were two things, whatever their numbers say.
+    if (!to || run.wasPublished(to)) continue;
+    // An address without a row was never published, and gets none here.
+    const moved = from.filter((id) => Object.hasOwn(held.former.former, id) && held.former.former[id] !== to && !shards.recs.has(id));
+    if (!moved.length) continue;
+    held.former = { ...held.former, former: { ...held.former.former, ...Object.fromEntries(moved.map((id) => [id, to])) } };
+    for (const id of moved) rows.push(`\`${id}\` leads to \`${to}\`: the same thing, at the same holder and with the same accession number`);
+  }
   return rows;
 }
 
@@ -1001,6 +1026,7 @@ export class Gate {
     held.done.add(this.#shard);
     const again = [...this.#pending.keys()].filter((id) => formerly.has(id));
     if (removed.length || again.length) taken.push(...retire(this.run, this.step, removed, again));
+    taken.push(...followThings(this.run));
     // What named one of them does not wait for it: the list of what waits stands in the repository too.
     for (const r of withoutRecords(shards.recs.values(), held.secret)) { shards.put(r); touch(this.run, this.step, r.id); }
 

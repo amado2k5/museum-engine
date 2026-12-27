@@ -34,7 +34,7 @@ export type Bench = {
 export type Settings = Record<string, unknown>;
 export const settingsOf = (more: Settings = {}): Settings => ({
   v: 1, holders: ['met', 'cleveland', 'rijksmuseum', 'berlin-muenzkabinett', 'princeton', 'walters', 'aic', 'mia', 'nga', 'smithsonian', 'penn-museum', 'wellcome'], units: ['nmah'],
-  home: ['testland', 'testville'], elsewhere: ['otherland'], places: [{ word: 'testville', name: 'Testville', id: 'Q90000001', line: 'wikidata/entities/test.jsonl' }], ...more,
+  home: ['testland', 'testville'], elsewhere: ['otherland'], beside: ['test region'], places: [{ word: 'testville', name: 'Testville', id: 'Q90000001', line: 'wikidata/entities/test.jsonl' }], ...more,
 });
 
 /** `land`: the museum also has a record of the country, and the town lies in it. */

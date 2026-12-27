@@ -21,7 +21,7 @@ import { gapsCheck } from './gaps.ts';
 import { graphCheck } from './graph.ts';
 import { honorificsCheck } from './honorifics.ts';
 import { hygiene } from './hygiene.ts';
-import { LAUNCH } from './launch.ts';
+import { LAUNCH, mayWait } from './launch.ts';
 import type { Check, Problem } from './lib.ts';
 import { openLines, readAgain } from './lost.ts';
 import { livesCheck } from './lives.ts';
@@ -53,7 +53,7 @@ export const CHECKS: Record<CheckSet, Check[]> = {
 };
 
 /** Runs the checks of one set, or the named ones of it, and prints the result. Returns the exit code: 0 passed, 1 failed, 2 no such check. */
-export const runChecks = (set: CheckSet, names: readonly string[] = [], say: (line: string) => void = console.log): Promise<number> => runList(CHECKS[set], names, say, set === 'sources' ? 'museum check' : `museum check:${set}`);
+export const runChecks = (set: CheckSet, names: readonly string[] = [], say: (line: string) => void = console.log): Promise<number> => runList(CHECKS[set], names, say, set === 'sources' ? 'museum check' : `museum check:${set}`, set === 'launch' ? mayWait : undefined);
 
 /** Prints what the launch checks find, one point on a line, for the summary of a workflow. It says how far the museum is; it does not judge, so nothing here fails. */
 export async function listLaunchPoints(say: (line: string) => void = console.log, checks: readonly Check[] = CHECKS.launch): Promise<number> {

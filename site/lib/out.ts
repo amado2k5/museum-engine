@@ -7,6 +7,8 @@ export class Out {
   readonly dir: string;
   readonly files = new Map<string, { h: string; n: number }>();
   private made = new Set<string>();
+  /** What is done to every page before it is written (filling.ts). `path` is the path of the file. */
+  finish?: (path: string, html: string) => string;
 
   /** `keep` leaves the folder as it is (used to write the styles and scripts again on top of a finished build). */
   constructor(dir: string, keep = false) {
@@ -19,7 +21,8 @@ export class Out {
   /** Writes one file. `path` is relative to the output folder and uses forward slashes. */
   write(path: string, body: string | Buffer): void {
     if (this.files.has(path)) throw new Error(`Two pages want the same file: ${path}`);
-    const buf = typeof body === 'string' ? Buffer.from(body, 'utf8') : body;
+    const text = typeof body === 'string' && this.finish && path.endsWith('.html') ? this.finish(path, body) : body;
+    const buf = typeof text === 'string' ? Buffer.from(text, 'utf8') : text;
     const full = join(this.dir, path);
     const d = dirname(full);
     if (!this.made.has(d)) { mkdirSync(d, { recursive: true }); this.made.add(d); }

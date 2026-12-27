@@ -348,6 +348,8 @@ export const PERMISSIONS_POLICY = [
 
 export const ROBOTS_ALL = 'all';
 export const ROBOTS_NOINDEX = 'noindex, nofollow';
+/** What an open museum tells crawlers in words of their own, as a header of every answer and as a line of robots.txt: read, index and learn from it. A closed host sends neither. */
+export const CONTENT_SIGNAL = 'ai-train=yes, search=yes, ai-input=yes';
 export const ROBOTS_DISALLOW_TEXT = 'User-agent: *\nDisallow: /\n';
 
 /**
@@ -364,6 +366,7 @@ export function securityHeaders({ open = false, html = false } = {}) {
     'x-content-type-options': 'nosniff',
     'permissions-policy': PERMISSIONS_POLICY,
     'x-robots-tag': open ? ROBOTS_ALL : ROBOTS_NOINDEX,
+    ...(open ? { 'content-signal': CONTENT_SIGNAL } : {}),
   };
 }
 

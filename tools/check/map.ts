@@ -5,7 +5,8 @@
 // With or without a map, every file that `search` of the promises names is in the build: the smoke test of a deploy asks for them
 // after everything was published.
 //
-// The page is known by data-fills="map". For it alone the budget of the scripts is counted compressed, and `budgets.scripts` of
+// The page is known by data-fills="map" in a museum with a land. A museum without one may have an outline map of its own under that name: it loads no
+// script of the moving map, and its scripts are counted by `weight` like those of every page. For the page of the moving map alone the budget of the scripts is counted compressed, and `budgets.scripts` of
 // museum.json, which counts plain bytes, passes over it (built.ts).
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -23,9 +24,10 @@ export const mapScriptOf = (html: string): string | undefined => MAP_ONLY.exec(h
 export const isMapPage = (html: string): boolean => /<[a-z][^>]*\sdata-fills="map"/.test(html);
 /**
  * What a page does that the page of the map alone may do, or undefined. A second page with data-fills="map" would stand outside both
- * budgets: `weight` passes over it, and `map` counts the scripts of the promised page.
+ * budgets: `weight` passes over it, and `map` counts the scripts of the promised page. `land`: whether the museum has a land under a map. Without
+ * one the name "map" is free for an outline map of the museum's own, and only a script of the moving map is out of place.
  */
-export const mapPartOfPage = (html: string): string | undefined => { const script = mapScriptOf(html); return script ? `loads ${script}` : isMapPage(html) ? 'has data-fills="map"' : undefined; };
+export const mapPartOfPage = (html: string, land = true): string | undefined => { const script = mapScriptOf(html); return script ? `loads ${script}` : land && isMapPage(html) ? 'has data-fills="map"' : undefined; };
 
 const ENTITIES: Record<string, string> = { '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&nbsp;': ' ', '&amp;': '&' };
 const plain = (s: string): string => s.replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();

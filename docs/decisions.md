@@ -544,6 +544,7 @@ with the new pin stand in the runbook ("When a museum takes a new version of the
 7. **A museum opens at its public address when it is full** ("Fill them first"). The founder first asked for all eight on the public addresses;
    eight plan runs showed that `check:launch` stops each of them by its fullness alone (coverage, places, ways in, shared subjects), and
    its safety checks pass. The founder chose to fill first over an early opening with an exception. The check stays as it is.
+   **Replaced later on the same day by E34:** a museum may open while it is still being filled.
    The pictures of Turkey, Iraq, Syria and Indonesia lie in the production bucket already; no page shows them yet.
 
 ## E33. A closed site binds programs, and Chrome may read what only `robots.txt` closes (27 December 2026)
@@ -563,3 +564,32 @@ lock of the flags and the stamps of the import back too, because with today's st
 **Why.** The founder allowed the reading, and the check could not tell a page that a person may open from a site that shuts its door on everybody.
 
 **To reverse.** Take the word `"programs"` out of the rows; the check then refuses their pages again.
+
+## E34. A museum may open while it is still being filled, and UAT is closed (27 December 2026)
+
+**The founder's words.** "please deploy to production and stop deploying to uat ... all uploads must be done only to R2 production bucket and production url",
+and later: "then start media for all 8 then start actual production prod url deployment". This replaces point 7 of E32 ("Fill them first") and, for every
+new deploy, point 1 of E32 (preview addresses only).
+
+**Decided.**
+
+- A museum that opens before it is full says so in `museum.json`: `"opening": { "state": "filling", "since": "2026-12-27", "decided_by": "the founder", "robots": "open" }`.
+  All four words are needed, and there is no other state. Without the field everything is as before.
+- **The launch check** asks everything as before. In this state four checks, named one by one in `tools/check/launch.ts` (`MAY_WAIT`), may have open points of
+  fullness: `coverage`, `places-complete`, `ready` (stories, guides, people to start with, typed queries) and `registry` (a subject without its record here).
+  The points are printed and counted. What is broken in the same checks fails (no home page, no media index, a graph that does not fit, a faulty registry),
+  and so does every other check. A check that is added later never waits by itself.
+- **Every page says it** in one sentence above its content, with a link to `/about/`. The engine puts it in; no template changes. A museum may give its own words
+  (`filling.line` and `filling.about` in its `site/strings/en.json`). No search text, quotation or preview card has it, and the text that a second reader signs is the same.
+- **Crawlers may read from the first day.** The founder: "allow robots, crawlers, ai agents, open the door for anyone, like islam.museum, in the header also allow
+  ai", and asked about museums that are still being filled: "Open to all now. All robots may read from day one; each page says it is still being filled". So all eight say `"robots": "open"`: `X-Robots-Tag: all`, an open `robots.txt`, the
+  sitemap and IndexNow, as in a full museum. The switch stays: with `"closed"` the site Worker answers `noindex, nofollow`, `robots.txt` closes the site, and IndexNow is told nothing, with `announce_all` neither.
+- **Every open museum says it to AI crawlers too**, as islam.museum does: `Content-Signal: ai-train=yes, search=yes, ai-input=yes`, as a line of `robots.txt` and as a
+  header of the site Worker's answers. A closed host sends neither. The smoke test asks for all of this in both cases.
+- **UAT is closed for good.** Every run for it stops before anything is built or uploaded. The one place is `closed_environments` in `registry/countries.json`:
+  a later decision takes the line `uat` out, and nothing else has to change. Production is the default of the Media workflow and of the list deploy.
+
+**Why.** The founder wants the museums at their public addresses now. A visitor, and whoever reads with a program, is told on every page that it is not full yet.
+
+**To reverse.** For one museum: take `opening` out of its `museum.json`. The next deploy needs a launch check without an open point, and announces every page.
+To keep crawlers away until then: `"robots": "closed"`. For UAT: the line in `registry/countries.json`.

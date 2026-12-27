@@ -128,6 +128,10 @@ A set ends with: commit, push, pull request, CI, fix, merge, a journal entry, an
   Egypt and Morocco (`docs/engineering/09-eight-designs-compared.md`).
 - **26 Dec** The nine contracts of the importer families and the engine's work orders E-01 to E-14 are in `contracts/`
   and `docs/work-orders/`. The thin slices started on engine commit `ba327f1`.
+- **27 Dec** Phase A ended. Every museum has its slice, its example pages signed by two readers, its frames and its work orders. The state of
+  each stands in `docs/HANDOFF-PHASE-B.md`, section 9.
+- **27 Dec** The founder closed UAT and ordered the production deploy. The eight museums went live on engine `v0.1.5`, open while they are still being
+  filled (E34). Phase B started with E-15 and E-13.
 
 ## 6. Questions that wait for the founder
 

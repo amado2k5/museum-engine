@@ -5,6 +5,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Museum } from '../kit/museum.ts';
 import { ENGINE, ROOT } from '../../tools/lib/paths.ts';
+import { FILLING_CSS, fillingOf } from './filling.ts';
 import { esc } from './html.ts';
 import type { Out } from './out.ts';
 
@@ -83,7 +84,7 @@ export function buildAssets(museum: Pick<Museum, 'styles' | 'engineScripts' | 'v
   const served = (css: string) => css.replaceAll('url(../fonts/', 'url(/assets/fonts/');
   const read = (f: string) => readFileSync(join(dir, f), 'utf8');
   for (const f of own) out.write(`assets/${f}`, squeezeCss(served(read(f))));
-  out.write('assets/site.css', squeezeCss(served(sheet.map((f) => read(f) + '\n').join(''))));
+  out.write('assets/site.css', (fillingOf() ? FILLING_CSS : '') + squeezeCss(served(sheet.map((f) => read(f) + '\n').join(''))));
   // The client scripts of the engine that the museum serves, then its own. Two files of one name stop the build.
   for (const f of museum.engineScripts) out.write(`assets/${f}`, readFileSync(join(ENGINE, 'site', 'scripts', f)));
   for (const f of walk(join(site, 'scripts'))) if (f.endsWith('.js')) out.write(`assets/${f}`, readFileSync(join(site, 'scripts', f)));

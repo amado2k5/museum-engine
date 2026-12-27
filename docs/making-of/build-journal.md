@@ -173,3 +173,15 @@ something, at three sizes, opened one at a time and measured again.
   119 s with it. The new part alone took 0.1 to 0.3 s on each of three pages.
 - Controls opened in the other museums: Indonesia 75, Iraq 90, Syria 34, and no fault. The pages of Algeria, Sudan and
   Yemen have no control that opens something. (Each control is counted at each of the three sizes.)
+
+## 27 December 2026 · Eight doors open
+
+- **The museums are live.** Eight addresses, eight designs, one engine. Each page says that the museum is still being filled.
+- **Open to every reader, people and machines.** `robots.txt` and the headers invite search engines and AI agents.
+- **UAT is closed.** The founder wanted no upload that nobody visits.
+
+**What went wrong.** The rehearsal of the deploy stopped seven of the eight. A new rule for the big map had taken the name that five museums use for
+their own small one, and two museums had no list of provinces yet. The tests of the engine had been green, because its test museum has neither case.
+
+**What it taught.** A rule of the engine is proved in the real museums, not in the test museum alone. A plan-only run of all eight costs nothing and
+asks the question before a visitor does.

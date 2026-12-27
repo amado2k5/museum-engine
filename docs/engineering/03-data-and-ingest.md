@@ -175,7 +175,7 @@ museum, and `museum ingest` runs it. A step runs only when the steps before it h
 
 1. Base lists: the periods, the areas and the holders that the museum writes by hand, each with its sources.
 2. Places: `museum ingest places`, after `node tools/ingest/wikidata-compact.ts` (contracts/places.md).
-3. islam.museum's records, copied read-only (`own: "im"`), by `museum ingest im` (contracts/im.md, section 8b here). The flag `no-depiction` comes from their marks
+3. islam.museum's records, copied read-only (`own: "im"`), by `museum ingest im` (contracts/im.md, section 8c here). The flag `no-depiction` comes from their marks
    (`imMarks`) and from the frozen list `schema/never-shown-names.json`; `imFlags` gives `image-withheld` only should a record carry that key, and today none does.
 4. Wikidata: persons, states, events, works; through the name guard.
 5. Objects: the open collections of museums.
@@ -403,7 +403,30 @@ Phase A writes the contracts that the thin slices use. The others are work order
 **After each import** a person reads `ingest/reports/objects.md`: the place words without a row, places joined beside words that no list knows (a namesake?), dates that gave no year, records with a word of loot or of a claim, and what was held.
 Then `museum flags:lock`. Each rule has a test that fails when the rule is switched off (`tests/objects-rules.test.ts`).
 
-### 8b. The records of islam.museum (order E-02, built 27 December 2026)
+### 8b. Wikimedia Commons and other pictures (order E-14, built 27 December 2026)
+
+`tools/ingest/commons.ts`, after `contracts/commons.md`. A museum turns it on with `ingest/commons.json`, a step of the stage `media` in `ingest/order.json`, and the records `source/wikimedia-commons`, `source/nasa` and so on in `schema/sources.json` (that of Commons with `terms`: "CC BY-SA 4.0").
+
+| Part | File | What it holds |
+|---|---|---|
+| Reasons | `lib/pd-reason.ts`, `schema/pd-reasons.json`, `schema/commons-institutions.json` | why a bare "Public domain" may be copied, and which public institution may say "No restrictions" of a work before 1930. The lists are closed; without a reason the file is held and stands in `commons-licence.jsonl` |
+| Gate | `Gate.reason` in `lib/gate.ts` | reads the sidecar, compares its hash, and alone keeps the verdict. `ImportRun.reportLines` writes a list as JSON lines, through the hard block and the private lists |
+| Queue | `lib/picture-queue.ts` | the groups A to E. The two word lists of the contract, and beside them the same things in more than fifteen languages. A tag counts like a title |
+| Read once | `lib/read-once.ts` | `$MUSEUM_WORK/ingest/commons-read.jsonl`: the text of each sidecar and the size of each original. A plan and the import after it, or a run that was stopped, read a file one time. The text counts only with the hash of its line |
+| Looking copies | `tools/media/look.ts` | the derived files of the queue in `$MUSEUM_WORK/look/`, by the same function as `derive.ts` (`tools/media/lib/make.ts`), and `saw` in the queue |
+| Links | `tools/ingest/pictures.ts` | P18, "depicts" (P180) and a person's row; a category only gives a row of `commons-category.jsonl` |
+
+The order of work for a museum:
+
+1. `museum ingest --plan --quick base commons`: the counts stand in the lines `count, <source>`.
+2. `museum ingest --on <day>`, then `node .engine/tools/media/look.ts`. Two readers look at the groups A to D, one at E (contract, section 8), and write their lines.
+3. `museum ingest --on <day>` again: what the readers let out gets its record. Then `museum flags:lock`, `derive.ts`, `pack.ts`.
+4. `node .engine/tools/ingest/pictures.ts`, and a look at `commons-category.jsonl`.
+
+A file that is not whole yet, because the harvest still runs, is passed over and counted, and the next run takes it. A sidecar without a manifest line stops the step before it writes.
+A record that was imported stays as it was while its files are away.
+
+### 8c. The records of islam.museum (order E-02, built 27 December 2026)
 
 `museum ingest im` copies the published records of islam.museum that belong to the country (`contracts/im.md`). It needs `IM_REPO` (a clone, which it reads and never changes), `ingest/im.json`, the outline `schema/geo/units-<level>.json`, the compact file of Wikidata and `source/islam-museum` in `schema/sources.json`; it stops and names what is missing.
 

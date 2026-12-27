@@ -1,0 +1,41 @@
+{
+ "died_100": [
+  "PD-old-100", "PD-old-100-expired", "PD-old-100-1996", "PD-Art (PD-old-100)",
+  "PD-Art (PD-old-100-expired)", "PD-Art (PD-old-100-1996)", "PD-scan (PD-old-100)", "PD-scan (PD-old-100-expired)",
+  "PD-scan (PD-old-100-1996)", "Author died more than 100 years ago public domain images"
+ ],
+ "age_and_us": [
+  "PD-old-70-expired", "PD-old-70-1996", "PD-old-75-expired", "PD-old-75-1996",
+  "PD-old-80-expired", "PD-old-80-1996", "PD-old-90-expired", "PD-old-90-1996",
+  "PD-old-95-expired", "PD-old-95-1996", "PD-Art (PD-old-70-expired)", "PD-Art (PD-old-70-1996)",
+  "PD-Art (PD-old-75-expired)", "PD-Art (PD-old-75-1996)", "PD-Art (PD-old-80-expired)", "PD-Art (PD-old-80-1996)",
+  "PD-Art (PD-old-90-expired)", "PD-Art (PD-old-90-1996)", "PD-Art (PD-old-95-expired)", "PD-Art (PD-old-95-1996)",
+  "PD-scan (PD-old-70-expired)", "PD-scan (PD-old-70-1996)", "PD-scan (PD-old-75-expired)", "PD-scan (PD-old-75-1996)",
+  "PD-scan (PD-old-80-expired)", "PD-scan (PD-old-80-1996)", "PD-scan (PD-old-90-expired)", "PD-scan (PD-old-90-1996)",
+  "PD-scan (PD-old-95-expired)", "PD-scan (PD-old-95-1996)"
+ ],
+ "age": [
+  "PD-old-70", "PD-old-75", "PD-old-80", "PD-old-90",
+  "PD-old-95", "PD-Art (PD-old-70)", "PD-Art (PD-old-75)", "PD-Art (PD-old-80)",
+  "PD-Art (PD-old-90)", "PD-Art (PD-old-95)", "PD-scan (PD-old-70)", "PD-scan (PD-old-75)",
+  "PD-scan (PD-old-80)", "PD-scan (PD-old-90)", "PD-scan (PD-old-95)", "Author died more than 70 years ago public domain images",
+  "Author died more than 75 years ago public domain images", "Author died more than 80 years ago public domain images", "Author died more than 90 years ago public domain images", "Author died more than 95 years ago public domain images"
+ ],
+ "us": [
+  "PD US expired", "PD-1996", "PD-Art (PD-US-expired)", "PD-scan (PD-US-expired)",
+  "PD US no notice", "PD US not renewed"
+ ],
+ "released": [
+  "CC-Zero", "PD-self", "PD-user", "PD-author",
+  "PD-copyright holder"
+ ],
+ "government": {
+  "name": "the government of the United States",
+  "categories": [
+  "PD US Government", "PD US Army", "PD US Marines", "PD US Navy",
+  "PD US Military", "PD CIA", "PD WH", "PD VOA",
+  "PD US USIA", "PD US Congress", "PD US FSA/OWI", "PD NASA",
+  "PD USGS"
+ ]
+ }
+}

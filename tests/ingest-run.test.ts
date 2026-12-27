@@ -271,10 +271,11 @@ test('an identifier needs its own name beside it in the file', () => {
 
 test('no tool of the import has a way to the shard writer but the gate', async () => {
   const dir = join(ENGINE, 'tools', 'ingest');
-  // The gate with its parts, the runner that keeps the stamps, the memory of the file sizes (its one file lies outside every repository: states-memory.test.ts), the reader of a commit of islam.museum (it runs git and Python; its one file
-  // lies in the work folder and outside every repository: ingest-im.test.ts), and the tools that a person runs by hand on files that are no records of an import
-  // (the compact file of Wikidata goes into the work folder, and never into a repository).
-  const own = ['content-ids.ts', 'former.ts', 'honorifics.ts', 'lib/gate.ts', 'lib/im-read.ts', 'lib/jsonl.ts', 'lib/ledger.ts', 'lib/manifest.ts', 'lib/reports.ts', 'lib/shards.ts', 'lib/states-memory.ts', 'lib/ways.ts', 'quran-grams.ts', 'retidy.ts', 'run.ts', 'wikidata-compact.ts'];
+  // The gate with its parts, the runner that keeps the stamps, the memory of the file sizes (its one file lies outside every repository: states-memory.test.ts), the reader of a commit of islam.museum (it runs git
+  // and Python; its one file lies in the work folder and outside every repository: ingest-im.test.ts), and the tools that a person runs by hand on files that are no records of an import
+  // (the compact file of Wikidata goes into the work folder, and never into a repository). What `museum ingest commons` read (lib/read-once.ts) lies outside every repository, and
+  // the linker of the pictures (pictures.ts) writes derived/pictures/ and one report, and no record: both are proven in commons.test.ts.
+  const own = ['content-ids.ts', 'former.ts', 'honorifics.ts', 'lib/gate.ts', 'lib/im-read.ts', 'lib/jsonl.ts', 'lib/ledger.ts', 'lib/manifest.ts', 'lib/read-once.ts', 'lib/reports.ts', 'lib/shards.ts', 'lib/states-memory.ts', 'lib/ways.ts', 'pictures.ts', 'quran-grams.ts', 'retidy.ts', 'run.ts', 'wikidata-compact.ts'];
   const found = (readdirSync(dir, { recursive: true }) as string[]).filter((f) => f.endsWith('.ts') && waysIn(readFileSync(join(dir, f), 'utf8')).length).sort();
   assert.deepEqual(found, own);
   for (const text of ["import { writeShards } from 'x'", "const { takeShardKey: k } = m", "import * as fs from 'node:fs'", "import fs from 'fs'", "import { writeFileSync as w } from 'node:fs'", "import { rm } from 'node:fs/promises'", "await import('node:fs')", 'await import(name)', "await import('a' + b)",

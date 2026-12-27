@@ -14,6 +14,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const CARD = ['id', 'cls', 'kind', 'label', 'imp', 'start', 'end', 'lat', 'lon', 'own'];
+/** The qualifiers of a relationship as the statements ask for them. */
+const quals = ({ props }) => Object.fromEntries(['from', 'to', 'role', 'cert', 'note'].map((k) => [k, props[k] ?? null]));
 const squeeze = (text) => text.replace(/\s+/g, ' ').trim();
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 /** Cypher puts null last in an ascending order. */
@@ -273,7 +275,7 @@ export class FakeNeo4j {
           group.total++;
           if (group.items.length < p.limit) {
             const { id, cls, kind, label, imp, start, end } = this.#card(row.other);
-            group.items.push({ id, cls, kind, label, imp, start, end, from: row.rel.props.from ?? null, to: row.rel.props.to ?? null, role: row.rel.props.role ?? null });
+            group.items.push({ id, cls, kind, label, imp, start, end, ...quals(row.rel) });
           }
           groups.set(key, group);
         }
@@ -299,7 +301,7 @@ export class FakeNeo4j {
         walk(p.to, [], []);
         return paths.slice(0, p.limit).map((path) => ({
           nodes: path.nodes.map((id) => this.#card(id)),
-          steps: path.rels.map((r) => ({ type: r.type, a: r.a, b: r.b, from: r.props.from ?? null, to: r.props.to ?? null, role: r.props.role ?? null })),
+          steps: path.rels.map((r) => ({ type: r.type, a: r.a, b: r.b, ...quals(r) })),
           length,
         }));
       }
@@ -321,7 +323,7 @@ export class FakeNeo4j {
         const ids = new Set(p.ids);
         return this.rels.filter((r) => lists.LINEAGE_TYPES.includes(r.type) && ids.has(r.a) && ids.has(r.b))
           .sort((x, y) => order([x.type, y.type], [x.a, y.a], [x.b, y.b], [x.props.h, y.props.h]))
-          .map((r) => ({ type: r.type, a: r.a, b: r.b, from: r.props.from ?? null, to: r.props.to ?? null, role: r.props.role ?? null }));
+          .map((r) => ({ type: r.type, a: r.a, b: r.b, ...quals(r) }));
       }
       case 'PROVENANCE': {
         if (!this.nodes.has(p.id)) return [];
@@ -329,7 +331,7 @@ export class FakeNeo4j {
         const links = this.#touching(p.id).filter((t) => t.dir === 'out' && lists.PROVENANCE_TYPES.includes(t.rel.type))
           .sort((x, y) => order([x.rel.type, y.rel.type], [x.other, y.other], [x.rel.props.h, y.rel.props.h])).slice(0, p.limit)
           .map((t) => ({
-            type: t.rel.type, from: t.rel.props.from ?? null, to: t.rel.props.to ?? null, role: t.rel.props.role ?? null, target: this.#card(t.other),
+            type: t.rel.type, ...quals(t.rel), target: this.#card(t.other),
             chain: [...this.#depths(t.other, 8, up)].map(([id, depth]) => {
               const { cls, kind, label, imp, lat, lon } = this.#card(id);
               return { id, cls, kind, label, imp, lat, lon, depth };

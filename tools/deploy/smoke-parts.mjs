@@ -17,6 +17,7 @@
 // A missing part is a failed check, and its detail says in plain words what is missing and which workflow brings it.
 // One state is not a failure: the graph Worker answers, and its database is empty or rests. The museum is complete
 // without that database, and the explorer says that it rests; the deploy ends green with a warning.
+import { mcpChecks } from './smoke-api.mjs';
 import { createHash } from 'node:crypto';
 import { createReadStream, existsSync } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
@@ -261,6 +262,7 @@ export async function partChecks({ promises, get, build = null, archives = [], m
       'The graph service is not connected.': 'the site Worker has no binding to the graph Worker',
     }[said] ?? `HTTP ${health.status}, ${said ?? 'not an answer of the graph service'}`;
     if (check('the graph service: /api/graph/health is answered by the graph Worker', answers || rests, why)) {
+      checks.push(...await mcpChecks({ get, record, answers: answers && health.value.status === 'ok' }));
       const question = await json(GRAPH_QUESTION);
       if (answers && health.value.status === 'ok') {
         const edges = question.value?.counts?.edges ?? 0;

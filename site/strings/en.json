@@ -1,4 +1,6 @@
 {
+  "about.api.line": "The records of this museum for programs and for AI, free and without a key.",
+  "about.api.title": "Open API",
   "about.licences.by-sa": "These files hold texts from editions under a licence with share-alike. Whoever changes a text and passes it on does so under the same licence, with the credit of the edition.",
   "about.licences.title": "Licences and credits",
   "about.method.title": "How it was made",
@@ -83,6 +85,7 @@
   "find.name": "Quick search",
   "foot.about": "About this museum",
   "foot.accessibility": "Accessibility",
+  "foot.api": "Open API",
   "foot.cite": "How to cite",
   "foot.code": "Source code",
   "foot.data": "Download the data",
@@ -91,6 +94,7 @@
   "foot.legal": "Legal",
   "foot.licences": "Licences and credits",
   "foot.line": "Text: {0}. {1} Pictures keep the licence named beside each one. This museum was built by AI agents; every fact names its source.",
+  "foot.mcp": "MCP for AI",
   "foot.method": "How it was made",
   "foot.museum": "The museum",
   "foot.open": "Open data",

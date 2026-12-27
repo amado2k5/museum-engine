@@ -8,8 +8,7 @@ sentences stood in their sources; what was missing was the worst that the same s
 out, sexual violence, what a state had admitted, the later ruling of a court. A tool sees none of that, and the page said
 "the museum has not found" where a cited source had it.
 
-The seven questions stand in `docs/engineering/08-editorial-method.md`, section 9a. A page whose writer had answered them came back from its
-readers with one or two points instead of ten.
+The seven questions stand in `docs/engineering/08-editorial-method.md`, section 9a.
 
 Three smaller things from the same days:
 

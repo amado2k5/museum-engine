@@ -112,7 +112,7 @@ export function linesOf(all: Iterable<readonly [string, ManifestLine]>, settings
     if (new Set(rows.map((r) => outcome(r.line))).size > 1) { commons.apart.push(`the page ${id}: ${rows.map((r) => `\`${r.path}\` (${r.line.license})`).join(', ')}`); continue; }
     commons.items.push({ path, beside: besideOf(path), lines: rows.map((r) => r.line) });
   }
-  for (const of of out.values()) of.items.sort((a, b) => (a.path < b.path ? -1 : 1));
+  for (const l of out.values()) l.items.sort((a, b) => (a.path < b.path ? -1 : 1));
   return out;
 }
 

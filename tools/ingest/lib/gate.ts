@@ -549,7 +549,7 @@ export class Gate {
   /**
    * Reads the sidecar of a picture of Wikimedia Commons, and keeps the verdict on the picture that `licence` gives (contracts/commons.md, section 4, rules 2 and 4). The gate alone
    * decides: a bare "Public domain" is copied when the names of the categories, and of the templates where the harvest has them, hold a reason of the closed list; "No
-   * restrictions" when a public institution of the closed list says it of a work before 1930. Without a reason nothing is kept, and `licence` refuses as before.
+   * restrictions" (of the classes `unknown` and `nkcr`, as the harvest has it) when a public institution of the closed list says it of a work before 1930. Without a reason nothing is kept, and `licence` refuses as before.
    *
    * `started`: the ground work has started on the country, so the key `templates` of a line means what it says. `kept`: the bytes of the sidecar as an earlier run read
    * them; they count only with the hash of the line. Nothing when the sidecar cannot be read today; a picture that was imported by its reason before keeps it then.
@@ -557,7 +557,7 @@ export class Gate {
   reason(picture: string, sidecar: string, { started = false, kept }: { started?: boolean; kept?: Buffer } = {}): SidecarRead | undefined {
     const line = this.line(picture), beside = this.line(sidecar), key = pathKey(picture);
     const statement = one(line.license);
-    const [pd, none] = [line.license_class === 'pd' && statement === 'Public domain', statement === 'No restrictions'];
+    const [pd, none] = [line.license_class === 'pd' && statement === 'Public domain', ['unknown', 'nkcr'].includes(line.license_class) && statement === 'No restrictions'];
     const same = this.stateOf(sidecar).state === 'live' && kept && createHash('sha256').update(kept).digest('hex') === beside.sha256.toLowerCase();
     const bytes = same ? kept : this.look(sidecar);
     if (!bytes) {

@@ -116,3 +116,26 @@ such a description. In both cases one line in `LICENSE-CONTENT.md` that names `s
 **What the work does meanwhile.** `REL_TYPES` holds `FROM_PLACE`. `statements.json` is not changed, so one test fails until a person has read the texts: "every statement is, word for word, the one that a person has read".
 
 **Answer.** Answered by the session eight-countries, 27 December 2026. Accepted. The second reader of the order, an AI model, read the four texts as Cypher and found the change right and safe; `tests/graph/statements.json` is changed exactly as option (a) says. Still open: whether `from_place` belongs in `PROVENANCE_TYPES`.
+
+## 2026-12-27 · E-14 · The sidecars of Iraq have no manifest line
+
+**The case.** Iraq now has pictures of Commons: 7,594 lines, 6,641 files, 70 sets. None of their sidecars has a line. The contract stops the step then (section 4), and names the request to the ground work.
+**The options.** (a) The ground work writes the lines, as it did for Turkey, where every sidecar has one today. (b) The importer reads the sidecar without a line, which the contract forbids.
+**What the work does meanwhile.** It stops with the message. Until the lines are there, Iraq takes `wikimedia-commons` out of `sources`.
+
+## 2026-12-27 · E-14 · A reason that stands only in the templates
+
+**The case.** The contract writes the fact as `Public domain; Commons category: …`. With the field `templates` the reason often stands in no category at all, only in a template.
+**The options.** (a) `Commons category: …` all the same, which is not true. (b) `Commons template: …`, by where the name stands.
+**What the work does meanwhile.** (b). A name that stands in both is written as a category.
+
+## 2026-12-27 · E-14 · "Licence Ouverte" and the pictures of DVIDS
+
+**The case.** Both are open points of the contract (section 13, 6 and 7), and both wait for the founder.
+**What the work does meanwhile.** No picture under "Licence Ouverte" is copied; the report lists them. DVIDS is off until a museum names it in `sources`.
+
+## 2026-12-27 · E-14 · Templates that are on no list
+
+**The case.** By their templates alone, 3,328 of the 9,857 files of Turkey that say "Public domain" name only the law of one country, or a template that the list does not have; 2,681 say "old" without an age. Common ones: `PD-old` 1,357, `PD-old-auto-expired` 933, `PD-France` 1,009, `PD-Ottoman Empire` 725, `PD-1923` 410, `PD-anon-expired` 102, `PD-USGov` 34.
+**The options.** (a) They stay held. (b) The founder adds single names, for example `PD-USGov`, whose categories the group `government` already has in part.
+**What the work does meanwhile.** (a). The importer adds no word. The report counts every such name.

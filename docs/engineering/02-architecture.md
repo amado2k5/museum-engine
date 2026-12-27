@@ -707,7 +707,7 @@ The contract is `03-data-and-ingest.md`. What exists:
 | The licence classes of the manifests | `schema/manifest-classes.json`, `tools/ingest/lib/licence-class.ts`. A museum cannot change them. `us-gov` keeps a class of its own in `schema/licences.json`; it is not `official` |
 | The gate | `tools/ingest/lib/gate.ts`: the only way for an import to write a record. It has the key of the shard writer, keeps the records and the ledger private, and applies the rules of section 7 of the contract. From a line of a link-only class it takes facts and a link, never a text, a credit line or a picture. `tools/ingest/lib/ways.ts` refuses an importer of a museum that has another way to a file |
 | The reports | `tools/ingest/lib/reports.ts`: every row passes the hard block before it is written into the repository |
-| Importers | `tools/ingest/base.ts` (the lists that the museum writes by hand), `tools/ingest/selected.ts` (chosen records), `tools/ingest/objects.ts` (the objects of twelve open collections, `03-data-and-ingest.md`, section 8a) |
+| Importers | `tools/ingest/base.ts` (the lists that the museum writes by hand), `tools/ingest/selected.ts` (chosen records), `tools/ingest/objects.ts` (the objects of twelve open collections, `03-data-and-ingest.md`, section 8a), `tools/ingest/commons.ts` (Wikimedia Commons, NASA, ESA, DVIDS, Gertrude Bell and the Australian War Memorial, section 8b), `tools/ingest/pictures.ts` (which picture belongs to which record) |
 | Contracts | `contracts/README.md`, `contracts/selected.md` |
 
 The rest of `tools/ingest/lib/` is the library that the importers use: the id registry (a re-run never changes a slug), the

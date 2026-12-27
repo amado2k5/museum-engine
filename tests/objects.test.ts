@@ -178,7 +178,7 @@ const holders: [string, Read, () => unknown, (o: read.HolderObject) => void][] =
     assert.equal(o.titles[0]!.lang, 'de');
   }],
   ['princeton', read.readPrinceton, () => json('princeton.json'), (o) => {
-    assert.deepEqual(o.places.map((p) => p.says), ['made', 'depicted']);
+    assert.deepEqual(o.places, [{ text: 'Testland', says: 'made' }, { text: 'Testville', says: 'depicted' }]);
     assert.equal(pairs(o).provenance, 'A made-up owner.');
     assert.ok(!JSON.stringify(o).includes('15000'), 'daterange is a section of a gallery');
   }],

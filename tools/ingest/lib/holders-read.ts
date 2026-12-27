@@ -203,7 +203,10 @@ export function readPrinceton(file: unknown, at: Where): HolderObject {
     kind: { title: words(r.displaytitle) || undefined, classification: words(r.classification) || undefined },
     places: list(r.geography).map(obj).flatMap((g): PlaceSaid[] => {
       const says = PRINCETON_SAYS[words(g.code).toLowerCase()];
-      return says && words(g.displaygeography) ? [{ text: words(g.displaygeography), says }] : [];
+      // The holder writes the code before the place ("Place made: …"): it says what the entry is, and is no place word.
+      const code = words(g.code), shown = words(g.displaygeography);
+      const text = shown.toLowerCase().startsWith(`${code.toLowerCase()}:`) ? shown.slice(code.length + 1).trim() : shown;
+      return says && text ? [{ text, says }] : [];
     }),
     cultures: [...cultures, ...periods], dates: { text: words(r.displaydate) || undefined, begin: year(r.datebegin), end: year(r.dateend) },
     facts: [...facts(['accession number', r.objectnumber], ['classification', r.classification], ['culture', cultures.join('; ')], ['period', periods.join('; ')], ['medium', r.medium], ['dimensions', r.dimensions], ['date in the words of the holder', r.displaydate], ['credit line', r.creditline]),

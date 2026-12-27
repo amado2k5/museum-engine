@@ -3,4 +3,4 @@
   "daterange": "15000-2000 B.C.", "medium": "Ceramic", "creditline": "Test Collection", "classification": "Ceramic",
   "cultures": [{"culture": "Testlandic"}], "periods": [],
   "texts": [{"textpurpose": "Provenance", "textentryhtml": "<p>A made-up owner.</p>"}, {"textpurpose": "Label", "textentryhtml": "no"}],
-  "geography": [{"code": "Place made", "displaygeography": "Testland"}, {"code": "Place depicted", "displaygeography": "Testville"}]}}
+  "geography": [{"code": "Place made", "displaygeography": "Place made: Testland"}, {"code": "Place depicted", "displaygeography": "Testville"}]}}

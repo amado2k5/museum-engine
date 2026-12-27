@@ -36,7 +36,7 @@ import { Harvest, LEDGER, REPORTS } from './harvest.ts';
 import { identifierFits, jsonOf } from './identifiers.ts';
 import { sameSubject, type Known } from './joins.ts';
 import { recordLine, takeShardKey } from './jsonl.ts';
-import { closed, compare, numbers, opened, readLedger, redirects, sameThing, rowKey, statementHash, takeOut, withoutRecords, writeLedger, type Compared, type Entry, type LedgerLine, type State } from './ledger.ts';
+import { closed, compare, numbers, opened, readLedger, redirects, rowKey, sameThing, statementHash, takeOut, withoutRecords, writeLedger, type Compared, type Entry, type LedgerLine, type State } from './ledger.ts';
 import { rawCategories, type Sidecar } from './commons-media.ts';
 import { classOfLine, linkOnly, mayCopy, type Use, type Verdict } from './licence-class.ts';
 import { institutionReason, pdGroup, pdReason, templateNames, type InstitutionReason, type PdGroup, type PdReason } from './pd-reason.ts';
@@ -402,7 +402,8 @@ function followThings(run: ImportRun): string[] {
   const rows: string[] = [];
   for (const { rec, from } of held.retired) {
     const to = shards.recs.has(rec.id) ? undefined : find(rec);
-    if (!to) continue;
+    // Two records that the published museum had side by side were two things, whatever their numbers say.
+    if (!to || run.wasPublished(to)) continue;
     // An address without a row was never published, and gets none here.
     const moved = from.filter((id) => Object.hasOwn(held.former.former, id) && held.former.former[id] !== to && !shards.recs.has(id));
     if (!moved.length) continue;

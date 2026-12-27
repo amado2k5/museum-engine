@@ -3,7 +3,7 @@
 //
 //   node tools/ingest/former.ts [--dry-run]
 //
-// The heir of a lost record is the one record that carries the same number of another list (Wikidata, a museum's own number), or for a thing the one of the same holder with the same accession number. When there is
+// The heir of a lost record is the one record that carries the same number of another list (Wikidata, a museum's own number). When there is
 // no such record, or more than one, the tool writes nothing for the address: a person or an agent decides.
 //
 // A row with the address of somebody whom a private list holds back would say who it is, in a file that everybody reads. So the tool asks the lists first, stops without
@@ -11,7 +11,6 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { compare, loadFormer } from '../check/addresses.ts';
-import { sameThing } from './lib/ledger.ts';
 import { allRecords } from './lib/jsonl.ts';
 import { lostLines, type LostRow } from './lib/reports.ts';
 import type { Rec } from './lib/types.ts';
@@ -30,8 +29,6 @@ for (const r of allRecords()) {
     if (s) s.add(r.id); else byNumber.set(key, new Set([r.id]));
   }
 }
-// A thing that was made by hand has no such number: the holder and its accession number say that it is the same one.
-const thing = sameThing(allRecords());
 const list = loadFormer();
 // An address that led to a record which was dropped later follows it to the next heir.
 const open: LostRow[] = [];
@@ -46,8 +43,6 @@ for (const { id, line } of got.lost) {
     if (heirs.size) break;
     for (const x of byNumber.get(`${k}=${v}`) ?? []) heirs.add(x);
   }
-  const same = heirs.size ? undefined : thing(r);
-  if (same) heirs.add(same);
   if (heirs.size === 1) { list.former[id] = [...heirs][0]; added++; } else open.push({ file: 'schema/former.json', row: `${id}: ${heirs.size ? `more than one heir (${[...heirs].join(', ')})` : 'no heir'}` });
 }
 for (const l of lostLines('node .engine/tools/ingest/former.ts', open)) console.log(l);

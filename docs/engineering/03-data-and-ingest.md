@@ -402,8 +402,8 @@ Phase A writes the contracts that the thin slices use. The others are work order
 **After each import** a person reads `ingest/reports/objects.md`: the place words without a row, places that were not joined because of a word beside them (it goes into `home`, `places` or `beside`, or stays unknown), dates that gave no year, records with a word of loot or of a claim, and what was held.
 The eleven steps from the settings to exit 0 stand in `contracts/objects.md`, section 12.1.
 
-**The old address of a thing that is made again.** The slice goes in one step, the holder's own record of the thing comes in a later one. So at the end of every step the gate asks for each record that this run took out whether the museum has the same thing (`sameThing` in `lib/ledger.ts`: same class, same holder, same accession number, one record alone), and
-`schema/former.json` leads there and not to the place. `former.ts` uses the same rule.
+**The old address of a thing that is made again.** The slice goes in one step, the holder's own record of the thing comes in a later one. So at the end of every step the gate asks for each record that this run took out whether the museum has the same thing (`sameThing` in `lib/ledger.ts`: same class, same holder, same accession number, one record alone, and new since the published version), and
+`schema/former.json` leads there and not to the place.
 
 Each rule has a test that fails when the rule is switched off (`tests/objects-rules.test.ts`).
 

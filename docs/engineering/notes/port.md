@@ -792,3 +792,15 @@ number in `tools/safety/blocked.ts`.
 - **After the third reader** (Syria's and Yemen's files on a local disk, before and after): 293 of Syria's 2,533 objects changed their place words or edge, none of Yemen's 63. Objects with a place edge: Syria 1,659 before, 1,373 after; Yemen 38 and 38. 286 objects lost their edge; 148 of them are Chicago's; most others wait for one word in the settings ("Dimashq", "Ḩalab", "Hadatu", "Attarouthi"). Two were wrong: Akhmim lies in Egypt, Ammân in Jordan.
 - **2,398 different licence statements of the eight harvests** give the same answer before and after the rule on data and pictures: none has the form "(data); images: …" today.
 - **Princeton writes the code before the place** ("Place made: …"); the adapter takes it off.
+
+## The importer of Wikimedia Commons (E-14), 27 December 2026
+
+- **Turkey, by the lines of the manifests:** 26,859 lines, 24,502 files, 2,105 of them in two sets or more, 555 that are no picture (370 svg, 122 pdf, 63 of film, sound and djvu), 23,947 pictures. Every sidecar has its line, and no file has lines that disagree.
+- **Turkey, by a plan over 256 pictures** (250 drawn at random among those under 4 MB, and the examples of the contract; the drive gives about one small file a second, so the whole country was not read):
+  120 records; 53 in the queue (A 3, B 0, C 5, D 26, E 32; a picture can stand in two groups); 77 "Public domain" without an accepted reason (`age` 7, `us` 20, `old` 13, `one-law` 37, `none` 0); 6 of 8 "No restrictions" held. 53 "Public domain" copied: `died_100` 33, `age_and_us` 16, `released` 4.
+  The other 23,691 were not there and were passed over. The first plan had 7 pictures that only the gate's own picture rule refused, at the door: they stood in `held.md` and not in the queue. Now they stand in the queue.
+- **Turkey, the texts alone of 3,100 pictures drawn at random** (of 23,947), by the importer's own functions: 2,351 pass the licence, 667 of them in the queue (A 56, B 3, C 73, D 272, E 440); 667 "Public domain" held (`one-law` 341, `us` 167, `old` 103, `age` 56), 605 copied (`died_100` 371, `age_and_us` 176, `released` 35, `government` 23); 89 "No restrictions", 12 copied; 5 whose class and statement disagree.
+  For the whole country that is about 18,000 pictures that pass and 5,200 in the queue. The queue is a little larger in truth: this count leaves out what the gate's picture rule adds, and the words for murals.
+- **The templates open nothing that the categories do not.** Each of the 605 copied files has its reason in its categories too.
+- **Iraq, by a plan over all its files of three sources:** NASA 56 pictures, ESA 4, Bell 223. The first plan gave 38, 2 and 194 records, and 18, 2 and 29 in the queue. Its 6,641 files of Commons (6,434 pictures) have no line for their sidecar, so that source stops with the message of the contract, which names 6,434.
+- **A name that is common in one language is a word in another**: "san" (Italian, holy) and "kind" (German, child) find too much. A wrong word costs one look, so they stay.

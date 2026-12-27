@@ -49,7 +49,7 @@ Node runs TypeScript directly by stripping the types, and it refuses to do so fo
 
 - `museum.json` names the version: `"engine": { "ref": "v0.1.0", "sha": "<commit>" }`. A version is a git tag of
   this repository; a tag is never moved.
-- `tools/engine.mjs` of the museum (40 lines, the same file in every museum) fetches that tag into `.engine/`,
+- `tools/engine.mjs` of the museum (40 lines, the same file in every museum) fetches that tag, or the commit that `ref` names, into `.engine/`,
   compares the commit with `sha`, and runs `npm ci` there. `.engine/` is in the museum's `.gitignore`.
 - In the build image, `.engine` may be a symbolic link to the working clone of the engine
   (`ln -s ../museum-engine .engine`), for work on both at once. `MUSEUM_ENGINE_DEV=1` tells the pin check that

@@ -443,7 +443,8 @@ Another session owns all downloading and all text recognition. The engine has no
 
 In this order. Nothing here starts a deploy.
 
-1. **The pin**: `ref` and `sha` in `museum.json` and the `uses:` lines (`tools/roll/roll.mjs` does it), then `npm ci` in the engine.
+1. **The pin**: `node tools/roll/roll.mjs --ref <version> --sha <commit> --countries <slug> --write` in the engine changes `ref` and `sha` in `museum.json`, the `uses:` lines and
+   `tools/engine.mjs`, on a branch of its own. `--ref <commit>` alone does it for a commit that has no version. It stops at a `uses:` line that it cannot move. Then `npm run engine` in the museum.
 2. **The private lists**: all three files are in the folder of `MUSEUM_PRIVATE`. Without one of them no import runs. A person puts them there.
 3. **`schema/caution.json`** has its three patterns. `"(?!)"` is a pattern that matches nothing.
 4. **`museum ingest --on <day>`**: it makes the stamps, the note of the areas and the mark of the private lists again. Then `museum flags:lock`.

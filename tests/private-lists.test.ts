@@ -106,6 +106,33 @@ test('the gate refuses what a private list holds: no record, no relation, and in
   assert.deepEqual(out.private.people!.map((r) => [r.item, r.why]), [[TIED, 'tied by a link'], [OFFICE, 'an office only'], [REMOVED, 'a removed biography'], ['person/made-up', 'the name of a removed biography']]);
 });
 
+test('the report on the manifests counts a file of a listed number and shows nothing of it, not even that something is left out', (t) => {
+  const m = new TestMuseum(t);
+  const line = (path: string) => m.file(path, '{}');
+  const lines = ['wikidata/other-Q999000000077.json', `wikidata/zubar-made-up-${TIED}.json`, `wikidata/${OFFICE.toLowerCase()}-kef.json`].map(line);
+  m.harvest('harvest_manifest-more.jsonl', ...lines);
+  for (const l of lines) rmSync(join(m.raw, l.local_path as string));
+  const got = m.ingest(DAY);
+  const text = m.read('ingest/reports/manifest.md');
+  assert.match(text, /the file is not there: 3, such as `wikidata\/other-Q999000000077\.json`\n/);
+  for (const said of [text, got.text]) assert.doesNotMatch(said, /zubar|-kef|Q…|Q99900000000[1-4]/i);
+  // When no path is left that may be shown, the count stands alone.
+  m.harvest('harvest_manifest-more.jsonl', ...lines.slice(1));
+  m.ingest(DAY);
+  assert.match(m.read('ingest/reports/manifest.md'), /the file is not there: 2\n/);
+});
+
+test('no error names a record that a private list holds back: the lists are asked first', (t) => {
+  const twice = person('test-one-tied', 'Test One Tied', wd(TIED));
+  for (const recs of [[person('test-one-tied', 'Test One Tied', { ...wd(TIED), x: { alt: 'A text.' } })], [person('test-one-tied', 'Test One Tied', { ...wd(TIED), x: { chapter_none: [] } })], [twice, twice]]) {
+    const got = giving(t, recs).ingest(DAY);
+    assert.doesNotMatch(got.text, /test-one-tied|One Tied|Q99900000000[1-4]/);
+    assert.match(got.text, /the private lists held back 1 record/);
+  }
+  // Of any other record the error still says which one it is.
+  assert.match(giving(t, [person('test-free', 'Test Free', { x: { alt: 'A text.' } })]).ingest(DAY).text, /person\/test-free: x\.alt is the museum's own word/);
+});
+
 test('a list that changes runs every step again, and takes out the record that stands in it now, also where the step gives only what is new', (t) => {
   for (const whole of [true, false]) {
     const m = new TestMuseum(t);

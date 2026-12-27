@@ -54,6 +54,8 @@ export const writtenBuiltCheck: Check = {
   name: 'written',
   about: 'the page of an administrative unit prints the line of every age that its record has',
   run() {
+    writtenBuiltCheck.note = undefined;
+    if (!existsSync(join(DIST, 'index.html'))) return [{ file: 'dist/', message: 'the site is not built; run `npm run build` first' }];
     const store = load();
     const chapters = store.chapters.map((c) => c.id);
     let pages = 0;

@@ -36,6 +36,7 @@ import { recordLine, takeShardKey } from './jsonl.ts';
 import { compare, numbers, readLedger, redirects, rowKey, statementHash, takeOut, withoutRecords, writeLedger, type Compared, type Entry, type LedgerLine, type State } from './ledger.ts';
 import { classOfLine, linkOnly, mayCopy, type Use, type Verdict } from './licence-class.ts';
 import { forbiddenTies } from './living.ts';
+import { manifestRows } from './manifest-report.ts';
 import { pathKey, readFileOf, type ManifestLine } from './manifest.ts';
 import { MediaReview } from './media-review.ts';
 import { guardNames, holdsInsult } from './names-guard.ts';
@@ -97,8 +98,6 @@ function openly(run: ImportRun, rows: readonly string[]): string[] {
   const { lists, secret } = inner(run);
   return rows.filter((r) => ![...numbersIn(r)].some((q) => isListed(q, lists)) && !(secret.size && (r.match(/[a-z]+\/[a-z0-9-]+/g) ?? []).some((id) => secret.has(id))));
 }
-/** A row about the files of the harvest keeps its place; a number of a private list in it does not. */
-const unnumbered = (run: ImportRun, row: string): string => [...numbersIn(row)].filter((q) => isListed(q, inner(run).lists)).reduce((s, q) => s.replace(new RegExp(`(?<![\\p{L}\\p{N}])${q}(?![\\p{L}\\p{N}])`, 'giu'), 'Q…'), row);
 function hide(run: ImportRun, step: string, row: PrivateRow, id?: string): void {
   const { hidden, secret } = inner(run);
   const of = hidden.get(step) ?? [];
@@ -200,9 +199,17 @@ export class ImportRun {
     return classes[clsOf(id)]?.page !== false && this.#published(id);
   }
 
-  /** Writes a report about the harvest itself. Like every report it goes through the hard block, row by row. */
+  /** Writes a report about the harvest itself. Like every report it goes through the hard block, row by row, and a row with a number of a private list is not in it. */
   report(file: string, title: string, about: string, rows: ReadonlyMap<string, readonly string[]>): void {
-    writeReport({ file: join(REPORTS, file), title, about, rows: new Map([...rows].map(([name, of]) => [name, of.map((r) => unnumbered(this, r))])), order: [...rows.keys()], asGiven: true }, (h) => inner(this).rows.push(h));
+    writeReport({ file: join(REPORTS, file), title, about, rows: new Map([...rows].map(([name, of]) => [name, openly(this, of)])), order: [...rows.keys()], asGiven: true }, (h) => inner(this).rows.push(h));
+  }
+  /**
+   * Writes the report on the manifests. A path with a number of a private list is counted and never shown, not even in part: a gap in a row would say that something
+   * stands there.
+   */
+  async reportManifests(files: boolean): Promise<void> {
+    this.report('manifest.md', 'What the manifests of the harvest say', 'Written by every `museum ingest`. A line that cannot be read stops nothing; a line for a person to decide is not copied until somebody decides.',
+      await manifestRows(this.harvest, files, (path) => openly(this, [path]).length > 0));
   }
   /** Keeps what the hard block held back, outside the repository. False: there is no place for it. */
   keepBlocked(): boolean {
@@ -507,10 +514,11 @@ export class Gate {
    */
   add(rec: Rec, opts: AddOptions = {}): boolean {
     if (this.#ended) throw new Error(`the step "${this.step}" has ended`);
-    if (this.#pending.has(rec.id)) throw new Error(`${rec.id} is given twice in the step "${this.step}"`);
-    for (const k of ['alt', 'chapter_none']) if (rec.x?.[k] !== undefined) throw new Error(`${rec.id}: x.${k} is the museum's own word and comes from its files alone (ingest/${k === 'alt' ? 'alt' : 'unit-lines'}.json)`);
+    // First of all: no error below may name a record that a private list holds back.
     const secret = privateHit(rec, inner(this.run).lists);
     if (secret) { hide(this.run, this.step, secret, rec.id); return false; }
+    if (this.#pending.has(rec.id)) throw new Error(`${rec.id} is given twice in the step "${this.step}"`);
+    for (const k of ['alt', 'chapter_none']) if (rec.x?.[k] !== undefined) throw new Error(`${rec.id}: x.${k} is the museum's own word and comes from its files alone (ingest/${k === 'alt' ? 'alt' : 'unit-lines'}.json)`);
     const lines = opts.lines?.map((of) => (of ?? []).map(pathKey));
     const reads = opts.reads?.map(pathKey);
     for (const p of [...(lines?.flat() ?? []), ...(reads ?? [])]) this.line(p);

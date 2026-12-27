@@ -1,6 +1,7 @@
 // A text whose record gets no page, the lines of the units on their pages, and what a page that waits for its reader will need.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { agesOfPlace, textsOfStone } from '../site/kit/parts.ts';
 import { recordView } from '../site/kit/views.ts';
@@ -174,4 +175,13 @@ test('the links of a waiting page to addresses that no page has', () => {
 test('the closed list of the second readers says which answer stands when two are true', () => {
   const p = JSON.parse(readFileSync(new URL('../schema/perspectives.json', import.meta.url), 'utf8')) as { review: { left_out: { answers: Record<string, string> } } };
   assert.match(p.review.left_out.answers['gap-stated']!, /When this and nothing-serious are both true, the line says gap-stated\.$/);
+});
+
+test('museum check:built written fails when nothing is built', (t) => {
+  const m = new TestMuseum(t);
+  const empty = join(m.dir, 'empty');
+  mkdirSync(empty);
+  const got = m.museum(['check:built', 'written', '--dist', empty]);
+  assert.equal(got.code, 1, got.text);
+  assert.match(got.text, /the site is not built/);
 });

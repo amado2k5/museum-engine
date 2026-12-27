@@ -79,6 +79,8 @@ Copernicus asks for a notice with the words "all rights reserved", and the reade
 
 The University of Texas has one statement for all its scans, "most … are in the public domain", so the maker decides (section 7a of the contract). `schema/pcl-maps.json` has the ten agencies, the three closed series, the statement of the library and the few words that may stand beside a maker; any other word holds the line. Of 1,233 scans 1,029 are accepted, 198 held and 6 `read-only`. The held ones stand by series in `docs/work-orders/notes/pcl-maps-by-series.md`. A scan is a picture for a page; no line of the land comes from one.
 
+The guard knows the library by the name of its source (`pcl-maps`, `ut-austin-pcl`) and by its address, `lib.utexas.edu`. Until 27 December 2026 it knew the first name alone, and Pakistan's one scan, `maps/kashmir/kashmir_disputed_2003.jpg`, would have passed without the guard and without a note on Kashmir. It is held now until a person has read it.
+
 **245 of the accepted ones wait for a note of their museum**: 175 show land whose border is disputed, 70 have a doubtful date (section 7b of the contract). The museum writes its notes into `schema/map-notes.json`, and the import prints them with the maps.
 
 ## 9. The tests

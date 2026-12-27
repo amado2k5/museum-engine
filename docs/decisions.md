@@ -324,6 +324,7 @@ applies; this entry is the list.
 | The blocked list | It stays a file of this public repository. No copy of hashes replaces it | `tools/safety/blocked.ts` |
 | Turkey: the Kurdish armed group | Not named: "an armed Kurdish group" | Turkey's `05-editorial-frames.md` |
 | Syria: the movement of Hama, 1982 | Not named: "an Islamist movement" | Syria's frames |
+| Fifteen officials whom the harvest's test by connections had held back | Named normally, on the founder's word of 27 December 2026, given to the ground-work session. The list is private; Syria's head of state is not on it | none: the names left the private list |
 | Syria: the head of state since 2025 | By office only, for as long as the list holds the group that led the offensive of 2024 | Syria's frames |
 | Sudan: the paramilitary force of the war since 2023 | Named, as the army is | Sudan's frames |
 | Sudan: the Islamist movement of 1989 | Not named; a person who cannot be told without it has no record | Sudan's frames |
@@ -544,3 +545,20 @@ with the new pin stand in the runbook ("When a museum takes a new version of the
    eight plan runs showed that `check:launch` stops each of them by its fullness alone (coverage, places, ways in, shared subjects), and
    its safety checks pass. The founder chose to fill first over an early opening with an exception. The check stays as it is.
    The pictures of Turkey, Iraq, Syria and Indonesia lie in the production bucket already; no page shows them yet.
+
+## E33. A closed site binds programs, and Chrome may read what only `robots.txt` closes (27 December 2026)
+
+**Decided.** This carries out point 6 of E32 in the check `closed`.
+
+- A row of a museum's `schema/closed-sites.json` has three words: host, reason, day. Such a site is closed to the museum in every way: a bot
+  check, a refusal, a holder's terms, a decision of the museum. No page of it is a source.
+- A fourth word, `"programs"`, says that only the `robots.txt` of the site turns programs away. No script opens it. A page of it is a source when
+  its own row in `schema/sources.json` says that it was read in Chrome, and on which day: `"read": "chrome", "read_on": "2026-12-27"`.
+- Without the fourth word nothing opens. So every row of today stays as strict as it was, until somebody has read its reason and added the word.
+
+Beside it: no check names a missing record by its preview card (`cards/<class>/<name>.jpg`) any more, and the advice of the check `addresses` takes the
+lock of the flags and the stamps of the import back too, because with today's stamps the next import says "nothing new".
+
+**Why.** The founder allowed the reading, and the check could not tell a page that a person may open from a site that shuts its door on everybody.
+
+**To reverse.** Take the word `"programs"` out of the rows; the check then refuses their pages again.

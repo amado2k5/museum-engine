@@ -242,6 +242,8 @@ test('a published record that a private list takes out leaves a count in both fi
   m.write(file, { ...m.json<object>(file), closed: 2 });
   const lost = m.museum(['check', 'addresses']).text;
   assert.match(lost, /3 addresses of the published version lead nowhere, and the table counts 2 that were closed/);
+  // The way back takes the marks of the import with it: with the stamps of today the next run would say "nothing new".
+  assert.match(lost, /git checkout \S+ -- data schema\/former\.json( schema\/flags\.lock\.json)? ingest\/stamps\.json\)/);
   assert.doesNotMatch(lost, /test-five|test-six/);
 });
 

@@ -166,7 +166,7 @@ export function licenceProblems(
     if (hiddenBases.has(baseOfKey(l.k))) add('hidden-packed', { file: indexFile, message: `${l.k} is a file of a picture flagged prophet-depiction; it must not be in a pack` });
     else if (heldBases.has(baseOfKey(l.k)) || heldBases.has(l.k)) add('held-packed', { file: indexFile, message: `${l.k} is a file of a picture that the rule of the pictures holds back (${heldBases.get(baseOfKey(l.k)) ?? heldBases.get(l.k)}); it must not be in a pack: run .engine/tools/media/pack.ts` });
     else if (early.has(l.k)) add('early', { file: indexFile, message: `${l.k} is a file of a picture that only a page waiting for its second reader uses; run .engine/tools/media/pack.ts, which leaves it out until the page is read` });
-    else if (!wanted.has(l.k)) add('extra', { file: indexFile, message: l.k.startsWith('cards/') ? `${l.k} is a preview card of a record that has none (no such record, no picture, or a record that is never shown)` : `${l.k} is in the pack index and no media record publishes it` });
+    else if (!wanted.has(l.k)) add('extra', { file: indexFile, message: l.k.startsWith('cards/') ? `${l.k} is a preview card of a record that has none (no such record, no picture, or a record that is never shown); run .engine/tools/media/pack.ts --family cards, which leaves it out` : `${l.k} is in the pack index and no media record publishes it` });
     if (!packNames.has(l.p)) add('pack', { file: indexFile, message: `${l.k} is in ${l.p}, which packs.json does not list` });
     if (!/^[0-9a-f]{64}$/.test(l.h) || !Number.isInteger(l.n) || l.n <= 0) add('line', { file: indexFile, message: `${l.k}: the hash or the size is not valid` });
   }

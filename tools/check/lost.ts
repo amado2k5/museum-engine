@@ -11,10 +11,13 @@ import { DATA, ENGINE, ROOT } from '../lib/paths.ts';
 import { schema } from '../lib/schema.ts';
 import type { Problem } from './lib.ts';
 
-/** The records and the stories that a text names, as an id ("person/x"), as an address ("/person/x/", "https://…/ar/person/x/") or as a file of theirs ("content/en/person/x.md", "dist/person/x/index.html"). A shard ("data/person/people-00.jsonl") is none. Pure. */
+/** The records and the stories that a text names, as an id ("person/x"), as an address ("/person/x/", "https://…/ar/person/x/"), as a file of theirs ("content/en/person/x.md", "dist/person/x/index.html") or as their preview card ("cards/person/x.jpg"). A shard ("data/person/people-00.jsonl") is none. Pure. */
 export function idsIn(text: string, classes: ReadonlySet<string>): string[] {
   const out = new Set<string>();
   for (const [token] of text.matchAll(/[\p{L}\p{N}_.~%$@/-]+/gu)) {
+    // A preview card has the class and the name of its record: "cards/person/x.jpg", also behind "/media/" or a folder of work.
+    const card = /(?:^|\/)cards\/([a-z]+)\/([a-z0-9]+(?:-[a-z0-9]+)*)\.jpg(?![\p{L}\p{N}_-])/u.exec(token);
+    if (card) { if (classes.has(card[1]!)) out.add(`${card[1]}/${card[2]}`); continue; }
     const path = token.replace(/^\/\/[^/]+/, '').replace(/^(?:.*\/)?(?:content|dist)\//, '').replace(/^\/+/, '').replace(/^(?!all\/)[a-z]{2,3}(?:-[a-z]+)?\/(?=[a-z]+\/)/, '');
     // The folder of the files of the pictures: a picture has no page.
     if (path.startsWith('media/') && path !== token) continue;

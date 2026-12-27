@@ -1287,4 +1287,8 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # Every tool prints through the redactor of the hard block. It stands here, because the processes of a build and the tests need no museum.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+    from museum import guarded  # noqa: E402
+
+    sys.exit(guarded(main))

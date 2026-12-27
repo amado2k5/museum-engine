@@ -35,7 +35,7 @@ node .engine/tools/maps/tile-list.mjs --from <folder of the archives>
 - **Some layers alone**: `--layers heights` is enough for the heights of the places, `--layers units` for the shapes. A land from such a plan is a trial, and so is one with `--zooms` or `--bbox`: its files end with `-trial`.
 - **One stage again**: `--stages tiles,pack`. After a change of the plan all stages run again; the builder sees it. A change of the colours alone needs `tiles,pack`.
 - **The archives go out** by the six steps of section 6b of the contract. A builder hands over a folder and uploads nothing.
-- One build at a time, with at most four processes.
+- One build at a time, with at most four processes. The tools print at their end, all at once, because every line passes the redactor of the hard block. While a build runs, `<work>/report.json` shows the stages that are done.
 
 ## 3. What was measured
 

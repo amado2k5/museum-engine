@@ -106,7 +106,7 @@ test('EDH: two fields in two scripts are two texts, with every sign of the edito
 test('EDH: a name that was erased in antiquity stays between its signs, and a fact says what they mean', () => {
   const s = edh({ atext: 'Imp(erator) [[Testus]] / votum' });
   assert.equal(s.texts[0]!.t, 'Imp(erator) [[Testus]] / votum');
-  assert.equal(fact(s, 'signs in the text'), '[[ ]] erased in antiquity');
+  assert.equal(fact(s, 'signs in the text'), 'double square brackets: erased in antiquity');
   assert.deepEqual(listed(s, /erased/), ['HD000001']);
   assert.equal(fact(edh({}), 'signs in the text'), undefined);
 });
@@ -321,7 +321,7 @@ test('a closed licence in the line is not read, and one bad file does not stop t
 });
 
 test('a person joins only by the number that the edition gives, when the name stands in the row', (t) => {
-  const person = readdirSync(join(ENGINE, 'fixture/data/person')).flatMap((f) => readFileSync(join(ENGINE, 'fixture/data/person', f), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { id: string; label: string; ext?: { wikidata?: string } })).find((p) => p.ext?.wikidata)!;
+  const person = readdirSync(join(ENGINE, 'fixture/data/person')).filter((f) => !f.startsWith('im-')).flatMap((f) => readFileSync(join(ENGINE, 'fixture/data/person', f), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { id: string; label: string; ext?: { wikidata?: string } })).find((p) => p.ext?.wikidata)!;
   const uri = `https://www.wikidata.org/wiki/${person.ext!.wikidata}`;
   const m = inscriptionsMuseum(t, { edh: [{ hd_nr: 'HD000001', ...PORT, atext: person.label, people_uris: uri }, { hd_nr: 'HD000002', ...PORT, atext: 'nemo', fo_modern: person.label, people_uris: uri }] });
   const got = m.ingest(DAY);

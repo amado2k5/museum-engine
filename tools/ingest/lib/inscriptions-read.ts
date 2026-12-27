@@ -97,7 +97,7 @@ export function readEdh(r: Row, w: Words): Stone {
     date: edhDate(r.dat_jahr_a!, r.dat_jahr_e!),
     facts: [...fact('object type', thing.full), ...fact('material', stuff.full), ...fact('type of text', type.full), ...fact('language', language),
       ...size('height', r.hoehe!), ...size('width', r.breite!), ...size('depth', r.tiefe!), ...fact('place of finding', found), ...fact('present location', one(r.aufbewahrung)), ...fact('edition', books.slice(0, 6).join('; ')),
-      ...(erased ? fact('signs in the text', '[[ ]] erased in antiquity') : [])],
+      ...(erased ? fact('signs in the text', 'double square brackets: erased in antiquity') : [])],
     ext: { edh: id, ...(one(r.tm_nr) ? { trismegistos: one(r.tm_nr) } : {}) }, texts, signs: [],
     spot: named?.spot ?? { is: 'at' }, ...(ancient ? { place: { name: r.fo_antik!, ...(one(r.pl_ancient_loc1) ? { pleiades: one(r.pl_ancient_loc1) } : {}) } } : modern ? { place: { name: modern } } : {}),
     ...(point ? { point } : {}), people: [...r.people_uris!.matchAll(/wikidata\.org\/(?:wiki|entity)\/(Q\d+)\b/g)].map((m) => m[1]!), ...(one(r.aufbewahrung) ? { where: one(r.aufbewahrung) } : {}),
@@ -188,7 +188,8 @@ export function readIaph(name: string, text: string, w: Words): Stone {
     spot: iaphSpot(found, w), people: [], ...(last ? { where: last } : {}), language: languages.join(' and ') || 'not said', hasType: Boolean(type), says,
   };
 }
-const signFacts = (signs: StonePart['signs']): Fact[] => fact('signs in the text', [...(signs.includes('[[ ]]') ? ['[[ ]] erased or struck out on the stone'] : []), ...(signs.includes('⟨ ⟩') ? ['⟨ ⟩ added by the editor, never on the stone'] : [])].join('; '));
+/** The facts say the double brackets in words: the house style takes the marks of a wiki link out of a fact. */
+const signFacts = (signs: StonePart['signs']): Fact[] => fact('signs in the text', [...(signs.includes('[[ ]]') ? ['double square brackets: erased or struck out on the stone'] : []), ...(signs.includes('⟨ ⟩') ? ['⟨ ⟩: added by the editor, never on the stone'] : [])].join('; '));
 
 // ── DHARMA ────────────────────────────────────────────────────────────────────────────────────────────────
 

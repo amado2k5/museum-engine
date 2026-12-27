@@ -18,11 +18,12 @@ Form of a question:
 |---|---|---|---|---|
 | 27 December 2026 | E-15 | May a page link to a view of the moving map? | Fable | |
 | 2026-12-27 | E-13 | The copy of the contract on the disk of the country builds is older than the one in the repository | Fable | |
-| 2026-12-27 | E-13 | A picture record has one key more than the example of section 9.1 | Fable | |
+| 2026-12-27 | E-13 | A picture record has two keys more than the example of section 9.1 | Fable | |
 | 2026-12-27 | E-13 | Princeton's 753 lines would pass the gate | Fable | |
 | 2026-12-27 | E-13 | The Smithsonian's names of donors and makers have no fact key | Fable | |
 | 2026-12-27 | E-13 | Chicago and Wellcome files give no page of the holder | Fable | |
 | 2026-12-27 | E-13 | `Probably made in` of the Met with a country and a city | Fable | |
+| 2026-12-27 | E-13 | The graph's hand-read statements do not hold `from_place` yet | a person | |
 
 ## 27 December 2026 · E-15 · May a page link to a view of the moving map?
 
@@ -44,9 +45,9 @@ no page links to a view, and a view is shared from the address bar alone.
 
 **Answer.**
 
-## 2026-12-27 · E-13 · A picture record has one key more than the example of section 9.1
+## 2026-12-27 · E-13 · A picture record has two keys more than the example of section 9.1
 
-**The case.** The example at `contracts/objects.md:488` has no `x.sha256`; the gate adds it to every media record (`tools/ingest/lib/gate.ts:765`). So the records cannot equal the example letter for letter.
+**The case.** The example at `contracts/objects.md:488` has no `file.fmt`, which section 7 (step 3) asks for and the importer writes, and no `x.sha256`; the gate adds it to every media record (`tools/ingest/lib/gate.ts:765`). So the records cannot equal the example letter for letter.
 
 **The options.** add the key to the example; or the gate leaves it off (it is what the second reader of a framed page rests on).
 
@@ -91,4 +92,12 @@ no page links to a view, and a view is shared from the address bar alone.
 **The options.** no edge at all; or `from_place` to the wider place.
 
 **What the work does meanwhile.** No edge (the stricter way); the words stand in the fact.
+**Answer.**
+
+## 2026-12-27 · E-13 · The graph's hand-read statements do not hold `from_place` yet
+
+**The case.** Step 4 of the order names four files for `from_place` and asks for `npm test` without a failure. The graph has two more places: the list `REL_TYPES` of `workers/graph/src/statements.js` (a test compares it with the schema) and `tests/graph/statements.json`, which "is changed by hand, on purpose, after a person has read the new text as Cypher" (`tests/graph/statements.test.ts:4`).
+**The options.** (a) A person reads the four texts and changes the file: under `relationships` a new row `FROM_PLACE`, the text of `MINTED_AT` with `FROM_PLACE` for `MINTED_AT`; in `PATH_DIRECT`, `PATH_HOLDER` and `PATH_ANY` of `worker`, `|FROM_PLACE` after `|MINTED_AT`. Nothing else differs. (b) `from_place` stays out of the graph, which its schema and its tests do not allow for today. Also open: whether `from_place` belongs in `PROVENANCE_TYPES`; the contract does not say, and it is not there.
+**What the work does meanwhile.** `REL_TYPES` holds `FROM_PLACE`. `statements.json` is not changed, so one test fails until a person has read the texts: "every statement is, word for word, the one that a person has read".
+
 **Answer.**

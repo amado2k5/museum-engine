@@ -775,3 +775,10 @@ number in `tools/safety/blocked.ts`.
 - **"One group alone"** counts only where the museum has two groups or more. Else a museum with one group would load all its files at the first view.
 - **The made-up land** (`tests/fixtures/atlas/make-archives.mjs`) is not compared with the files in git when the tests run, because another build of `sharp` may write other bytes. Two runs are compared, and the files in git with their list.
 - **For a museum with another frame** the browser check writes that frame and the zooms 4 to 12 into the header of the made-up land: its places then stand on the empty ground, and the map can go to them.
+
+## The importer of museum objects (E-13), 27 December 2026
+
+- **The plan over all of Syria's files** (`ingest --plan --quick`, 2,231 s on the busy drive): 2,531 records and views of the Met (1,281 objects, 1,250 pictures), 268 of Cleveland (135, 133), 93 of the Rijksmuseum (93, none), 105 of the Berlin cabinet (35 coins, 70), 456 of Princeton (224, 232), 44 of the Walters, 183 of Chicago, 88 of Minneapolis, 9 views of Washington, 448 of the Smithsonian and 80 views of Wellcome. Held: 345 lines that name no place of the lists (Rijksmuseum 253, Smithsonian 49, Met 35, Princeton 6, Minneapolis 1, Walters 1) and 35 whose licence line stops them (Minneapolis 27, Rijksmuseum 8).
+- **The trial import was on a sample of 270 files** (the plan reads thousands of small files from a slow drive, and others waited for the build lock). Its counts by origin, date and edge are in the pull request. A copy of the test museum outside git ends a real import with exit 1 (`git ls-files` finds no repository), after the records are written.
+- **The place table of the contract's example has Palmyra alone**, so hardly an object has a place edge in the trial. A museum's own settings need rows for Syria, Damascus, Aleppo and Raqqa first: these words lead the list of the words without a row.
+- **Princeton writes the code before the place** ("Place made: …"); the adapter takes it off.

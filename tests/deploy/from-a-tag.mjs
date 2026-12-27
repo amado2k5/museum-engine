@@ -14,7 +14,8 @@ const VERSION = 'v999.0.0';
 const root = mkdtempSync(join(tmpdir(), 'museum-from-a-tag-'));
 const dir = join(root, 'testland-museum');
 const remote = join(root, 'engine.git');
-const env = Object.fromEntries(Object.entries({ ...process.env, MUSEUM_ENGINE_URL: `file://${remote}` }).filter(([k]) => !['MUSEUM_ROOT', 'MUSEUM_ENGINE_DEV'].includes(k)));
+// The machine of CI has no name for git, and roll.mjs makes a commit.
+const env = Object.fromEntries(Object.entries({ ...process.env, GIT_AUTHOR_NAME: 'Test', GIT_AUTHOR_EMAIL: 'test@example.org', GIT_COMMITTER_NAME: 'Test', GIT_COMMITTER_EMAIL: 'test@example.org', MUSEUM_ENGINE_URL: `file://${remote}` }).filter(([k]) => !['MUSEUM_ROOT', 'MUSEUM_ENGINE_DEV'].includes(k)));
 const git = (at, ...args) => execFileSync('git', ['-C', at, '-c', 'user.name=Test', '-c', 'user.email=test@example.org', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const run = (cwd, command, ...args) => {
   const got = spawnSync(command, args, { cwd, env, encoding: 'utf8' });

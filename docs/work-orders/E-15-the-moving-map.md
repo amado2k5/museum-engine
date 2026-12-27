@@ -56,12 +56,9 @@ its page. Whoever has no script, no mouse, no sight of the screen or a bad line 
 ## Steps
 
 1. Branch `wo/E-15-moving-map` from `main`. `npm ci`, then `npm run ci`. Right result: no failure. A failure now was there before you: stop, and write it into `docs/work-orders/QUESTIONS.md`.
-2. **A museum without a land can upload its pictures and deploy.** Today it cannot: `publish-tiles.mjs` stops when `derived/tiles/tiles.json` is missing, and Media and both deploys call it for every museum. A commit of its own, in `main()` of that tool, before the list is read:
-   - the list is not there, and `atlas` in `site/promises.json` is `false`: print `This museum has no land under its map: derived/tiles/tiles.json is not in the commit, and site/promises.json says "atlas": false. Nothing to do.`, write the same line into the summary, return `{ published: false, plan: null, refused: [] }`, exit 0;
-   - the list is not there, and the promise names an atlas, or there is no file of promises: stop as today, and add `site/promises.json promises an atlas`, or `site/promises.json is not in the commit`;
-   - the list is there and the promise is `false`: go on as today. The check of step 11 finds this case earlier.
-
-   No workflow changes. Right result: four tests in `tests/deploy/publish-tiles.test.js` (the three cases, and the first one with `--require-complete`), and no request to a store in the first case.
+2. **A museum without a land can upload its pictures and deploy.** Built with the second pull request on the slices; only look that the four tests are there, at the end of `tests/deploy/publish-tiles.test.js`
+   (`node --test tests/deploy/publish-tiles.test.js`). Without the list, a museum that says `"atlas": false` in `site/promises.json` passes with one line; every other one stops, with the reason. With the list, all goes on as before, and the check of step 11
+   finds a promise that is still `false`.
 3. **The made-up land.** `make-archives.mjs` writes both archives of PMTiles version 3 with `sharp` and `node:zlib`: the header of 127 bytes, one root directory, the metadata `{ "attribution": "<the credit of fixture/derived/tiles/tiles.json>" }`, WebP tiles of 512 px. Zooms 4 to 7 for the frame 0, 0, 10, 10, without one tile of zoom 7 that you choose, and `max_zoom` 7. One colour for the land and one for the water, from `fixture/site/map-styles.json`, no name. Tiles with the same bytes are stored once. Right result: `new PMTiles(…)` of the package reads the header and a tile of each zoom; two runs give the same bytes; `sha256` and `bytes` of `fixture/derived/tiles/tiles.json` are theirs.
 4. **`site/scripts/basemap.js`**: port `basemap-layer.js`. Keep `ancestor`, `zoomsToTry`, `basemapLayer`, the canvas tiles, the two sizes for dense and other screens, the abort of a tile that leaves. Change: `minZoom` and `maxZoom` come from the header of the archive and not from numbers in the script; `fullZoom` is the smaller of 10 and that `maxZoom`. A tile that is not there and has no ancestor stays empty: that is the ground.
 5. **`site/lib/map-points.ts`**, pure:

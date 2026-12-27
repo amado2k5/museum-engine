@@ -218,8 +218,9 @@ The packs are plain tar files of the release `media-packs` of the museum's own r
 - `--require-complete` writes nothing and fails when a file of the index is not in the bucket.
 - **The release must be public.** GitHub answers 404 for every file of a draft.
 - **Only the founder attaches a file to the release or publishes it.** For the archives of the map: `contracts/maps.md`, section 6b.
-- **`derived/tiles/tiles.json` must be there** for Media and for both deploys, also in a museum whose promise is `"atlas": false`: the
-  publisher stops without it. Order E-15, step 2, lets such a museum pass.
+- **`derived/tiles/tiles.json` must be there** for Media and for both deploys, unless `site/promises.json` says `"atlas": false`: then the
+  museum has no land, and the publisher says so and ends well. Without the list and without that promise it stops. (Built with the second
+  pull request on the slices; order E-15, step 2, only looks that its four tests are there.)
 
 ### 6c. The smoke test
 

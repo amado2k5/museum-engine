@@ -22,7 +22,7 @@ files it touches.
 | 3 | E-11, the rest | [Importer: inscriptions](E-11-inscriptions.md) | E-01 | Opus | yes |
 | 3 | E-12 | [Importer: routes](E-12-routes.md) | E-01 | Sonnet | yes |
 | 3 | E-09 | [Maps: the land under the atlas, the locator, the shapes](E-09-maps.md). **Every museum's map order needs it** | E-11, step 1 (built) | Opus | yes |
-| 3 | E-15 | [The moving map in the browser](E-15-the-moving-map.md). **Every museum's map order needs it too.** Its step 2 lets a museum without a land upload its pictures and deploy: take that step first | the shape of `derived/tiles/tiles.json`, which `contracts/maps.md` fixes; it may run beside E-09 | Opus | yes |
+| 3 | E-15 | [The moving map in the browser](E-15-the-moving-map.md). **Every museum's map order needs it too.** Its step 2, a museum without a land, is built already | the shape of `derived/tiles/tiles.json`, which `contracts/maps.md` fixes; it may run beside E-09 | Opus | yes |
 | 3 | E-06 | [The registry's missing identifiers](E-06-registry-identifiers.md) | E-01 | Sonnet | yes |
 | 4 | E-03 | [Importer: Wikidata](E-03-wikidata.md) | E-01, E-02 | Opus | yes |
 | 5 | E-07 | [People who appear in more than one museum](E-07-people-in-two-museums.md) | E-03, E-06, and the persons of two museums (each museum's own order 04) | Sonnet | yes |

@@ -263,6 +263,8 @@ makes the run red. There is no "if it exists": a museum without a part writes `f
 One state is a warning: the graph Worker answers and its database is empty or rests. Every page is complete without it.
 A Worker without its connection, or with the connection of another museum, is a failure.
 
+The word of `texts` must stand in a text: `museum check:built` looks it up in the built index and names it when it is not there. The smoke test then does not wait either, because no later answer can bring it.
+
 `--files-only` asks no host. It looks whether the promises and the lists that the test will read are in the commit. A
 deploy runs it before it publishes anything.
 

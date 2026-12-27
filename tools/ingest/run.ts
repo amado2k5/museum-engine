@@ -147,6 +147,8 @@ export async function ingest({ on, plan = false, quick = false, blockedReport, o
   if (run.quietCount) print(`${run.quietCount} row(s) are left out of the reports and of this screen, because they hold a number, an id or a name that a private list holds, also where somebody else bears the name: a person reads them${plan ? '; an import writes them outside the repository' : ` ("quiet" in ${blockedReport ?? BLOCKED_FILE})`}`);
   if (plan) { for (const row of open) print(`  waits  ${row}`); for (const row of own.faults) print(`  fault  ${row}`); print('This was a plan: nothing was written but ingest/reports/manifest.md.'); return 0; }
   if (!run.keepBlocked()) print('the count of what the content-safety rule held back could be kept nowhere: name a file (--blocked-report)');
+  // Pages print the count of the stored plan of the graph. A museum without one gets none here.
+  if (existsSync(join(ROOT, 'derived', 'graph-plan.json'))) (await import('../graph/plan.ts')).writePlan();
   // The mark that the private lists were asked: the check `private-lists` compares it with the files that this run wrote.
   const listed = privateCheck({ on: run.on, say: print });
   const code = check ? await check() : await (await import('../check/run.ts')).runChecks('sources', [], print);

@@ -142,7 +142,7 @@ Built on 26 December 2026 (`tools/graph/`). Only what differs from the sections 
   public: the flags on pictures close pictures, and the graph holds no picture; a record `below-floor` keeps its address.
 - **A record that no step selects is left out**, and the plan counts it. Inside a step the order is importance, then id.
 - **The lower limits** of a museum are `graph.budget.nodes` and `graph.budget.relationships` in `museum.json`.
-- **`tools/graph/plan.ts` makes the plan**; `project.ts` started as a program calls it, and so does `museum graph:plan`.
+- **`tools/graph/plan.ts` makes the plan**; `project.ts` started as a program calls it, and so does `museum graph:plan`. The check `graph` fails when the stored plan is older than the records.
 - **A plan asks no database.** So a dry run cannot say how many rows of the database would go. A run that writes says it
   before the first row, and stops when it would remove more than 2% of the stored nodes or of the stored relationships, or
   more than 500 nodes, or more than 1,000 relationships, unless `allow_large_delete` is on. A relationship whose

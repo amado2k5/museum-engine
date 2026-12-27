@@ -87,6 +87,22 @@ export function planData(): { plan: Plan; projection: Projection; schema: GraphS
   return { plan: planOf(projection, s, country().slug), projection, schema: s };
 }
 
+/** Writes the stored plan. A page that prints its count reads it. */
+export function writePlan(plan: Plan = planData().plan): void {
+  mkdirSync(join(ROOT, 'derived'), { recursive: true });
+  writeFileSync(join(ROOT, PLAN_FILE), `${JSON.stringify(plan, null, 1)}\n`);
+}
+/** What is wrong with the stored plan (its text, or nothing where the museum has none) against the plan of today. `reads` is a file of the site that reads it. Pure. */
+export function storedFault(stored: string | undefined, now: Plan, reads?: string): string | undefined {
+  const again = 'run "museum graph:plan"';
+  if (stored === undefined) return reads && `${reads} reads the plan, and it is not there; ${again}`;
+  let old: Partial<Plan> | null;
+  try { old = JSON.parse(stored) as Partial<Plan>; } catch { return `the file is not JSON; ${again}`; }
+  // `rev` is a hash of what is loaded; the records that are left out have their count alone.
+  if (old?.rev === now.rev && old.records === now.records && old.nodes === now.nodes) return undefined;
+  return `the stored plan is older than the records (it has ${old?.nodes ?? '?'} of ${old?.records ?? '?'}, and today it is ${now.nodes} of ${now.records}); ${again}`;
+}
+
 /** The command. Returns the exit code. */
 export function run(argv: string[], log: (line: string) => void = console.log): number {
   const { summary } = parseArgs(argv, { values: ['summary'] }) as { summary?: string };
@@ -94,8 +110,7 @@ export function run(argv: string[], log: (line: string) => void = console.log): 
   const text = planText(plan);
   log(text);
   if (summary) appendFileSync(summary, redact(`${text}\n`));
-  mkdirSync(join(ROOT, 'derived'), { recursive: true });
-  writeFileSync(join(ROOT, PLAN_FILE), `${JSON.stringify(plan, null, 1)}\n`);
+  writePlan(plan);
   const faults = planFaults(plan);
   for (const f of faults) log(`::error::${f}`);
   return faults.length ? 1 : 0;

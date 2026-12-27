@@ -485,6 +485,8 @@ wrong, write the case to the engineer of the engine and stop there.
    - "the disk" or "no manifest": the harvest is not mounted. A number other than 0 in a private list: the records leave the museum with the next import; when the number stands in a text of the museum's own, take it
      out there. "x.frame is the museum's own word": the row goes into `ingest/frames.json`. "must carry `own`": `museum shared` prints the home of each shared subject.
    - Then `museum flags:lock`. Last line: `schema/flags.lock.json: <n> flags (…)`.
+   - Then `museum graph:plan`, and commit `derived/graph-plan.json`: pages print its count, and the check `graph` fails with "the stored plan is older than the records" until it is renewed. An import renews a plan that is
+     there. A museum whose pages print no count, and that has no such file, needs none.
 5. **The pictures.** `museum check licences reviewed`.
    - `All 2 checks passed.` Go on with duty 6.
    - "it waits for a look": `node .engine/tools/media/derive.ts --waiting` makes copies on your own machine, and prints for each the file and its hash for `saw`. Somebody who did not write the record looks at each one and

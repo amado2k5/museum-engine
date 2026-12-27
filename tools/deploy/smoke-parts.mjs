@@ -131,7 +131,7 @@ export async function mediaParts(dir) {
  * Asks for everything that `promises` names, except the families of pages (smoke.mjs asks for those with the other
  * pages). `get(path, init)` asks the host; `build` is the manifest of the build, or null; `archives` is the list of
  * the tile archives; `media` is the answer of mediaParts(); `searchCode` is the module of the search page's lookup.
- * Returns { checks, warnings }.
+ * Returns { checks, warnings }. A check with `final` has failed for good: what it asks for is not in the build, and asking again changes nothing.
  */
 export async function partChecks({ promises, get, build = null, archives = [], media = null, searchCode = null, now = Date.now }) {
   const checks = [];
@@ -225,10 +225,19 @@ export async function partChecks({ promises, get, build = null, archives = [], m
     const { passageUrl, textLookup } = searchCode ?? await import(SEARCH_CODE.href);
     const index = await json(textsIndex);
     if (check(`the texts: their index ${textsIndex} answers`, index.status === 200 && index.value?.n > 0 && index.value.per > 0, `HTTP ${index.status}, ${index.value ? 'an index with no passage' : 'not a JSON file'}: the search in the texts would find nothing`)) {
-      check('the texts: their index is the one of this build', isBuilt(textsIndex, index.bytes), 'the live index differs from the built one');
+      const current = check('the texts: their index is the one of this build', isBuilt(textsIndex, index.bytes), 'the live index differs from the built one');
+      // False while a file of the words is still on its way: the build has it, and the host gives none or another one.
+      let arrived = true;
       // The search page's own code looks the word up, so the file of the word is read too.
-      const { hits } = await textLookup(word, index.value, async (path) => (await json(path)).value);
-      if (check(`the texts: a search for "${word}" finds passages`, hits.length > 0, 'no passage was found: the files of the words are missing')) {
+      const { hits } = await textLookup(word, index.value, async (path) => {
+        const file = await json(path);
+        if (file.value === null ? !build || Object.hasOwn(build.files, path.slice(1)) : !isBuilt(path, file.bytes)) arrived = false;
+        return file.value;
+      });
+      const never = current && arrived;
+      const found = check(`the texts: a search for "${word}" finds passages`, hits.length > 0, never ? 'no passage was found, and no text of this build holds the word: write another one into site/promises.json' : 'no passage was found: the files of the words are missing');
+      if (!found && never) checks.at(-1).final = true;
+      if (found) {
         const path = passageUrl(hits[0], index.value.per);
         const passages = await json(path);
         const passage = passages.value?.p?.[hits[0] % index.value.per];

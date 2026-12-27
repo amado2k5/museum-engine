@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { HEARTBEAT_HOURS, MEDIA_KINDS, PARTS, familyOf, graphQuestion, loadParts, loadPromises, mediaParts, missingPartFiles, parsePromises, partChecks, partFiles } from '../../tools/deploy/smoke-parts.mjs';
-import { main as smokeMain } from '../../tools/deploy/smoke.mjs';
+import { main as smokeMain, smoke } from '../../tools/deploy/smoke.mjs';
 import { handleRequest, heartbeat, forgetRevision } from '../../workers/graph/src/service.js';
 import * as S from '../../workers/graph/src/statements.js';
 import { FakeNeo4j } from '../workers/graph-fake.js';
@@ -160,6 +160,20 @@ test('one missing part makes the test red, and the sentence says what is missing
     assert.match(own.join('\n'), pattern);
     assert.match(summary, /\*\*Failed: \d+ of \d+ checks\.\*\*/);
   }
+});
+
+test('the smoke test asks no longer when the index of the texts answers and only the word is missing, and it waits while a file of the build is still on its way', async (t) => {
+  const word = { ...PROMISES, atlas: false, media: false, graph: false, texts: { ...PROMISES.texts, word: 'Zebrafish' } };
+  const site = await museum(t, { promises: word });
+  const asked = async (options) => { let paused = 0; let clock = 0; const got = await smoke({ slug: 'testland', promises: word, origin: site.origin, dist: site.dist, mediaIndex: site.index, tilesList: site.tilesList, waitSeconds: 60, searchCode, now: () => clock, pause: async (ms) => { paused++; clock += ms; }, ...options }); return { ...got, paused }; };
+  const { ok, paused, checks } = await asked({});
+  assert.equal(ok, false);
+  assert.equal(paused, 0, 'no second round');
+  assert.match(checks.filter((c) => !c.ok).map((c) => c.detail).join(), /no text of this build holds the word: write another one into site\/promises\.json/);
+  // The file of a word that the build has, and the host does not give yet.
+  const late = await asked({ promises: { ...word, texts: PROMISES.texts }, fetch: (url, init) => (String(url).includes(`/${WORD_FILE}`) ? new Response('', { status: 404 }) : fetch(url, init)) });
+  assert.equal(late.ok, false);
+  assert.ok(late.paused > 1, 'it asks again');
 });
 
 test('a file that is there and is not the right one is red too', async (t) => {

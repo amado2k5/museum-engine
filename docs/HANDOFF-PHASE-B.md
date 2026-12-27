@@ -144,6 +144,7 @@ the thin slice, the page types with a real example, the number of work orders, a
 |---|---|
 | Sudan | The uncut font sources of `latin-ext` were trimmed: fetch whole files before a new letter is needed |
 | Indonesia | The typefaces lack "ć": the subset `latin-ext` adds it. Until then the name stays without the sign |
+| Indonesia | `/about/last-leaf/` names the typefaces and their licence without a link: use `typefaceCredits()` when the page is next opened |
 | Syria | Order S-09a names a source on `escholarship.org`: see `schema/closed-sites.json` before you open it |
 
 **What the first readers would still like to see**

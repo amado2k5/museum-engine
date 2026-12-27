@@ -526,7 +526,7 @@ wrong, write the case to the engineer of the engine and stop there.
    - "states no budget": `"budgets": { "fonts": <bytes> }` in `museum.json`, a little above what the heaviest page needs. A face that no page shows yet: `"used": "when a record needs it"` at that face in `site/design.json`.
    - "holds no built site": before the first build of a museum, `museum fonts:subset --whole` cuts the faces without pages. Cut again after the build. A build of some pages alone (`--only`) does not know all letters.
    - Another open branch that cut the typefaces conflicts in `site/fonts/` and `site/styles/fonts.css`. Merge `main`, take its files, and cut again; do not mend the files by hand.
-9. **The checks.** `museum addresses:lock`, `museum check`, `museum build`, `museum check:built`, `museum check:browser`, `museum publish:plan`. A new family of pages needs its row in `site/check-pages.json`, and `publish:plan` asks for
+9. **The checks.** `museum build`, `museum addresses:lock` (it reads the built site), `museum check`, `museum check:built`, `museum check:browser`, `museum publish:plan`. A new family of pages needs its row in `site/check-pages.json`, and `publish:plan` asks for
    `floors.max_writes` in `museum.json` (2000 in the museums of phase A).
    - `All <n> checks passed.` twice, and `Plan only: nothing was written.`
    - `painted`: the page paints another ground than `site/design.json` names. Change the style or the file, so that the two agree; nobody takes the check away. `"page": "ground2"` in the design is only for a museum whose design document says that the reading surface lies on the second ground.

@@ -9,7 +9,7 @@ import { test, type TestContext } from 'node:test';
 import { findFontFaults, fontBudget, type FontInput } from '../tools/check/fonts.ts';
 import { readCmap, readNames } from '../tools/fonts/cmap.ts';
 import { copyrightOf, holdsReserved, reservedNames } from '../tools/fonts/licence.ts';
-import { firstFontFiles, typefaceCredits } from '../site/lib/assets.ts';
+import { buildAssets, firstFontFiles, typefaceCredits } from '../site/lib/assets.ts';
 import { readSources, scriptsOf, servedNames, sourceMark, standIns, type SourceFace } from '../tools/fonts/faces.ts';
 import { CUTS, sortIntoCuts } from '../tools/fonts/ranges.ts';
 import { rightmost } from '../tools/fonts/selectors.ts';
@@ -373,6 +373,24 @@ test('fonts: the served name comes from the role, and two faces never share one'
   assert.throws(() => firstFontFiles(['Two Stones Text'], []), /no cut typeface yet: `museum fonts:subset --whole`/);
   assert.throws(() => firstFontFiles(['Tiny Serif'], [row]), /reserves its name, so its files are served as "Two Stones Text"/);
   assert.deepEqual(typefaceCredits([row, { ...row, subset: 'latin-ext' }]), [{ family: 'Two Stones Text', cutFrom: 'Tiny Serif', copyright: 'Copyright X', licence: '/assets/fonts/text/OFL.txt' }]);
+});
+
+test('fonts: the build serves each licence that the colophon links, as a text file', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'licences-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const site = join(root, 'site');
+  mkdirSync(join(site, 'fonts/text/b'), { recursive: true });
+  const row = (family: string, file: string, licence?: string) => ({ family, weight: '400', style: 'normal', subset: 'latin', file, copyright: 'Copyright X', ...(licence ? { licence } : {}) });
+  const rows = [row('A', 'text/a.woff2', 'text/OFL-a.txt'), row('A', 'text/a2.woff2', 'text/OFL-a.txt'), row('B', 'text/b/b.woff2', 'text/b/LICENSE'), row('C', 'text/c.woff2')];
+  writeFileSync(join(site, 'fonts/fonts.json'), JSON.stringify(rows));
+  for (const r of rows) writeFileSync(join(site, 'fonts', r.file), 'face');
+  writeFileSync(join(site, 'fonts/text/OFL-a.txt'), 'licence of A');
+  const build = () => { const wrote = new Map<string, string>(); buildAssets({ styles: { sheet: [] }, engineScripts: [], site } as unknown as Parameters<typeof buildAssets>[0], { write: (f: string, b: string | Buffer) => { wrote.set(f, String(b)); } } as unknown as Parameters<typeof buildAssets>[1]); return wrote; };
+  assert.throws(build, /names the licence text\/b\/LICENSE, which is not in site\/fonts\//);
+  writeFileSync(join(site, 'fonts/text/b/LICENSE'), 'licence of B');
+  const wrote = build();
+  assert.deepEqual([wrote.get('assets/fonts/text/OFL-a.txt'), wrote.get('assets/fonts/text/b/LICENSE.txt')], ['licence of A', 'licence of B']);
+  for (const c of typefaceCredits(rows)) if (c.licence) assert.ok(wrote.has(c.licence.slice(1)), `${c.licence} is linked and not served`);
 });
 
 test('fonts: a face marked "used when a record needs it" may lie ready; without the mark it may not', (t) => {

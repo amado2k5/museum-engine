@@ -516,14 +516,18 @@ wrong, write the case to the engineer of the engine and stop there.
 8. **The typefaces.** Once for each machine: `python3 -m venv .venv && .venv/bin/pip install -r .engine/tools/fonts/requirements.txt` (`fonttools` and `brotli` in exact versions; `MUSEUM_PYTHON` names another
    Python). Then `museum build`, `museum fonts:subset`, `museum build`, `museum check:built fonts weight`.
    - `All 2 checks passed.`
+   - The museum's sources move into `site/fonts/src/`: run `museum fonts:subset --whole` once before the first build. The command writes `site/styles/fonts.css` anew, so rules of your own in that file (fallback faces) go into a sheet of
+     their own first. A tool of the museum's own that cut the faces goes, with its test.
    - "must list the faces", or `sources.json` is missing: write `site/fonts/sources.json` with one entry for each face (`family`, `file`, `weight`, `style`, `subsets`, `fallback`, `licence`), put the **uncut** files and
      their licence texts into `site/fonts/src/`, and say in its `README.md` from which package and version each came. A file that was cut before is no source.
-   - "its licence reserves": put the served name that the message gives into the styles and into `firstFonts` of `site/museum.ts`, and the lines of `typefaceCredits()` into the colophon.
+   - "its licence reserves": put the served name that the message gives into the styles and into `firstFonts` of `site/museum.ts`, and the lines of `typefaceCredits()` into the colophon. The build serves each licence that these lines link.
+     The served name also stands in the museum's own scripts and tools that draw letters (a map, a card).
    - "does not name: delete …": old files that lie directly in `site/fonts/` are still served. Delete them.
    - "states no budget": `"budgets": { "fonts": <bytes> }` in `museum.json`, a little above what the heaviest page needs. A face that no page shows yet: `"used": "when a record needs it"` at that face in `site/design.json`.
    - "holds no built site": before the first build of a museum, `museum fonts:subset --whole` cuts the faces without pages. Cut again after the build. A build of some pages alone (`--only`) does not know all letters.
    - Another open branch that cut the typefaces conflicts in `site/fonts/` and `site/styles/fonts.css`. Merge `main`, take its files, and cut again; do not mend the files by hand.
-9. **The checks.** `museum check`, `museum build`, `museum check:built`, `museum publish:plan`.
+9. **The checks.** `museum addresses:lock`, `museum check`, `museum build`, `museum check:built`, `museum check:browser`, `museum publish:plan`. A new family of pages needs its row in `site/check-pages.json`, and `publish:plan` asks for
+   `floors.max_writes` in `museum.json` (2000 in the museums of phase A).
    - `All <n> checks passed.` twice, and `Plan only: nothing was written.`
    - `painted`: the page paints another ground than `site/design.json` names. Change the style or the file, so that the two agree; nobody takes the check away. `"page": "ground2"` in the design is only for a museum whose design document says that the reading surface lies on the second ground.
    - Repair what a check names, and begin this duty again. After any change of `data/`, `content/`, `schema/` or `ingest/`, duty 4 comes first.

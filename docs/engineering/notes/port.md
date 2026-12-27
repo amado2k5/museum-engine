@@ -775,3 +775,6 @@ number in `tools/safety/blocked.ts`.
 - **"One group alone"** counts only where the museum has two groups or more. Else a museum with one group would load all its files at the first view.
 - **The made-up land** (`tests/fixtures/atlas/make-archives.mjs`) is not compared with the files in git when the tests run, because another build of `sharp` may write other bytes. Two runs are compared, and the files in git with their list.
 - **For a museum with another frame** the browser check writes that frame and the zooms 4 to 12 into the header of the made-up land: its places then stand on the empty ground, and the map can go to them.
+- **After the second reader:** `basemap.js` is imported inside the start, or its absence would end in no state at all; the page names it too, so the budget counts it. The address is written 120 ms after the
+  last move and may be refused, because Safari allows 100 calls in 10 seconds. The list and the status speak of the view at once, and again when its files are there.
+- **Each test of these repairs was proven by its fault**, planted in a copy of the repository.

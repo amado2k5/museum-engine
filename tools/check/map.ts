@@ -117,6 +117,8 @@ export function mapFaults(html: string | undefined, o: MapFacts): string[] {
   const tiles = [index.tiles?.light, index.tiles?.dark];
   for (const n of names) if (!tiles.includes(`/tiles/${n}`)) out.push(`${atlas.index} does not name the archive /tiles/${n}`);
   out.push(...pointsFaults(index.first, o.read));
+  // The smoke test of a deploy asks for a point in this file, after everything was published; and the map would open on no place.
+  if (/^\s*\[\s*\]\s*$/.test(o.read(index.first)?.toString('utf8') ?? '')) out.push(`${index.first} holds no point, so the map opens without a place and the smoke test of a deploy fails: give the best known places step 1 in the option "cut" of mapPart`);
   for (const f of index.files ?? []) out.push(...pointsFaults(f.file, o.read, f));
   return out;
 }

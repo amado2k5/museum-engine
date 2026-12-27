@@ -15,7 +15,7 @@ const HTML = `<div data-fills="map" data-tiles-light="/tiles/${LIGHT}" data-tile
 <p>The Sanjak &amp; its <b>borders</b>.</p><p>Sources: Land by <a href="https://x.example/">© OpenStreetMap contributors</a>, ODbL 1.0.</p><div class="map-lists"><a href="/place/a/">A</a></div><div id="map-list"></div></div>`;
 const point = (id: string, group = 'g', lat = 1, lon = 2) => [lat, lon, id, id, group, 2, 1, null, null];
 const INDEX = { v: 1, tiles: { light: `/tiles/${LIGHT}`, dark: `/tiles/${DARK}` }, first: '/map/first.json', files: [{ file: '/map/g.json', box: [0, 0, 5, 5], group: 'g' }] };
-const FILES: Record<string, unknown> = { '/map/index.json': INDEX, '/map/first.json': [], '/map/g.json': [point('place/a')], '/place/a/index.html': 'x', '/search/map.json': {}, '/assets/a.js': 'x' };
+const FILES: Record<string, unknown> = { '/map/index.json': INDEX, '/map/first.json': [point('place/a')], '/map/g.json': [point('place/a')], '/place/a/index.html': 'x', '/search/map.json': {}, '/assets/a.js': 'x' };
 const facts = (more: Partial<MapFacts> = {}, files: Record<string, unknown> = {}): MapFacts => {
   const all = { ...FILES, ...files };
   return { promises: { atlas: { page: '/map/', index: '/map/index.json' }, search: ['/search/map.json'] }, list: { v: 1, credit: 'Land by © OpenStreetMap contributors, ODbL 1.0.', archives: [LIGHT, DARK].map((name) => ({ name, sha256: '', bytes: 1 })) },
@@ -58,6 +58,10 @@ test('the index: another archive, a file that is missing, too large, outside its
   one(HTML, facts({}, { '/map/g.json': [point('place/a'), point('place/a', 'h')] }), /more than one group: g, h/);
   one(HTML, facts({}, { '/map/g.json': [point('place/a', 'h')] }), /holds the group "h", and the index says "g"/);
   one(HTML, facts({}, { '/map/first.json': [point('place/b')] }), /the point place\/b has no page/);
+});
+test('a map without a place of step 1: the smoke test would find it only after the deploy', () => {
+  one(HTML, facts({}, { '/map/first.json': [] }), /\/map\/first\.json holds no point.*step 1/);
+  one(HTML, facts({}, { '/map/first.json': '[\n]\n' }), /holds no point/);
 });
 test('a script of the map on another page', () => {
   one(HTML, facts({ others: [['/', 'loads /assets/vendor/leaflet.js']] }), /the page \/ loads \/assets\/vendor\/leaflet\.js/);

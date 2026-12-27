@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import type { DesignFile } from '../tools/check/fingerprint.ts';
+import { designFaults, type DesignFile } from '../tools/check/fingerprint.ts';
 import { paintedFaults } from '../tools/check/painted.ts';
 
 const ENGINE = join(import.meta.dirname, '..');
@@ -34,6 +34,16 @@ test('painted: true custom properties that no rule paints with do not pass', () 
   assert.match(said({ rest: 'body{background:var(--ground)}a{color:var(--accent)}.p{background:var(--ground2)}' }), /dark: a link is painted #f07a5e by the rule "a"/);
   assert.match(said({ rest: 'main{color:var(--ink)}' }), /light: no rule of the built styles paints the page.*\nlight: no rule of the built styles paints a link.*\nlight: no rule of the built styles paints the second ground #DBDFDB/);
   assert.match(said({}, ':root[data-theme="dark"] body{background:#000}'), /dark: the page is painted #000000 by the rule "body"/);
+});
+
+test('painted: a design may say that its page lies on the second ground, and then both grounds are asked for', () => {
+  const on2: DesignFile = { ...design, page: 'ground2' };
+  const table = sheet({ rest: 'body{background:var(--ground2)}a{color:var(--link)}.tablet{background:var(--ground)}' });
+  assert.deepEqual(paintedFaults(table, on2), []);
+  assert.match(paintedFaults(table, design).join('\n'), /light: the page is painted #dbdfdb by the rule "body", and the design says #E6ECEF/);
+  assert.match(paintedFaults(sheet(), on2).join('\n'), /light: the page is painted #e6ecef by the rule "body", and the design says #DBDFDB/);
+  assert.match(paintedFaults(sheet({ rest: 'body{background:var(--ground2)}a{color:var(--link)}' }), on2).join('\n'), /light: no rule of the built styles paints the ground #E6ECEF/);
+  assert.deepEqual(designFaults({ ...design, page: 'accent' }, 'turkey'), ['"page" must be "ground" or "ground2", or absent']);
 });
 
 test('painted: the test museum is exempt, and the check is in the set of the built site', () => {

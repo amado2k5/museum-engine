@@ -32,9 +32,11 @@ export function firstFontFiles(families: readonly string[], fonts: readonly Font
     return `/assets/fonts/${font.file}`;
   });
 }
+/** The served name of a licence file: always a text file, so that a browser shows it (`text/inter/LICENSE` is served as `text/inter/LICENSE.txt`). */
+const licenceServed = (file: string): string => (file.endsWith('.txt') ? file : `${file}.txt`);
 /** The faces that the museum serves, for its colophon: the name in the styles, the face it was cut from, the copyright lines and the address of the licence. The check `fonts` asks that a page names each `cutFrom`. */
 export function typefaceCredits(fonts: readonly FontFile[] = fontFiles()): { family: string; cutFrom: string; copyright: string; licence?: string }[] {
-  return [...new Map(fonts.map((f) => [f.family, { family: f.family, cutFrom: f.cutFrom ?? f.family, copyright: f.copyright ?? '', ...(f.licence ? { licence: `/assets/fonts/${f.licence}` } : {}) }])).values()];
+  return [...new Map(fonts.map((f) => [f.family, { family: f.family, cutFrom: f.cutFrom ?? f.family, copyright: f.copyright ?? '', ...(f.licence ? { licence: `/assets/fonts/${licenceServed(f.licence)}` } : {}) }])).values()];
 }
 /** The preload lines of those files. `crossorigin` is needed even for our own files. */
 export const preloads = (files: readonly string[]): string =>
@@ -88,5 +90,11 @@ export function buildAssets(museum: Pick<Museum, 'styles' | 'engineScripts' | 'v
   }
   // The full typefaces in src/ are what the files are cut from: no page asks for them.
   for (const f of walk(join(site, 'fonts'))) if (f.endsWith('.woff2') && !f.startsWith('src/')) out.write(`assets/fonts/${f}`, readFileSync(join(site, 'fonts', f)));
+  // Each licence travels with the files that stand under it: `typefaceCredits` links it, and the licences of the typefaces ask for it.
+  for (const f of new Set(fontFiles(join(site, '..')).flatMap((x) => x.licence ?? []))) {
+    const from = join(site, 'fonts', f);
+    if (!existsSync(from)) throw new Error(`site/fonts/fonts.json names the licence ${f}, which is not in site/fonts/: run \`museum fonts:subset\``);
+    out.write(`assets/fonts/${licenceServed(f)}`, readFileSync(from));
+  }
   for (const f of walk(join(site, 'static'))) out.write(f, readFileSync(join(site, 'static', f)));
 }

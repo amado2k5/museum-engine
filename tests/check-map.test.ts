@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { PMTiles } from 'pmtiles';
 import { rangeOf, serveSite, standIns, stateOf, statesOf } from '../tools/check/browser.ts';
 import { scriptedParts, type Scripted } from '../tools/check/check-pages.ts';
-import { MAP_SCRIPTS, mapFaults, mapPartOfPage, mapScriptOf, packedBytes, type MapFacts } from '../tools/check/map.ts';
+import { MAP_SCRIPTS, mapFaults, lastZoom, mapPartOfPage, mapScriptOf, packedBytes, viewFault, type MapFacts } from '../tools/check/map.ts';
 import { join } from 'node:path';
 import { ENGINE } from '../tools/lib/paths.ts';
 
@@ -84,6 +84,17 @@ test('the budget: 75,000 compressed bytes pass, and one more does not', () => {
   assert.deepEqual(mapFaults(HTML, facts({}, read(size))), []);
   one(HTML, facts({}, read(size + 1)), /have 75001 bytes compressed; the most is 75000/);
 });
+
+const VIEWS = { index: { ...INDEX, frame: [0, 0, 10, 10], groups: [{ id: 'towns', label: 'Towns' }] } as never, lastZoom: 9, readAddress: (hash: string) => (hash === 'coast' ? { group: 'towns' } : hash === 'far' ? { view: [8, 50, 50] } : null) };
+test('a fragment on the page of the map: a view inside the frame and the zooms, and a form of the museum', () => {
+  for (const right of ['8/7.1/4.1', '0/0/0', '9/10/10', '8/7.1/4.1/towns', 'coast']) assert.equal(viewFault(right, VIEWS), undefined, right);
+  for (const wrong of ['tows', '8/7.1', '8/7.1/4.1/tows', '8/7.1/4.1/', '8/91/4', '']) assert.match(viewFault(wrong, VIEWS) ?? '', /is no view of the map/, wrong);
+  assert.match(viewFault('10/7.1/4.1', VIEWS)!, /asks for the zoom 10, and the map has the zooms 0 to 9/);
+  for (const out of ['8/10.1/4', '8/-0.1/4', '8/4/10.1', '8/4/-0.1']) assert.match(viewFault(out, VIEWS)!, /outside the frame of the map/, out);
+  assert.match(viewFault('far', VIEWS)!, /leads to 50, 50, outside the frame/, 'a view of the museum is held to the frame too');
+  assert.match(viewFault('coast', { ...VIEWS, readAddress: null })!, /is no view/);
+});
+test('the last zoom is two above the last one of the archives', () => assert.deepEqual([lastZoom([4, 7]), lastZoom([4, 12])], [9, 14]));
 
 const entry = { fills: 'map', page: '/map/#7/1/1', service: 'map', ready: 'x', region: 'x', empty: '/map/#9/9/9' } satisfies Scripted;
 test('the moving map has four states, and waits while the museum has no land; every other part counts', () => {

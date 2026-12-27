@@ -41,7 +41,7 @@ promise without one is not kept (Egypt's lesson `write-the-check-the-doc-promise
 | B5 | A Worker entry that exported constants beside its handlers passed every test in Node and `wrangler deploy --dry-run`, and would not start | The entry exports handlers only; each Worker runs once in the local Workers runtime before its pull request | Worker tests |
 | B6 | "The host answers" before anything is deployed, because the zone has a wildcard record | The smoke test compares bytes with the build | smoke test |
 | B7 | Merged or renamed records became 404s; Egypt lost 169 ids in one repair and 189 in another while all checks passed | Ids are permanent. A tool that joins or drops records writes the alias or stops. After every rule change the ids are compared with the published version and the full list of changed records is read | `addresses`; ingest contracts |
-| B8 | Links with a query string made 150,000 crawler views in ten days | No page links to an address with a query string. Explorers keep their state in the fragment | `links` |
+| B8 | Links with a query string made 150,000 crawler views in ten days | No page links to an address with a query string. Explorers keep their state in the fragment. A link to a view of the moving map stands behind the `#` too, and is read by the script of the map in the check, so a wrong word does not pass | `links` |
 | B9 | A workflow that had only run on `main` failed on a branch; a reusable workflow adds a second way to fail (the caller and the called version differ) | Workflow files are tested by unit tests and `actionlint`. The check `engine-pin` compares the pin of `museum.json` with the `uses:` lines | workflow tests; `engine-pin` |
 
 ## C. Build, weight and CI

@@ -32,7 +32,7 @@ export function homePage(ctx: Ctx): void {
 <section aria-labelledby="h-c"><h2 id="h-c">${t('home.chapters')}</h2><ol>${store.chapters.map((c) => h`<li><a href="${addressOf(c.id)}">${c.label}</a></li>`)}</ol></section>
 <section aria-labelledby="h-a"><h2 id="h-a">${t('home.areas')}</h2><ul>${store.areas.map((a) => h`<li><a href="${addressOf(a.id)}">${a.label}</a></li>`)}</ul></section>
 <section aria-labelledby="h-r"><h2 id="h-r">${t('home.records')}</h2>${classLinks(store)}</section>
-<p><a href="/map/">Map of the places</a></p>`), { family: 'home' });
+<p><a href="/map/">Map of the places</a>${hasMap() ? h`: <a href="/map/#towns">the towns alone</a>, <a href="/map/#8/7.1/4.1">around Test Town Alpha</a>` : ''}</p>`), { family: 'home' });
 }
 
 /** The still map of the made-up land: the frame of museum.json from side to side, and a mark for each place that the moving map shows too. */

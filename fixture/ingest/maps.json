@@ -1,5 +1,6 @@
 {
  "notes": ["Testland has no borders with anybody: it is made up, and so is every line on this map."],
+ "zooms": [4, 7],
  "no_points": ["kind:village"],
  "overlays": [
   { "name": "test-shires", "from": "tests/fixtures", "date": 2020, "frame": "made up for the tests", "asked_in": "made up for the tests", "note": "The shires of Testland are made up." }

@@ -96,7 +96,7 @@ pack and the upload** ("content/reviews/media.json cannot be read: …"): the fi
 none of the five, or a line names no picture. Repair the line that the message names; `museum check depiction` shows every fault. A picture whose
 record does not say who wrote it (`prov`) needs two readers and a reason for any answer. A line without `"answer"` is the older form: it needs two readers and a reason, and says `no-figure`.
 The reason has 30 characters and five words or more. Two lines may have the same reason only when both show one building or one object.
-Two readers are two only when, after folding case, spaces and punctuation, neither name with its role holds the other: "reader A" and "reader B" of one model are two.
+Two readers are two only when, after folding case, spaces and punctuation, neither name with its role holds the other: "reader A" and "reader B" of one model are two. A role parts two readers only behind the name of a model with its version: a person is one reader under every role, also as one of two writers.
 
 **A holder's picture of its own object needs no look for people.** The rule exempts a picture from the first row of the table when all of
 these hold: the objects importer made its record (`prov.by` is `ingest/objects-<source>`); every record that it depicts is an `object/` of the

@@ -130,6 +130,17 @@ test('two readers are two only when neither name holds the other, after folding 
   for (const [a, b] of [['First Test Reader', 'Second Test Reader'], ['Claude Fable 5.2', 'Claude Opus 5.6']]) assert.equal(oneReader(a!, b!), false, `${a} / ${b}`);
 });
 
+test('a role parts two readers only behind the name of a model: a person is one reader under every role', () => {
+  const [OPUS, SONNET] = ['Claude Opus 5.6', 'Claude Sonnet 5.6'];
+  for (const [a, b] of [['Jane Doe', 'Jane Doe, reader A'], ['Jane Doe, writer', 'Jane Doe, reader A'], ['Jane Doe, editor', 'Jane Doe, checker'], ['Jane Doe (historian)', 'Jane Doe, reader A'], ['Jane Doe – editor', 'jane  DOE, reader B'],
+    [`${OPUS} and Jane Doe, writer`, 'Jane Doe, reader A'], [`Jane Doe & ${OPUS}`, 'Jane Doe, reader A'], [`${OPUS}, Jane Doe`, 'Jane Doe, reader A'], [`${OPUS} and Jane Doe, reader A`, `${OPUS}, reader A`], [`${OPUS}, reader`, `${OPUS}, reader B`],
+    ['Claude, reader A', 'Claude, reader B'], ['Claude Dupont, reader A', 'Claude Dupont, reader B'], ['Jane Doe 5.6, reader A', 'Jane Doe 5.6, reader B'], ['José Doe, reader A', 'Jose Doe, reader B'], [`${OPUS}, reader A`, `${OPUS}, reader \u0410`]] as const)
+    assert.deepEqual([oneReader(a, b), oneReader(b, a)], [true, true], `${a} / ${b}`);
+  for (const [a, b] of [[`${SONNET}, reader A`, `${OPUS}, reader B`], [`${OPUS}, reader A`, `${OPUS}, reader B`], [`${OPUS}, writer`, `${OPUS}, reader A`], [`${OPUS} and Jane Doe, writer`, `${OPUS}, reader A`], ['claude-opus-5-6, reader A', 'claude-opus-5-6, reader B'], ['Jane Doe, reader A', 'John Doe, reader B'], ['Jane Doe, reader A', `${OPUS}, reader A`]] as const)
+    assert.deepEqual([oneReader(a, b), oneReader(b, a)], [false, false], `${a} / ${b}`);
+  for (const author of ['Jane Doe', `${OPUS} and Jane Doe`]) assert.equal(isAuthor('Jane Doe, reader A', { prov: { by: author } }), true, author);
+});
+
 test('point 2: human remains wait for the mark of two readers, then stand behind the veil; a museum may show none at all', () => {
   const mummy = rec('object/mummy', { kind: 'human-remains', label: 'Test Human Remains', start: { y: -900 }, flags: ['human-remains'], img: ['media/m'] });
   const m = (more: Partial<Rec> = {}) => pic('m', { label: 'Test picture of the find', flags: ['human-remains'], rel: [['depicts', 'object/mummy']], ...more });

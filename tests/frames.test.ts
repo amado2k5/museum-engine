@@ -291,6 +291,10 @@ test('a name is a model and its role: another agent of the same model may read, 
     assert.match(said(own, reader, `${FABLE}, reader B`), /"reader" must be a name and its role behind a comma, such as "Claude Opus 5\.6, reader A"/, reader);
   }
   // A reader who had no part in the text still says the role; a writer or a reviser of something else is no reader.
+  // A person is one reader under every role, as the writer, as one of two writers, and as both readers.
+  for (const by of ['Jane Doe', `${OPUS} and Jane Doe`]) assert.match(said(page(by), 'Jane Doe, reader A', `${SONNET}, reader B`), /the reader wrote the text/, by);
+  assert.match(said(page(FABLE, 'Jane Doe'), `${SONNET}, reader A`, 'Jane Doe, historian'), /the second reader wrote the text/);
+  assert.match(said(page(FABLE), 'Jane Doe, editor', 'Jane Doe, checker'), /another reader than the first/);
   for (const reader of [FABLE, `${FABLE},`, `${FABLE}, B`, `${FABLE}, Writer`, `${FABLE}, second reviser`]) assert.match(said(own, `${OPUS}, reader A`, reader), /"second\.reader" must be a name and its role/, reader);
   // Two names of one reader are one, as before, and a writer who gave a role keeps it.
   assert.match(said(own, `${OPUS}, reader`, `${OPUS}, reader B`), /another reader than the first/);

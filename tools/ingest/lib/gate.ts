@@ -520,6 +520,8 @@ export class Gate {
   readonly #verdicts = new Map<string, Verdict>();
   #index?: NameIndex;
   #ids?: Registry;
+  /** The values of the files in which identifiers were read: a file of many records is parsed once. */
+  readonly #parsed = new Map<string, unknown[]>();
   #ended = false;
 
   /** `whole`: the step gives all its records in each run, so a record that it does not give is gone. Otherwise it gives the new and the changed ones. */
@@ -675,9 +677,13 @@ export class Gate {
   #proves(list: string, { id, line }: ReadId, names: readonly string[]): string | undefined {
     if (!line || !this.#asked.has(pathKey(line))) return 'no file of the harvest that this step asked for stands behind it';
     if (!this.usable(line)) return 'its file cannot be used today';
-    const bytes = this.look(line);
-    if (!bytes) return 'its file cannot be read today';
-    const fits = identifierFits(jsonOf(line, bytes), id, names);
+    let values = this.#parsed.get(pathKey(line));
+    if (!values) {
+      const bytes = this.look(line);
+      if (!bytes) return 'its file cannot be read today';
+      this.#parsed.set(pathKey(line), values = jsonOf(line, bytes));
+    }
+    const fits = identifierFits(values, id, names);
     return fits ? undefined : fits === undefined ? `its file does not hold the ${list} identifier` : 'its file gives it another name';
   }
 

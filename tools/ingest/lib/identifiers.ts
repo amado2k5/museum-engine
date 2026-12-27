@@ -1,14 +1,16 @@
 // Reading an identifier in a file of the harvest. No identifier is typed: it counts when the file has it, and when the name that
 // stands beside it there is the name that is meant (docs/engineering/03-data-and-ingest.md, section 7). Pure.
 import { gunzipSync } from 'node:zlib';
+import { readCsv } from './holders-read.ts';
 import { normName } from './resolve.ts';
 
-/** The JSON values in a file of the harvest: one for .json, one for each line for .jsonl, both also gzipped. */
+/** The JSON values in a file of the harvest: one for .json, one for each line for .jsonl, one for each row of a table (.csv, by its heads), all also gzipped. */
 export function jsonOf(path: string, bytes: Buffer): unknown[] {
   try {
     const text = (path.endsWith('.gz') ? gunzipSync(bytes) : bytes).toString('utf8');
     const name = path.replace(/\.gz$/, '');
     if (name.endsWith('.json')) return [JSON.parse(text)];
+    if (name.endsWith('.csv')) return readCsv(text);
     if (/\.(?:jsonl|ndjson)$/.test(name)) return text.split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l) as unknown);
   } catch { /* A file that is not what its name says holds nothing to read. */ }
   return [];
@@ -22,12 +24,26 @@ function* objectsOf(v: unknown): Generator<Record<string, unknown>> {
 }
 const textsIn = (v: unknown): string[] => (typeof v === 'string' ? [v] : Array.isArray(v) ? v.flatMap(textsIn) : v && typeof v === 'object' ? Object.values(v).flatMap(textsIn) : []);
 
+/** The objects of a file by each number and word that they hold directly, built once: a harvest file is asked for hundreds of identifiers. */
+const indexes = new WeakMap<unknown[], Map<string, Set<Record<string, unknown>>>>();
+function holding(values: unknown[], id: string): Iterable<Record<string, unknown>> {
+  let index = indexes.get(values);
+  if (!index) {
+    indexes.set(values, index = new Map());
+    for (const value of values) for (const o of objectsOf(value)) for (const v of Object.values(o)) {
+      if (typeof v !== 'string' && typeof v !== 'number') continue;
+      const of = index.get(String(v));
+      if (of) of.add(o); else index.set(String(v), new Set([o]));
+    }
+  }
+  return index.get(id) ?? [];
+}
+
 /** Whether a file has an entry with this identifier and one of these names. Undefined: it has no such identifier. */
 export function identifierFits(values: unknown[], id: string, names: readonly string[]): boolean | undefined {
   const want = new Set(names.map(normName).filter(Boolean));
   let found: boolean | undefined;
-  for (const o of values.flatMap((v) => [...objectsOf(v)])) {
-    if (!Object.values(o).some((v) => (typeof v === 'string' || typeof v === 'number') && String(v) === id)) continue;
+  for (const o of holding(values, id)) {
     if (textsIn(o).some((t) => want.has(normName(t)))) return true;
     found = false;
   }

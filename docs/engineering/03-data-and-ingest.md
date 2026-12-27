@@ -180,10 +180,11 @@ museum, and `museum ingest` runs it. A step runs only when the steps before it h
 5. Objects: the open collections of museums.
 6. Media: Wikimedia Commons and the holders' pictures; through the licence gate.
 7. Routes.
-8. The library: books, articles and inscriptions, with their OCR text.
-9. Flags for every record (`flagsFor`, `flagsOf`): never shown, human remains, the modern dead, contested.
-10. The odd-facts pass (section 7) and the report of what is missing.
-11. `museum check`. An import is not finished until it passes.
+8. The library: books, articles and works with their text.
+9. Inscriptions: the open editions, one object for each stone, with its text (contracts/inscriptions.md).
+10. Flags for every record (`flagsFor`, `flagsOf`): never shown, human remains, the modern dead, contested.
+11. The odd-facts pass (section 7) and the report of what is missing.
+12. `museum check`. An import is not finished until it passes.
 
 ## 6a. The private lists: who is left out without being named
 
@@ -379,7 +380,7 @@ each importer from its contract without a decision of its own.
 | `objects` | engine | `met`, `cleveland`, `aic`, and other open collections |
 | `commons` | engine | `commons` |
 | `library` | engine | `books`, `aco`, `articles`, with OCR text |
-| `inscriptions` | engine | EpiDoc collections (`epidoc-xml`) |
+| `inscriptions` | engine | `edh`, `iaph2007` (EpiDoc), `dharma`, the table of Palmyra (`zenodo`); Oracc waits (work order E-11) |
 | `coins` | engine | cited by link where the holder forbids harvest |
 | `maps` | engine | `osm/extracts/<country>.osm.pbf`, Copernicus terrain |
 | one museum's own | that museum | Oracc for Iraq, the texts of Ugarit for Syria, and the like |

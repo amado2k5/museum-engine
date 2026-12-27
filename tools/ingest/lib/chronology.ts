@@ -307,6 +307,15 @@ export function dateFromHijriYear(h: number): DateV | undefined {
   return a === b ? { y: a, p: 'year', note: `AH ${h}` } : { y: a, p: 'circa', note: `AH ${h}, which is ${a} to ${b}` };
 }
 
+/**
+ * A year of the Śaka era of South and Southeast Asia as a date of the common era. The Śaka year begins in spring, so it is the year of the common era less 78, or less 79
+ * from January to its end. The source does not say in which part of the year: the date is "about" the first of the two, and the note gives the year of the source and both.
+ */
+export function dateFromSakaYear(s: number): DateV | undefined {
+  if (!Number.isInteger(s) || s < 1 || s > 1900) return undefined;
+  return { y: s + 78, p: 'circa', note: `${s} Śaka, which is ${s + 78} or ${s + 79}` };
+}
+
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
   'November', 'December'];
 /**

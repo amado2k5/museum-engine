@@ -232,6 +232,8 @@ test('the order of the stages is fixed', () => {
   const step = (name: string, stage: string, more: object = {}) => ({ name, run: 'base', stage, ...more });
   assert.equal(readOrder({ steps: [step('a', 'base'), step('b', 'objects'), step('c', 'objects')] }).length, 3);
   assert.throws(() => readOrder({ steps: [step('a', 'objects'), step('b', 'places')] }), /order of the stages is fixed/);
+  assert.equal(readOrder({ steps: [step('a', 'library'), step('b', 'inscriptions')] }).length, 2);
+  assert.throws(() => readOrder({ steps: [step('a', 'inscriptions'), step('b', 'library')] }), /"b" is of the stage library, which comes before inscriptions/);
   assert.throws(() => readOrder({ steps: [step('a', 'flags')] }), /"stage" is one of/);
   assert.throws(() => readOrder({ steps: [step('a', 'base', { run: '../x.ts' })] }), /"run" is one of/);
   assert.throws(() => readOrder({ steps: [step('a', 'base', { run: 'selected' })] }), /"list" names a file/);

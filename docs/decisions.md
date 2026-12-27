@@ -675,3 +675,17 @@ no longer copied until the class of the harvest is right), 2 withdrawn lines, an
 - `--quick` in every run: it leaves the comparison out and does not say what waits.
 
 **To reverse.** Leave the variable out. To remove it: `tools/ingest/lib/states-memory.ts` and its uses in `harvest.ts`, `manifest.ts`, `manifest-report.ts` and `run.ts`. This decision was made by Claude Opus 5.6; the founder has not looked at it.
+
+## E39. A page that a program made does not say that a place is known (27 December 2026)
+
+**Decided.** The Wikipedias in Cebuano, Swedish, Waray, Dutch and Egyptian Arabic do not count when the importer of places weighs a place. They do not count towards the five Wikipedias of a natural feature (rule f). A place of the list of what must
+not be missed whose pages are all in these five does not pass by that list (rule d). A place of the list without any page still passes. This holds for all eight museums (`contracts/places.md`, section 4.2).
+
+**Why.** Programs made most of the pages about places in these Wikipedias, from GeoNames. In Iraq 1,794 places passed the floor. 275 of them passed only by rule d and had pages only in these five. All 275 are mountains, from rank 653 to rank 1,000 of
+the list, and 242 of them had no label in Latin letters. Thirty were looked at, chosen by chance: each has a page in Egyptian Arabic and one in Cebuano, none has a picture, and none has a description that says more than "mountain in Iraq".
+
+**What stays.** Their points and names may be used by a map. A spelling that these languages share may give the label of a place that passes otherwise, as the last step (section 3.8 of the contract), and the record says "spelling as at Wikidata".
+
+**What is given up.** A mountain that people do know, and that only these five describe, has no record until another source names it.
+
+**To reverse.** Empty `PROGRAM_WIKIPEDIAS` in `tools/ingest/wikidata-compact.ts` and make the compact file again. This decision was made by Claude, in the session eight-countries; the founder has not looked at it.

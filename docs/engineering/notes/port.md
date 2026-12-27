@@ -789,6 +789,8 @@ number in `tools/safety/blocked.ts`.
 - **A museum's own settings need rows in `places`** for the country and its towns first, and the words of the other languages in `home` ("damas", "palmyre"): without them a French title has no tie to the country.
 - **After the second reader:** the Smithsonian writes the narrow place first, but with a colon the wide one ("Raqqa, Syria"; "Syria: Ḩalab, Aleppo"). In American History the accession number is that of the whole gift.
 - **What the reader did not see, found in the word lists of all four harvests:** "United States: New York, Batavia" and "Cameroon, Bali" would have joined Jakarta and Bali.
+- **After the third reader** (Syria's and Yemen's files on a local disk, before and after): 293 of Syria's 2,533 objects changed their place words or edge, none of Yemen's 63. Objects with a place edge: Syria 1,659 before, 1,373 after; Yemen 38 and 38. 286 objects lost their edge; 148 of them are Chicago's; most others wait for one word in the settings ("Dimashq", "Ḩalab", "Hadatu", "Attarouthi"). Two were wrong: Akhmim lies in Egypt, Ammân in Jordan.
+- **2,398 different licence statements of the eight harvests** give the same answer before and after the rule on data and pictures: none has the form "(data); images: …" today.
 - **Princeton writes the code before the place** ("Place made: …"); the adapter takes it off.
 
 ## The importer of Wikimedia Commons (E-14), 27 December 2026

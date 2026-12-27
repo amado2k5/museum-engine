@@ -1,4 +1,5 @@
 // What the screen says of a record that the museum does not hold (tools/check/lost.ts). The checks run without the private lists, so none of them can know why it is missing.
+import './lib/own-work.ts';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';

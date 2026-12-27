@@ -1,5 +1,6 @@
 // The editorial method in the engine: the frames of a museum, the order of the labels, the words left to others, the second reader,
 // and that a framed page nobody has read is in no file of the build.
+import './lib/own-work.ts';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';

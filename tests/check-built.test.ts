@@ -1,5 +1,6 @@
 // The checks of the built site that hold a museum to its head, its addresses, its scripts and its method page. The rules are tried on
 // small cases first. Then Testland is built, and each fault is put into the build: the check must find it, and must be silent before.
+import './lib/own-work.ts';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

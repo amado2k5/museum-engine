@@ -1,5 +1,5 @@
 // `museum unit-lines`: a table of the administrative units by age, with the number of records that the museum holds there and what its page says, so that a writer
-// sees where a line can be written (contracts/places.md, section 3.9). It proposes a record for each unit that has none.
+// sees where a line can be written (contracts/places.md, section 3.6). It proposes a record for each unit that has none.
 //
 //   museum unit-lines           prints the table and writes nothing
 //   museum unit-lines --fill    writes { "none": true } where the museum holds no record of that age in that unit and no line stands, and takes such an entry

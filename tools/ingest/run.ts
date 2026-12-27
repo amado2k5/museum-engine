@@ -142,12 +142,13 @@ export async function ingest({ on, plan = false, quick = false, blockedReport, o
   for (const row of own.says) print(`  look   ${row}`);
   if (run.blockedCount) print(`the content-safety rule held back ${run.blockedCount} line(s) or record(s)${blockedReport ? `; the numbers of the entries are in ${blockedReport}` : `; the numbers of the entries are in ${BLOCKED_FILE}`}`);
   if (run.privateCount) print(`the private lists held back ${run.privateCount} record(s), in all steps and all lists together`);
-  if (plan) { for (const row of run.open()) print(`  waits  ${row}`); print('This was a plan: nothing was written but ingest/reports/manifest.md.'); return 0; }
+  if (plan) { for (const row of run.open()) print(`  waits  ${row}`); for (const row of own.faults) print(`  fault  ${row}`); print('This was a plan: nothing was written but ingest/reports/manifest.md.'); return 0; }
   if (!run.keepBlocked()) print('the count of what the content-safety rule held back could be kept nowhere: name a file (--blocked-report)');
   // The mark that the private lists were asked: the check `private-lists` compares it with the files that this run wrote.
   const listed = privateCheck({ on: run.on, say: print });
   const code = check ? await check() : await (await import('../check/run.ts')).runChecks('sources', [], print);
-  return code || listed;
+  if (own.faults.length) print(`the museum's own words do not fit its records; repair the file and run again:\n  ${own.faults.join('\n  ')}`);
+  return code || listed || (own.faults.length ? 1 : 0);
 }
 
 function writeStamps(steps: Stamp[]): void {

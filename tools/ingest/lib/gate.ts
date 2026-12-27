@@ -166,18 +166,19 @@ export class ImportRun {
 
   /**
    * The end of a run: every record gets what the files of the museum say of it today (own-words.ts), whichever step made it. `whole`: every step has run, so a
-   * row whose record is not there stops. `written` are the records that changed; `says` is what a person reads.
+   * row whose record is not there is a fault, and the run fails. `written` are the records that changed; `says` is what a person reads.
    */
-  settle(whole: boolean): { written: string[]; says: string[] } {
+  settle(whole: boolean): { written: string[]; says: string[]; faults: string[] } {
     const held = inner(this);
     const { own, shards } = held;
     const faults = whole ? missingFaults(own, (id) => shards.recs.get(id)) : [];
-    if (faults.length) throw new Error(`the museum's own words do not fit its records:\n  ${faults.join('\n  ')}`);
+    // The records that no step wrote stay as they were. The run goes on to say what it held back, and fails at its end.
+    if (faults.length) return { written: [], says: [], faults };
     held.held = holdings([...shards.recs.values()].map(undressed), own.admin);
     const next = [...shards.recs.values()].filter((r) => /^(?:media|place)\//.test(r.id)).map((r) => dress(this, r));
     const written = next.filter((r) => shards.put(r)).map((r) => r.id).sort();
     if (written.length) writeRun(this, []);
-    return { written, says: openly(this, openWords(own, shards.recs.values(), held.held)) };
+    return { written, faults, says: openly(this, openWords(own, shards.recs.values(), held.held)) };
   }
 
   /** Whether an address was in the last published version. Where git does not know that version, every address counts as published. */

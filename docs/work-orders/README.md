@@ -12,7 +12,7 @@ files it touches.
 
 | Step | Id | Order | Needs | Model | Second reader |
 |---|---|---|---|---|---|
-| 1 | E-11, step 1 only | [The rule for CC BY-SA in the licence reader](E-11-inscriptions.md) | nothing | Opus | yes |
+| 1 | E-11, step 1 only | [The rule for CC BY-SA in the licence reader](E-11-inscriptions.md): **built** (decision E29); its second reader is still owed | nothing | Opus | yes |
 | 1 | E-13 | [The importer of museum objects](E-13-objects.md) | nothing | Sonnet | yes |
 | 1 | E-20 | [Doors to the eight country museums on islam.museum](E-20-doors-on-islam-museum.md) | nothing. Its pull request is in `amado2k5/islam-museum`, and the founder merges it | Sonnet | yes |
 | 2 | E-01 | [Importer: places](E-01-places.md) | the manifest lines for `index/` | Opus | yes |
@@ -81,6 +81,24 @@ Nothing here stops an order. Each line is something that only the founder can do
 9. **Say what a tool showed.** A report gives numbers from commands that ran. "Should work" is not a result.
 10. **Secrets.** Never print, log, commit or ask for a secret, and never open the founder's key folder. Workflows
     read secrets from GitHub.
+
+## Files that several orders write
+
+| File | Who writes it | How |
+|---|---|---|
+| `ingest/order.json` | each order that adds a step | by hand: its own row, in the place of its stage |
+| `ingest/alt.json`, `ingest/unit-lines.json` | each order that shows a picture or writes on a unit | by hand: its own rows. `museum unit-lines --fill` writes the entries `none` |
+| `content/reviews/pages.json` | each second reader | by hand: one line for each page that they read |
+| `site/data/pages.json` | each order that adds a page of its own | by hand: its own rows |
+| `ingest/stamps.json`, `ingest/state.json`, `ingest/reports/private-lists.json` | every import | `museum ingest --on <day>`; the last one also `museum private:check --on <day>` |
+| `schema/flags.lock.json` | every order whose import gives a protective flag | `museum flags:lock` |
+| `site/addresses.lock` | every order that adds a page which is not at the address of a class | `museum addresses:lock` |
+
+1. **An order adds and changes its own rows only.** It does not sort, tidy or reformat the rows of others.
+2. **Merge `main` before the push.** When two branches changed a file by hand, keep the rows of both.
+3. **A generated file is never repaired by hand.** After a merge, take the version of `main` and run its command again.
+4. **Imports never run side by side**, not in two working copies of one museum either: each writes the same shards and the same stamps.
+5. **The second of two pull requests runs the checks again** after the first is merged: what was right alone can be wrong together.
 
 ## The form of an order
 

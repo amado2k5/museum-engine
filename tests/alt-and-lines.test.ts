@@ -191,3 +191,16 @@ test('a whole import: the lines, the record of a unit and an alt text reach the 
     m.write(name, was);
   }
 });
+
+test('a row whose picture is gone fails the run at its end: the reports and the mark are there, and the next run repairs it', (t) => {
+  const m = new TestMuseum(t);
+  const alt = m.json<string[][]>('ingest/alt.json');
+  m.write('ingest/alt.json', [...alt, ['media/test-gone', 'Test Gone', 'A made-up picture that the museum does not hold']]);
+  const got = m.ingest();
+  assert.equal(got.code, 1);
+  assert.match(got.text, /own words do not fit its records; repair the file and run again:\n {2}ingest\/alt\.json: there is no picture media\/test-gone/);
+  assert.match(got.text, /numbers of this museum stand in a private list/);
+  m.write('ingest/alt.json', alt);
+  assert.equal(m.ingest().code, 0);
+  assert.equal(m.record('media/test-3')!.x!.alt, alt[0]![2]);
+});

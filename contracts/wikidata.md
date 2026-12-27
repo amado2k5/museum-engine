@@ -74,6 +74,8 @@ were 8 to 206 of the first and 25 to 58 of the second. They are counted, and nev
 | `x.commonscat` | P373: the name of the Commons category, without `Category:` (section 3.7) | no key |
 | `img` | nothing. The importer `commons` attaches pictures, with their licences | – |
 
+A record whose item stands under `contested` in `ingest/wikidata.json` (section 8) gets the flag `contested`. No other sign gives it: the importer does not guess what is contested.
+
 ### 3.1 Names, languages and the hard block
 
 The hard block is the content-safety list of the family. Its reader is `findBlocked` in `tools/safety/blocked.ts`. A name of the list
@@ -418,10 +420,13 @@ Q1061057 "Aceh Sultanate": P571 is 1496, and one type, "historical country", beg
 ```json
 { "v": 1, "max_records": 80000, "aliases": { "en": 8, "other": 4 }, "imp": [40, 10],
   "person_needs": ["enwiki", "arwiki", "office"], "living_needs": ["must-not-miss", "imp-1", "imp-2"],
-  "patterns": true, "keep": [], "leave_out": [] }
+  "patterns": true, "contested": [], "keep": [], "leave_out": [] }
 ```
 
-`keep` and `leave_out` hold rows `["Q…", "label as it stands in the data", "reason"]`; a row whose label is not the item's label stops the run.
+`contested`, `keep` and `leave_out` hold rows `["Q…", "label as it stands in the data", "reason"]`; a row whose label is not the item's label stops the run.
+`contested` names persons, events, states and other items whose record gets the flag `contested`: whoever is told in accounts that differ (`docs/engineering/08-editorial-method.md`). It is the same
+key, with the same rows, as in `ingest/places.json`; places stand there and everything else here. An item of the list that gives no record is listed in the report. The flag is a protective one:
+`museum flags:lock` keeps it.
 The museum's schema files that it needs: `rulers`, `states`, `periods`, `living`, `caution`, `names-guard`, and the rows for `wikidata-types` and `values`. A missing file stops the run with its name.
 `name_languages` and `hold_types` are read from `ingest/places.json`.
 

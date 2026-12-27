@@ -69,7 +69,8 @@ Nothing here stops an order. Each line is something that only the founder can do
    painful history as labelled perspectives without a verdict; the privacy of the living.
 7. **Sensitive orders end with a second reader.** Where an order says "second reader", a fresh agent that did not
    write the work, and has no stake in it, reads the result against the sources and the rules, and its findings
-   are checked against the files and repaired before the merge. The pull request names what it found. A
+   are checked against the files and repaired before the merge. The pull request names what it found. A page under a frame has two
+   readers, and its writer first answers the seven questions of `docs/engineering/08-editorial-method.md`, section 9a. A
    protective flag (never shown, human remains, contested, the modern dead) is never removed by the agent that would
    gain from its removal: an independent check does it. The engine holds the flags in a lock (`museum flags:lock`, the
    check `flags`): a flag leaves a record only with a line of two readers in `content/reviews/flags.json`, and neither

@@ -201,6 +201,22 @@ A tool proves only that a sentence stands on its page. It cannot see what a page
 - A protective flag is checked a second time by a tool that does not use the flag's own data (decision of Egypt's
   handover).
 
+### 9a. What the writer answers before the readers read
+
+The writer answers these in writing, page by page, and repairs the page first where an answer is "no":
+
+1. What was done to people, and by whom? Is it said as plainly for every side?
+2. What does each side still claim today?
+3. For each cited source: what is the gravest thing that it tells of this subject, on which page, and does it stand in the text?
+4. Where does the account end, and does the page say so?
+5. Is every sentence of the form "the museum has not found" or "has not read" true?
+6. Are the positions under "Academic debate" truly opposed? One study is no debate, and two that measure different things are none.
+7. Is every speaker the true one, and has every number its maker and its date?
+
+The readers part what **must change** (untrue, unsupported, unfair, or a grave thing left out that a cited source tells) from
+what they **wish**. A page passes when both readers find nothing that must change. After a repair the same two readers
+read the changed sentences and the page once more, and sign the new hash.
+
 ## 10. What goes to the founder first
 
 Where a country's modern history cannot be told coherently under the hard block, the frame is written with neutral

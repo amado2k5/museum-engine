@@ -28,7 +28,11 @@ The deploy and media workflows ask this by themselves, plan-only runs included: 
 
 ## The order of a first launch
 
-Media, then the graph, then the site; UAT before production. Each step needs the one before it.
+Media, then the graph, then the site. Each step needs the one before it.
+
+**Production only.** On 27 December 2026 the founder stopped every upload and deploy to UAT, previews included: "all uploads must be
+done only to R2 production bucket and production url". The workflow **Deploy UAT** and the choice `uat` of **Media** still exist, and
+nobody starts them. A plan-only run and a build on your own machine take the place of the preview.
 
 ### 1. The museum is ready in git
 
@@ -157,14 +161,12 @@ When the first command says "release not found", make it first: `gh release crea
 
 ### 5. Media
 
-Workflow **Media**, branch `main`, four runs:
+Workflow **Media**, branch `main`, two runs. The field `environment` says `uat` until you change it: choose `production` each time.
 
 | Run | `environment` | `plan_only` | `max_writes` |
 |---|---|---|---|
-| a | `uat` | on | empty |
-| b | `uat` | off | the number of Class A operations that run a printed, or a little more |
-| c | `production` | on | empty |
-| d | `production` | off | the number that run c printed |
+| a | `production` | on | empty |
+| b | `production` | off | the number that run a printed |
 
 A plan prints the files, the bytes and the operations and writes nothing. A real run is green when both uploads end with
 a saved manifest. For scale: 88,259 files (8.3 GB) of the Egypt museum took 24 minutes.
@@ -207,7 +209,7 @@ The site can be deployed while the database is empty; the smoke test then prints
 | `own-voice` | the labels of the museum's own records, `schema/own-voice.json` | a person gives another label or a settled name with its reason; `node .engine/tools/check/own-voice.ts` writes the list of those that wait |
 | `protected-folder` | the clean-up script of islam.museum on `main` | the founder; nothing in the museum |
 
-### 7. UAT
+### 7. UAT (closed since 27 December 2026; kept for the day the founder opens it again)
 
 Workflow **Deploy UAT**: first `plan_only` on, the other fields empty or off. Take the exact values from its summary, then
 `plan_only` off and `max_writes` as the plan says.
@@ -263,13 +265,13 @@ files, the bytes and the writes of a first publish on the machine that holds the
 
 | Workflow | Branch | Field | Value |
 |---|---|---|---|
-| Media | `main` | `environment` | `uat`, then `production` |
+| Media | `main` | `environment` | `production` |
 | | | `plan_only` | on, then off |
 | | | `max_writes` | *to be read from the plan-only run* |
 | Neo4j sync | `main` | `dry_run` | on, then off |
 | | | `allow_large_delete` | off |
 | | | `min_nodes` | empty (`floors.min_nodes`) |
-| Deploy UAT | `main` | `plan_only` | on, then off |
+| Deploy UAT | | | closed since 27 December 2026 |
 | | | `max_writes` | *to be read from the plan-only run* |
 | | | `allow_deletes` | off |
 | Deploy production | `main` | `plan_only` | on, then off |

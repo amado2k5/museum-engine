@@ -61,6 +61,9 @@ Nothing here stops an order. Each line is something that only the founder can do
    not in `/Volumes/LaCie/<country>-museum-raw/`, send a message to `ground-work` through the mailbox
    (`/Volumes/LaCie/country-museums/messages/README.md`) and take another order. A single page opened to cite a fact
    needs no request; it is opened in Chrome, as the section "How a website is opened" below says.
+   **When a text is thin or information is missing, ask ChatGPT and Gemini, both, for more addresses, books and materials.** The founder
+   asks for it always (27 December 2026). Send the question only: nothing private, nothing of a private list, no name of a listed
+   organisation. An answer is a lead, never a source: titles and addresses can be invented, so open each one and read it first.
 6. **The rules of content bind every order.** They are in `docs/engineering/08-editorial-method.md`,
    `docs/engineering/03-data-and-ingest.md` (section 7) and the museum's `docs/engineering/05-editorial-frames.md`.
    The shortest form: every fact has a source; nothing is invented; only open licences are copied; no figurative

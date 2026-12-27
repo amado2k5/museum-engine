@@ -1,15 +1,30 @@
 // ingest/reports/manifest.md: what the manifests of the harvest say today, and what of it a person must decide. It is written by
 // every `museum ingest`, a plan too: it is about the harvest, not about the museum.
 import { lstat } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import type { Harvest, HarvestPart } from './harvest.ts';
 import { classOfLine, type Doubt } from './licence-class.ts';
 import { EXAMPLES, type ManifestLine } from './manifest.ts';
 
-/** Asks a slow disk for many files at once; the reader then finds each answer in the memory of the system. */
+/** Asks a slow disk for many files at once; the reader then finds each answer in the memory of the system, or in that of MUSEUM_STATES, which is not asked for what it knows. */
 async function warm(part: HarvestPart): Promise<void> {
   const paths = [...part.read.lines.keys()];
   let at = 0;
+  const { memory, state, raw, read } = part;
+  if (memory) {
+    await Promise.all(Array.from({ length: 32 }, async () => {
+      while (at < paths.length) {
+        const path = paths[at++]!, dir = posix.dirname(path), size = read.lines.get(path)!.file_size_bytes;
+        if ((dir !== '.' && !state.plain(dir)) || memory.finished(path, size)) continue;
+        const asked = memory.now();
+        const s = await lstat(join(raw, path)).catch(() => undefined);
+        // Everything but a finished plain file is left to the reader, which asks again.
+        if (s?.isFile() && s.size === size) memory.saw(path, asked, size);
+        memory.saveNowAndThen();
+      }
+    }));
+    return;
+  }
   await Promise.all(Array.from({ length: 32 }, async () => { while (at < paths.length) await lstat(join(part.raw, paths[at++]!)).catch(() => undefined); }));
 }
 
@@ -48,6 +63,7 @@ export async function manifestRows(harvest: Harvest, files = true, shown: (path:
       files ? `${n(waiting)} paths wait: their file is not finished` : 'the files were not looked at (--quick): how many wait is not known',
       `${left} paths are left to import`,
       `${counts.notJson + counts.invalid} lines cannot be read`,
+      ...(files && part.memory ? [`${part.memory.counts.remembered} sizes were remembered from a run before (MUSEUM_STATES), ${part.memory.counts.asked} were asked on the disk`] : []),
     ]);
     const rows = (m: Map<string, string[]>) => [...m].sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? -1 : 1)).map(([k, p]) => `${k}: ${p.length}${eg(p)}`);
     out.set(at('Waiting'), rows(waiting));

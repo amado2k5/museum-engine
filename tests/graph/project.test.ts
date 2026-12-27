@@ -83,6 +83,12 @@ test('a fact that every record has is a property: the chapter, the area, the mat
   assert.deepEqual(p.properties, { in_period: 1, in_area: 1, made_of: 2, example_of: 1 });
 });
 
+test('a rough year of a tie keeps its precision and its note', () => {
+  const p = project([rec('person/a', { rel: [['related_to', 'person/b', { from: { y: 820, p: 'circa', note: 'disputed' }, to: 856 }]] }), rec('person/b')], ALL, FREE);
+  const { h: _h, ...props } = p.rels[0]!.props;
+  assert.deepEqual(props, { from: 820, from_precision: 'circa', from_note: 'disputed', to: 856 });
+});
+
 test('one edge that is written twice is one relationship, two terms of one office are two, and an edge to nothing is counted', () => {
   const p = project([rec('person/a', { rel: [['held_office', 'topic/o', { from: 1 }], ['held_office', 'topic/o', { from: 5 }], ['held_office', 'topic/o', { from: 5, s: 0 }], ['depicts', 'media/m'], ['near', 'place/none']] }), rec('topic/o'), rec('media/m')], ALL, FREE);
   assert.deepEqual(p.rels.map((r) => r.props.from).sort(), [1, 5]);

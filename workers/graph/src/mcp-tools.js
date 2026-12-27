@@ -18,6 +18,9 @@ const whole = (value, param) => {
 /** The parameters of a question: texts only, and none that was left out. What form each must have, the question itself checks (params.js). */
 const given = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined).map(([k, v]) => [k, typeof v === 'string' ? v : '']));
 
+/** For the tools that answer from the graph. */
+const CARDS = 'The years and points on the cards are plain numbers: "records" says how exact they are, and "records_missing" and "ties_missing" name the ids for which get_record must be asked.';
+
 export const TOOLS = Object.freeze([
   {
     name: 'get_record', title: 'Read one record',
@@ -32,7 +35,7 @@ export const TOOLS = Object.freeze([
   },
   {
     name: 'find_entity', title: 'Find a record by name',
-    description: 'Looks for records by the start of their name or of a word of it, and gives their ids. Use it first when you have a name and no id. At most 20 records.',
+    description: 'Looks for records by the start of their name or of a word of it, and gives their ids. Use it first when you have a name and no id. At most 20 records. ' + CARDS,
     inputSchema: input({
       query: { type: 'string', minLength: 2, maxLength: 80, description: 'A name or the start of one.' },
       classes: { type: 'array', items: { type: 'string', pattern: '^[a-z]{1,24}$' }, maxItems: 20, description: 'Only records of these classes (person, place, object, event, monument, …).' },
@@ -49,7 +52,7 @@ export const TOOLS = Object.freeze([
   },
   {
     name: 'get_entity_neighborhood', title: 'The records around a record',
-    description: 'The records tied to one record, one step away, grouped by the kind of the tie and its direction, with the sources of each tie.',
+    description: 'The records tied to one record, one step away, grouped by the kind of the tie and its direction, with the sources of each tie. ' + CARDS,
     inputSchema: input({ slug: idProp('The record in the middle'), limit: { type: 'integer', minimum: 1, maximum: 100, default: 25, description: 'The most records of one group.' } }, ['slug']),
     async run(args, ctx) {
       const { record, groups, counts } = await ctx.ask('neighbours', given({ id: args.slug, limit: whole(args.limit, 'limit') }));
@@ -60,10 +63,10 @@ export const TOOLS = Object.freeze([
   },
   {
     name: 'find_historical_connection', title: 'How two records are connected',
-    description: 'The shortest recorded ways from one record to another, step by step, at most three, with the sources of each step. No way found means that none is recorded yet, not that there was none.',
+    description: 'The shortest recorded ways from one record to another, step by step, at most three, with the sources of each step. No way found means that none is recorded yet, not that there was none. ' + CARDS,
     inputSchema: input({ from: idProp('The first record'), to: idProp('The second record') }, ['from', 'to']),
     async run(args, ctx) {
-      const { endpoint: _e, graph: _g, licence: _l, ...found } = await ctx.ask('path', given({ from: args.from, to: args.to }));
+      const { endpoint: _e, graph: _g, licence: _l, notice: _n, ...found } = await ctx.ask('path', given({ from: args.from, to: args.to }));
       const tie = await ctx.records.ties(found.paths.flatMap((p) => p.steps.map((s) => s.a)));
       const paths = found.paths.map((p) => ({ ...p, steps: p.steps.map((s) => ({ ...s, ...tie(s.a, s.predicate, s.b, s) })) }));
       return ctx.records.withTerms({ ...found, paths }, [found.from.id, found.to.id, ...paths.flatMap((p) => p.nodes.map((n) => n.id))]);
@@ -71,10 +74,10 @@ export const TOOLS = Object.freeze([
   },
   {
     name: 'trace_succession', title: 'What came before and after',
-    description: 'The chains of succession and of descent of a record: rulers and offices, states, periods, parents and children, with the sources of each link.',
+    description: 'The chains of succession and of descent of a record: rulers and offices, states, periods, parents and children, with the sources of each link. ' + CARDS,
     inputSchema: input({ slug: idProp('The record'), direction: { type: 'string', enum: ['back', 'forward', 'both'], default: 'both' } }, ['slug']),
     async run(args, ctx) {
-      const { endpoint: _e, graph: _g, licence: _l, ...found } = await ctx.ask('lineage', given({ id: args.slug, dir: args.direction }));
+      const { endpoint: _e, graph: _g, licence: _l, notice: _n, ...found } = await ctx.ask('lineage', given({ id: args.slug, dir: args.direction }));
       const tie = await ctx.records.ties(found.edges.map((e) => e.a));
       const ids = [found.record.id, ...[...(found.back ?? []), ...(found.forward ?? [])].flatMap((c) => c.nodes.map((n) => n.id))];
       return ctx.records.withTerms({ ...found, edges: found.edges.map((e) => ({ ...e, ...tie(e.a, e.predicate, e.b, e) })) }, ids);
@@ -82,12 +85,13 @@ export const TOOLS = Object.freeze([
   },
   {
     name: 'trace_provenance', title: 'Where a thing comes from',
-    description: 'Where an object or a monument was found and made and who keeps it, each with the places that hold that place, and the sources.',
+    description: 'Where an object or a monument was found and made and who keeps it, each with the places that hold that place, and the sources. Each step upward names the place below it ("of") and the doubt of that tie. ' + CARDS,
     inputSchema: input({ slug: idProp('The object or the monument') }, ['slug']),
     async run(args, ctx) {
-      const { endpoint: _e, graph: _g, licence: _l, ...found } = await ctx.ask('provenance', given({ id: args.slug }));
-      const tie = await ctx.records.ties([found.record.id]);
-      return ctx.records.withTerms({ ...found, links: found.links.map((x) => ({ ...x, ...tie(found.record.id, x.predicate, x.target.id, x) })) }, [found.record.id, ...found.links.map((x) => x.target.id)]);
+      const { endpoint: _e, graph: _g, licence: _l, notice: _n, ...found } = await ctx.ask('provenance', given({ id: args.slug }));
+      const tie = await ctx.records.ties([found.record.id, ...found.links.flatMap((x) => x.chain.map((s) => s.of))]);
+      const links = found.links.map((x) => ({ ...x, ...tie(found.record.id, x.predicate, x.target.id, x), chain: x.chain.map((s) => ({ ...s, ...tie(s.of, s.predicate, s.id, s) })) }));
+      return ctx.records.withTerms({ ...found, links }, [found.record.id, ...links.map((x) => x.target.id), ...links.flatMap((x) => x.chain.map((s) => s.id))]);
     },
   },
 ]);

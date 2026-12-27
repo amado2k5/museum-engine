@@ -15,7 +15,7 @@ import { join } from 'node:path';
 
 const CARD = ['id', 'cls', 'kind', 'label', 'imp', 'start', 'end', 'lat', 'lon', 'own'];
 /** The qualifiers of a relationship as the statements ask for them. */
-const quals = ({ props }) => Object.fromEntries(['from', 'to', 'role', 'cert', 'note'].map((k) => [k, props[k] ?? null]));
+const quals = ({ props }) => Object.fromEntries(['from', 'to', 'role', 'cert', 'note', 'from_precision', 'to_precision', 'from_note', 'to_note'].map((k) => [k, props[k] ?? null]));
 const squeeze = (text) => text.replace(/\s+/g, ' ').trim();
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 /** Cypher puts null last in an ascending order. */
@@ -327,14 +327,16 @@ export class FakeNeo4j {
       }
       case 'PROVENANCE': {
         if (!this.nodes.has(p.id)) return [];
-        const up = (id) => this.#touching(id).filter((t) => t.dir === 'out' && lists.UPWARD_TYPES.includes(t.rel.type)).map((t) => t.other);
+        const up = (id) => this.#touching(id).filter((t) => t.dir === 'out' && lists.UPWARD_TYPES.includes(t.rel.type));
+        // Every way upward, as the pattern of the statement gives it: a relationship once in a way, at most eight steps.
+        const ways = (id, rels = []) => (rels.length === 8 ? [] : up(id).filter((t) => !rels.includes(t.rel)).flatMap((t) => [{ id: t.other, rel: t.rel, depth: rels.length + 1 }, ...ways(t.other, [...rels, t.rel])]));
         const links = this.#touching(p.id).filter((t) => t.dir === 'out' && lists.PROVENANCE_TYPES.includes(t.rel.type))
           .sort((x, y) => order([x.rel.type, y.rel.type], [x.other, y.other], [x.rel.props.h, y.rel.props.h])).slice(0, p.limit)
           .map((t) => ({
             type: t.rel.type, ...quals(t.rel), target: this.#card(t.other),
-            chain: [...this.#depths(t.other, 8, up)].map(([id, depth]) => {
+            chain: ways(t.other).map(({ id, rel, depth }) => {
               const { cls, kind, label, imp, lat, lon } = this.#card(id);
-              return { id, cls, kind, label, imp, lat, lon, depth };
+              return { id, cls, kind, label, imp, lat, lon, depth, type: rel.type, of: rel.a, ...quals(rel) };
             }).slice(0, p.chain),
           }));
         return [{ record: this.#card(p.id), links }];

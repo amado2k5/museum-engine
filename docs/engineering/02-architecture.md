@@ -152,7 +152,7 @@ The record is Egypt's and Morocco's, unchanged, so their ingest library reads an
 | `own` | `"im"` when islam.museum owns the record; `"<slug>"` when a sister museum is its home (section 5d). Such a record is never edited here |
 | `imp` | Importance: 1 cornerstone, 2 major, 3 the rest |
 | `flags[]` | Handling flags from `schema/flags.json` |
-| `x` | Values of the ingest that only tools read (the administrative unit key of a place, for example), and texts that pages print: `summary`; `chapter_lines`, with `chapter_none` for the ages of which the page says that the museum holds nothing yet; `alt`, the museum's own text for a picture (`03-data-and-ingest.md`, section 7a); `text`, the texts of an inscription, each with its source `s`. `facts_only` lists the sources under CC BY-SA from which a record takes facts alone (`contracts/inscriptions.md`, section 1a). `x.s` holds the source index of the fields without a place for one: `desc`, `tie`, `geo`, `ext`, `summary`, `chapter_lines` |
+| `x` | Values of the ingest that only tools read (the administrative unit key of a place, for example), and texts that pages print: `summary`; `chapter_lines`, with `chapter_none` for the ages of which the page says that the museum holds nothing yet; `alt`, the museum's own text for a picture (`03-data-and-ingest.md`, section 7a); `text`, the texts of an inscription, each with its source `s`. `facts_only` lists the sources under CC BY-SA from which a record takes facts alone; `museum check` proves it for every field (`contracts/inscriptions.md`, section 1a). `x.s` holds the source index of the fields without a place for one: `desc`, `tie`, `geo`, `ext`, `summary`, `chapter_lines` |
 
 **JSON Lines in shards**: `data/<class>/<source>-<nn>.jsonl`, about 8 MB at most, sorted by id; a record's shard
 is fixed by a hash of its id.
@@ -456,7 +456,7 @@ reference theme shows how the kit is used; it is not a starting look.
 
 ### 7d. The open API
 
-Every museum has an open API like the one of islam.museum (decision E35): JSON for programs, a live graph service, and an MCP server for AI. The engine makes all of it. No key, no account, any origin.
+Every museum has an open API like the one of islam.museum (decision E36): JSON for programs, a live graph service, and an MCP server for AI. The engine makes all of it. No key, no account, any origin.
 
 | Address | What | Made by |
 |---|---|---|
@@ -707,7 +707,7 @@ The contract is `03-data-and-ingest.md`. What exists:
 | The licence classes of the manifests | `schema/manifest-classes.json`, `tools/ingest/lib/licence-class.ts`. A museum cannot change them. `us-gov` keeps a class of its own in `schema/licences.json`; it is not `official` |
 | The gate | `tools/ingest/lib/gate.ts`: the only way for an import to write a record. It has the key of the shard writer, keeps the records and the ledger private, and applies the rules of section 7 of the contract. From a line of a link-only class it takes facts and a link, never a text, a credit line or a picture. `tools/ingest/lib/ways.ts` refuses an importer of a museum that has another way to a file |
 | The reports | `tools/ingest/lib/reports.ts`: every row passes the hard block before it is written into the repository |
-| Importers | `tools/ingest/base.ts` (the lists that the museum writes by hand), `tools/ingest/selected.ts` (chosen records) |
+| Importers | `tools/ingest/base.ts` (the lists that the museum writes by hand), `tools/ingest/selected.ts` (chosen records), `tools/ingest/objects.ts` (the objects of twelve open collections, `03-data-and-ingest.md`, section 8a) |
 | Contracts | `contracts/README.md`, `contracts/selected.md` |
 
 The rest of `tools/ingest/lib/` is the library that the importers use: the id registry (a re-run never changes a slug), the

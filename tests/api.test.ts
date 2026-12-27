@@ -8,6 +8,7 @@ import { after, test } from 'node:test';
 import { build } from '../site/build.ts';
 import { withFootLinks, footLinks } from '../site/lib/foot-links.ts';
 import { apiFiles, apiIds, publicLine } from '../site/lib/api.ts';
+import { IM_TEXT_LICENCE, licenceName } from '../site/lib/licence.ts';
 import { load as loadStore } from '../site/lib/store.ts';
 import { fromPack, PACKS, packOf } from '../workers/site/src/route.js';
 import { apiFaults, type Built } from '../tools/check/api.ts';
@@ -89,6 +90,26 @@ test('a year keeps its precision in the record, in the list and in the graph; a 
   }
   assert.deepEqual(get('api/v1/object/test-cup.json').data.x, { conjectured: true, tensions: ['read'] });
   assert.deepEqual(JSON.parse(String(made(change).get('api/v1/object/test-cup.json'))).data.x, { conjectured: true });
+});
+
+test('the text of a source that asks for credit stands in the file of the record with its licence, and in no list; a text of islam.museum says its own', () => {
+  const store = loadStore();
+  const id = 'object/test-cup';
+  const source = [...store.byId.values()].find((s) => s.id.startsWith('source/') && s.lic && store.schema.licences[s.lic]?.attribution)!;
+  const lines = new Map<string, Rec>([...built().lines] as [string, Rec][]);
+  const made = (change: object) => {
+    const line = { ...lines.get(id)!, ...change } as unknown as Rec;
+    Object.assign(store.byId.get(id)!, { own: undefined, x: undefined, ...change });
+    const out = apiFiles({ store, lines: new Map([...lines, [id, line]]), origin: 'https://testland.islam.museum', leads: built().leads });
+    const get = (f: string) => JSON.parse(String(out.get(f)));
+    return { record: get(`api/v1/${id}.json`), row: get('api/v1/object/index.json').items.find((r: Rec) => r.id === id), node: String(out.get('api/v1/graph/nodes.ndjson')).split('\n').filter(Boolean).map((l) => JSON.parse(l)).find((r) => r.id === id) };
+  };
+  const credited = made({ desc: 'Words of the holder.', src: [{ id: source.id }], x: { ds: [0] } });
+  assert.deepEqual([credited.record.summary, credited.row.summary, credited.node.summary], [{ en: 'Words of the holder.' }, {}, {}]);
+  assert.equal(credited.record.license.description, licenceName(store, source));
+  assert.ok(credited.record.license.credit.some((c: { source: string }) => c.source === source.id));
+  const im = made({ desc: 'Words of islam.museum.', own: 'im', prov: { by: 'ingest/im', v: 1 } });
+  assert.deepEqual([im.record.license.description, im.row.summary], [IM_TEXT_LICENCE, { en: 'Words of islam.museum.' }]);
 });
 
 test('the page says what differs, what a missing record means and where a doubt stands; its lists have marks', () => {

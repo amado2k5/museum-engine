@@ -71,7 +71,7 @@ test('every museum, both environments, both Workers: each value is the one of th
       assert.equal(graph.cron, `${(minute + order) % 60} 4 * * *`, label);
       assert.equal(graph.namespace, String(7300 + order * 10 + n), label);
       assert.equal(graph.ALLOWED_ORIGINS, `https://${slug}.islam.museum,https://uat-${slug}.islam.museum,localhost`, label);
-      // Only the site Worker calls it: no route, no service of its own. Its bucket and its folder are those of the museum, for the files of the open API (decision E35).
+      // Only the site Worker calls it: no route, no service of its own. Its bucket and its folder are those of the museum, for the files of the open API (decision E36).
       assert.deepEqual([graph.route, graph.bucket, graph.service], [null, bucket, null], label);
       assert.equal(graph.PREFIX, `${slug}/`, label);
       assert.doesNotMatch(graph.lines, /^\s*(routes?|pattern)\s*=|custom_domain/m);

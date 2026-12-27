@@ -1,4 +1,4 @@
-// The open API of the museum: /api/v1/…, /openapi/v1.json and /.well-known/api-catalog (docs/engineering/02-architecture.md, section 7d; docs/decisions.md, E35).
+// The open API of the museum: /api/v1/…, /openapi/v1.json and /.well-known/api-catalog (docs/engineering/02-architecture.md, section 7d; docs/decisions.md, E36).
 //
 // It is made from the lines that dist/data/ publishes, line for line, and from nothing else of a record: `lines` are the open lines of meta.ts, after
 // the records that wait for a second reader, the withheld pictures and the files of the veiled ones were taken out. The store is asked only for what the pages
@@ -13,7 +13,7 @@ import { gzipSync } from 'node:zlib';
 import type { Rec, Src } from '../../tools/ingest/lib/types.ts';
 import { keysOfRecord } from '../../tools/media/lib/published.ts';
 import { config, isFilling } from '../../tools/lib/config.mjs';
-import { dataFiles, dataLicence, dataSources, licenceName, SHARE_ALIKE, termsOf, textLicence } from './licence.ts';
+import { creditedText, dataFiles, dataLicence, dataSources, holdsImText, IM_TEXT_LICENCE, licenceName, licenceOf, SHARE_ALIKE, termsOf, textLicence } from './licence.ts';
 import { NOTICE, TOOLS } from '../../workers/graph/src/mcp-tools.js';
 import { PACK_FROM, PACKS, packOf } from '../../workers/site/src/route.js';
 import { API, API_PAGE, CATALOG, GRAPH, MCP, OPENAPI, OPENAPI_TYPE, recordFile } from './api-address.ts';
@@ -127,7 +127,6 @@ export function apiFiles({ store, lines, origin, leads, cards, packFrom = PACK_F
     id: s.id, label: store.byId.get(s.id)?.label ?? s.id, ...(s.loc ? { loc: s.loc } : {}), ...(web(s.url) ? { url: s.url } : {}), ...(s.at ? { read: s.at } : {}), ...(s.note ? { note: s.note } : {}),
     ...(open.has(s.id) ? { record: recordAt(s.id) } : {}),
   });
-  const licenceUrl = (cls: string | undefined) => (cls ? store.schema.licences[cls]?.url : undefined);
 
   /** The terms of one record. They differ: a record made from a source that asks for credit, or to share alike, keeps that duty. */
   const termsOfLine = (r: R, line: Line): Json => {
@@ -137,14 +136,15 @@ export function apiFiles({ store, lines, origin, leads, cards, packFrom = PACK_F
     const asks = dataSources(store, r).filter((s) => s.lic && store.schema.licences[s.lic]?.attribution);
     const binding = terms === 'odbl' ? asks.filter((s) => s.lic === 'odbl') : terms === 'by-sa' ? asks.filter((s) => s.lic === SHARE_ALIKE) : asks;
     const names = [...new Set(binding.map((s) => licenceName(store, s)))].sort();
-    const from = line.x?.ds === undefined ? undefined : store.byId.get(line.src[line.x.ds as number]?.id ?? '');
+    const from = line.x?.ds === undefined ? [] : [line.x.ds].flat().flatMap((i) => store.byId.get(line.src[i as number]?.id ?? '') ?? []);
+    const under = [...new Set(from.map((s) => licenceName(store, s)).filter(Boolean))].sort().join(' and ');
     return {
       prose,
       data: terms === 'cc0' ? dataLicence() : terms === 'odbl' ? 'ODbL 1.0' : names.join(' and '),
       terms: terms === 'by' ? 'credit' : terms,
       credit: asks.map((s) => ({ source: s.id, name: s.label, licence: licenceName(store, s), ...(web(s.page) ? { url: s.page } : {}) })),
       // The words of a description can stand under other terms than the facts beside them.
-      ...(from ? { description: licenceName(store, from) } : r.own === 'im' && line.desc ? { description: 'CC BY-SA 4.0' } : {}),
+      ...(under ? { description: under } : holdsImText(r) ? { description: IM_TEXT_LICENCE } : {}),
       page: `${origin}${TERMS_PAGE}`,
     };
   };
@@ -154,19 +154,21 @@ export function apiFiles({ store, lines, origin, leads, cards, packFrom = PACK_F
     const m = all.get(id);
     if (!m || classOf(id) !== 'media') return undefined;
     const files = rule.of(id).state === 'shown' ? keysOfRecord(m).map((k) => `${origin}/media/${k}`) : [];
+    const licenceUrl = licenceOf(store, store.byId.get(id)!)?.url;
     return {
       id, label: say(m.label), licence: (m.x?.terms as string | undefined) ?? (m.facts ?? []).find((f) => f.k === 'licence')?.v ?? (m.lic ? store.schema.licences[m.lic]?.label : undefined) ?? '',
-      ...(licenceUrl(m.lic) ? { licence_url: licenceUrl(m.lic) } : {}), credit: m.credit ?? '', ...(web(m.page) ? { page: m.page } : {}), files, ...(m.notice ? { notice: m.notice } : {}), record: recordAt(id),
+      ...(licenceUrl ? { licence_url: licenceUrl } : {}), credit: m.credit ?? '', ...(web(m.page) ? { page: m.page } : {}), files, ...(m.notice ? { notice: m.notice } : {}), record: recordAt(id),
     };
   };
 
-  const compact = (id: string): Json => {
+  /** A record in short. A row of a list has no place for a credit, so the text of a source that asks for one stands in the file of the record alone, beside its credit. */
+  const compact = (id: string, row = true): Json => {
     const r = all.get(id)!;
     const cls = classOf(id);
     const pick = (type: string) => (own.get(id) ?? []).filter((e) => e.type === type).map((e) => e.to);
     const y = years(r);
     return {
-      id, class: cls, kind: r.kind, label: say(r.label), summary: say(r.desc), regions: pick('in_area'), periods: pick('in_period'),
+      id, class: cls, kind: r.kind, label: say(r.label), summary: row && creditedText(store, store.byId.get(id)!) ? {} : say(r.desc), regions: pick('in_area'), periods: pick('in_period'),
       ...(cls === 'person' ? { ...(y.start === undefined ? {} : { born: y.start }), ...(y.end === undefined ? {} : { died: y.end }) } : y), ...precisions(r),
       ...(r.geo ? { coordinates: r.geo } : {}), ...(r.ext?.wikidata ? { wikidata: r.ext.wikidata } : {}),
       ...(urlOf(id) ? { url: urlOf(id) } : {}), record: recordAt(id),
@@ -197,7 +199,7 @@ export function apiFiles({ store, lines, origin, leads, cards, packFrom = PACK_F
     const w = texts.get(id);
     const back = others.get(id) ?? [];
     const pictures = (classOf(id) === 'media' ? [id] : line.img ?? []).map(pictureOf).filter((x) => x !== undefined);
-    const { id: _id, class: cls, kind, label, summary, record, url, ...more } = compact(id);
+    const { id: _id, class: cls, kind, label, summary, record, url, ...more } = compact(id, false);
     const degree = (own.get(id)?.length ?? 0) + back.length;
     const terms = termsOfLine(r, line);
     keep(id, text({
@@ -229,7 +231,7 @@ export function apiFiles({ store, lines, origin, leads, cards, packFrom = PACK_F
   const opening = filling ? { opening: { state: 'filling', says: t('filling.line') } } : {};
   const counts: Record<string, number> = {};
   for (const cls of classes) {
-    const rows = ids.filter((id) => classOf(id) === cls).map(compact);
+    const rows = ids.filter((id) => classOf(id) === cls).map((id) => compact(id));
     counts[cls] = rows.length;
     const href = `${API}${cls}/index.json`;
     const parts: Json[][] = [[]];

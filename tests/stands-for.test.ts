@@ -34,7 +34,7 @@ test('the link, the redirect and the sitemap agree on the own address of a recor
     assert.ok(pages.includes(`href="${own}"`));
   }
   assert.doesNotMatch(sitemap, /\/area\//);
-  // The file of the open API has the id of the record in its address, whatever the address of the page (decision E35).
+  // The file of the open API has the id of the record in its address, whatever the address of the page (decision E36).
   const toFile = /<link rel="alternate" type="application\/json" href="\/api\/v1\/([a-z]+\/[a-z0-9-]+)\.json">/g;
   assert.ok([...pages.matchAll(toFile)].some(([, id]) => id === areas[0]!.id));
   assert.doesNotMatch(pages.replace(toFile, ''), /["/]\/?area\/test-/, 'no link takes the way through the redirect');

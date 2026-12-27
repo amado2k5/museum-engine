@@ -125,7 +125,7 @@ export const CATALOG = '.well-known/api-catalog';
 export const CATALOG_TYPE = 'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"';
 export const OPENAPI = 'openapi/v1.json';
 export const OPENAPI_TYPE = 'application/vnd.oai.openapi+json';
-/** Where a program finds the open API: a header of every page and of every file of the API (docs/decisions.md, E35). */
+/** Where a program finds the open API: a header of every page and of every file of the API (docs/decisions.md, E36). */
 export const API_LINK = `</${CATALOG}>; rel="api-catalog", </${OPENAPI}>; rel="service-desc"; type="${OPENAPI_TYPE}", </about/api/>; rel="service-doc", </llms.txt>; rel="describedby"; type="text/plain"`;
 /** True for a path that a page of any origin may read: the open API, its description, its catalogue, the open data and llms.txt. They are the same for everyone, and no cookie is read. */
 export const isOpenPath = (pathname) => /^\/(?:api\/v1|openapi|data)\//.test(pathname) || pathname === `/${CATALOG}` || pathname === '/llms.txt' || pathname === '/openapi.json';
@@ -133,7 +133,7 @@ export const isOpenPath = (pathname) => /^\/(?:api\/v1|openapi|data)\//.test(pat
 /**
  * The records of the open API are one file each, up to PACK_FROM of them. A museum with more keeps them in PACKS text files, so that a deploy never writes more than PACKS files for all records
  * together. The packs are those of the museum of Egypt: a line end, and then for each record its id, a tab, its JSON and a line end; the pack follows from the id alone (FNV-1a, folded, 12 bits).
- * The Workers ask for the file first and for the pack after it, so the build decides, and a change from one form to the other needs no step of its own (docs/decisions.md, E35).
+ * The Workers ask for the file first and for the pack after it, so the build decides, and a change from one form to the other needs no step of its own (docs/decisions.md, E36).
  */
 export const PACKS = 4096;
 export const PACK_FROM = PACKS;

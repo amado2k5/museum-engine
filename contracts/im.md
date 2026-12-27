@@ -30,7 +30,8 @@ There are no manifest lines. The records are in a git repository, `amado2k5/isla
 
 131 records belong to more than one of the four countries. Each museum copies them.
 
-**The licence.** `LICENSE-CONTENT.md` of islam.museum: everything in `data/` is CC0 1.0 and may be copied. The long texts in `content/` are CC BY-SA 4.0,
+**The licence.** `LICENSE-CONTENT.md` of islam.museum: `data/` ("structured facts") is CC0 1.0 and may be copied. **The sentences of `summary` in those files are read as CC BY-SA 4.0**, the stricter reading, until
+the founder answers the question in `docs/work-orders/QUESTIONS.md` (E-11). The long texts in `content/` are CC BY-SA 4.0,
 "islam.museum contributors, <page URL>, CC BY-SA 4.0". The importer copies nothing from `content/`. Media and quotations keep
 their own licences, record by record (`data/media/*.yaml`): they are not copied.
 
@@ -67,7 +68,7 @@ One YAML file for each record: `data/<class>/<slug>.yaml`. Read it with a YAML r
 | `id` | the same slug, in the class of the table below. Only when the museum has the slug for another thing, `<slug>-im` |
 | `label` | `label.en` |
 | `names[]` | `label` in the languages and scripts of `name_languages` in `ingest/places.json`; `names[].value` as `variant`, for `kunya`, `laqab` and `nisba` with `type` `kunya`, `variant`, `nisba`; `historical_names` as `old` |
-| `desc` | `firstSentence(summary.en)`: at most 300 letters, without `{cite:…}`. islam.museum wrote it, and it is CC0. The gate still refuses the first sentence of an encyclopedia |
+| `desc` | `firstSentence(summary.en)`: at most 300 letters, without `{cite:…}`. islam.museum wrote it. It is published as CC BY-SA 4.0, and each data file that holds such a text says so (section 1, "The licence"). The gate still refuses the first sentence of an encyclopedia |
 | `start`, `end` | person `born`, `died`; building `built`; event `date`; polity `start`, `end`; group `founded`, `dissolved`; work `composed`; object `made`. Section 3.1 |
 | `rel` | section 3.2 |
 | `facts` | `occupation` from `roles`, through `schema/values.json`; `material`; `accession number` |

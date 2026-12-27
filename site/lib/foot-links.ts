@@ -1,4 +1,4 @@
-// The two links to the open API at the foot of every page (docs/decisions.md, E35). The founder, 27 December 2026: "mention the API and mcp on the landing
+// The two links to the open API at the foot of every page (docs/decisions.md, E36). The founder, 27 December 2026: "mention the API and mcp on the landing
 // page bottom navigation".
 //
 // The engine puts them in at one place, the writer of the files (out.ts), so no museum changes a template. They go into the list of the museum's own footer

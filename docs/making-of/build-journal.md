@@ -188,7 +188,7 @@ asks the question before a visitor does.
 
 ## 27 December 2026 · A door for programs and for AI
 
-The founder asked for an open API like that of islam.museum, and that AI and crawlers learn of it. The engine now writes one for every museum, with an MCP server beside the graph (decision E35).
+The founder asked for an open API like that of islam.museum, and that AI and crawlers learn of it. The engine now writes one for every museum, with an MCP server beside the graph (decision E36).
 
 **What went wrong.** The session of Egypt built the same on the same day, with other names for some fields. Both followed islam.museum, and where that model was silent each chose for itself. The names that do not contradict now stand in both forms.
 The smoke test of the first draft read a field of the index that only its own invented test site had.

@@ -77,7 +77,7 @@ export function head(museum: Pick<Museum, 'firstFonts' | 'themeColour'>, o: Head
     h`<meta name="theme-color" media="(prefers-color-scheme: light)" content="${museum.themeColour.light}">`,
     raw('<link rel="icon" href="/favicon.svg" type="image/svg+xml">'),
     raw('<link rel="apple-touch-icon" href="/apple-touch-icon.png">'),
-    // Where a program finds the open API of the museum (docs/decisions.md, E35). The site Worker sends the first three as a header too.
+    // Where a program finds the open API of the museum (docs/decisions.md, E36). The site Worker sends the first three as a header too.
     raw(API_LINKS), h`<meta name="mcp-server" content="${origin()}${MCP}">`,
     data ? h`<link rel="alternate" type="application/json" href="${data}">` : '',
     ...(o.early ?? []).map((s) => h`<script src="${s}"></script>`),

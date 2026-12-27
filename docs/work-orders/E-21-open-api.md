@@ -11,7 +11,7 @@
 
 ## Goal
 
-Every record that a museum publishes can be read by a program at an address of its own, and an AI can ask the museum. Decision E35 has the founder's words.
+Every record that a museum publishes can be read by a program at an address of its own, and an AI can ask the museum. Decision E36 has the founder's words.
 
 ## Read
 

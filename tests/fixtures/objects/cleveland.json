@@ -1,0 +1,7 @@
+{
+ "id": 900002, "accession_number": "1999.1", "url": "https://clevelandart.org/art/1999.1",
+ "title": "Made-up Relief", "type": "Sculpture", "creation_date": "1100s", "creation_date_earliest": 1100, "creation_date_latest": 1199,
+ "culture": ["Testland, Testville"], "find_spot": null, "technique": "limestone", "measurements": "Overall: 10 x 10 cm", "creditline": "Test Purse",
+ "provenance": [{"description": "A made-up dealer", "date": "by 1960"}], "inscriptions": [],
+ "external_resources": {"wikidata": ["https://www.wikidata.org/wiki/Q90000009"]}, "description": "A made-up text.<br>Second line."
+}

@@ -31,7 +31,7 @@ or Aphrodisias can read what is written on the stones, and see from which editio
 
 ## Steps
 
-1. **Built** (decision E29, point M; the tests stand in `tests/data-terms.test.ts` and `tests/written.test.ts`). **What is left of this step: its second reader**, who reads section 1a of the contract against the code. What the step asked for:
+1. **Built** (decision E29, point M; the tests stand in `tests/data-terms.test.ts` and `tests/written.test.ts`). **Its second reader** found three faults on 27 December 2026; they are repaired (decision E37). What the step asked for:
    **The rule for CC BY-SA** (section 1a of the contract), on the branch `wo/E-11-share-alike`, as a pull request of its own. Each row of the table of that section is built and has a test in `tests/data-terms.test.ts`:
    - a record with a text from a `cc-by-sa` source stands in `<class>.cc-by-sa-4.0.jsonl.gz` (the exact licence stands in the name) and **not** in `<class>.jsonl.gz`;
    - the same source in `x.facts_only`: the record stays in the main file, and the licence of that file does not change;

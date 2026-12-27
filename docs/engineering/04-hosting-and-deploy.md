@@ -383,7 +383,7 @@ the revert is that of the pin in `museum.json` and the `uses:` lines.
 changelog entry, on one branch for each museum. A line that follows `@main` is left alone. Without an option it only prints the difference; `--write` commits, `--push` also
 opens a pull request. It never merges.
 
-**The first deploy with the open API (E35)** writes every page once, because the head and the footer change, and the files of the API. Measured with the eight museums of 27 December 2026, against version 0.1.6:
+**The first deploy with the open API (E36)** writes every page once, because the head and the footer change, and the files of the API. Measured with the eight museums of 27 December 2026, against version 0.1.6:
 
 | Museum | Files before | Files after | Files of the API | Class A operations of that deploy |
 |---|---|---|---|---|

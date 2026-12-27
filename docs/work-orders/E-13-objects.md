@@ -36,7 +36,7 @@ New files:
 3. `tools/ingest/lib/holders-read.ts` (the adapters)
 4. `tools/ingest/lib/holder-date.ts`
 5. `tools/ingest/lib/object-origin.ts` and `tools/ingest/lib/coin-cap.ts`
-6. `tools/ingest/lib/dutch-german-words.ts`
+6. `tools/ingest/lib/holder-words.ts`
 7. `tools/ingest/lib/picture.ts`
 8. `schema/no-pictures-from.json` (the list of section 7 of the contract)
 9. `tests/objects.test.ts` and made-up files under `tests/fixtures/objects/`
@@ -66,7 +66,7 @@ Must not be touched: `tools/ingest/lib/gate.ts` and every check; every museum re
    Test each row of the two tables of section 4. Right result: "Iraq or Iran" gives `both` and no edge; `Made in` gives `made_in`; `Excavated in` gives `found_at`; Cleveland "Syria, Palmyra" gives `from_place`; `Probably made in` gives no edge to the doubted place, and its words stand in the fact; no edge has a `cert`; "Iran, Seljuk Period" gives `elsewhere` for Turkey.
    **Write `coin-cap.ts`** too: a pure function that takes the coins (number, mint, date, how many pictures), the cap and `chapterForYear`, and gives the chosen numbers and the count beyond the cap for each mint and period. Follow the five steps in section 11 of the contract.
    Right result, by tests: of 15 coins of one mint and period 12 are chosen; a coin with both pictures comes before one with a lower number and one picture; number 9 comes before number 10; the same coins in another order give the same choice; two periods of one mint have a cap each; coins without a date are a group of their own; the caps 0, 13 and 2.5 stop the step, and the cap 5 gives five.
-7. **Write `dutch-german-words.ts`** with the three lists of section 8, whole words, any capitals. Right result: "Schedel van een man" gives `human-remains`, "De profeet Mohammed" gives `prophet-depiction`, "Brieventas" and "Skull Cap" give nothing.
+7. **Write `holder-words.ts`** with the three lists of section 8, whole words, any capitals. Right result: "Schedel van een man" gives `human-remains`, "De profeet Mohammed" gives `prophet-depiction`, "Brieventas" and "Skull Cap" give nothing.
 8. **Write the adapters** in `holders-read.ts`: one pure function for each holder, from the parsed file to the type `HolderObject` of section 10. Make small made-up files in the shape of section 2, at most 40 lines each, with made-up titles and numbers.
    For each holder test a full file and one with everything missing. For the Rijksmuseum test `notation` as an object and as a list. For the Smithsonian test a file with one blank line, and that `Accession Date` gives no date.
    Right result: 24 tests or more pass, and no fixture holds a text of a real holder.

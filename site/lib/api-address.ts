@@ -1,4 +1,4 @@
-// The addresses of the open API, and which page belongs to which of its files (docs/decisions.md, E35). Nothing here reads the records, so that the
+// The addresses of the open API, and which page belongs to which of its files (docs/decisions.md, E36). Nothing here reads the records, so that the
 // head of a page, the footer and the data can all ask it.
 export const API = '/api/v1/';
 export const OPENAPI = '/openapi/v1.json';

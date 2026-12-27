@@ -22,7 +22,7 @@ const doubt = { cert: str('How sure the source is: "probable", "possible". Say i
 
 const label = str('The class, the relation or the licence in words');
 const compact = {
-  id: id(), class: str(), kind: str(), label: words('The name, by language'), summary: words('One line about the record, by language'),
+  id: id(), class: str(), kind: str(), label: words('The name, by language'), summary: words('One line about the record, by language. Empty in a list when the line is the text of a source that asks for credit: the file of the record has it, with the credit.'),
   regions: list(id(), 'The areas of the country'), periods: list(id(), 'The periods of the history of the country'),
   born: year('The birth of a person'), died: year('The death of a person'), start: year('The beginning'), end: year('The end'),
   start_precision: precision('"start", or "born" of a person,'), end_precision: precision('"end", or "died" of a person,'),

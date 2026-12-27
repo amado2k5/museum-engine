@@ -468,6 +468,20 @@ test('fonts:subset: the same pages give the same files, and the check passes on 
   assert.match(readFileSync(join(root, 'site/fonts/fonts.json'), 'utf8'), /U\+062A/);
 });
 
+test('fonts:subset: the letters of a page that waits for its second reader are cut, though no built page shows them', { skip: ready ? false : `${wants.join(' and ')} are not installed for ${python}` }, (t) => {
+  const { root, run } = museum(t);
+  const cut = () => { const got = run(['fonts:subset'], { MUSEUM_PYTHON: python }); assert.equal(got.status, 0, got.out); return readFileSync(join(root, 'site/fonts/fonts.json'), 'utf8'); };
+  const Z = /U\+017D/;
+  assert.doesNotMatch(cut(), Z);
+  // A frame of the test museum names this event, and no line says that anybody read it.
+  mkdirSync(join(root, 'data/event'), { recursive: true });
+  writeFileSync(join(root, 'data/event/test-00.jsonl'), `${JSON.stringify({ id: 'event/test-expulsion', kind: 'event', label: 'Test Expulsion', src: [{ id: 'source/test-book' }], prov: { by: 'test', v: 1 } })}\n`);
+  assert.doesNotMatch(cut(), Z);
+  mkdirSync(join(root, 'content/en/event'), { recursive: true });
+  writeFileSync(join(root, 'content/en/event/test-expulsion.md'), 'A word with \u017d.\n');
+  assert.match(cut(), Z);
+});
+
 test('fonts:subset: reserved names, mirrored signs, a licence in a folder and the stand-ins', { skip: ready ? false : `${wants.join(' and ')} are not installed for ${python}` }, (t) => {
   const { root, run } = museum(t);
   const put = (f: string, data: string | Buffer) => { mkdirSync(dirname(join(root, f)), { recursive: true }); writeFileSync(join(root, f), data); };

@@ -135,3 +135,21 @@ test('a chapter without an end is the open chapter, like one whose end is null, 
   assert.match(String(with_.facts![0]!.v), /to the present$/);
   assert.equal([...records(['area'])][0]!.rec.src[0]!.note, 'The areas and their edges are a choice of the museum.');
 });
+
+test('museum check says of a waiting page what will fail once it is read: letters, citations and links', (t) => {
+  const m = new TestMuseum(t, { fresh: false });
+  const file = 'content/en/event/test-expulsion.md';
+  m.write('content/reviews/pages.json', { v: 1, reviewed: [] });
+  m.write('site/fonts/fonts.json', [{ family: 'Test Text', weight: '400', style: 'normal', subset: 'latin', file: 'text/a.woff2', range: 'U+0020-024F, U+0600-06FF, U+2010-2026' }]);
+  const text = m.read(file);
+  assert.doesNotMatch(m.museum(['check', 'second-reader']).text, /no cut typeface holds/);
+  m.write(file, `${text}\nA word with ḥ.\n`);
+  const got = m.museum(['check', 'second-reader']);
+  assert.equal(got.code, 0, got.text);
+  assert.match(got.text, /letters that no cut typeface holds .*event\/test-expulsion: .*U\+1E25/);
+  // The other two are faults at once, though no page prints the text yet.
+  m.write(file, `${text}\nA sentence. {cite:no-such-source p.1}\n`);
+  assert.match(m.museum(['check', 'cites']).text, /FAIL +cites[\s\S]*test-expulsion\.md/);
+  m.write(file, `${text}\nA [link](/person/no-such-person/).\n`);
+  assert.match(m.museum(['check', 'textlinks']).text, /FAIL +textlinks[\s\S]*test-expulsion\.md/);
+});

@@ -6,10 +6,13 @@
 // from the graph. A label that a script changes (the switch of the theme) is no such element.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { hasMap } from '../../site/kit/atlas.ts';
 import { ROOT } from './lib.ts';
 
 /** The services that a script asks, and the addresses that belong to each. */
-export const SERVICES: Record<string, RegExp> = { search: /^\/search\/.*\.json$/, texts: /^\/search\/text\/.*\.json$/, graph: /^\/api\/graph(?:\/|$)/ };
+export const SERVICES: Record<string, RegExp> = { search: /^\/search\/.*\.json$/, texts: /^\/search\/text\/.*\.json$/, graph: /^\/api\/graph(?:\/|$)/,
+  /** The index and the points of the moving map, and the archives of its land. */
+  map: /^\/map\/.*\.json$|^\/tiles\// };
 
 /** A part of a page that a script fills. */
 export type Scripted = {
@@ -43,6 +46,11 @@ export function readCheckPages(root = ROOT): CheckPages | undefined {
   const file = join(root, CHECK_PAGES);
   return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) as CheckPages : undefined;
 }
+/**
+ * The parts that a script fills in this museum. A museum without a land has no moving map (contracts/maps.md, section 6a), so an entry
+ * of the service `map` waits until derived/tiles/tiles.json is there. Every other entry counts.
+ */
+export const scriptedParts = (list: CheckPages, land = hasMap()): Scripted[] => (list.scripted ?? []).filter((s) => land || s.service !== 'map');
 export const pathOfUrl = (u: string): string => u.split(/[?#]/)[0]!;
 
 /** What is wrong with the list of the museum: a family of the build without an address, an address that is no page. */

@@ -13,7 +13,7 @@ import { WORK } from '../lib/paths.ts';
 import { schema } from '../lib/schema.ts';
 import { readIndex } from '../media/lib/pack-index.ts';
 import { LOCK, lockFaults, lockLines, missingOf, ownAddresses, readLock } from './addresses.ts';
-import { CHECK_PAGES, fillsFaults, fillsOf, pathOfUrl, readCheckPages, saysWhoBuilt } from './check-pages.ts';
+import { CHECK_PAGES, fillsFaults, fillsOf, pathOfUrl, readCheckPages, saysWhoBuilt, scriptedParts } from './check-pages.ts';
 import { builtStore, CLAIMS_CHECK } from './claims.ts';
 import { fontWeight } from './fonts.ts';
 import { cardFault, cardsOf, headProblems, kitOrder } from './head.ts';
@@ -24,6 +24,7 @@ import { ruleOf } from '../../site/lib/rule.ts';
 import { namer, withheldOf } from '../media/lib/withheld.ts';
 import { leaksIn } from './depiction-built.ts';
 import { DIST, records, ROOT, type Check, type Problem } from './lib.ts';
+import { isMapPage, mapPageOf, mapProblems, mapScriptOf, mapSettings, MAP_SCRIPTS, packedBytes } from './map.ts';
 import { classAddressFaults } from './museum.ts';
 import { neverShownOf, neverShownProblems } from './never-shown.ts';
 import { waitingPages } from './second-reader.ts';
@@ -35,7 +36,7 @@ export const LIMITS = { page: 200_000, css: 60_000 };
 /** Folders of the site that this build does not make: media and tiles are in R2, /api/ is a Worker. */
 const NOT_BUILT = ['/media/', '/tiles/', '/api/'];
 
-const PARTS = ['html', 'head', 'links', 'empty', 'images', 'weight', 'shell', 'sitemaps', 'manifest', 'fills', 'method', 'addresses', 'classPaths'] as const;
+const PARTS = ['html', 'head', 'links', 'empty', 'images', 'weight', 'shell', 'sitemaps', 'manifest', 'fills', 'method', 'addresses', 'classPaths', 'map'] as const;
 type Found = Record<(typeof PARTS)[number], Problem[]> & { notes: Partial<Record<(typeof PARTS)[number], string>> };
 let cache: Promise<Found> | undefined;
 
@@ -356,6 +357,7 @@ async function readBuild(): Promise<Found> {
   /** Pages that load the same scripts are reported once, by the first of them. */
   const loads = new Set<string>();
   const fills = new Map<string, string>();
+  const withMapScript: [page: string, script: string][] = [];
   const pages: string[] = [];
   // The links that lead to a place inside a page: the page that links, the page it leads to, and the place there.
   const fragments: { file: string; path: string; fragment: string }[] = [];
@@ -389,12 +391,15 @@ async function readBuild(): Promise<Found> {
       if (cardless.has(address) && card.startsWith('/media/')) found.head.push({ file, message: `the record is under a caution (a flag, or an editorial frame), and its page names the picture card ${card}: it takes the card of the museum` });
     }
     for (const name of fillsOf(html)) if (!fills.has(name)) fills.set(name, address);
+    const mapScript = mapScriptOf(html);
+    if (mapScript) withMapScript.push([address, mapScript]);
     const markup = [...html.matchAll(/<script\b[^>]*\ssrc="[^"]*"/g)].join();
     if (markup && !loads.has(markup)) {
       loads.add(markup);
       const { paths, foreign, missing } = scriptsOf(html, codeOf);
       const bytes = paths.reduce((n, x) => n + Buffer.byteLength(codeOf(x) ?? ''), 0);
-      if (typeof budget === 'number' && bytes > budget) found.weight.push({ file, message: `the page loads ${bytes} bytes of scripts (${paths.join(', ')}); the budget of the museum is ${budget}` });
+      // The page of the moving map has a budget of its own, which counts compressed bytes: the check `map` holds it (map.ts).
+      if (typeof budget === 'number' && bytes > budget && !isMapPage(html)) found.weight.push({ file, message: `the page loads ${bytes} bytes of scripts (${paths.join(', ')}); the budget of the museum is ${budget}` });
       for (const x of foreign) found.weight.push({ file, message: `the script ${x} is no file of the site, so nobody can measure it` });
       for (const x of missing) found.weight.push({ file, message: `the page loads the script ${x}, which the build did not make` });
     }
@@ -478,13 +483,22 @@ async function readBuild(): Promise<Found> {
   const pageAt = (url: string) => (pageSet.has(url) ? readFileSync(join(DIST, url, 'index.html'), 'utf8') : undefined);
   if (!list) for (const k of ['fills', 'method'] as const) found[k].push({ file: CHECK_PAGES, message: 'the museum has no such file: it names one address of every page family, and the parts that a script fills' });
   else {
-    for (const message of fillsFaults(fills, list, pageSet, (url) => fillsOf(pageAt(url) ?? ''))) found.fills.push({ file: CHECK_PAGES, message });
+    for (const message of fillsFaults(fills, { ...list, scripted: scriptedParts(list) }, pageSet, (url) => fillsOf(pageAt(url) ?? ''))) found.fills.push({ file: CHECK_PAGES, message });
     const method = list.families?.method;
     const html = method === undefined ? undefined : pageAt(pathOfUrl(method));
     if (method === undefined) found.method.push({ file: CHECK_PAGES, message: '"families" names no page of the family "method": the page that says how the museum was made' });
     else if (html === undefined) found.method.push({ file: CHECK_PAGES, message: `the method page ${method} is no page of the build` });
     else if (!saysWhoBuilt(html)) found.method.push({ file: `dist${pathOfUrl(method)}index.html`, message: 'the page does not say who made the museum: one sentence must say that AI agents (or AI models) built or wrote the museum' });
   }
+  // The page of the moving map: its promise, its index, its points and the weight of its scripts.
+  const settings = mapSettings();
+  const mapPage = mapPageOf(settings.promises);
+  const mapHtml = mapPage === undefined ? undefined : pageAt(mapPage);
+  const places = new Set([...(store.byClass.get('place') ?? []), ...(store.byClass.get('monument') ?? [])].map((r) => r.url));
+  const readBuilt = (path: string) => (have.has(path.slice(1)) ? readFileSync(join(DIST, path)) : undefined);
+  const scripts = mapHtml === undefined ? [] : scriptsOf(mapHtml, codeOf).paths;
+  found.map.push(...mapProblems(mapHtml, { ...settings, read: readBuilt, isPlace: (url) => places.has(url) && pageSet.has(url), scripts, others: withMapScript.filter(([page]) => page !== mapPage || !settings.list) }));
+  found.notes.map = settings.list ? `the scripts of ${mapPage ?? 'the map'} have ${packedBytes(scripts, readBuilt)} bytes compressed, of ${MAP_SCRIPTS} (${scripts.map((x) => `${x} ${packedBytes([x], readBuilt)}`).join(', ')})` : 'the museum has no map yet';
   const classes = schema('classes').classes as Record<string, { page?: boolean }>;
   const ids: string[] = [];
   const waiting = waitingPages();
@@ -511,7 +525,8 @@ export const shellCheck: Check = { name: 'shell', about: 'the header and the foo
 export const sitemapsCheck: Check = { name: 'sitemaps', about: 'every page is in one sitemap and open to every crawler', run: part('sitemaps') };
 export const manifestCheck: Check = { name: 'manifest', about: 'the manifest names every built file with its size and hash', run: part('manifest') };
 export const fillsCheck: Check = { name: 'fills', about: 'every part of a page that a script fills (data-fills) has its three states in site/check-pages.json', run: part('fills') };
+export const mapCheck: Check = { name: 'map', about: 'the page of the moving map holds the still map, the lists, the note and the credit; its index, its points and its promise fit; its scripts are inside their budget', run: part('map') };
 export const methodCheck: Check = { name: 'method', about: 'the page that says how the museum was made says that AI agents built it', run: part('method') };
 export const lockCheck: Check = { name: 'addresses', about: `every address of ${LOCK} is a page or a redirect, and every page that is not of a record is in it`, run: part('addresses') };
 export const classAddressCheck: Check = { name: 'class-paths', about: 'every record answers at /<class>/<slug>/, with its page or with a redirect to a page', run: part('classPaths') };
-export const BUILT: Check[] = [htmlCheck, headCheck, linksCheck, emptyCheck, imagesCheck, weightCheck, shellCheck, sitemapsCheck, manifestCheck, fillsCheck, methodCheck, lockCheck, classAddressCheck, CLAIMS_CHECK];
+export const BUILT: Check[] = [htmlCheck, headCheck, linksCheck, emptyCheck, imagesCheck, weightCheck, shellCheck, sitemapsCheck, manifestCheck, fillsCheck, mapCheck, methodCheck, lockCheck, classAddressCheck, CLAIMS_CHECK];

@@ -97,6 +97,7 @@ test('a list that is made up for the tests is no list for any museum but the tes
 test('a number is found in every form, and a record is asked by its own number and by the item that it rests on', () => {
   assert.deepEqual([...numbersIn('a/Q12.json wiki/Q13 "Q14", some-name-q15 Q16a xQ17 Q0 Q18')], ['Q12', 'Q13', 'Q14', 'Q15', 'Q18']);
   assert.deepEqual([...numbersIn('wd%3AQ21 a%2fQ22 %5122 "wikidata": 23, wikidata="24" "wikidata":"Q25" "geonames": 26')].sort(), ['Q21', 'Q22', 'Q23', 'Q24', 'Q25']);
+  assert.deepEqual([...numbersIn(String.raw`"wikidata": [31, "Q32", 33] "qid": 34 %253AQ35 \u005136 &#81;37 &#x51;38 Special:EntityData/39 "geonames": [40]`)].sort(), ['Q31', 'Q32', 'Q33', 'Q34', 'Q35', 'Q36', 'Q37', 'Q38', 'Q39']);
   const l = readPrivateLists(join(ENGINE, 'tests/fixtures/private'));
   const why = (r: Parameters<typeof privateHit>[0]) => privateHit(r, l)?.why;
   assert.equal(why({ id: 'group/a', ...wd(TIED) }), 'tied by a link');

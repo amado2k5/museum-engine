@@ -128,6 +128,9 @@ test('the founder\'s sentence on armed groups may stand, whole and unchanged; a 
     first!, `${second} ${first}`, `They say that ${FOUNDERS_SENTENCE}`, FOUNDERS_SENTENCE.replace(/\.$/, ', as we hold.'),
   ];
   assert.ok(changed.length > 50);
+  // A quotation that somebody puts into it does not vanish before the sentence is compared.
+  for (const q of ['"made up"', '“made up”']) assert.equal(of(ownWords(FOUNDERS_SENTENCE.replace(' names an', ` ${q} names an`))), 1, q);
+  assert.equal(of(ownWords(FOUNDERS_SENTENCE)), 0);
   for (const text of changed) assert.equal(of(text), 1, text);
   for (const text of [`A ${word} group.`, `${FOUNDERS_SENTENCE} It was a ${word} group.`, `A ${word} group. ${FOUNDERS_SENTENCE}`]) assert.equal(of(text), 1, text);
   // On a framed page the same rule reads the same list.

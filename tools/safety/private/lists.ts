@@ -83,10 +83,17 @@ export function readPrivateLists(folder: string = privateFolder(), slug: string 
     ...(madeUp ? {} : { from: { commit: String(r!.commit), ...(commitDay ? { day: commitDay } : {}), ...(made ? { made } : {}) } }) };
 }
 
-/** Every Wikidata number in a text, once. In a slug it is written small ("some-name-q123"), in an address it can stand behind a percent sign ("wd%3AQ123"), and under the key "wikidata" without its letter. */
+/** A sign that is written as a code: behind percent signs ("%51", "%2551"), as an escape of a program ("\u0051") or as an entity ("&#81;", "&#x51;"). */
+const CODED = /%(?:25)*([0-9a-f]{2})|\\+u00([0-9a-f]{2})|&#x0*([0-9a-f]{2});|&#0*(\d{2,3});/gi;
+/**
+ * Every Wikidata number in a text, once. In a slug it is written small ("some-name-q123"), in an address it can stand as a code ("wd%3AQ123"), and under the key "wikidata"
+ * or "qid", or behind "EntityData/", without its letter, also in a list.
+ */
 export function numbersIn(text: string): Set<string> {
-  const plain = text.includes('%') ? text.replace(/%([0-9a-f]{2})/gi, (_, h: string) => { const c = parseInt(h, 16); return c > 32 && c < 127 ? String.fromCharCode(c) : ' '; }) : text;
-  return new Set([...plain.matchAll(/(?<![\p{L}\p{N}])q([1-9]\d*)(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])wikidata["']?\s*[:=]\s*["']?([1-9]\d*)(?![\p{L}\p{N}])/giu)].map((m) => `Q${m[1] ?? m[2]}`));
+  const plain = /[%\\&]/.test(text) ? text.replace(CODED, (_, a?: string, b?: string, x?: string, d?: string) => { const c = d ? Number(d) : parseInt((a ?? b ?? x)!, 16); return c > 32 && c < 127 ? String.fromCharCode(c) : ' '; }) : text;
+  const out = new Set([...plain.matchAll(/(?<![\p{L}\p{N}])q([1-9]\d*)(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])(?:(?:wikidata|qid)["']?\s*[:=]\s*["']?|entitydata\/)([1-9]\d*)(?![\p{L}\p{N}])/giu)].map((m) => `Q${m[1] ?? m[2]}`));
+  for (const m of plain.matchAll(/(?<![\p{L}\p{N}])(?:wikidata|qid)["']?\s*[:=]\s*\[([^\]]*)\]/giu)) for (const n of m[1]!.matchAll(/(?<![\p{L}\p{N}])[1-9]\d*(?![\p{L}\p{N}])/gu)) out.add(`Q${n[0]}`);
+  return out;
 }
 /** Whether a number stands in one of the lists. */
 export const isListed = (q: string, l: PrivateLists): boolean => l.tied.has(q) || l.office.has(q) || l.removed.has(q);

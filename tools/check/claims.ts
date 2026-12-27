@@ -99,7 +99,8 @@ export function claimValues(): Count {
     // The records of an age, a part of the country, a crossing of the two or a holder; undefined for one that the museum does not have.
     const group = (part: string, value: string): R[] | undefined => {
       const { store } = theStore();
-      const [first = '', second = ''] = value.split(':');
+      const [first = '', second = '', ...more] = value.split(':');
+      if (more.length) return undefined;
       if (part === 'crossing') return store.chapters.some((c) => c.id === `period/${first}`) && store.areas.some((a) => a.id === `area/${second}`) ? store.inCrossing.get(`area/${second}|period/${first}`) ?? [] : undefined;
       if (second) return undefined;
       if (part === 'holder') return store.byId.has(`holder/${first}`) ? [...store.byId.values()].filter((r) => r.rel?.some((e) => e[0] === 'held_by' && e[1] === `holder/${first}`)) : undefined;

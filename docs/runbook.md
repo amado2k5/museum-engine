@@ -477,6 +477,8 @@ wrong, write the case to the engineer of the engine and stop there.
      `tools/safety/private/removed.ts` (order E-02, step 3). No import runs without all three, and that is right.
 4. **The import.** Only when the museum imports from Wikidata: `schema/caution.json` is there with its three patterns (`"(?!)"` matches nothing). Then `museum ingest --on <day>`.
    - `0 Wikidata numbers of this museum stand in a private list. Written: ingest/reports/private-lists.json`, and as the last line `All <n> checks passed.` The checks may still name what duties 5 and 6 repair.
+   - "WARNING: that list is … days old" or "does not say on which day it was made": the import is right, and somebody makes the third list again (duty 3).
+   - "row(s) name what the museum does not hold": a row of the named file has lost its record. The rows stand in the file outside the repository that the line names; take them out of the museum's file or repair the id.
    - "the disk" or "no manifest": the harvest is not mounted. A number other than 0 in a private list: the records leave the museum with the next import; when the number stands in a text of the museum's own, take it
      out there. "x.frame is the museum's own word": the row goes into `ingest/frames.json`. "must carry `own`": `museum shared` prints the home of each shared subject.
    - Then `museum flags:lock`. Last line: `schema/flags.lock.json: <n> flags (…)`.
@@ -508,6 +510,7 @@ wrong, write the case to the engineer of the engine and stop there.
    - "holds no built site": before the first build of a museum, `museum fonts:subset --whole` cuts the faces without pages. Cut again after the build. A build of some pages alone (`--only`) does not know all letters.
 9. **The checks.** `museum check`, `museum build`, `museum check:built`, `museum publish:plan`.
    - `All <n> checks passed.` twice, and `Plan only: nothing was written.`
+   - `painted`: the page paints another ground than `site/design.json` names. Change the style or the file, so that the two agree; nobody takes the check away.
    - Repair what a check names, and begin this duty again. After any change of `data/`, `content/`, `schema/` or `ingest/`, duty 4 comes first.
 10. **The pull request.** Commit, push the branch, open it, and let CI run. Nobody merges it but the one who may.
 

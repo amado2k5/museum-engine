@@ -68,7 +68,7 @@ export function withoutNames(text: string, names: OwnVoice['names'], slug: strin
 
 /** What the museum says itself in a piece of Markdown: without quotations, the markers of citations and the addresses of links. */
 export const ownWords = (text: string): string => text.replace(/\{cite:[^{}]*\}/g, ' ').replace(/^[ \t]*>.*$/gm, ' ').replace(/^ {0,3}\[[^\]]+\]:.*$/gm, ' ')
-  .replace(/\]\([^)]*\)/g, ']').replace(/\]\[[^\]]*\]/g, ']').replace(/<https?:[^>]*>/g, ' ').replace(/“[^”]*”|"[^"]*"/g, ' ');
+  .replace(/\]\([^)]*\)/g, ']').replace(/\]\[[^\]]*\]/g, ']').replace(/<https?:[^>]*>/g, ' ').replace(/“[^”]*”|"[^"]*"/g, ' “” ');
 
 /** The texts that hold a word of the list outside a settled name. */
 export function voiceFaults(said: Iterable<Said>, list: OwnVoice, slug: string = country().slug): Problem[] {

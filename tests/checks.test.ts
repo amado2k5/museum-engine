@@ -83,7 +83,7 @@ test('claims: the total of an age, of a crossing and of a holder has a name, and
   const held = n((r) => r.cls !== 'media' && Boolean(r.rel?.some((e) => e[0] === 'held_by' && e[1] === 'holder/test-holder-one')));
   assert.ok(held > 0);
   assert.equal(count('all:holder:test-holder-one'), held);
-  for (const name of ['all:chapter:nothing', 'all:holder:nothing', `all:crossing:${chapter}`, `all:crossing:${chapter}:nothing`, `all:chapter:${chapter}:${area}`, 'all:kind:town', 'all']) assert.equal(count(name), undefined, name);
+  for (const name of ['all:chapter:nothing', 'all:holder:nothing', `all:crossing:${chapter}`, `all:crossing:${chapter}:nothing`, `records:place:crossing:${chapter}:${area}:garbage`, `all:crossing:${chapter}:${area}:garbage`, `all:chapter:${chapter}:${area}`, 'all:kind:town', 'all']) assert.equal(count(name), undefined, name);
 });
 
 test('the table of the shared subjects: the id, the home, whether the record is there, and what is missing', () => {

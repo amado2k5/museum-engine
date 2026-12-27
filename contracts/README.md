@@ -59,7 +59,7 @@ the gate then keeps in the ledger what the untouched lines gave before.
 | [library.md](library.md) | `tools/ingest/library.ts` | written; the importer is work order E-10 (`docs/work-orders/`) |
 | [inscriptions.md](inscriptions.md) | `tools/ingest/inscriptions.ts` | written; the importer is work order E-11 (`docs/work-orders/`) |
 | [routes.md](routes.md) | `tools/ingest/routes.ts` | written; the importer is work order E-12 (`docs/work-orders/`) |
-| [maps.md](maps.md) | the map tools of `tools/maps/` | written; the importer is work order E-09 (`docs/work-orders/`) |
+| [maps.md](maps.md) | the map tools of `tools/maps/`, and the moving map of the kit | written; the tools are work order E-09, the moving map E-15 (`docs/work-orders/`) |
 
 A contract was written from the files of the harvest as they stood on 26 December 2026, and it says which numbers it read. The work order
 of each builds the importer, with a trial on real data, and corrects the contract in the same pull request where the files prove it wrong.

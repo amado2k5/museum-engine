@@ -41,7 +41,7 @@ Written by the importer of places (contracts/places.md, section 9). A name in it
 
 ## Tests with the outline of the country
 
-- they did not run: the museum has no shapes in schema/geo/, so no point was compared with the outline and no place of Pleiades alone was made
+- points more than 5 km outside, left out: 0
 
 ## Joins
 

@@ -1,0 +1,19 @@
+id: person/test-teacher-of-the-hill
+class: person
+label: {ar: "معلم التل", en: "Test Teacher of the Hill"}
+names:
+  - {kind: kunya, value: "أبو الاختبار"}
+  - {kind: nisba, lang: ar, value: "التلي"}
+summary: {en: "A made-up teacher who taught on the Test Hill of Learning. The second sentence is not copied."}
+born: {edtf: 1160~, hijri: "0555", calendar: julian, precision: year, status: tradition, derived: true, note: "One made-up book has another year {cite:test-chronicle p. 4}.", sources: [source/test-chronicle]}
+died: {edtf: 1231-05-06, calendar: julian, precision: day, status: historical}
+roles: [scholar, teacher]
+relations:
+  - {type: born_in, target: place/test-hill-of-learning, sources: [source/test-chronicle]}
+  - {type: died_in, target: place/test-hill-of-learning, confidence: medium}
+  - {type: buried_in, target: building/test-tomb-of-the-hill}
+  - {type: traveled_to, target: place/test-far-land}
+importance: 2
+external_ids: {wikidata: Q90000104}
+sources: [source/test-chronicle, source/wikidata]
+status: {review: published}

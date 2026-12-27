@@ -26,7 +26,7 @@ import { asksMore } from './lib/licence.ts';
 import type { ManifestLine } from './lib/manifest.ts';
 import { importanceByRule, Importance } from './lib/object-importance.ts';
 import { objectKind } from './lib/object-kind.ts';
-import { objectOrigin, type Decided, type OriginSettings, type PlaceRow } from './lib/object-origin.ts';
+import { DOUBT, NEAR, objectOrigin, type Decided, type OriginSettings, type PlaceRow } from './lib/object-origin.ts';
 import { licenceFact, pictureBarred, pictureCredit, pictureFile, pictureText } from './lib/picture.ts';
 import { slugify } from './lib/slug.ts';
 import type { Rec, Rel } from './lib/types.ts';
@@ -85,8 +85,13 @@ export function readSettings(text: string): Settings {
   if (none.length) stop(`no such unit of the Smithsonian: ${none.join(', ')}`);
   const places = s.places ?? [];
   for (const p of places) if (![p.word, p.name, p.id, p.line].every((x) => typeof x === 'string' && x)) stop('a row of "places" is { "word", "name", "id", "line" }');
+  const beside = s.beside ?? [];
+  if (!Array.isArray(beside) || !beside.every((w) => typeof w === 'string' && w === w.trim().toLowerCase() && w.replace(/\*$/, '').length > 2)) stop('"beside" is a list of words in small letters, each of three letters or more');
+  // A doubt or another land that a person teaches here would become a certain edge.
+  const wrong = beside.filter((w) => DOUBT.test(w) || NEAR.test(w) || s.elsewhere!.includes(w));
+  if (wrong.length) stop(`"beside" holds a word of doubt or of another land: ${wrong.join(', ')}`);
   return {
-    holders, units, places, home: s.home!, elsewhere: s.elsewhere!, cultures: s.cultures ?? [], not_the_country: s.not_the_country ?? [],
+    holders, units, places, home: s.home!, elsewhere: s.elsewhere!, cultures: s.cultures ?? [], beside, not_the_country: s.not_the_country ?? [],
     coins_per_mint_and_period: capOf(s.coins_per_mint_and_period),
   };
 }
@@ -143,7 +148,7 @@ class Report {
   readonly counts = new Map<string, number>();
   readonly lists = new Map<string, string[]>();
   readonly words = new Map<string, number>();
-  /** Joined places beside wider words that no list knows. */
+  /** Places that were not joined, with the words beside them that are not understood. */
   readonly beside = new Map<string, number>();
   count(what: string, n = 1): void { this.counts.set(what, (this.counts.get(what) ?? 0) + n); }
   list(name: string, row: string): void { const of = this.lists.get(name) ?? []; this.lists.set(name, of); of.push(row); }
@@ -151,7 +156,7 @@ class Report {
   sections(source: string): Map<string, string[]> {
     const out = new Map<string, string[]>();
     out.set(`${source}: counts`, [...this.counts].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}: ${v}`));
-    for (const [title, words] of [['place words with no row in "places"', this.words], ['places joined beside words that no list knows: is it that place, or a namesake?', this.beside]] as const) {
+    for (const [title, words] of [['place words with no row in "places"', this.words], ['places not joined, because a word beside them is not understood: a person reads it, and writes it into "home", "places" or "beside" where it takes nothing from the place', this.beside]] as const) {
       if (!words.size) continue;
       const all = [...words].sort(([a, x], [b, y]) => y - x || (a < b ? -1 : 1));
       out.set(`${source}: ${title} (${all.length})`, all.slice(0, MOST).map(([w, n]) => `${w}: ${n}`));

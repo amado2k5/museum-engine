@@ -64,7 +64,7 @@ One flat object. Missing is `""`.
 | `title`, `objectName`, `classification` | `"Spear"`, `"Spear"`, `"Shafted Weapons"` | English |
 | `objectDate`, `objectBeginDate`, `objectEndDate` | `"late 18th century and early 19th century"`, `1750`, `1850` | |
 | `medium`, `dimensions`, `creditLine`, `department` | `"Wood, silver, steel"` | |
-| `geographyType` | `""`, `"Made in"`, `"Attributed to"`, `"Country of Origin"`, `"From"`, `"Found/excavated"`, `"Excavated in"`, `"Found"`, `"Probably made in"`, `"Used"` | says what the place fields mean |
+| `geographyType` | `""`, `"Made in"`, `"Attributed to"`, `"Country of Origin"`, `"From"`, `"Found/excavated"`, `"Excavated in"`, `"Found"`, `"Probably made in"`, `"Minted in"`, `"Said to be from"`, `"Used"` | says what the place fields mean |
 | `country`, `region`, `subregion`, `state`, `city`, `locale`, `locus`, `excavation`, `river` | `"Iraq or Iran"`, `"probably from Palmyra"` (`subregion`), `"probably Konya"` (`city`) | a doubt can stand inside the text |
 | `culture`, `period`, `dynasty`, `reign` | `"Aceh, Sumatra; lock, British"` | |
 | `tags[].term` | `"Horses"` | read for flags only |
@@ -118,6 +118,7 @@ object.** `notation` too. Write one helper that always gives a list. Types are n
 | `item.item_en`, `material.material_name_en`, `weight`, `diameter`, `die_axis` | `"Coin"` | |
 | `accession`, `access_year`, `access_type.access_type_name` | `"1875 Prokesch-Osten"`, `"Kauf"` | German |
 | `avers` and `revers`: `photographer`, `copyright.short`, `image_description`, `legend` | | front and back. The two texts are read for flags only |
+| `findspot` | `country_name_en` `"Egypt"`, `findspot_name` `"Abusir (Busiris)"` | where the coin was found: `found_at`, and the fact `find place`. Few coins have it (4 of Syria's 79) |
 | `provenienz_extern` | | earlier owners: a fact `provenance` |
 | `image_restriction`, `image_right.short` | `"free"`, `"PDM 1.0"` | the holder's own word on the rights: section 7 |
 
@@ -137,7 +138,7 @@ All below `object`; every value is text: `ObjectID`, `AccessionNumber` `"42.569"
 
 ### aic: `museums/aic/metadata/<id>.json`
 
-Flat: `id`, `main_reference_number` `"1947.928"`, `title`, `date_display` `"1775/1825"`, `date_start`, `date_end`, `place_of_origin` `"Syria"`,
+Flat: `id`, `main_reference_number` `"1947.928"`, `title`, `date_display` `"1775/1825"`, `date_start`, `date_end`, `place_of_origin` `"Syria"`, `artist_display` `"Roman; Levant or Syria"`: read beside the place (section 4),
 `medium_display`, `classification_title` `"glass"` (broad), `credit_line`, `provenance_text`. The titles of subjects, terms and categories are read for flags. No pictures. The file has no page of the holder: section 5.
 
 ### mia: `museums/mia/metadata/<id>.json`
@@ -239,8 +240,9 @@ One edge for each object, at most two (found and made). **The predicate says wha
 |---|---|
 | Met `Found/excavated`, `Excavated in`, `Found`; Princeton `Place excavated`; Cleveland `find_spot` | `found_at` |
 | Met `Made in`; Princeton `Place made`; Rijksmuseum `took_place_at` (it stands under `produced_by`); Smithsonian `place made`, `made in` | `made_in` |
-| Berlin `mint[0]`; a Rijksmuseum object of the kind `coin` with `took_place_at` | `minted_at` |
-| Met `""`, `Country of Origin`, `From`, `Attributed to` (these two words, and any that is not in this table, stand before the place in the fact); Cleveland `culture`; AIC `place_of_origin`; Mia `country`; Smithsonian `Origin`, `Place`; Penn `placeName` | `from_place` |
+| Berlin `mint[0]`; Met `Minted in`; a Rijksmuseum object of the kind `coin` with `took_place_at` | `minted_at` |
+| Met `""`, `Country of Origin`, `From`, `Attributed to` (these two words stand before the place in the fact); Cleveland `culture`; AIC `place_of_origin`; Mia `country`; Smithsonian `Origin`, `Place`; Penn `placeName` | `from_place` |
+| Met: a type that is not in this table ("Designed in") | no edge: nobody has said what it means. The type stands before the place in the fact, and the report lists it |
 | Met `Probably made in`, Smithsonian `possibly made in` or `probably made in` | no edge at all: the doubt is of every place that follows |
 | Any of the above with a word of doubt at the place | no edge to that place. A wider place that the same holder gives without a doubt takes the edge `from_place`; if there is none, no edge. The holder's words, with the doubt, stand in the fact `place of origin` or `find place` |
 | Met `Used`; Princeton `Place collected` | none: a fact `place used` or `place collected`. They decide the origin (rule 1) only when the holder gives nothing else, or gives another land with a doubt (then `both`) |
@@ -255,7 +257,10 @@ One edge for each object, at most two (found and made). **The predicate says wha
 `found_at`, `made_in` and `minted_at` are in the schema already. `made_in` stands only where the holder says made; `found_at` only where the holder says found or excavated. Three lists of place predicates in the code need the new word too:
 `ALONE` in `site/kit/views.ts`, `KIN_PLACE` in `site/lib/place-in-time.ts` (after `minted_at`) and `PLACE` in `tools/ingest/lib/ledger.ts` (after `minted_at`). The two places that read `found_at` for the words "found at" (`site/kit/views.ts`, `site/lib/store.ts`) stay as they are.
 
-Words of doubt: `probably`, `possibly`, `perhaps`, `likely`, `said to be`, `uncertain`, `not certain`, `reportedly`, `?`; and `near`, `vicinity of`: a thing from near a town is not from the town. Example: Met `country` "Syria", `subregion` "probably from Palmyra" gives `from_place` Syria when the table `places` has Syria, and none to Palmyra.
+**An edge only from a statement that is understood to its last word.** Understood are: the words of `home`, `places`, `cultures` and `beside` of the settings; the words that say when ("Ayyubid period (1171–1260)", "Roman"), a side ("Northern Syria") or a wider land ("Asia"), which stand as lists in `object-origin.ts`; and the words of doubt below.
+One other word, and the whole statement gives no edge: "Syria, presumably", "copy after Palmyra", "Palmyra, New York", "Syria, Akhmim" (a town in Egypt). The words stay in the fact, and the report lists the pair. A person reads it, and writes the word into `home`, `places` or `beside` where it takes nothing from the place.
+
+Words of doubt that are understood: `probably`, `possibly`, `perhaps`, `likely`, `said to be`, `uncertain`, `not certain`, `reportedly`, `?`; and `near`, `vicinity of`: a thing from near a town is not from the town. They are no guard. They say at which place the doubt stands, so that a wider place keeps its edge. A word of doubt that is not in this list is not understood, and gives none. Example: Met `country` "Syria", `subregion` "probably from Palmyra" gives `from_place` Syria when the table `places` has Syria, and none to Palmyra.
 Penn's `placeName` is an origin and no statement of a find, although much of it was dug up: the column does not say so.
 
 **How a place text is read** (`tools/ingest/lib/object-origin.ts`). The importer never chooses silently among several places: it takes what all of them say, or makes no edge and keeps the words.
@@ -265,7 +270,10 @@ Penn's `placeName` is an origin and no statement of a find, although much of it 
 - **Several places.** Several entries, a `;`, a `/`, an "and" or an "or", or the list of Minneapolis: when one place holds all the others, the narrowest gets the edge; when they share a wider one, that one; else there is no edge, and all of them stand in the fact, joined with `; `. What lies in what is read from the words themselves and from `located_in` and `part_of` of the museum's own places.
 - **Another land that has the name of the country in its own** is not the country: "Syria-Palestine", "Greater Syria", "Coele-Syria", "Roman Syria", "Syria/Palestine". The origin is `both`, and there is no edge.
 - **A town of another land with the same name.** A place text that names the United States, Canada, Cameroon and a few more (`NAMESAKES`) is of that land: "United States: New York, Batavia", "Cameroon, Bali". "Antioch of Pisidia" is not the row `antioch`. Where a joined place stands beside
-  wider words that no list knows ("Turkey: Denizli, Antioch"), the report lists the pair with its count, so that a person sees a namesake.
+  words that no list knows ("Turkey: Denizli, Antioch"), there is no edge, and the report lists the pair with its count.
+- **Chicago says it in two fields.** `artist_display` is read beside `place_of_origin`. Where it names another place, or holds a doubt or a word that is not understood ("Roman; Levant or Syria"), there is no edge, and both statements stand in the fact `place of origin`. With a word of `elsewhere` ("Roman; probably Italy") the origin is `both`. It never brings an object in.
+  A line on a named person (the name, and below it the nationality and the years) is no word on the place.
+- **A mint and a find place are two statements.** A coin struck in Damascus and found in Egypt keeps `minted_at` Damascus.
 
 The place is joined **by identifier only**. The settings hold a table `places`: a word, the name that stands beside the identifier in the Wikidata file, the
 identifier, and the manifest path of that file. Take the most exact place word that is in the table (city before region before country). Then:
@@ -614,6 +622,7 @@ Between the countries only the settings differ. The harvest of Turkey holds pict
 | `units` | `nmah`, `chndm`, `saam`, `fsg` | the units of the Smithsonian. `nmnhanthro` is off: see below |
 | `home`, `elsewhere` | none: the step stops with a message | word lists in small letters, at least three letters, `*` for further letters. No word may stand in both (`placesProblems` checks this) |
 | `cultures` | `[]` | words of culture or period that are enough to take an object without a place |
+| `beside` | `[]` | words that a person read beside a place and that take nothing from it: another name of it ("hadatu" for Arslan Tash, "dimashq"), a part of it. They never make a thing one of the country. A word of doubt, or one of `elsewhere`, stops the step |
 | `not_the_country` | `[]`; Turkey: `["turkey rhubarb", "turkey red", "turkey oak"]` | phrases that hold the name of the country and mean something else |
 | `places` | `[]` | the hand table of section 4, rule 2 |
 
@@ -723,7 +732,25 @@ Beside the engine's reports the importer writes `ingest/reports/objects.md` with
   9. records with a word of a taking or of a claim (section 3);
   10. pictures left out because they may show modern dead, wounded or detained people;
   11. views without a tie to the country, and pictures without a page;
-  12. places joined beside words that no list knows (section 4).
+  12. places that were **not** joined, with the word beside them that is not understood (section 4).
+
+### 12.1 The import in a museum, from the first line to exit 0
+
+**One step `objects` in `ingest/order.json` runs all holders**, in the order of `holders` in the settings: `{"name": "objects", "run": "objects", "stage": "objects"}`. A step for each holder does not exist. The order 05 of each museum points here. `D` is the day (`2026-12-27`), `F` a file outside every repository.
+
+1. **Prepare, in one change:** the pin of the engine; the rows for the holders (`schema/holders.json`), their sources (`schema/sources.json`) and the places; `ingest/objects.json`; the one step. **`places` needs the country itself**, not its towns alone: without that row "Syria" joins nothing. Take the objects out of `ingest/selected/` that the importer makes again, with their pictures, and put the new ids into `content/` and `site/check-pages.json`.
+2. Put the packs of the release `media-packs` into `$MUSEUM_WORK/media-packs`.
+3. `node .engine/bin/museum.ts private:check --on D`
+4. `node .engine/bin/museum.ts ingest --plan --quick --blocked-report F`. Compare with the counts of the order. Read the list "places not joined", and teach the settings.
+5. `node .engine/bin/museum.ts ingest --on D --blocked-report F`. It ends with exit 1, because new pictures have no derived files and nobody has looked at them.
+6. Read `ingest/reports/objects.md`, `held.md`, `joins.md` and `withdrawn-D.md`. `schema/former.json` leads each object of step 1 to the new record: the import writes it, by holder and accession number. An object without an accession number, or with one that two records have, leads to its place: only then a person writes the row.
+7. `node .engine/bin/museum.ts flags:lock`
+8. `node .engine/tools/media/derive.ts --waiting`. Readers look at the pictures, and write `content/reviews/media.json` and `schema/media-review/<source>.json`. Nobody writes such a row without having looked. A picture without one waits, and is not shown.
+9. `node .engine/tools/media/derive.ts`, `pack.ts`, `share.ts "$MUSEUM_WORK/media-packs"`, and `pack.ts --family cards` (all in `.engine/tools/media/`).
+10. Step 5 again, with `--quick`. It ends with exit 0.
+11. `node .engine/bin/museum.ts flags:lock`, then `graph:plan`, `private:check --on D` and `check`.
+
+The third reader of order E-13 walked these steps with Syria's files in a throwaway copy on 27 December 2026 and reached exit 0. The looks of step 8 were made up for that trial.
 
 ## 13. Open points
 

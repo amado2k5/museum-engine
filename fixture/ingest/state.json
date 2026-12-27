@@ -2,10 +2,26 @@
  "v": 1,
  "about": "What the import remembers between two runs: the step of each shard, the records that stand under another id, and the edges and pictures that wait for a record. Written by \"museum ingest\"; never by hand.",
  "shards": {
+  "im": "im",
   "places": "places",
   "schema": "base",
   "selected-first": "first-objects"
  },
  "heirs": {},
- "open": {}
+ "open": {
+  "person/test-teacher-of-the-hill": {
+   "rel": [
+    [
+     2,
+     [
+      "buried_in",
+      "wikidata:Q90000105",
+      {
+       "s": 0
+      }
+     ]
+    ]
+   ]
+  }
+ }
 }

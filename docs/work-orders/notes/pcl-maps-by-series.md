@@ -1,10 +1,10 @@
 # The held scans of printed maps, by series
 
-Order E-09, step 12 d. Of the 1,233 scans of the University of Texas Libraries that Turkey, Iraq, Syria and Indonesia have, the engine accepts 1,045 and holds 182; 6 of Iraq are `read-only` and give facts and a link alone. This list has the **182 held ones**. It was made from the lines of the manifests: no scan was opened. A person looks at each sheet, and nothing here is a verdict on its licence.
+Order E-09, step 12 d. Of the 1,233 scans of the University of Texas Libraries that Turkey, Iraq, Syria and Indonesia have, the engine accepts 1,029 and holds 198; 6 of Iraq are `read-only` and give facts and a link alone. This list has the **198 held ones**. Of the accepted ones 245 wait for a note of their museum (`contracts/maps.md`, section 7b); they are not in this list. It was made from the lines of the manifests: no scan was opened. A person looks at each sheet, and nothing here is a verdict on its licence.
 
 The rule is section 7a of `contracts/maps.md`, and the lists of the agencies and of the closed series are in `schema/pcl-maps.json`.
 
-**The library's statement, word for word as the lines have it, the same for all 182:**
+**The library's statement, word for word as the lines have it, the same for all 198:**
 
 > Public domain (University of Texas Libraries, Perry-Castañeda Library Map Collection FAQ: 'Most of the maps scanned ... are in the public domain. No permissions are needed to copy them'; this map is not marked as copyrighted; credit 'University of Texas Libraries')
 
@@ -17,6 +17,7 @@ The rule is section 7a of `contracts/maps.md`, and the lists of the agencies and
 | `turkey-800k` | Syria | 3 | the map is "reproduced by" an agency, so another survey made it | `index_map.jpg` | Producer: Great Britain War Office, Series K300 (GSGS 4235), Turkey 1:800,000, 1941-, as reproduced by the U.S. Army Map Service; Crown copyright of 50 years expired. |
 | `imw-1m` | Turkey | 10 | the line does not say who made the map ("Producer:") | `txu-pclmaps-oclc-6654394-ankara-nj-36.jpg` | International Map of the World 1:1,000,000 sheet over Turkey as served by the PCL (U.S. Army Map Service edition where so marked; not marked copyrighted). |
 | `imw-1m` | Syria | 1 | the map is "reproduced by" an agency, so another survey made it | `txu-pclmaps-oclc-6654394-damas-ni-37.jpg` | Producer: International Map of the World 1:1,000,000, sheet NI-37 Damas, as reproduced by the U.S. Army Map Service (U.S. government work). |
+| `country` | Indonesia | 16 | the agency does not stand directly after "Producer:": the title stands first, and some lines hold words on other maps of the same page of the library | `aceh_west_tpc_90.jpg` | Producer: Aceh Region (Tactical Pilotage Chart) original scale 1:500,000. Portion of Defense Mapping Agency TPC L-9B 1990 (419K) Not for navigational use Buru Island (Operational Navigation Chart) o (U.S. government work). |
 | `historical` | Turkey | 43 | the class is "pd", and only a map of an agency of the United States is accepted | `asia_minor_1849.jpg` | Published before 1931, public domain in the U.S.: Alexander G. Findlay, A Classical Atlas of Ancient Geography, 1849. |
 | `historical` | Iraq | 23 | the class is "pd", and only a map of an agency of the United States is accepted | `babylon_1829.jpg` | Producer: Published before 1931, public domain: Travels in Chaldaea (journey from Bussorah to Bagdad, Hillah and Babylon in 1827), Colburn and Bentley, London, 1829. |
 | `historical` | Syria | 22 | the class is "pd", and only a map of an agency of the United States is accepted | `shepherd--asia_minor_1140.jpg` | Producer: Published before 1931, public domain in the U.S.: William R. Shepherd, Historical Atlas, 1923 (Asia Minor and the states of the Crusaders in Syria, about 1140). |

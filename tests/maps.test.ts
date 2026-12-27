@@ -1,19 +1,23 @@
 // The parts of the map tools in TypeScript (contracts/maps.md). Everything here is made up: Testland, its squares and its colours. The
 // eight files of tests/fixtures/maps/styles/ are the decided colours of the eight museums, letter by letter (decision E30).
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test, type TestContext } from 'node:test';
-import { crc32 } from 'node:zlib';
+import { crc32, deflateRawSync } from 'node:zlib';
 import { cutPoints } from '../site/lib/map-points.ts';
 import type { R } from '../site/lib/store.ts';
 import type { Design } from '../tools/check/contrast.ts';
 import { mapStyleFaults, mapStylesCheck } from '../tools/check/map-styles.ts';
 import { CHECKS } from '../tools/check/run.ts';
+import { fromOpenStreetMap } from '../tools/lib/osm-source.ts';
 import { ENGINE } from '../tools/lib/paths.ts';
+import { rawFolderOf } from '../tools/lib/raw-guard.ts';
 import { COVER, HEIGHTS_30, HEIGHTS_90, NATURAL_EARTH, OSM, landCredit } from '../tools/maps/credit.ts';
+import { frameFault } from '../tools/maps/frame-section.ts';
 import { fromZip, makePlan, settingsFaults, summary, tilesOf, withEdge, type Frame, type Options } from '../tools/maps/inputs.ts';
 
 const json = <T>(...at: string[]): T => JSON.parse(readFileSync(join(ENGINE, ...at), 'utf8')) as T;
@@ -146,6 +150,7 @@ function testland(t: TestContext): World {
   const put: World['put'] = (path, kind, source, body = path, more) => { write(join(raw, path), body); lines.push(line(path, kind, source, body, more)); };
   write(join(root, 'museum.json'), JSON.stringify({ country: { slug: 'testland' }, map: { frame: [11, -0.5, 12, 0.5] } }));
   for (const f of ['map-styles.json', 'design.json']) write(join(root, 'site', f), readFileSync(join(ENGINE, 'fixture', 'site', f)));
+  write(join(root, 'docs', 'engineering', '05-editorial-frames.md'), '# Frames\n\n## 1. The labels\n\n## 2. The frames\n\n| Subject | Kind |\n|---|---|\n| **East Test** | A |\n\n## 3. The rest\n\n| West Test | B |\n');
   put(demFile(-1, 11), 'dem', 'copernicus-dem'); put(demFile(0, 11), 'dem', 'copernicus-dem'); put(demFile(40, 11), 'dem', 'copernicus-dem');
   put('land/cover/ESA_WorldCover_10m_2021_v200_N00E009_Map.tif', 'cover', 'esa-worldcover');
   put('places/ne/ne_10m_admin_0_countries.zip', 'earth', 'natural-earth'); put('places/ne/ne_10m_rivers_lake_centerlines.zip', 'earth', 'natural-earth');
@@ -295,4 +300,89 @@ test('a record with a flag or a kind of "no_points" is never a point', () => {
   const got = cutPoints([r('a', {}), r('b', { flags: ['human-remains'] }), r('c', { kind: 'cemetery' })], { noPoints: ['kind:cemetery', 'flag:human-remains'], groups: [{ id: 'g', label: 'G' }], cut: () => ({ file: 'f', group: 'g', step: 2, rank: 1 }) });
   assert.deepEqual([got.points, got.left['no-points']], [1, 2]);
   assert.ok(!JSON.stringify(got.files).includes('"b"') && !JSON.stringify(got.files).includes('"c"'));
+});
+
+// ---- The findings of the second reader of E-09 (27 December 2026) ---------------------------------------------
+test('nothing in a folder of the harvest is replaced or deleted, whatever --copy names', async (t) => {
+  const w = testland(t);
+  const file = join(w.raw, demFile(0, 11));
+  const other = join(dirname(w.root), 'other-museum-raw');
+  mkdirSync(join(other, 'land'), { recursive: true });
+  const link = join(dirname(w.root), 'link');
+  symlinkSync(w.raw, link);
+  const inside = join(dirname(w.root), 'copies');
+  mkdirSync(inside);
+  symlinkSync(join(w.raw, 'land'), join(inside, 'land'));
+  writeFileSync(file, 'the only copy');
+  for (const copy of [w.raw, join(w.raw, 'new', 'folder'), link, join(link, 'new'), inside, other, join(other, 'land', 'x')]) await assert.rejects(w.plan({ copy }), /a folder of the harvest: it is read only/, copy);
+  assert.equal(readFileSync(file, 'utf8'), 'the only copy');
+  assert.deepEqual([existsSync(join(w.raw, 'new')), readdirSync(other).length, readdirSync(join(w.raw, 'land', 'dem')).filter((f) => f.endsWith('.part')).length], [false, 1, 0]);
+});
+
+test('a wrong copy that lay there before stays, and the run takes away its own part alone', async (t) => {
+  const w = testland(t);
+  const own = join(w.root, 'copy', demFile(0, 11));
+  mkdirSync(dirname(own), { recursive: true });
+  writeFileSync(own, 'of somebody else'); writeFileSync(`${own}.part`, 'of another run');
+  writeFileSync(join(w.raw, demFile(0, 11)), demFile(1, 11));
+  await stopsWith(w, /the hash of the file is not that of its line/, { copy: join(w.root, 'copy') });
+  assert.deepEqual([readFileSync(own, 'utf8'), readFileSync(`${own}.part`, 'utf8')], ['of somebody else', 'of another run']);
+  assert.equal(readdirSync(dirname(own)).filter((f) => f.endsWith('.part')).length, 1);
+});
+
+test('no tool of a museum starts with a work folder inside the harvest', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'maps-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, 'a', 'manifests'), { recursive: true });
+  writeFileSync(join(dir, 'a', 'manifests', 'harvest_manifest-x.jsonl'), '');
+  symlinkSync(join(dir, 'a'), join(dir, 'b'));
+  assert.equal(rawFolderOf(join(dir, 'c')), undefined);
+  for (const [raw, work] of [[join(dir, 'raw'), join(dir, 'raw', 'work')], [join(dir, 'raw'), join(dir, 'a', 'work')], [join(dir, 'raw'), join(dir, 'b', 'x', 'y')]] as const) {
+    const env = { ...process.env, MUSEUM_ROOT: join(ENGINE, 'fixture'), MUSEUM_RAW: raw, MUSEUM_WORK: work };
+    const ts = spawnSync(process.execPath, ['--input-type=module', '-e', `await import(${JSON.stringify(join(ENGINE, 'tools/lib/paths.ts'))})`], { env, encoding: 'utf8' });
+    const py = spawnSync('python3', ['-c', `import sys; sys.path.insert(0, ${JSON.stringify(join(ENGINE, 'tools/lib'))}); import museum`], { env, encoding: 'utf8' });
+    for (const r of [ts, py]) { assert.notEqual(r.status, 0, work); assert.match(r.stderr, /a folder of the harvest: it is read only/, work); }
+  }
+});
+
+test('the frame of an overlay is a section of the museum\'s own frames, and a row of its table when one is named', async (t) => {
+  const w = testland(t);
+  for (const ok of ['section 2', '05-editorial-frames.md, section 2', '05-editorial-frames.md, section 2, East Test']) assert.equal(frameFault(w.root, ok), undefined, ok);
+  for (const [frame, why] of [['x', /has the frame "x"/], ['section 9', /there is none/], ['section 2, West Test', /names the row "West Test"/], ['section 1, East Test', /names the row/], ['made up', /has the frame/]] as const) assert.match(frameFault(w.root, frame) ?? '', why, frame);
+  assert.match(frameFault(join(w.root, 'nowhere'), 'section 2') ?? '', /has no such file/);
+  w.put(LINE.from, 'shapes', 'geoboundaries', shapes());
+  w.settings.overlays = [{ ...LINE, frame: 'x' }];
+  await stopsWith(w, /^wrong: the overlay "test-line" has the frame "x"/);
+  w.settings.overlays = [LINE];
+  assert.match((await w.plan()).says.join('\n'), /shapes of TST, level 1, of 2017/);
+});
+
+test('OpenStreetMap is known by the names and the addresses of what is made from it, and by its licence', async (t) => {
+  for (const s of ['Wambacher', 'https://wambachers-osm.website/boundaries/', 'https://osm-boundaries.com', 'OSM_admin', 'Open-Street-Map', 'https://www.openstreetmap.org/', 'https://overpass-turbo.eu', 'Geofabrik']) assert.ok(fromOpenStreetMap('CC BY 4.0', 'Test Survey', s), s);
+  for (const s of ['Osmaniye Survey', 'Test Survey', 'Cosmos']) assert.ok(!fromOpenStreetMap('CC BY 4.0', s), s);
+  assert.ok(fromOpenStreetMap('Open Data Commons Open Database License 1.0', 'Test Survey'));
+  const w = testland(t);
+  w.put(LINE.from, 'shapes', 'geoboundaries', shapes({ boundarySourceURL: 'https://osm-boundaries.com/Map' }));
+  w.settings.overlays = [LINE];
+  await stopsWith(w, /draws a border by who controls the ground/);
+});
+
+test('an archive that grows too large when it is unpacked stops the tool', () => {
+  const body = deflateRawSync(Buffer.alloc(2 ** 20));
+  const name = Buffer.from('a.json');
+  const head = Buffer.alloc(30); head.writeUInt16LE(name.length, 26);
+  const row = Buffer.alloc(46); row.writeUInt16LE(8, 10); row.writeUInt32LE(body.length, 20); row.writeUInt32LE(5, 24); row.writeUInt16LE(name.length, 28);
+  const end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(1, 10); end.writeUInt32LE(30 + name.length + body.length, 16);
+  const file = Buffer.concat([head, name, body, row, name, end]);
+  assert.equal(fromZip(file, 'a.json')!.length, 2 ** 20);
+  assert.throws(() => fromZip(file, 'a.json', 1000), /more than 1000 bytes/);
+  assert.throws(() => fromZip(shapes(), 'metaData.json', 10), /more than 10 bytes/);
+});
+
+test('the build of the site empties no folder of the harvest', async (t) => {
+  const { Out } = await import('../site/lib/out.ts') as unknown as { Out: new (dir: string) => unknown };
+  const w = testland(t);
+  await w.plan();
+  assert.throws(() => new Out(w.raw), /a folder of the harvest: it is read only/);
+  assert.ok(existsSync(join(w.raw, demFile(0, 11))));
 });

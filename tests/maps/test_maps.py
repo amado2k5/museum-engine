@@ -34,6 +34,7 @@ import numpy as np
 ENGINE = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ENGINE / "tools" / "maps"), str(ENGINE / "tests" / "fixtures" / "maps")]
 import geodata  # noqa: E402
+import simple  # noqa: E402
 import make  # noqa: E402
 
 
@@ -274,6 +275,42 @@ class Land(unittest.TestCase):
         quiet(base.main, ["--work", str(work), "--out", str(self.dir / "trial"), "--stages", "tiles,pack", "--zooms", "8", "--workers", "1"])
         self.assertEqual(sorted(p.name for p in (self.dir / "trial").iterdir()), ["dark-20261227-trial.pmtiles", "light-20261227-trial.pmtiles"])
 
+    def test_tiles_are_packed_only_with_the_plan_and_the_credits_that_they_were_drawn_from(self):
+        def run(work, stages, *more):
+            quiet(base.main, ["--work", str(work), "--out", str(self.dir / "never"), "--stages", stages, "--workers", "1", *more])
+        # A plan without the extract, with its first stage alone, and then the tiles of the former plan.
+        work = self.dir / "stale"
+        shutil.copytree(self.dir / "work", work)
+        make.write_plan(work, {**self.plan, "osm": None})
+        run(work, "sources")
+        for stages in ("tiles,pack", "pack", "hillshade"):
+            with self.assertRaisesRegex(SystemExit, "run all stages again"):
+                run(work, stages)
+        # The first plan again: the stage that the other plan has begun is made again, and so are all after it.
+        make.write_plan(work, self.plan)
+        with self.assertRaisesRegex(SystemExit, "run all stages again"):
+            run(work, "pack")
+        colours = json.loads(json.dumps(self.plan["colours"]))
+        colours["light"]["river_line"] = "#123456"
+        for change in ({"colours": colours}, {"credits": {**self.plan["credits"], "land": "Another credit."}}):
+            work = self.dir / f"stale-{next(iter(change))}"
+            shutil.copytree(self.dir / "work", work)
+            make.write_plan(work, {**self.plan, **change})
+            with self.assertRaisesRegex(SystemExit, "run all stages again"):
+                run(work, "pack")
+        self.assertFalse((self.dir / "never").exists())
+
+    def test_a_stage_that_broke_off_is_not_finished(self):
+        work = self.dir / "broken"
+        shutil.copytree(self.dir / "work", work)
+        (work / "hillshade-is-broken").touch()
+        was = base.STAGES["hillshade"]
+        base.STAGES["hillshade"] = lambda args: (_ for _ in ()).throw(SystemExit("broke off"))
+        self.addCleanup(base.STAGES.__setitem__, "hillshade", was)
+        for stages, words in (("hillshade", "broke off"), ("pack", "run all stages again")):
+            with self.assertRaisesRegex(SystemExit, words):
+                quiet(base.main, ["--work", str(work), "--out", str(self.dir / "never"), "--stages", stages, "--workers", "1"])
+
     def test_the_most_built_tiles_come_first(self):
         wanted, cult, built = np.ones((2, 4), bool), np.zeros((2, 4)), np.array([[0, 0, 0, .5], [0, .9, 0, 0]])
         got = base.most_built_first(wanted, cult, built, 4)
@@ -298,6 +335,19 @@ class Vectors(Folder):
         self.assertEqual((land.geom_type, land.bounds), ("Polygon", (10.9, -2.0, 14.0, 2.0)))
         self.assertAlmostEqual(land.length, 2 * (3.1 + 4))
 
+    def test_a_slit_between_two_countries_is_land_and_a_sea_inside_the_land_stays_water(self):
+        from shapely.geometry import Point
+
+        # Three countries round a slit of about 330 m, as round Bir Tawil, and round a lake of 0.5 degrees.
+        ring = lambda w, s, e, n: [[w, s], [w, n], [e, n], [e, s], [w, s]]  # noqa: E731
+        rows = [[ring(9, -3, 11.5, 3)], [ring(11.503, -3, 16, 0)], [ring(11.503, 0, 16, 3), ring(13, 1, 13.5, 1.5)[::-1]], [ring(11.5, -3, 11.503, -1)], [ring(11.5, 1, 11.503, 3)]]
+        plan = {"natural_earth": make.natural_earth(self.dir, rows)}
+        for frame in ([9, -2, 14, 2], [9, -0.5, 14, 2]):
+            land = geodata.land_of(plan, self.dir, frame)
+            self.assertTrue(land.contains(Point(11.5015, 0.1)), frame)
+            self.assertFalse(land.contains(Point(13.25, 1.25)), frame)
+            self.assertAlmostEqual(land.bounds[1], frame[1])
+
     def test_the_sea_lies_on_the_right_of_the_coast_and_an_extract_without_a_coast_has_none(self):
         from shapely.geometry import box
 
@@ -317,12 +367,13 @@ class Shapes(Folder):
     def run_with(self, **more) -> Path:
         plan = {**make.world(self.dir), **more}
         make.write_plan(self.dir / "work", plan)
+        make.frames(Path(plan["root"]))
         self.said = quiet(geo.main, ["--work", str(self.dir / "work")])
         return Path(plan["root"])
 
     def overlay(self, **more) -> dict:
         shapes = make.units(self.dir / "o", level=0, **{k: more.pop(k) for k in ("licence", "source", "year", "osm") if k in more})
-        return {"name": "test-line", "label": "A made-up line", "date": 2017, "frame": "frames.md, section 1", "asked_in": "museum.md, section 2", "note": "A made-up note.", "shapes": shapes, **more}
+        return {"name": "test-line", "label": "A made-up line", "date": 2017, "frame": "05-editorial-frames.md, section 2, East Test", "asked_in": "museum.md, section 2", "note": "A made-up note.", "shapes": shapes, **more}
 
     def test_the_units_keep_one_common_line_and_have_their_source_at_the_head(self):
         value = json.loads((self.run_with() / "schema/geo/units-1.json").read_text())
@@ -342,7 +393,7 @@ class Shapes(Folder):
 
     def test_an_overlay_is_off_at_first_and_has_its_date_and_its_section(self):
         value = json.loads((self.run_with(overlays=[self.overlay()]) / "derived/geo/overlays/test-line.json").read_text())
-        self.assertEqual([value[k] for k in ("v", "name", "date", "on", "frame", "note", "shapes")], [1, "A made-up line", 2017, False, "frames.md, section 1", "A made-up note.", 2])
+        self.assertEqual([value[k] for k in ("v", "name", "date", "on", "frame", "note", "shapes")], [1, "A made-up line", 2017, False, "05-editorial-frames.md, section 2, East Test", "A made-up note.", 2])
         self.assertEqual(value["lines"]["type"], "MultiLineString")
         # The common line of the two shapes stands there once.
         ends = [tuple(sorted((tuple(x[0]), tuple(x[-1])))) for x in value["lines"]["coordinates"]]
@@ -360,6 +411,15 @@ class Shapes(Folder):
         self.stops("no border is drawn from it", lambda: self.run_with(overlays=[self.overlay(osm=True)]))
         self.stops("no border is drawn from it", lambda: self.run_with(overlays=[self.overlay(source="OpenStreetMap, Wambacher")]))
 
+        for source in ("Wambacher", "https://osm-boundaries.com", "osm_admin", "Open-Street-Map"):
+            self.stops("no border is drawn from it", lambda source=source: self.run_with(overlays=[self.overlay(source=source)]))
+        self.stops("no border is drawn from it", lambda: self.run_with(overlays=[self.overlay(licence="ODbL 1.0")]))
+
+    def test_the_frame_of_an_overlay_is_a_section_of_the_museums_frames(self):
+        for frame, words in (("x", 'has the frame "x"'), ("section 9", "there is none"), ("section 2, West Test", 'names the row "West Test"'), ("section 1, East Test", "names the row")):
+            self.stops(words, lambda frame=frame: self.run_with(overlays=[self.overlay(frame=frame)]))
+        self.run_with(overlays=[self.overlay(frame="section 2")])
+
     def test_two_licences_never_stand_in_one_file(self):
         row = lambda licence: {"source": "a", "licence": licence, "credit": "b"}  # noqa: E731
         with self.assertRaisesRegex(SystemExit, "two licences"):
@@ -368,6 +428,97 @@ class Shapes(Folder):
 
     def test_a_pair_with_a_shape_that_no_file_has_stops(self):
         self.stops("such as \"North Shape\"", lambda: self.run_with(pairs=[{"shape": "North Shape", "place": "Q2"}]))
+
+
+class Simpler(unittest.TestCase):
+    """The limit in metres is measured on the result; two neighbours keep one line; no island and no enclave goes (simple.py)."""
+
+    @staticmethod
+    def made_up():
+        """Two units with a rough common line, an enclave of 90 m in the west one, an island of 60 m, and a spike of 900 m on the coast."""
+        import numpy as np
+        from shapely.geometry import MultiPolygon, Polygon, box
+
+        rough = np.random.default_rng(7)
+        y = np.linspace(0, 1, 3000)
+        middle = [(1 + 0.02 * np.sin(9 * v) + r, v) for v, r in zip(y, rough.uniform(-0.0008, 0.0008, len(y)))]
+        enclave = box(0.5, 0.5, 0.5008, 0.5008)
+        west = Polygon([(0, 0), *middle, (0, 1), (0, 0.6002), (-0.0081, 0.6001), (0, 0.6)], [enclave.exterior.coords[::-1]])
+        east = Polygon([(2, 1), *middle[::-1], (2, 0)])
+        return [MultiPolygon([west, box(-0.5, 0.5, -0.4995, 0.5005)]), east, enclave]
+
+    def test_no_line_moves_further_than_the_limit_and_the_units_still_fit(self):
+        import shapely
+
+        before = self.made_up()
+        self.assertTrue(shapely.coverage_is_valid(before))
+        after, far = simple.simpler(simple.Coverage(before), before, 110, 300)
+        self.assertLessEqual(far, 125)
+        self.assertLess(sum(map(shapely.get_num_coordinates, after)), sum(map(shapely.get_num_coordinates, before)) / 3)
+        self.assertTrue(shapely.coverage_is_valid(after))
+        self.assertTrue(all(shapely.is_valid(after)))
+        self.assertEqual([shapely.get_num_geometries(s) for s in after], [2, 1, 1])
+        self.assertEqual(len(after[0].geoms[0].interiors), 1)
+        self.assertAlmostEqual(after[0].bounds[0], -0.5, places=3)
+        self.assertLess(min(p[0] for p in after[0].geoms[0].exterior.coords), -0.007, "the spike of the coast is longer than the limit")
+
+    def test_the_file_of_the_units_keeps_the_limit_too(self):
+        import tempfile
+        import zipfile
+
+        from shapely.geometry import mapping, shape
+
+        before = self.made_up()
+        with tempfile.TemporaryDirectory(prefix="maps-") as folder:
+            path = Path(folder) / "a.zip"
+            features = [{"type": "Feature", "properties": {"shapeName": str(i)}, "geometry": mapping(s)} for i, s in enumerate(before)]
+            with zipfile.ZipFile(path, "w") as z:
+                z.writestr("geoBoundaries-TST-ADM1.geojson", json.dumps({"features": features}))
+            row = {"path": str(path), "file": "TST-ADM1", "level": 1, "year": 2017, "source": "a", "licence": "CC BY 4.0", "credit": "a"}
+            made = [shape(f["geometry"]) for f in geo.units(row, [])[0]["features"]]
+        self.assertLessEqual(max(simple.shift(a, b) for a, b in zip(before, made)), 125)
+        self.assertEqual(len(made[0].geoms), 2)
+
+    def test_the_tool_stops_above_the_most(self):
+        before = self.made_up()
+        with self.assertRaisesRegex(SystemExit, "and the most is 50 m"):
+            simple.simpler(simple.Coverage(before), before, 110, 50)
+
+    def test_a_file_that_does_not_fit_within_the_limit_stops(self):
+        tried = []
+        with self.assertRaisesRegex(SystemExit, "no line moves by more than 300 m"):
+            geo.fitted(lambda metres: tried.append(metres) or {"x": "y" * 100}, (110, 300), 50, "a file")
+        self.assertEqual((tried[0], tried[-1]), (110, 300))
+
+
+class Guards(Folder):
+    def test_no_tool_works_or_writes_in_a_folder_of_the_harvest(self):
+        plan = make.world(self.dir)
+        raw = self.dir / "harvest"
+        (raw / "manifests").mkdir(parents=True)
+        (raw / "manifests" / "harvest_manifest-a.jsonl").touch()
+        (self.dir / "link").symlink_to(raw)
+        words = "a folder of the harvest: it is read only"
+        for work in (raw / "work", self.dir / "link" / "work", self.dir / "x-museum-raw" / "work"):
+            make.write_plan(work, plan)
+            for run in (geo.main, locator.main):
+                self.stops(words, run, ["--work", str(work)])
+            self.stops(words, base.main, ["--work", str(work), "--out", str(self.dir / "out")])
+        # The plan names a harvest that no file marks as one.
+        make.write_plan(self.dir / "plain" / "work", {**plan, "raw": str(self.dir / "plain")})
+        self.stops(words, geo.main, ["--work", str(self.dir / "plain" / "work")])
+        make.write_plan(self.dir / "work", plan)
+        self.stops(words, base.main, ["--work", str(self.dir / "work"), "--out", str(raw / "tiles")])
+        (self.dir / "work" / "sources").mkdir()
+        (self.dir / "work" / "sources" / "heights-90").symlink_to(raw)
+        self.stops(words, base.main, ["--work", str(self.dir / "work"), "--out", str(self.dir / "out")])
+
+    def test_an_archive_that_is_too_large_when_unpacked_stops(self):
+        most = dict(geodata.MOST_UNPACKED)
+        self.addCleanup(geodata.MOST_UNPACKED.update, most)
+        geodata.MOST_UNPACKED.update(layer=10, shapes=10)
+        self.stops("the most is 10", geodata.shapes_of, make.units(self.dir / "u"))
+        self.stops("the most is 10", geodata.read_layer, make.natural_earth(self.dir)["countries"]["path"], self.dir)
 
 
 class Locator(Folder):

@@ -78,7 +78,7 @@ def cover(folder: Path, lat: int, lon: int) -> Path:
     return path
 
 
-def natural_earth(folder: Path) -> dict:
+def natural_earth(folder: Path, countries: list | None = None) -> dict:
     """Two countries with one common line, and two rivers: a great one, and a small one that no map draws."""
     import zipfile
 
@@ -88,7 +88,7 @@ def natural_earth(folder: Path) -> dict:
     ring = lambda w, s, e, n: [[w, s], [w, n], [e, n], [e, s], [w, s]]  # noqa: E731
     out = {}
     for key, name, kind, rows in (
-        ("countries", "ne_10m_admin_0_countries", shapefile.POLYGON, [([ring(10.9, -3, 11.5, 3)], 0), ([ring(11.5, -3, 16, 3)], 0)]),
+        ("countries", "ne_10m_admin_0_countries", shapefile.POLYGON, [(rings, 0) for rings in countries or [[ring(10.9, -3, 11.5, 3)], [ring(11.5, -3, 16, 3)]]]),
         ("rivers", "ne_10m_rivers_lake_centerlines", shapefile.POLYLINE, [([[[11.0, 0.5], [11.7, 0.6], [12.6, 0.5]]], 3), ([[[11.9, -0.8], [12.0, 0.8]]], 9)]),
     ):
         base = Path(folder) / name
@@ -180,3 +180,10 @@ def world(folder: Path, **more) -> dict:
         "archives": {"light": "light-20261227.pmtiles", "dark": "dark-20261227.pmtiles"}, "credits": {"land": CREDIT, "locator": "Made with Natural Earth."},
     }
     return {**value, **more}
+
+
+def frames(root: Path) -> None:
+    """The frames of the made-up museum: an overlay names a section of them."""
+    file = Path(root) / "docs/engineering/05-editorial-frames.md"
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text("# Frames\n\n## 1. The labels\n\n## 2. The frames\n\n| Subject | Kind |\n|---|---|\n| **East Test** | A |\n\n## 3. The rest\n\n| West Test | B |\n", encoding="utf-8")

@@ -11,7 +11,7 @@ never take the same order. Numbers that an order hands back are written under it
 | E-03 | Wikidata | open | | | |
 | E-06 | the registry's missing identifiers | open | | | |
 | E-07 | people who appear in more than one museum | open | | | |
-| E-09 | maps | in review; the trial builds of Syria and of the 90 m relief of Turkey are open and follow in a second pull request; the manifest lines of the extracts of Sudan and Algeria are missing | session eight-countries, 27 December 2026 | #62 | 56 map tests (24 in TypeScript, 32 in Python); plan of Syria: 1,352 tiles of zooms 4 to 10, 2 Class A operations, nothing held; scans of printed maps: accepted 62, 145, 75, 763, held 120, 23, 26, 13, `read-only` 0, 6, 0, 0 |
+| E-09 | maps | merged (#62); the seven findings of the second reader are repaired in the branch `e09-repairs`, in review; the trial builds of Syria and of the 90 m relief of Turkey are open and follow in #63; the manifest lines of the extracts of Sudan and Algeria are missing | session eight-countries, 27 December 2026 | #62 | 56 map tests (24 in TypeScript, 32 in Python); plan of Syria: 1,352 tiles of zooms 4 to 10, 2 Class A operations, nothing held; scans of printed maps: accepted 62, 145, 75, 747, held 120, 23, 26, 29, `read-only` 0, 6, 0, 0; of the accepted ones 55, 36, 51, 103 wait for a note of the museum |
 | E-10 | library | open | | | |
 | E-11 | inscriptions (step 1: the rule for CC BY-SA; then the importer) | open; step 1 built (E29), read by its second reader, repaired (E37) | | step 1: #34; repairs: branch `wo/E-11-step-1-repairs` | |
 | E-12 | routes | open | | | |

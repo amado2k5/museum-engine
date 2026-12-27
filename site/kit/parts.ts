@@ -82,11 +82,12 @@ export function originalFile(m: { page?: string; src?: { url?: string }[]; flags
   return url && /^https?:\/\//.test(url) && url !== m.page ? url : undefined;
 }
 
-/** The credit of a picture: its maker or holder, its licence, the page of the original and the file at its source. */
+/** The credit of a picture: its maker or holder, its licence, the page of the original and the file at its source. The museum's note on a
+ *  printed map that shows a disputed border stands before it, because every page prints this line with the picture (contracts/maps.md, section 7b). */
 export function credit(store: Pick<Store, 'schema'>, m: R): Raw {
   const lic = captionLicence(m, store.schema.licences);
   const original = originalFile(m);
-  return h`<span class="m-credit">${t('fig.credit')}: ${m.credit ?? ''}. ${t('fig.licence')}: ${lic?.url ? h`<a href="${lic.url}" rel="license external">${lic.label}</a>` : lic?.label ?? ''}.${
+  return h`${m.x?.map_note ? h`<span class="m-map-note">${m.x.map_note}</span> ` : ''}<span class="m-credit">${t('fig.credit')}: ${m.credit ?? ''}. ${t('fig.licence')}: ${lic?.url ? h`<a href="${lic.url}" rel="license external">${lic.label}</a>` : lic?.label ?? ''}.${
     m.page ? h` <a href="${m.page}" rel="external">${t('fig.original')}</a>.` : ''}${original ? h` <a href="${original}" rel="external">${t('fig.file')}</a>.` : ''}</span>`;
 }
 

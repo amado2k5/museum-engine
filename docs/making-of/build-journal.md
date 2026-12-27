@@ -157,3 +157,14 @@ founder took a second opinion on the brief and then decided all of them in one a
 options and the stricter reading for each question was answered in one message. Lesson:
 `docs/lessons/put-the-open-questions-in-one-brief.md`.
 
+## 27 December 2026 · Eight doors open
+
+- **The museums are live.** Eight addresses, eight designs, one engine. Each page says that the museum is still being filled.
+- **Open to every reader, people and machines.** `robots.txt` and the headers invite search engines and AI agents.
+- **UAT is closed.** The founder wanted no upload that nobody visits.
+
+**What went wrong.** The rehearsal of the deploy stopped seven of the eight. A new rule for the big map had taken the name that five museums use for
+their own small one, and two museums had no list of provinces yet. The tests of the engine had been green, because its test museum has neither case.
+
+**What it taught.** A rule of the engine is proved in the real museums, not in the test museum alone. A plan-only run of all eight costs nothing and
+asks the question before a visitor does.

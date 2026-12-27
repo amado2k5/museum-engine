@@ -15,6 +15,7 @@
 //
 // What the gate leaves out it says, in reports/held.md, for a person. No report and no message says a blocked name.
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { idsOf, loadFormer, lostIds, type Former } from '../../check/addresses.ts';
@@ -36,7 +37,9 @@ import { identifierFits, jsonOf } from './identifiers.ts';
 import { sameSubject, type Known } from './joins.ts';
 import { recordLine, takeShardKey } from './jsonl.ts';
 import { closed, compare, numbers, opened, readLedger, redirects, rowKey, statementHash, takeOut, withoutRecords, writeLedger, type Compared, type Entry, type LedgerLine, type State } from './ledger.ts';
+import { rawCategories, type Sidecar } from './commons-media.ts';
 import { classOfLine, linkOnly, mayCopy, type Use, type Verdict } from './licence-class.ts';
+import { institutionReason, pdGroup, pdReason, templateNames, type InstitutionReason, type PdGroup, type PdReason } from './pd-reason.ts';
 import { forbiddenTies } from './living.ts';
 import { manifestRows } from './manifest-report.ts';
 import { pathKey, readFileOf, type ManifestLine } from './manifest.ts';
@@ -46,7 +49,7 @@ import { imMarks, imFlags, loadMarks, NO_DEPICTION } from './no-depiction.ts';
 import { oddFact, outsideLife } from './odd-facts.ts';
 import { dressed, FRAMES, missingRows, ofList, openWords, readOwnWords, undressed, type OwnWords } from './own-words.ts';
 import { Registry } from './registry.ts';
-import { keepBlocked, lostLines, outsideRepository, privateCount, writeReport, type BlockedCase, type HeldRow, type PrivateRow } from './reports.ts';
+import { keepBlocked, lostLines, outsideRepository, privateCount, safeRow, writeReport, type BlockedCase, type HeldRow, type PrivateRow } from './reports.ts';
 import { INDEXED, NameIndex } from './resolve.ts';
 import { Shards } from './shards.ts';
 import type { Rec } from './types.ts';
@@ -287,6 +290,17 @@ export class ImportRun {
     if (dir) writeReport({ file: join(dir, file), title, about, rows: new Map([...rows].map(([name, of]) => [name, openly(this, of, `${file}${name ? `, ${name}` : ''}`)])), order: [...rows.keys()], asGiven: true }, (h) => inner(this).rows.push(h));
   }
   /**
+   * Writes a report that a tool reads: one JSON line for each row. It passes the hard block and the private lists as `report` does, but a line that one of them catches is left
+   * out as a whole, because half a line is none. Returns the rows that may stand; a plan without a folder of its own writes none of them.
+   */
+  reportLines<T extends object>(file: string, rows: readonly T[]): T[] {
+    const texts = new Map(rows.map((r) => [JSON.stringify(r), r]));
+    const open = openly(this, [...texts.keys()], file).filter((text) => { let caught = false; safeRow(text, file, (h) => { caught = true; inner(this).rows.push(h); }); return !caught; });
+    const dir = this.reports;
+    if (dir && (open.length || existsSync(join(dir, file)))) { mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, file), open.map((l) => `${l}\n`).join('')); }
+    return open.map((l) => texts.get(l)!);
+  }
+  /**
    * Writes the report on the manifests. A path with a number of a private list is counted and never shown, not even in part: a gap in a row would say that something
    * stands there.
    */
@@ -476,6 +490,14 @@ export type AddOptions = {
 };
 export type StepResult = { fresh: number; changed: number; same: number; gone: number; waiting: number; records: number; written: string[]; removed: string[]; /** How many records went because a private list holds them back: a number, and never which. */ left: number };
 type Pending = { rec: Rec; opts: AddOptions };
+/** What `Gate.reason` read: the sidecar; for a bare "Public domain" the reason with its words, or the group in which the file waits; for "No restrictions" who says it. */
+export type SidecarRead = {
+  sidecar: Sidecar;
+  /** The bytes, whose hash is that of the line. */
+  bytes: Buffer;
+  pd?: { words?: string[]; reason?: PdReason['reason']; group?: PdGroup; /** The templates of the page could be read. */ signal: boolean; templates: string[] };
+  by?: InstitutionReason;
+};
 
 /** An identifier with the file of the harvest in which a tool reads it. */
 export type ReadId = { id: string; line: string };
@@ -572,6 +594,45 @@ export class Gate {
       this.#states.set(pathKey(path), { ...this.stateOf(path), state: 'waiting' });
       return undefined;
     }
+  }
+
+  /**
+   * Reads the sidecar of a picture of Wikimedia Commons, and keeps the verdict on the picture that `licence` gives (contracts/commons.md, section 4, rules 2 and 4). The gate alone
+   * decides: a bare "Public domain" is copied when the names of the categories, and of the templates where the harvest has them, hold a reason of the closed list; "No
+   * restrictions" (of the classes `unknown` and `nkcr`, as the harvest has it) when a public institution of the closed list says it of a work before 1930. Without a reason nothing is kept, and `licence` refuses as before.
+   *
+   * `started`: the ground work has started on the country, so the key `templates` of a line means what it says. `kept`: the bytes of the sidecar as an earlier run read
+   * them; they count only with the hash of the line. Nothing when the sidecar cannot be read today; a picture that was imported by its reason before keeps it then.
+   */
+  reason(picture: string, sidecar: string, { started = false, kept }: { started?: boolean; kept?: Buffer } = {}): SidecarRead | undefined {
+    const line = this.line(picture), beside = this.line(sidecar), key = pathKey(picture);
+    const statement = one(line.license);
+    const [pd, none] = [line.license_class === 'pd' && statement === 'Public domain', ['unknown', 'nkcr'].includes(line.license_class) && statement === 'No restrictions'];
+    const same = this.stateOf(sidecar).state === 'live' && kept && createHash('sha256').update(kept).digest('hex') === beside.sha256.toLowerCase();
+    const bytes = same ? kept : this.look(sidecar);
+    if (!bytes) {
+      const was = this.#was(picture);
+      if (was && (pd || none) && was.class === line.license_class && was.statement === statementHash(line.license) && was.sha256 === line.sha256.toLowerCase()) this.#verdicts.set(key, { cls: 'pd', copied: 'yes' });
+      return undefined;
+    }
+    let read: Sidecar;
+    try { read = JSON.parse(bytes.toString('utf8')) as Sidecar; } catch { this.hold(`\`${pathKey(sidecar)}\``, 'it is no JSON'); return undefined; }
+    if (String(read?.pageid ?? '') !== line.source_id) throw new Error(`${sidecar} is the file of the page ${String(read?.pageid ?? '')}, and the line of the picture names the page ${line.source_id}: nothing of it can be trusted`);
+    if ((!pd && !none) || one(String(read.license ?? '')) !== statement) return { sidecar: read, bytes };
+    if (none) {
+      const by = institutionReason(read);
+      if (!('out' in by)) this.#verdicts.set(key, { cls: 'pd', copied: 'yes' });
+      return { sidecar: read, bytes, by };
+    }
+    const signal = started && (beside.templates !== undefined || line.templates !== undefined);
+    const categories = rawCategories(read);
+    const templates = signal ? templateNames(read.templates ?? beside.templates ?? line.templates) : [];
+    const found = pdReason([...categories, ...templates]);
+    if (found) {
+      this.#verdicts.set(key, classOfLine(line, undefined, undefined, found));
+      if (beside.license_class === 'pd' && one(beside.license) === statement) this.#verdicts.set(pathKey(sidecar), classOfLine(beside, undefined, undefined, found));
+    }
+    return { sidecar: read, bytes, pd: { ...(found ? { words: found.words, reason: found.reason } : { group: pdGroup([...categories, ...templates]) }), signal, templates } };
   }
 
   /** Whether a file may be copied for a use. A refusal that a person must see is listed. */

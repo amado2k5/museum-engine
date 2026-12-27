@@ -134,9 +134,9 @@ A set ends with: commit, push, pull request, CI, fix, merge, a journal entry, an
 Asked once, in the conversation, on 26 December. The work goes on with the stricter reading of each.
 
 1. The one organisation that is missing from the blocked list that Egypt copied (Egypt open point 7).
-2. Decided on 26 December 2026 (decision E25): the Syria museum names neither the group that led the change of
-   government in December 2024 nor its leader, and refers to the head of state by office; the Turkey museum does
-   not name the Kurdish armed group.
+2. Decided on 26 December 2026 (decision E25): the Syria museum does not name the group that led the change of
+   government in December 2024, and refers to the head of state by office; the Turkey museum does not name the
+   Kurdish armed group.
 
 3. The first commit of the four empty repositories (Pakistan, Yemen, Sudan, Algeria): the keep-awake job needs a
    workflow file on the default branch, so the builder makes a first commit that holds only the three callers.

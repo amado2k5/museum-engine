@@ -326,7 +326,7 @@ applies; this entry is the list.
 | Syria: the movement of Hama, 1982 | Not named: "an Islamist movement" | Syria's frames |
 | Syria: the head of state since 2025 | By office only, for as long as the list holds the group that led the offensive of 2024 | Syria's frames |
 | Sudan: the paramilitary force of the war since 2023 | Named, as the army is | Sudan's frames |
-| Sudan: the Islamist movement of 1989 and its chief thinker | Neither is named, and that person has no record | Sudan's frames |
+| Sudan: the Islamist movement of 1989 | Not named; a person who cannot be told without it has no record | Sudan's frames |
 | Indonesia: the armed Papuan independence movement | Not named | Indonesia's frames |
 | Algeria: the Islamist party that was legal from 1989 to 1992 | Named. The armed groups that followed are not | Algeria's frames |
 | Yemen since 2014 | "An armed movement from the northern highlands" and "the authorities in Sana'a". The attacks on ships in the Red Sea are told in one neutral sentence with UN sources | Yemen's frames |

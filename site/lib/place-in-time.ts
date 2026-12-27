@@ -16,7 +16,7 @@ export function spansChapters(r: { start?: { y: number }; end?: { y: number } })
 // Edges that pass a chapter or an area from one record to another when it has none of its own.
 const KIN_TIME = ['under_state', 'in_reign_of', 'member_of', 'commissioned_by', 'founded_by', 'designed_by',
   'written_by', 'directed_by', 'composed_by', 'child_of', 'spouse_of', 'successor_of', 'part_of', 'held_office'];
-const KIN_PLACE = ['located_in', 'found_at', 'occurred_at', 'made_in', 'minted_at', 'signed_at', 'born_in', 'buried_in', 'died_in', 'lived_in',
+const KIN_PLACE = ['located_in', 'found_at', 'occurred_at', 'made_in', 'minted_at', 'from_place', 'signed_at', 'born_in', 'buried_in', 'died_in', 'lived_in',
   'worked_in', 'part_of', 'founded_in', 'capital_of', 'seat_at', 'rose_in'];
 
 /** The year that puts a record in time order: a person by the middle of the life, other records by their start. */

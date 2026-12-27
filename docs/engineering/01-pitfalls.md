@@ -92,6 +92,8 @@ promise without one is not kept (Egypt's lesson `write-the-check-the-doc-promise
 | E10 | Half of Egypt's object pages were catalogue lines with no picture and no text | The floor: a record below it stays in lists, search and open data, and gets no page | `floor` |
 | E11 | 14,444 records for one period and 149 for another; Wikidata is heavy on modern people and thin before 1800 | What is missing is counted: lists of every ruler, region and period are laid beside the texts; the method page prints the measured coverage | `coverage`, `gaps` |
 | E12 | **One subject written twice** by two museums (the Umayyads by Syria and by Iraq) would contradict itself | A shared subject has one home museum; the others keep a short record with `own` and link to it | `registry` |
+| E13 | **The first importer of museum objects chose silently**: "Raqqa, Syria" became Syria, "Syria(?)" became Syria without the doubt, "April 24–May 16, 1868" became 24 CE, and "New York, Batavia" would have been Jakarta | A place gets an edge only where the holder names it for certain, and one place holds all that are named; a year outside the holder's own numbers never passes; the words always stay in the fact; places beside unknown words are listed | `tests/objects-rules.test.ts`; the report of the import |
+| E14 | 74 tests passed while 16 of 18 rules of that importer could be switched off | A rule gets a test that fails when it is switched off, and that is tried for every rule | practice; the list is in the pull request of E-13 |
 
 ## F. Sources, licences, harvests and link rot
 
@@ -106,6 +108,7 @@ promise without one is not kept (Egypt's lesson `write-the-check-the-doc-promise
 | F7 | Link rot, with no check | Internal links are checked on every build. Outbound links are cited by stable identifiers (Wikidata id, Internet Archive id and leaf, DOI, accession number). A scheduled check of outbound links is a work order | `links` |
 | F8 | A list with a limit was taken for the whole | The cut-off is written into the head of every work list; public numbers come from the full count | `claims` |
 | F9 | Flags that protect were set and read from the same data: a dropped statement once removed two of them | A protective flag has a check that does not use the flag's own data: the marks of the subject, the words of the caption, the list of names | `depiction` |
+| F10 | The reader of licences took the first licence and the first number of a line: "Data CC0, text CC BY-SA 4.0" was CC0, and "PHOIBLE 2.0, CC BY-SA 3.0" was version 2.0. The gate caught it only where the harvest's class differed; for 26 lines of a real manifest both said CC0 of a CC BY 4.0 data set | The strictest licence of a line counts, the version is the one beside its name, and an unclear line is closed for every caller (`03-data-and-ingest.md`, section 5) | `schema`; tests |
 
 ## G. The graph service
 

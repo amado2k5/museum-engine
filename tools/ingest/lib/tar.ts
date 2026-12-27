@@ -1,5 +1,6 @@
 // Reads a .tar.gz file entry by entry without unpacking it to disk.
 import { createReadStream } from 'node:fs';
+import { Readable } from 'node:stream';
 import { createGunzip } from 'node:zlib';
 
 export type TarEntry = { name: string; data: Buffer };
@@ -28,10 +29,10 @@ export function paxPath(data: Buffer): string | undefined {
 
 /**
  * The regular files of a .tar.gz whose name passes `want`, in the order of the archive. The data of other files
- * is skipped without being kept. Long names in the GNU form and in the pax form are understood.
+ * is skipped without being kept. `file` is a path, or the bytes that the gate has compared with their line. Long names in the GNU form and in the pax form are understood.
  */
-export async function* tarEntries(file: string, want: (name: string) => boolean): AsyncGenerator<TarEntry> {
-  const stream = createReadStream(file).pipe(createGunzip());
+export async function* tarEntries(file: string | Buffer, want: (name: string) => boolean): AsyncGenerator<TarEntry> {
+  const stream = (typeof file === 'string' ? createReadStream(file) : Readable.from([file])).pipe(createGunzip());
   let pending: Buffer = Buffer.alloc(0);
   let longName: string | undefined;
   let cur: { name: string; type: string; size: number; left: number; parts: Buffer[] | null } | null = null;

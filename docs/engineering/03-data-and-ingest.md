@@ -126,7 +126,17 @@ for a person.
 A statement with "non-commercial", "no derivatives", "all rights reserved" or "in copyright" in any language is
 never an open class, whatever the class of the line says. The same holds for a statement that denies what would make the work
 free ("not in the public domain"). A statement that speaks of the metadata, the data or the record never lets a picture
-through: it is listed for a person. An address or a number alone is no reason for the public domain.
+through: it is listed for a person. A statement that clears the text and not the photograph
+("CC0 1.0 for texts; photographs © …", "images on request"; the key `not_the_picture` of `schema/manifest-classes.json`) clears no picture. An address or a number alone is no reason for the public domain.
+
+**How a line with several licences is read** (`tools/ingest/lib/licence.ts`). Every caller of the reader gets these answers, not only the gate, which compares them with the class of the line:
+
+- What closes a work wins, in every language of `schema/manifest-classes.json`. A line that speaks of commercial use and does not allow it in clear words is `nc`.
+- A line that names CC BY-SA is `cc-by-sa`, also beside CC0 or CC BY. Beside the ODbL or the OGL it is `unknown`: one copy cannot stand under both.
+- A line that says "share alike" in other words ("CC BY 4.0 ShareAlike", "CC-BY(-SA)", "gleichen Bedingungen", GFDL) is `unknown`. Only the ODbL's own "share-alike" beside its name is no contradiction.
+- CC0 beside another open licence gives the other one. The ODbL, the OGL and CC BY beside each other give `unknown`.
+- The importer of objects also reads the licence that the holder's own file gives a picture (`asksMore`). Where that asks for credit, share-alike or another version than the licence line, the picture is left out and listed.
+- The version is the one right after the name of the licence. When none stands there, or two different ones do, there is none, and the gate copies nothing.
 
 ## 6. The order of the tools
 
@@ -345,6 +355,22 @@ each importer from its contract without a decision of its own.
 | one museum's own | that museum | Oracc for Iraq, the texts of Ugarit for Syria, and the like |
 
 Phase A writes the contracts that the thin slices use. The others are work orders.
+
+### 8a. The objects of open museum collections (order E-13, built 27 December 2026)
+
+`tools/ingest/objects.ts`, after `contracts/objects.md`. A museum turns it on with `ingest/objects.json` and a step in `ingest/order.json`.
+
+| Part | File | What it holds |
+|---|---|---|
+| Adapters | `lib/holders-read.ts` | one for each of the twelve holders: it reads fields and decides nothing. Also the one table of page addresses, each opened with two things |
+| Origin | `lib/object-origin.ts` | home, both, elsewhere or held; one edge to the nearest place that is named for certain; several places, doubt, wider lands and namesakes give none, and the words stay |
+| Date | `lib/holder-date.ts` | the words first, the holder's own numbers as the fence; several dates must agree. No year is guessed |
+| Words | `lib/holder-words.ts` | remains, prophets and Companions, modern dead, holy figures, words of a claim: English, French, Dutch, German |
+| Pictures | `lib/picture.ts`, `schema/no-pictures-from.json` | hosts that forbid it; an address that cannot be read is barred. The stricter of the licence line and the holder's own file wins |
+| Coins | `lib/coin-cap.ts` | at most 12 for each mint and period |
+
+**After each import** a person reads `ingest/reports/objects.md`: the place words without a row, places joined beside words that no list knows (a namesake?), dates that gave no year, records with a word of loot or of a claim, and what was held.
+Then `museum flags:lock`. Each rule has a test that fails when the rule is switched off (`tests/objects-rules.test.ts`).
 
 ## 9. The two import orders of each museum
 

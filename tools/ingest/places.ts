@@ -16,11 +16,13 @@ import { firstDatedYear } from './lib/chronology.ts';
 import { COMPACT_V, partLines, type CompactMeta } from './lib/compact.ts';
 import { fixesFile } from './lib/fixes.ts';
 import { Gate, type ImportRun } from './lib/gate.ts';
+import { readCsv } from './lib/holders-read.ts';
 import { inPolygon, nearestOnLine } from './lib/geo.ts';
 import { keepRules, typesFile, verdict } from './lib/leftout.ts';
 import { languageFaults, museumLanguages, PLACES } from './lib/names-in.ts';
 import { buildPlaces, settingFaults, UNITS_OF_IRAQ, type ListedUnit, type OchaList, type OchaPair, type Outline, type PlaceSettings, type Pleiades, type PleiadesPlace, type ThurayyaPlace } from './lib/places-build.ts';
-import { csvRows, pointsByCode, tablesIn, tarFile } from './lib/tables.ts';
+import { pointsByCode, tablesIn } from './lib/tables.ts';
+import { tarEntries } from './lib/tar.ts';
 import { needQualifiers, wdEntities, wdLabels } from './lib/wd.ts';
 import type { Importer } from './run.ts';
 
@@ -97,12 +99,12 @@ const point = (lat: unknown, lon: unknown): [number, number] | undefined => { co
 /** The two files of Pleiades. Pure. */
 export function readPleiades(places: string, names: string, lines: string[]): Pleiades {
   const out = new Map<string, PleiadesPlace>();
-  for (const r of csvRows(places)) {
+  for (const r of readCsv(places)) {
     const geo = r.reprLat && r.reprLong ? point(r.reprLat, r.reprLong) : undefined;
     out.set(r.id!, { id: r.id!, title: r.title ?? '', types: (r.featureTypes ?? '').split(',').map((s) => s.trim()).filter(Boolean), precision: r.locationPrecision ?? '', ...(geo ? { geo } : {}), periods: r.timePeriodsKeys ?? '', ...(r.description ? { description: r.description } : {}) });
   }
   const of = new Map<string, { attested: { t: string; lang: string }[]; latin: string[] }>();
-  for (const r of csvRows(names)) {
+  for (const r of readCsv(names)) {
     const id = (r.pid ?? '').replace(/^\/places\//, '');
     const row = of.get(id) ?? { attested: [], latin: [] };
     const t = (r.nameAttested ?? '').normalize('NFC').replace(/\s+/g, ' ').trim();
@@ -134,7 +136,7 @@ export const importer: Importer = {
         return found ? JSON.stringify({ ...found.line, timestamp_utc: undefined, finished: found.state === 'finished' }) : `${p} ${run.harvest.isWithdrawn(p) ? 'withdrawn' : 'none'}`;
       })];
   },
-  run(run, step) {
+  async run(run, step) {
     const set = readSettings(readFileSync(join(ROOT, PLACES), 'utf8'));
     const files = filesOf(run, set);
     const gate = new Gate(run, { by: 'ingest/places', v: V, step: step.name, shard: 'places', whole: true });
@@ -163,7 +165,8 @@ export const importer: Importer = {
     const [p1, p2] = files.pleiades.length === 2 ? files.pleiades.map(packed) : [];
     const pleiades = p1 && p2 ? readPleiades(p1, p2, files.pleiades) : undefined;
     const archive = files.thurayya && read(files.thurayya);
-    const map = archive ? tarFile(gunzipSync(archive), THURAYYA_FILE) : undefined;
+    let map: Buffer | undefined;
+    if (archive) for await (const e of tarEntries(archive, (name) => name.endsWith(THURAYYA_FILE))) map ??= e.data;
     if (archive && !map) throw new Error(`${files.thurayya}: it holds no file …${THURAYYA_FILE}`);
     const units = files.units.length ? files.units.flatMap((f) => { const b = read(f); return b ? (JSON.parse(b.toString('utf8')) as Listed[]).map((u): ListedUnit => ({ id: u.id, level: u.level, ar: u.name.local ?? '', en: u.name.en ?? '', parent: u.parent?.id ?? null, file: f })) : []; }) : undefined;
     const ocha = new Map<string, OchaList>();

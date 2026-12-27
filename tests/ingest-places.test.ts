@@ -5,9 +5,11 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { deflateRawSync } from 'node:zlib';
 import { namesIn, languageFaults, type BlockReader } from '../tools/ingest/lib/names-in.ts';
 import { currentUnits, settingFaults, type PleiadesPlace, type PlacesInput } from '../tools/ingest/lib/places-build.ts';
-import { csvRows, pointsByCode } from '../tools/ingest/lib/tables.ts';
+import { pointsByCode, tablesIn } from '../tools/ingest/lib/tables.ts';
+import { readPleiades, readThurayya } from '../tools/ingest/places.ts';
 import { areaByItem } from '../tools/lib/units.ts';
 import { compactItem } from '../tools/ingest/wikidata-compact.ts';
 import { ENGINE, TestMuseum } from './lib/ingest-museum.ts';
@@ -18,6 +20,20 @@ const q = (n: number): string => `Q${90000000 + n}`;
 const town = (n: number, label: string, more: Made = {}) => place(n, T.town, label, more);
 const village = (n: number, label: string, more: Made = {}) => place(n, T.village, label, more);
 const person = (n: number, c: Made['c']) => item(q(n), { l: { en: `Test Person ${n}` }, c: { P31: [T.human], ...c } });
+/** A zip archive of these files, packed. */
+function zip(files: Record<string, string | Buffer>): Buffer {
+  const [parts, list]: Buffer[][] = [[], []];
+  let at = 0;
+  for (const [name, content] of Object.entries(files)) {
+    const data = deflateRawSync(content), local = Buffer.alloc(30), entry = Buffer.alloc(46);
+    local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(name.length, 26);
+    entry.writeUInt32LE(0x02014b50, 0); entry.writeUInt16LE(8, 10); entry.writeUInt32LE(data.length, 20); entry.writeUInt16LE(name.length, 28); entry.writeUInt32LE(at, 42);
+    parts.push(local, Buffer.from(name), data); list.push(entry, Buffer.from(name)); at += 30 + name.length + data.length;
+  }
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(Object.keys(files).length, 10); end.writeUInt32LE(at, 16);
+  return Buffer.concat([...parts, ...list, end]);
+}
 const YEAR = (y: number) => ({ t: `${y < 0 ? '-' : '+'}${String(Math.abs(y)).padStart(4, '0')}-00-00` });
 
 // ---- Names ------------------------------------------------------------------------------------------------------------------------------
@@ -323,10 +339,23 @@ test('OCHA gives a position for a pair that passes the three tests, as numbers a
   assert.match(rowsOf(b, /^Positions from OCHA/), /taken: 1\npairs that do not pass the three tests: 3/);
 });
 
-test('the readers of tables: quotes and commas in a CSV, and a code with two positions has none', () => {
-  assert.deepEqual([...csvRows('id,title\r\n1,"A, ""B"""\r\n2,C\n')], [{ id: '1', title: 'A, "B"' }, { id: '2', title: 'C' }]);
+test('the readers of the gazetteers: Pleiades, al-Thurayya, and a list of codes, in which a code with two positions has none', () => {
+  const p = readPleiades('id,title,featureTypes,locationPrecision,reprLat,reprLong,timePeriodsKeys,description\n1,"A, ""B""","settlement, port",precise,1.5,2.5,test-age,Words\n2,C,,unlocated,,,,\n', 'pid,nameAttested,nameLanguage,nameTransliterated\n/places/1,Τεστ,grc,"Test, Tost"\n/places/1,,,Tust\n', ['x']);
+  assert.deepEqual(p.places.get('1'), { id: '1', title: 'A, "B"', types: ['settlement', 'port'], precision: 'precise', geo: [1.5, 2.5], periods: 'test-age', description: 'Words' });
+  assert.deepEqual([p.places.get('2')!.geo, p.names.get('1')], [undefined, { attested: [{ t: 'Τεστ', lang: 'grc' }], latin: ['Test', 'Tost', 'Tust'] }]);
+  const at = (o: object) => ({ properties: { cornuData: { cornu_URI: 'X', toponym_arabic: 'ألفا', toponym_translit: 'Alfa', coord_lat: '1.5', coord_lon: '2.5', ...o } } });
+  assert.deepEqual(readThurayya(JSON.stringify({ features: [at({}), at({ coord_lat: '' }), at({ toponym_arabic: '' }), {}] })), [{ id: 'X', ar: 'ألفا', latin: 'Alfa', geo: [1.5, 2.5] }]);
   const got = pointsByCode([[['code', 'Lat', 'Long'], ['X', '1.5', '2.5'], ['X', '1.5', '3.5'], ['Y', '', '2'], ['Z', '1.5', '2.5']]], new Set(['X', 'Y', 'Z']));
   assert.deepEqual([...got], [['X', { why: 'the list gives it two positions' }], ['Z', { geo: [1.5, 2.5] }]]);
+});
+
+test('a workbook and the table of a shapefile in a zip are read, and a file of another kind stops', () => {
+  const sheet = '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="C1" t="inlineStr"><is><t>Lat &amp; more</t></is></c></row><row r="2"><c r="A2"><v>1.5</v></c><c r="B2"/></row></sheetData></worksheet>';
+  assert.deepEqual(tablesIn('a.xlsx', zip({ 'xl/sharedStrings.xml': '<sst><si><t>Code</t></si></sst>', 'xl/worksheets/sheet1.xml': sheet })), [[['Code', '', 'Lat & more'], ['1.5', '']]]);
+  const head = Buffer.alloc(32); head.writeUInt32LE(2, 4); head.writeUInt16LE(65, 8); head.writeUInt16LE(5, 10);
+  const field = Buffer.alloc(32); field.write('CODE'); field[16] = 4;
+  assert.deepEqual(tablesIn('b.zip', zip({ 'list.dbf': Buffer.concat([head, field, Buffer.from('\r AB  *CD  ')]) })), [[['CODE'], ['AB']]]);
+  assert.throws(() => tablesIn('c.txt', Buffer.alloc(0)), /no reader/);
 });
 
 // ---- Whole imports, in a copy of the test museum ----------------------------------------------------------------------------------------

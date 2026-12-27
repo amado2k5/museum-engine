@@ -1,31 +1,7 @@
-// Small readers of the containers in which the gazetteers of the harvest come: CSV, a zip with a table in it, a workbook (.xlsx), the
-// table of a shapefile (.dbf), a tar archive. Each takes the bytes that the gate has compared with their line, and gives the rows as
-// text. They read what these files hold and no more: no formula, no date format, no encryption. Pure.
+// Small readers of the containers in which the gazetteers of the harvest come: a zip with a table in it, a workbook (.xlsx), the table of a
+// shapefile (.dbf). Each takes the bytes that the gate has compared with their line, and gives the rows as text. They read what these files
+// hold and no more: no formula, no date format, no encryption. A CSV is read by holders-read.ts, a tar archive by tar.ts. Pure.
 import { inflateRawSync } from 'node:zlib';
-
-/** The rows of a CSV text (RFC 4180), each as an object by the names of the first row. */
-export function* csvRows(text: string): Generator<Record<string, string>> {
-  let head: string[] | undefined;
-  let row: string[] = [];
-  let cell = '';
-  let quoted = false;
-  const give = (): Record<string, string> | undefined => {
-    row.push(cell); cell = '';
-    const cells = row; row = [];
-    if (cells.length === 1 && cells[0] === '') return undefined;
-    if (!head) { head = cells.map((c, i) => (i ? c : c.replace(/^\ufeff/, ''))); return undefined; }
-    return Object.fromEntries(head.map((k, i) => [k, cells[i] ?? '']));
-  };
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i]!;
-    if (quoted) { if (c !== '"') cell += c; else if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false; continue; }
-    if (c === '"' && cell === '') quoted = true;
-    else if (c === ',') { row.push(cell); cell = ''; }
-    else if (c === '\n') { const r = give(); if (r) yield r; }
-    else if (c !== '\r') cell += c;
-  }
-  if (cell || row.length) { const r = give(); if (r) yield r; }
-}
 
 /** The files of a zip archive by their names, each unpacked when it is asked for. */
 export function zipFiles(bytes: Buffer): Map<string, () => Buffer> {
@@ -87,24 +63,6 @@ export function dbfRows(bytes: Buffer): string[][] {
     out.push(fields.map((f) => row.toString('utf8', f.from, f.from + f.size).replace(/\0/g, '').trim()));
   }
   return out;
-}
-
-/** One file of a tar archive: the first whose path ends so. */
-export function tarFile(bytes: Buffer, ends: string): Buffer | undefined {
-  let long: string | undefined;
-  for (let at = 0; at + 512 <= bytes.length;) {
-    const text = (from: number, n: number): string => bytes.toString('utf8', at + from, at + from + n).replace(/\0[\s\S]*$/, '');
-    if (!bytes[at]) { at += 512; continue; }
-    const size = parseInt(text(124, 12).trim() || '0', 8), type = text(156, 1);
-    const body = bytes.subarray(at + 512, at + 512 + size);
-    const name = long ?? (text(345, 155) ? `${text(345, 155)}/${text(0, 100)}` : text(0, 100));
-    long = undefined;
-    if (type === 'L') long = body.toString('utf8').replace(/\0[\s\S]*$/, '');
-    else if (type === 'x') long = /\d+ path=([^\n]+)\n/.exec(body.toString('utf8'))?.[1];
-    else if ((type === '0' || type === '') && name.endsWith(ends)) return body;
-    at += 512 + Math.ceil(size / 512) * 512;
-  }
-  return undefined;
 }
 
 export type CodedPoint = { geo: [number, number] } | { why: string };

@@ -790,3 +790,13 @@ number in `tools/safety/blocked.ts`.
 - **After the second reader:** the Smithsonian writes the narrow place first, but with a colon the wide one ("Raqqa, Syria"; "Syria: Ḩalab, Aleppo"). In American History the accession number is that of the whole gift.
 - **What the reader did not see, found in the word lists of all four harvests:** "United States: New York, Batavia" and "Cameroon, Bali" would have joined Jakarta and Bali.
 - **Princeton writes the code before the place** ("Place made: …"); the adapter takes it off.
+
+## The importer of Wikimedia Commons (E-14), 27 December 2026
+
+- **Turkey, by the lines of the manifests:** 26,859 lines, 24,502 files, 2,105 of them in two sets or more, 555 that are no picture (370 svg, 122 pdf, 63 of film, sound and djvu), 23,947 pictures. Every sidecar has its line, and no file has lines that disagree.
+- **Turkey, by a plan over 256 pictures** (250 drawn at random among those under 4 MB, and the examples of the contract; the drive gives about one small file a second, so the whole country was not read):
+  120 records; 53 in the queue (A 3, B 0, C 5, D 26, E 32; a picture can stand in two groups); 77 "Public domain" without an accepted reason (`age` 7, `us` 20, `old` 13, `one-law` 37, `none` 0); 6 of 8 "No restrictions" held. 53 "Public domain" copied: `died_100` 33, `age_and_us` 16, `released` 4.
+  The other 23,691 were not there and were passed over. The first plan had 7 pictures that only the gate's own picture rule refused, at the door: they stood in `held.md` and not in the queue. Now they stand in the queue.
+- **The templates open almost nothing that the categories do not.** In a random sample of 276 sidecars, 52 files were copied by a reason, and each of the 52 has it in its categories too.
+- **Iraq, by a plan over all its files of three sources:** NASA 56 pictures, ESA 4, Bell 223. The first plan gave 38, 2 and 194 records, and 18, 2 and 29 in the queue. Its 6,641 files of Commons have no line for their sidecar, so that source stops with the message of the contract.
+- **A name that is common in one language is a word in another**: "san" (Italian, holy) and "kind" (German, child) find too much. A wrong word costs one look, so they stay.

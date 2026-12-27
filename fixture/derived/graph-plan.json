@@ -1,7 +1,7 @@
 {
  "about": "Written by \"museum graph:plan\": what of the records goes into the graph database, in the order of schema/graph.json, and what is left out (docs/engineering/05-graph.md).",
  "museum": "testland",
- "rev": "ec133441b81908ed",
+ "rev": "22fab3d394f13dbd",
  "limits": {
   "nodes": 200000,
   "relationships": 400000,
@@ -11,23 +11,23 @@
   "nodes": 170000,
   "relationships": 340000
  },
- "records": 64,
- "nodes": 48,
- "relationships": 70,
+ "records": 69,
+ "nodes": 51,
+ "relationships": 75,
  "used_percent": {
-  "nodes": 0.02,
+  "nodes": 0.03,
   "relationships": 0.02
  },
  "labels": {
   "Area": 2,
-  "Event": 4,
+  "Event": 5,
   "Group": 2,
   "Holder": 1,
   "Monument": 3,
   "Object": 8,
   "Period": 2,
-  "Person": 7,
-  "Place": 12,
+  "Person": 8,
+  "Place": 13,
   "Route": 1,
   "State": 2,
   "Topic": 2,
@@ -35,22 +35,22 @@
  },
  "types": {
   "ABOUT": 2,
-  "BORN_IN": 4,
+  "BORN_IN": 5,
   "COMMISSIONED_BY": 2,
   "COMPOSED_BY": 1,
-  "DIED_IN": 1,
+  "DIED_IN": 2,
   "FOLLOWS": 2,
   "FOUNDED_IN": 1,
   "FOUND_AT": 5,
-  "HAD_PARTICIPANT": 1,
+  "HAD_PARTICIPANT": 2,
   "HELD_BY": 8,
   "IN_REIGN_OF": 2,
   "LIVED_IN": 2,
-  "LOCATED_IN": 13,
+  "LOCATED_IN": 14,
   "MADE_IN": 1,
   "MEMBER_OF": 4,
   "NEAR": 1,
-  "OCCURRED_AT": 3,
+  "OCCURRED_AT": 4,
   "RELATED_TO": 7,
   "RULER_OF": 1,
   "SEAT_AT": 2,
@@ -63,14 +63,14 @@
  "steps": [
   {
    "name": "first rank",
-   "records": 15,
-   "loaded": 15,
+   "records": 16,
+   "loaded": 16,
    "left_out": 0
   },
   {
    "name": "people, states, events",
-   "records": 17,
-   "loaded": 17,
+   "records": 18,
+   "loaded": 18,
    "left_out": 0
   },
   {
@@ -93,8 +93,8 @@
   },
   {
    "name": "villages",
-   "records": 6,
-   "loaded": 6,
+   "records": 7,
+   "loaded": 7,
    "left_out": 0
   },
   {
@@ -107,7 +107,7 @@
  "left_out": {
   "never": {
    "media": 9,
-   "source": 7
+   "source": 9
   },
   "no_step": 0,
   "cut": 0,

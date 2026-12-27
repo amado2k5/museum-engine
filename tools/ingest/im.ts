@@ -62,7 +62,7 @@ export const importer: Importer = {
     const states = stateFile(), values = valuesFile(), reader = valueReader(values);
     const known = (word: string): boolean => values.occupation.known.includes(word) || Object.hasOwn(values.occupation.out, word) || Object.hasOwn(values.occupation.as, word);
     const built = buildIm({
-      settings, languages, records, some: (ids) => commit.some(ids), outline, born_from: livingFile().born_from,
+      country: country().name as string, settings, languages, records, some: (ids) => commit.some(ids), outline, born_from: livingFile().born_from,
       ofCountry: (q) => here.has(q), years: (q) => years.get(q),
       states: new Set([...states.line, ...states.dynasties, ...states.eras, ...states.others].flatMap((r) => r[1] || [])),
       // The records of the other steps; those of this step in an earlier run are not among them.

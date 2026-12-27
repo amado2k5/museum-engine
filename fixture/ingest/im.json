@@ -1,0 +1,17 @@
+{
+ "about": "The settings of the records of islam.museum in Testland (contracts/im.md, section 8). The commit is that of a made-up repository (tests/lib/im-repo.ts).",
+ "v": 1,
+ "commit": "b886b7019f5264e630b562eb600e9a96a0cca5b6",
+ "made_up": "2026-12-26",
+ "review": [
+  "published"
+ ],
+ "lived_in": true,
+ "expect": {
+  "records": 4,
+  "within": 0.15
+ },
+ "max_records": 20,
+ "keep": [],
+ "leave_out": []
+}

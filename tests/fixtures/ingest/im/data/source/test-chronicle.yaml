@@ -1,0 +1,10 @@
+id: source/test-chronicle
+class: source
+kind: primary
+type: book
+title: "The Test Chronicle"
+label: {en: "The Test Chronicle"}
+author: [{family: Chronicler, given: Test}]
+issued: {date-parts: [[1901]]}
+publisher: "Test Publisher"
+status: {review: published}

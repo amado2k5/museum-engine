@@ -49,6 +49,11 @@ const TIES: Record<string, readonly string[]> = {
   person: ['born_in', 'died_in', 'buried_in', 'lived_in', 'built', 'patron_of', 'ruler_of', 'ruled_over'], event: ['occurred_at', 'located_in'], group: ['located_in', 'lived_in'],
   object: ['made_in', 'found_in', 'found_at', 'discovered_in', 'located_in', 'held_in', 'held_by', 'kept_in'], work: ['about'],
 };
+/** The words of the line `tie`: what connects the record with the country. */
+const TIE_WORDS: Record<string, string> = {
+  born_in: 'born in', died_in: 'died in', buried_in: 'buried in', lived_in: 'lived in', built: 'built', patron_of: 'patron of', ruler_of: 'ruled', ruled_over: 'ruled',
+  occurred_at: 'it took place at', located_in: 'at', made_in: 'made in', found_in: 'found in', found_at: 'found at', discovered_in: 'found in', held_in: 'kept in', held_by: 'kept in', kept_in: 'kept in', about: 'about',
+};
 /** Where each class has its dates. */
 const DATES: Record<string, readonly [string, string?]> = { person: ['born', 'died'], building: ['built'], event: ['date'], polity: ['start', 'end'], group: ['founded', 'dissolved'], work: ['composed'], object: ['made'], place: ['founded'] };
 const NAME_TYPE: Record<string, string> = { kunya: 'kunya', nisba: 'nisba' };
@@ -57,6 +62,8 @@ const EXT: Record<string, RegExp> = { wikidata: /^Q\d+$/, pleiades: /^\d+$/, geo
 // ---- Input and output -----------------------------------------------------------------------------------------------------------------------
 
 export type ImInput = {
+  /** The name of the country, for the line `tie`. */
+  country: string;
   settings: ImSettings; languages: NameLanguages;
   /** The records of the eight classes. */
   records: Iterable<ImRec>;
@@ -315,12 +322,32 @@ export function buildIm(input: ImInput): ImResult {
     if (disputed) forWriter.push(`\`${id}\`: islam.museum sets out several positions, so its first sentence is not copied. Write one, with the link https://islam.museum/en/${r.id}/`);
     if (alive) counts.living++;
     const rec: Rec = {
-      id, kind, label: found.label.t, ...(names.length ? { names } : {}), ...(desc ? { desc } : {}), ...dates, ...(geo ? { geo, geop: WIDE.has(r.kind ?? '') ? 'centroid' as const : r.coordinate_precision === 'site' ? 'exact' as const : 'approx' as const } : {}),
-      ...(facts.length ? { facts } : {}), ext, x: { ...(Object.keys(x).length ? { im: x } : {}), ...(many ? { s: { ...(desc ? { desc: 0 } : {}), ...(geo ? { geo: 0 } : {}), ext: 0 } } : {}) },
+      id, kind, label: found.label.t, ...(names.length ? { names } : {}), ...(desc ? { desc } : {}), tie: tieOf(r), ...dates, ...(geo ? { geo, geop: WIDE.has(r.kind ?? '') ? 'centroid' as const : r.coordinate_precision === 'site' ? 'exact' as const : 'approx' as const } : {}),
+      ...(facts.length ? { facts } : {}), ext, x: { ...(Object.keys(x).length ? { im: x } : {}), ...(many ? { s: { ...(desc ? { desc: 0 } : {}), tie: 0, ...(geo ? { geo: 0 } : {}), ext: 0 } } : {}) },
       src, prov: { by: 'ingest/im', v: 1 }, own: 'im', imp, ...(flags.length ? { flags } : {}),
     };
     if (!Object.keys(rec.x!).length) delete rec.x;
     return { rec, im: r, caught: numbers, item, rows, rel: [] };
+  }
+
+  /** What connects a record with the country, in one line made from its own statements. A statement that islam.museum is not sure of says so. */
+  function tieOf(r: ImRec): string {
+    const cls = clsOf(r.id), sign = why.get(r.id)!;
+    if (cls === 'place' || cls === 'building') return `It lies in ${input.country}`;
+    if (keep.has(r.id) && !TIES[cls]?.includes(sign)) return keep.get(r.id)!;
+    if (cls === 'polity') return `One of the states of ${input.country}: ${sign === 'its capital' ? 'its capital lay here' : sign === 'a place that it ruled' ? 'it ruled a place here' : 'it stands in the list of this museum'}`;
+    // Two statements on one place are one: "Born and died in Baghdad".
+    const said: { words: string[]; name: string }[] = [];
+    for (const t of TIES[cls]!) {
+      if (living.has(r.id) && t === 'lived_in') continue;
+      const x = relsOf(r).find((y) => y.type === t && y.target && why.has(find(y.target)?.id ?? ''));
+      const name = x && english(find(x.target!)!), at = name && `${name}${x.confidence === 'medium' || x.confidence === 'low' ? ' (not certain)' : ''}`;
+      if (!at || reader(name).length) continue;
+      const words = TIE_WORDS[t]!, same = said.find((y) => y.name === at && / in$/.test(y.words.at(-1)!) && / in$/.test(words));
+      if (same) { if (!same.words.includes(words)) same.words.push(words); } else if (!said.some((y) => y.name === at && y.words.includes(words))) said.push({ words: [words], name: at });
+    }
+    const text = said.slice(0, 2).map(({ words, name }) => `${words.slice(0, 2).map((x, i, all) => (i < all.length - 1 ? x.replace(/ in$/, '') : x)).join(' and ')} ${name}`).join('; ');
+    return text ? text[0]!.toUpperCase() + text.slice(1) : `islam.museum connects this ${cls} with ${input.country}`;
   }
 
   // The relations. What a relation names and the eight classes do not have is read by its id.

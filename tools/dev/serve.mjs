@@ -38,7 +38,7 @@ function graphBinding(origin) {
   return {
     fetch(request) {
       const url = new URL(request.url);
-      return fetch(new URL(`${url.pathname}${url.search}`, base), { method: request.method, headers: request.headers });
+      return fetch(new URL(`${url.pathname}${url.search}`, base), { method: request.method, headers: request.headers, ...(request.body ? { body: request.body, duplex: 'half' } : {}) });
     },
   };
 }
@@ -64,7 +64,7 @@ export function createDevServer({ slug, dist, media = null, tiles = null, robots
   return createServer(async (req, res) => {
     try {
       if (!remember) forget();
-      const request = new Request(`http://${req.headers.host ?? '127.0.0.1'}${req.url}`, { method: req.method, headers: req.headers });
+      const request = new Request(`http://${req.headers.host ?? '127.0.0.1'}${req.url}`, { method: req.method, headers: req.headers, ...(req.method === 'POST' ? { body: Readable.toWeb(req), duplex: 'half' } : {}) });
       const response = await worker.fetch(request, env, ctx);
       res.writeHead(response.status, Object.fromEntries(response.headers));
       if (response.body && req.method !== 'HEAD') await pipeline(Readable.fromWeb(response.body), res);

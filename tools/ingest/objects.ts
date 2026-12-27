@@ -22,6 +22,7 @@ import {
   readSmithsonian, readWalters, readWellcome, type Fact, type HolderObject, type Where,
 } from './lib/holders-read.ts';
 import { readLedger } from './lib/ledger.ts';
+import { asksMore } from './lib/licence.ts';
 import type { ManifestLine } from './lib/manifest.ts';
 import { importanceByRule, Importance } from './lib/object-importance.ts';
 import { objectKind } from './lib/object-kind.ts';
@@ -295,6 +296,8 @@ async function picture(c: Ctx, p: HolderObject['pictures'][number], m: Make): Pr
   if (!lic.copy) { report.count('pictures refused by the licence'); return undefined; }
   // The stricter of the two holds: the licence line of the harvest, and what the holder's own file says.
   if (m.o.closed) { report.count('pictures left out: the holder says that the work is not free'); report.list('pictures that the holder closes', `\`${m.id}\`: ${m.o.closed}`); return undefined; }
+  const more = m.o.licences?.find((s) => asksMore(lic, s));
+  if (more) { report.count('pictures left out: the holder asks for more than the licence line'); report.list('pictures that the holder closes', `\`${m.id}\`: the licence line reads "${lic.cls}${lic.version ? ` ${lic.version}` : ''}", the holder says "${more}"`); return undefined; }
   const dead = ofModernDead(m.o, m.dates ?? dateOf(m.o));
   if (dead) { report.count('pictures left out: modern dead, wounded or detained'); report.list('pictures left out: modern dead, wounded or detained', `\`${m.id}\`: "${dead}"`); return undefined; }
   if (!m.o.page) { report.count('pictures left out: no page of the holder'); gate.hold(`\`${m.id}\``, 'the file of the holder gives no page for visitors, and a picture needs one'); return undefined; }

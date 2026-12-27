@@ -28,6 +28,8 @@ export type HolderObject = {
   unit?: string;
   /** The holder's own statement that the work or its picture is not free. The stricter of it and the licence line holds. */
   closed?: string;
+  /** The licence of the pictures as the holder's file abbreviates it ("CC BY-SA 4.0"). It may ask for more than the licence line does. */
+  licences?: string[];
   /** Persons whom the subjects of the holder name: a word of their name is no place ("Syrie Maugham"). */
   people?: string[];
 };
@@ -208,6 +210,9 @@ export function readRijksmuseum(file: unknown, at: Where): HolderObject {
 /** The licence of a picture as a holder abbreviates it, when it is none of the open ones. */
 const notFree = (short: unknown): string | false => words(short) !== '' && !/^(?:pdm|pd|public domain(?: mark)?|cc0|cc[ -]by(?:[ -]sa)?)(?: [\d.]+)?$/i.test(words(short)) && `rights of the image: ${words(short)}`;
 
+const licencesOf = (short: string[]): { licences?: string[] } => { const said = [...new Set(short.filter(Boolean))]; return said.length ? { licences: said } : {}; };
+const berlinRights = (f: Record<string, unknown>): string[] => [f.image_right, obj(f.avers).copyright, obj(f.revers).copyright].map((x) => words(typeof x === 'string' ? x : obj(x).short));
+
 // ── Berlin: a coin in a file of its own. Facts only: no description is copied (CC BY-SA). ─────────────────
 export function readBerlin(file: unknown, at: Where): HolderObject {
   const f = obj(file);
@@ -231,7 +236,7 @@ export function readBerlin(file: unknown, at: Where): HolderObject {
       ['acquisition', some(f.accession, obj(f.access_type).access_type_name).join(', ')]).concat(texts(f.provenienz_extern).map((v) => ({ k: 'provenance', v }))),
     ext: { berlin: number }, page: words(f.permalink),
     ...closedBy(words(f.image_restriction) !== '' && words(f.image_restriction) !== 'free' && stated('image_restriction', f.image_restriction),
-      ...[f.image_right, obj(f.avers).copyright, obj(f.revers).copyright].map((x) => notFree(typeof x === 'string' ? x : obj(x).short))),
+      ...berlinRights(f).map(notFree)), ...licencesOf(berlinRights(f)),
     // What the two sides show, and their legends, in both languages. They are read for the flags and never copied.
     flagWords: flagged(f.title, item.item_en, material, ...sides), record: at.record,
     // The front is "vs" and the back "rs": each side has its photographer.
@@ -421,7 +426,7 @@ export function readWellcome(file: unknown, at: Where): HolderObject {
     kind: { title: words(source.title) || undefined, classification: genres[0] },
     places: places.map((text) => ({ text, says: 'depicted' })), cultures: [], dates: {}, facts: facts(['classification', genres.join('; ')]),
     ext: { wellcome: id }, page: pageBy('wellcome', words(source.id)), ...(people.length ? { people } : {}),
-    ...closedBy(...list(obj(file).locations).map((l) => words(obj(obj(l).license).id)).map((l) => l !== '' && !/^(?:pdm|cc-0|cc0|cc-by|cc-by-sa)$/.test(l) && `license: ${l}`)),
+    ...licencesOf(list(obj(file).locations).map((l) => words(obj(obj(l).license).id))), ...closedBy(...list(obj(file).locations).map((l) => words(obj(obj(l).license).id)).map((l) => l !== '' && !/^(?:pdm|cc-0|cc0|cc-by|cc-by-sa)$/.test(l) && `license: ${l}`)),
     flagWords: [...flagged(source.title, genres[0], '', source.description), ...tagged(subjects, genres)], record: at.record, pictures: at.pictures ?? [],
   };
 }

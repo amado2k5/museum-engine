@@ -388,7 +388,7 @@ test('lineage follows succession, what came before, and descent', async () => {
     { predicate: 'child_of', a: 'person/sened', b: 'person/hor-aha', role: 'father' },
     { predicate: 'child_of', a: 'person/sened', b: 'person/meret', role: 'mother' },
     { predicate: 'child_of', a: 'person/teti-ankh', b: 'person/sened', role: 'father' },
-    { predicate: 'successor_of', a: 'person/sened', b: 'person/hor-aha' },
+    { predicate: 'successor_of', a: 'person/sened', b: 'person/hor-aha', cert: 'probable', note: 'the years are disputed' },
     { predicate: 'successor_of', a: 'person/teti-ankh', b: 'person/sened' },
   ]);
   const back = await w.body('/lineage?id=period/third-age&dir=back');

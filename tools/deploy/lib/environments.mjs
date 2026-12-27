@@ -7,7 +7,7 @@
 // they must agree: a tool that is told one museum and stands in another stops.
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { BUCKETS as BY_NAME, CLOSED_ENVIRONMENTS, MUSEUMS, checkConfig, environment as environmentOf, hosting as hostingOf, isFilling, museumRoot } from '../../lib/config.mjs';
+import { BUCKETS as BY_NAME, CLOSED_ENVIRONMENTS, MUSEUMS, checkConfig, environment as environmentOf, hosting as hostingOf, museumRoot, robotsWait } from '../../lib/config.mjs';
 
 export { USER_AGENT } from '../../lib/config.mjs';
 
@@ -61,8 +61,8 @@ export function assertOpenEnvironment(name, slug) {
   throw new Error(`${who} closed ${name.toUpperCase()} on ${day(closed.since)}. Nothing was uploaded and nothing was deployed: choose production. A later decision opens it again in one place, "closed_environments" in registry/countries.json of the engine`);
 }
 
-/** An environment as it is served today: production keeps search engines away while museum.json (`config`) says that the museum is still being filled, and is open to them without that field. */
-export const asServed = (env, config) => (isFilling(config) ? Object.freeze({ ...env, robots: 'noindex' }) : env);
+/** An environment as it is served today: production keeps crawlers away while museum.json (`config`) says that they wait until the museum is full (`opening.robots` is "closed"), and is open to them otherwise. */
+export const asServed = (env, config) => (robotsWait(config) ? Object.freeze({ ...env, robots: 'noindex' }) : env);
 
 /** One environment of the museum of a run. A closed one is refused. */
 export function targetOf(name, museum) {

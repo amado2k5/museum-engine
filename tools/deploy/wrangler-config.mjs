@@ -23,7 +23,7 @@ export function assertNoInstance(config) {
   if (config?.graph && Object.hasOwn(config.graph, 'instance')) throw new Error('museum.json holds graph.instance, which is a part of a secret address (decision E14): remove it, and commit the file without it');
 }
 
-/** The text of the configuration file. `main` of the file is the full path of the Worker in this engine. `config` is the museum.json of the museum: while it is still being filled, search engines stay away. */
+/** The text of the configuration file. `main` of the file is the full path of the Worker in this engine. `config` is the museum.json of the museum: it may keep crawlers away while the museum is still being filled. */
 export function wranglerConfig({ slug, environmentName, worker, config = null }) {
   if (!WORKERS.includes(worker)) throw usage(`--worker is ${WORKERS.join(' or ')}, not "${worker}"`);
   const museum = hosting(slug);

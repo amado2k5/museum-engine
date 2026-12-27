@@ -20,7 +20,8 @@ import { main as wrangler } from '../tools/deploy/wrangler-config.mjs';
 import { ENGINE, MUSEUMS, checkConfig } from '../tools/lib/config.mjs';
 import { listen } from '../tools/dev/serve.mjs';
 
-const OPENING = { state: 'filling', since: '2026-12-27', decided_by: 'the founder' };
+const OPENING = { state: 'filling', since: '2026-12-27', decided_by: 'the founder', robots: 'open' };
+const CLOSED = { ...OPENING, robots: 'closed' };
 const LINE = 'This museum is still being filled. What stands here has its sources.';
 const NOTE = /<p class="filling" role="note">[\s\S]*?<\/p>\n/;
 
@@ -50,7 +51,8 @@ test('museum.json: the field may be left out, and is checked strictly when it is
   assert.equal(checkConfig(structuredClone(plain)).opening, undefined);
   assert.deepEqual(checkConfig({ ...plain, opening: OPENING }).opening, OPENING);
   for (const [bad, says] of [[null, /must be an object/], ['filling', /must be an object/], [[], /must be an object/], [{ ...OPENING, state: 'open' }, /"opening\.state" must be "filling"/], [{ ...OPENING, state: undefined }, /"opening\.state"/],
-    [{ state: 'filling', decided_by: 'x' }, /"opening\.since" must be the day/], [{ ...OPENING, since: '27 December 2026' }, /"opening\.since"/], [{ ...OPENING, since: '2026-02-30' }, /"opening\.since"/], [{ ...OPENING, since: 20261227 }, /"opening\.since"/],
+    [{ state: 'filling', decided_by: 'x', robots: 'open' }, /"opening\.since" must be the day/], [{ ...OPENING, since: '27 December 2026' }, /"opening\.since"/], [{ ...OPENING, since: '2026-02-30' }, /"opening\.since"/], [{ ...OPENING, since: 20261227 }, /"opening\.since"/],
+    [{ ...OPENING, robots: undefined }, /"opening\.robots" must be "open"/], [{ ...OPENING, robots: 'allow' }, /"opening\.robots"/], [{ ...OPENING, robots: true }, /"opening\.robots"/],
     [{ ...OPENING, decided_by: ' ' }, /who decided it/], [{ ...OPENING, until: '2027-01-01' }, /"opening\.until" is no setting/]]) assert.throws(() => checkConfig({ ...plain, opening: bad }), says, JSON.stringify(bad));
 });
 
@@ -137,36 +139,38 @@ test('check:launch: the points of fullness are printed and counted and do not st
   set({ opening: OPENING });
 });
 
-test('production of a museum that is being filled keeps search engines away, and opens when the field is gone', async () => {
+test('a museum that is being filled is open to crawlers or closed, as its field says, and the smoke test of production asks for exactly that', async () => {
   for (const slug of Object.keys(MUSEUMS)) {
-    assert.equal(targetOf('production', { slug, config: { opening: OPENING } }).robots, 'noindex');
-    for (const config of [{}, null]) assert.deepEqual(targetOf('production', { slug, config }), environment('production', slug));
-    assert.equal(asServed(environment('uat', slug), {}).robots, 'noindex');
+    assert.equal(targetOf('production', { slug, config: { opening: CLOSED } }).robots, 'noindex');
+    for (const config of [{}, null, { opening: OPENING }]) assert.deepEqual(targetOf('production', { slug, config }), environment('production', slug));
+    for (const config of [{}, { opening: OPENING }]) assert.equal(asServed(environment('uat', slug), config).robots, 'noindex');
   }
   const out = join(tmp, 'site.toml');
   const robots = () => inside(() => { wrangler(['--environment', 'production', '--worker', 'site', '--out', out], { log: () => {} }); return /^ROBOTS = "(.*)"$/m.exec(readFileSync(out, 'utf8'))[1]; });
-  set({ opening: OPENING });
-  assert.equal(await robots(), 'noindex');
-  // The smoke test of production expects the closed host: it asks the code of the Worker, run as the configuration says.
+  // The smoke test of production, against the code of the Worker with one setting or the other.
   const ask = async (dist, mode) => {
     const { origin, close } = await listen({ slug: 'testland', dist, robots: mode });
     const lines = [];
     const here = (url, init) => fetch(String(url).replace('https://testland.islam.museum', origin), init);
-    await inside(() => smoke(['--environment', 'production', '--dist', dist, '--sample', '2'], { env: {}, log: (l) => lines.push(l), fetch: here }));
-    await close();
-    return lines.filter((l) => /X-Robots-Tag|robots\.txt|is the page of this build/.test(l));
+    try { await inside(() => smoke(['--environment', 'production', '--dist', dist, '--sample', '2', '--tiles', join(museum, 'derived/tiles/tiles.json')], { env: {}, log: (l) => lines.push(l), fetch: here })); }
+    finally { await close(); }
+    return lines.filter((l) => /X-Robots-Tag is|Content-Signal|robots\.txt (?:allows|closes|names)/.test(l));
   };
-  const closed = await ask(filling, 'noindex');
-  assert.ok(closed.some((l) => l === 'ok    X-Robots-Tag is "noindex, nofollow"') && closed.some((l) => l === 'ok    /robots.txt closes the whole site'), closed.join('\n'));
-  assert.ok((await ask(filling, 'allow')).some((l) => l.startsWith('FAIL  X-Robots-Tag is "noindex, nofollow"')));
-  set({});
-  assert.equal(await robots(), 'allow');
-  const open = await ask(full, 'allow');
-  assert.ok(open.some((l) => l === 'ok    X-Robots-Tag is "all"') && open.some((l) => l === 'ok    /robots.txt allows every crawler'), open.join('\n'));
-  assert.ok((await ask(full, 'noindex')).some((l) => l.startsWith('FAIL  X-Robots-Tag is "all"')));
+  const SIGNAL = 'ai-train=yes, search=yes, ai-input=yes';
+  const open = ['ok    X-Robots-Tag is "all"', `ok    Content-Signal is "${SIGNAL}"`, 'ok    /robots.txt allows every crawler', 'ok    /robots.txt has the Content-Signal line', 'ok    /robots.txt names the sitemap'];
+  const closed = ['ok    X-Robots-Tag is "noindex, nofollow"', 'ok    no Content-Signal is sent', 'ok    /robots.txt has no Content-Signal line', 'ok    /robots.txt closes the whole site'];
+  // Being filled and open, being filled and closed, and full.
+  for (const [opening, dist, mode, wants] of [[OPENING, filling, 'allow', open], [CLOSED, filling, 'noindex', closed], [undefined, full, 'allow', open]]) {
+    set(opening ? { opening } : {});
+    assert.equal(await robots(), mode);
+    assert.deepEqual(await ask(dist, mode), wants);
+    // A host with the other setting fails each of these questions.
+    const other = await ask(dist, mode === 'allow' ? 'noindex' : 'allow');
+    for (const says of ['X-Robots-Tag is', 'Content-Signal is', 'robots.txt has', mode === 'allow' ? 'robots.txt allows' : 'robots.txt closes']) assert.ok(other.some((l) => l.startsWith('FAIL') && l.includes(says)), `${says}\n${other.join('\n')}`);
+  }
 });
 
-test('nothing is announced while the museum is being filled, and the first deploy without the field announces every page', async () => {
+test('IndexNow is told of an open museum that is being filled, not of a closed one, and the first deploy without the field announces every page', async () => {
   const s3 = fakeS3();
   const sent = [];
   const send = async (_url, init) => { sent.push(...JSON.parse(init.body).urlList); return new Response('', { status: 200 }); };
@@ -180,9 +184,14 @@ test('nothing is announced while the museum is being filled, and the first deplo
     return lines.join('\n');
   };
   const every = pages.filter((f) => f !== '404.html').map((f) => `https://testland.islam.museum/${f.slice(0, -'index.html'.length)}`).sort();
-  set({ opening: OPENING });
-  for (const [time, ...more] of [['2026-12-27T10:00:00Z'], ['2026-12-27T11:00:00Z', '--announce-all']]) assert.match(await deploy(filling, time, ...more), /^IndexNow: skipped\. https:\/\/testland\.islam\.museum is still being filled.*with announce_all neither/);
+  set({ opening: CLOSED });
+  for (const [time, ...more] of [['2026-12-27T10:00:00Z'], ['2026-12-27T11:00:00Z', '--announce-all']]) assert.match(await deploy(filling, time, ...more), /^IndexNow: skipped\. https:\/\/testland\.islam\.museum is still being filled and keeps crawlers away.*with announce_all neither/);
   assert.deepEqual(sent, []);
+  // The same museum, opened to crawlers before it is full: a deploy with announce_all tells of every page.
+  set({ opening: OPENING });
+  assert.match(await deploy(filling, '2026-12-28T10:00:00Z', '--announce-all'), /IndexNow received \d+ addresses/);
+  assert.deepEqual(sent.toSorted(), every);
+  sent.length = 0;
   set({});
   assert.match(await deploy(full, '2027-02-01T10:00:00Z'), /IndexNow received \d+ addresses/);
   assert.deepEqual(sent.toSorted(), every);
@@ -212,6 +221,9 @@ test('UAT is closed: every way to it stops with the founder\'s day, before a key
     set({ ...yemen, opening: OPENING });
     assert.throws(() => facts(['--repository', 'amado2k5/yemen-museum', '--environment', 'uat'], quiet), refused);
     assert.equal(facts(['--repository', 'amado2k5/yemen-museum', '--environment', 'production'], quiet).opening, 'filling');
+    assert.equal(facts(['--repository', 'amado2k5/yemen-museum'], quiet).robots, 'open');
+    set({ ...yemen, opening: CLOSED });
+    assert.equal(facts(['--repository', 'amado2k5/yemen-museum'], quiet).robots, 'closed');
     for (const tool of [publish, publishMedia, publishTiles]) await assert.rejects(tool(['--environment', 'uat'], never), refused);
     assert.throws(() => wrangler(['--environment', 'uat', '--worker', 'site', '--out', join(tmp, 'x.toml')], quiet), refused);
     set(yemen);

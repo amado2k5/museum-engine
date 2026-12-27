@@ -72,18 +72,22 @@ const LATIN_LETTER = /^(?:(?![A-Za-z])\p{Script=Latin}|\p{M}|[\u02b0-\u02ff])$/u
 
 /** The states of `opening` in museum.json. A museum that is open, or not opened yet, has no such field. */
 const OPENING_STATES = Object.freeze(['filling']);
+const OPENING_ROBOTS = Object.freeze(['open', 'closed']);
 const isDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v);
 /** `opening`: a museum that stands at its public address while it is still being filled (docs/decisions.md, E34). */
 function checkOpening(opening) {
   if (opening === undefined) return;
-  if (!opening || typeof opening !== 'object' || Array.isArray(opening)) fail('"opening" must be an object: { "state": "filling", "since": "2026-12-27", "decided_by": "the founder" }. A museum that is full has no such field');
-  for (const k of Object.keys(opening)) if (!['state', 'since', 'decided_by'].includes(k)) fail(`"opening.${k}" is no setting that a tool reads. The settings are "state", "since" and "decided_by"`);
+  if (!opening || typeof opening !== 'object' || Array.isArray(opening)) fail('"opening" must be an object: { "state": "filling", "since": "2026-12-27", "decided_by": "the founder", "robots": "open" }. A museum that is full has no such field');
+  for (const k of Object.keys(opening)) if (!['state', 'since', 'decided_by', 'robots'].includes(k)) fail(`"opening.${k}" is no setting that a tool reads. The settings are "state", "since", "decided_by" and "robots"`);
   if (!OPENING_STATES.includes(opening.state)) fail(`"opening.state" must be ${OPENING_STATES.map((s) => `"${s}"`).join(' or ')}, not ${JSON.stringify(opening.state)}. To end the filling, take the whole field "opening" out`);
   if (!isDay(opening.since)) fail(`"opening.since" must be the day of the decision, as "2026-12-27", not ${JSON.stringify(opening.since)}`);
   if (!isText(opening.decided_by)) fail('"opening.decided_by" must say who decided it');
+  if (!OPENING_ROBOTS.includes(opening.robots)) fail(`"opening.robots" must be "open" (search engines and AI crawlers may read the museum now) or "closed" (they wait until it is full), not ${JSON.stringify(opening.robots)}`);
 }
 /** Whether a museum stands at its public address while it is still being filled. `c` is a checked museum.json, or null where none is at hand. */
 export const isFilling = (c) => c?.opening?.state === 'filling';
+/** Whether crawlers wait until the museum is full: only a museum that is being filled can say so. */
+export const robotsWait = (c) => isFilling(c) && c.opening.robots !== 'open';
 
 /** The keys that a museum may leave out. A key that is there and wrong stops the tool: nothing would say later that it has no effect. */
 function checkAdded(raw) {
@@ -167,8 +171,8 @@ export function country() {
 
 /**
  * Everything about the hosting of a museum, from its slug. The two environments have the same shape:
- * production is the public host, UAT is never indexed and never announced. A production that is still being filled is not
- * indexed either: museum.json says so, and `targetOf` of tools/deploy/lib/environments.mjs reads it.
+ * production is the public host, UAT is never indexed and never announced. A museum that is still being filled may
+ * keep crawlers away from production too: museum.json says so (`opening.robots`), and `targetOf` of tools/deploy/lib/environments.mjs reads it.
  *
  * These values change together and are never written a second time anywhere (Egypt's handover, section 2): the
  * bucket folder, the Worker names, the host, the name of the IndexNow secret, the rate-limit namespace of the graph

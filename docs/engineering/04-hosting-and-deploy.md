@@ -336,8 +336,8 @@ after a check of its form; the workflow file, the branch and the one field `dry_
 not wait for each other. Never start both for one museum.
 
 **A museum that is still being filled** (`opening` in `museum.json`, decision E34) is deployed by the same steps. `targetOf` in
-[`environments.mjs`](../../tools/deploy/lib/environments.mjs) gives its production `noindex`: the configuration of the site Worker and the smoke test
-both read it there, and `indexnow.mjs` skips its step. Without the field every page is another file, so the next deploy announces all of them.
+[`environments.mjs`](../../tools/deploy/lib/environments.mjs) gives its production `noindex` when `opening.robots` is `"closed"`: the configuration of the
+site Worker and the smoke test both read it there, and `indexnow.mjs` skips its step. With `"open"` it is served as a full museum. Without the field every page is another file, so the next deploy announces all of them.
 The same module refuses an environment that `closed_environments` of `registry/countries.json` names.
 
 ## 8. The guards in one table

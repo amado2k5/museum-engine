@@ -89,7 +89,7 @@ test('the list of the open points names each one, a check that stops included, a
 });
 
 test('while the museum is being filled four checks may wait, by name and by point, and nothing else ever does', async () => {
-  const filling = { opening: { state: 'filling' as const, since: '2026-12-27', decided_by: 'the founder' } };
+  const filling = { opening: { state: 'filling' as const, since: '2026-12-27', decided_by: 'the founder', robots: 'open' as const } };
   const point = { file: 'a', message: 'is open', fullness: true as const };
   const fault = { file: 'b', message: 'is broken' };
   // A check that is added to the launch later is not in this list, and whoever puts it there changes this test.

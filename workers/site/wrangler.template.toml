@@ -32,7 +32,7 @@ PREFIX = "{{PREFIX}}"
 HOST = "{{HOST}}"
 # "allow" or "noindex". Only the exact word "allow" opens the museum to search engines: every answer then carries
 # X-Robots-Tag: all and /robots.txt is the build's own. Any other value closes it. UAT is always closed, and
-# production is closed while museum.json says that the museum is still being filled.
+# production is closed while museum.json says `"robots": "closed"` in `opening`.
 ROBOTS = "{{ROBOTS}}"
 
 # The IndexNow key is not here. It is the Worker secret INDEXNOW_KEY, set by the deploy workflow of production

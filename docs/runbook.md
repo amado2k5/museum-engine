@@ -230,16 +230,16 @@ For scale: the first deploy of Egypt needed 150,628 operations and 1,145 seconds
 **A museum that opens while it is still being filled** (decision E34) has this field in its `museum.json`:
 
 ```json
-"opening": { "state": "filling", "since": "2026-12-27", "decided_by": "the founder" }
+"opening": { "state": "filling", "since": "2026-12-27", "decided_by": "the founder", "robots": "open" }
 ```
 
 - The launch check prints the open points of fullness with the word `open` and goes on. A line with `FAIL` stops the run as always.
 - Every page says "This museum is still being filled. What stands here has its sources." above its content.
-- Search engines are kept out: `X-Robots-Tag: noindex, nofollow`, and `/robots.txt` disallows everything. IndexNow is told nothing, with `announce_all` neither.
-  In step 9 look for that instead, and leave the search consoles for the end of the filling.
+- `"robots": "open"` (the founder's choice for all eight): crawlers may read, and step 9 holds as it stands. `"closed"` keeps them out: `X-Robots-Tag: noindex, nofollow`,
+  `/robots.txt` disallows everything, and IndexNow is told nothing, with `announce_all` neither. After a change from closed to open, start one deploy with `announce_all` on.
 
 **To end it**: when `museum check:launch` prints no `open` and no `FAIL`, take the field out in a pull request, and start **Deploy production**. Every page changes once,
-so take `max_writes` from the plan. This deploy opens the site to search engines and tells IndexNow of every page; then do all of step 9. If its smoke test
+so take `max_writes` from the plan. This deploy tells IndexNow of every page; then do all of step 9. If its smoke test
 fails, the pages are not announced: start the next deploy with `announce_all` on.
 
 ### 9. What to look at after the first production deploy
@@ -250,7 +250,7 @@ The smoke test has asked for all of this. Look once with your own eyes:
 - `/robots.txt`: `User-agent: *`, nothing disallowed, and the address of the sitemap;
 - `/sitemap.xml`, and one sitemap that it names; give the address to the search consoles;
 - `/llms.txt`;
-- the header `X-Robots-Tag: all` on a page (developer tools → network);
+- the headers `X-Robots-Tag: all` and `Content-Signal: ai-train=yes, search=yes, ai-input=yes` on a page (developer tools → network);
 - the last step, **Tell IndexNow which pages changed**. A new host may be answered with 403 first; the tool asks again. A
   warning there does not matter to the visitor: start a later deploy with `announce_all`.
 

@@ -26,7 +26,7 @@ export type MuseumConfig = {
    */
   pictures?: { human_remains?: 'behind-notice' | 'none' };
   /** The museum stands at its public address while it is still being filled. Without the field it is full, or not opened yet. */
-  opening?: { state: 'filling'; since: string; decided_by: string };
+  opening?: { state: 'filling'; since: string; decided_by: string; robots: 'open' | 'closed' };
   /** The folder of the harvest, where it is not on the drive of the harvest. */
   raw?: string;
   data_licence?: string;
@@ -71,6 +71,7 @@ export function museumRoot(from?: string): string;
 export function checkConfig(raw: unknown): MuseumConfig;
 export function config(): MuseumConfig;
 export function isFilling(c: Pick<MuseumConfig, 'opening'> | null | undefined): boolean;
+export function robotsWait(c: Pick<MuseumConfig, 'opening'> | null | undefined): boolean;
 export function country(): Country;
 export function hosting(slug?: string): Hosting;
 export function environment(name: string, slug?: string): Environment;

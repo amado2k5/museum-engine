@@ -5,9 +5,9 @@ name: Deploy production
 # It is started by hand only, by the owner or an admin, and only from main. It uploads only the files that changed.
 #
 # A museum may stand at its public address while it is still being filled: "opening" in its museum.json says so (docs/decisions.md,
-# E34). The tools read that field, and this file needs no input for it: the launch check lets the points of fullness wait,
-# the site Worker keeps search engines away, the smoke test expects that, and IndexNow is told nothing. Without the field
-# the next run opens the museum to search engines and announces every page.
+# E34). The tools read that field, and this file needs no input for it: the launch check lets the points of fullness wait. With
+# "robots": "closed" in it the site Worker keeps crawlers away, the smoke test expects that, and IndexNow is told nothing; with
+# "open" the museum is as open to them as a full one. The first run without the field announces every page.
 # How it works, the guards and the roll-back are in docs/engineering/04-hosting-and-deploy.md.
 #
 # It does not upload media and does not load the graph database: those are "Media" and "Neo4j sync".
@@ -404,6 +404,7 @@ jobs:
           ORIGIN: ${{ steps.museum.outputs.origin }}
           ENGINE: ${{ steps.pin.outputs.ref }}
           OPENING: ${{ steps.museum.outputs.opening }}
+          ROBOTS: ${{ steps.museum.outputs.robots }}
           DEPLOY_ID: ${{ steps.publish.outputs.deploy_id }}
           WRITES: ${{ steps.publish.outputs.writes }}
           DELETES: ${{ steps.publish.outputs.deletes }}
@@ -414,15 +415,15 @@ jobs:
             echo
             echo "- Museum: $MUSEUM"
             echo "- Environment: production ($ORIGIN)"
-            if [ "$OPENING" = "filling" ]; then echo "- The museum is still being filled: search engines are kept out, and no page was announced"; fi
+            if [ "$OPENING" = "filling" ]; then echo "- The museum is still being filled. Crawlers: $ROBOTS"; fi
             echo "- Deploy: \`$DEPLOY_ID\` (in the bucket: \`$MUSEUM/_meta/deploys/$DEPLOY_ID.json\`)"
             echo "- Commit: \`$(git rev-parse HEAD)\`. Engine: \`$ENGINE\`"
             echo "- Files written: $WRITES. Files deleted: $DELETES. Page addresses changed: $CHANGED_PAGES."
             echo "- Smoke test: passed"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # A failure of IndexNow is a warning. The pages are live either way. While the museum is being filled the tool says that it
-      # skips the step, with announce_all too.
+      # A failure of IndexNow is a warning. The pages are live either way. While a museum that is being filled keeps crawlers
+      # away, the tool says that it skips the step, with announce_all too.
       - name: Tell IndexNow which pages changed
         if: ${{ !inputs.plan_only }}
         env:

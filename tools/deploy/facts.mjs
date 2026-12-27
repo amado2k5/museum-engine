@@ -6,11 +6,12 @@
 //   node tools/deploy/facts.mjs --repository <owner/name> [--country <slug>] [--environment <production|uat>]
 //
 // It writes the facts to the step's outputs (GITHUB_OUTPUT) and prints them: country, upper (the slug as the names of
-// secrets have it), host, origin, uat_origin, and `opening`: "filling" while the museum is still being filled, else "full".
+// secrets have it), host, origin, uat_origin, and `opening`: "filling" while the museum is still being filled, else "full";
+// and `robots`: "closed" while crawlers wait until it is full, else "open".
 // With --environment it stops for an environment that the founder has closed, before anything is built or uploaded.
 import { appendFileSync } from 'node:fs';
 import { isMain, parseArgs } from './lib/args.mjs';
-import { isFilling } from '../lib/config.mjs';
+import { isFilling, robotsWait } from '../lib/config.mjs';
 import { assertOpenEnvironment, environment, hosting, museumOf } from './lib/environments.mjs';
 import { TEST_MUSEUM } from './lib/guard.mjs';
 
@@ -30,7 +31,7 @@ export function main(argv, { env = process.env, log = console.log } = {}) {
   if (!options.repository) throw Object.assign(new Error('--repository is needed'), { usage: true });
   const museum = museumOf(options.country);
   if (!museum.config) throw new Error(`${options.repository} has no museum.json: write it before the first run (docs/runbook.md)`);
-  const facts = { ...factsOf(museum.slug, options.repository), opening: isFilling(museum.config) ? 'filling' : 'full' };
+  const facts = { ...factsOf(museum.slug, options.repository), opening: isFilling(museum.config) ? 'filling' : 'full', robots: robotsWait(museum.config) ? 'closed' : 'open' };
   if (options.environment !== undefined) assertOpenEnvironment(environment(options.environment, museum.slug).name, museum.slug);
   const lines = Object.entries(facts).map(([name, value]) => `${name}=${value}`);
   for (const line of lines) log(line);

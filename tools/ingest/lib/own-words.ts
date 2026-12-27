@@ -66,9 +66,11 @@ export function altFaults(rows: unknown, list: OwnVoice): string[] {
 export function frameFaults(file: unknown, known: Perspectives['frames']): string[] {
   if (!isObj(file)) return ['the file is { "<id of the record>": "<slug of the frame>" }'];
   const slugs = new Set(Object.values(known).map((f) => f.frame));
+  const classes = schema<{ classes: Record<string, { page?: boolean }> }>('classes').classes;
   return Object.entries(file).flatMap(([id, frame]) => {
     if (!/^[a-z]+\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) return [`${JSON.stringify(id)} is no id of a record`];
     if (id.startsWith('story/')) return [`${id} is a story: its frame stands in ${PERSPECTIVES_FILE} alone`];
+    if (classes[id.slice(0, id.indexOf('/'))]?.page !== true) return [`${id}: a record of this class has no page, so no frame can stand on one`];
     if (typeof frame !== 'string' || !slugs.has(frame)) return [`${id}: ${PERSPECTIVES_FILE} knows no frame ${JSON.stringify(frame)}`];
     const of = Object.hasOwn(known, id) ? known[id]!.frame : undefined;
     return of === frame ? [] : [`${id}: ${PERSPECTIVES_FILE} ${of ? `puts it under the frame "${of}", and not under "${frame}"` : `has the frame "${frame}", and not for this record`}`];

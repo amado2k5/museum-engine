@@ -306,6 +306,8 @@ museum. The gate puts them on the records at the end of every run, whichever ste
 - **A frame.** `schema/perspectives.json` holds the frame, and `ingest/frames.json` puts it on the record: both name the same slug for the same id, or the run stops. A list by hand (`ingest/selected/`) says the frame
   of its records itself, as before, and a row for such a record is refused. A story needs no row. Until `content/reviews/pages.json` has a sound line for the page, the record has the flag `below-floor`, so it has no page and
   no link, whatever else a build asks. When the line is there, run the import again. The flag is not in the text that the readers read, so their line stays true.
+  A record of every class that has a page can stand there: a place, a state, an area, a chapter and a source too. While it waits, the site and the graph do not have it: no page, no link, no row of a list or of the search, no point
+  on a map, no line in the sitemap or in the open data. **A place that waits is still the place of other records:** their pages say its name without a link, and they keep the area that it gives them.
 - `own-voice` and the hard block read every text; a text that they refuse stops the run before anything is written, and an entry of the block is named by its number alone.
 - A row whose record is not there after the last step makes the run fail at its end, when it has said what it held back. Repair the file and run again.
   So when the content-safety rule or a withdrawal takes a picture away, its row in `alt.json` goes too.

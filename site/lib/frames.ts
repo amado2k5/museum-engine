@@ -360,16 +360,27 @@ export function unreadPages(byId: ReadonlyMap<string, Rec>, links: () => readonl
   return out;
 }
 
-type Ties = Pick<Rec, 'rel' | 'stops'>;
-/** A record without its edges to pages that are not built, and without its stops there: a page that waits leaves no trace. The check `second-reader` names the stops that wait. */
+type Ties = Pick<Rec, 'rel' | 'stops' | 'x'>;
+/** `x` without the lines of the ages whose page waits (ingest/unit-lines.json), and without the numbers of their sources; undefined when none does. */
+function linesLeft(x: Rec['x'], unread: { has: (id: string) => boolean }): Rec['x'] | undefined {
+  const isMap = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+  const less = (v: unknown) => (isMap(v) ? Object.fromEntries(Object.entries(v).filter(([id]) => !unread.has(id))) : v);
+  const none = x?.chapter_none as string[] | undefined;
+  if (!x || ![...(isMap(x.chapter_lines) ? Object.keys(x.chapter_lines) : []), ...(none ?? [])].some((id) => unread.has(id))) return undefined;
+  return { ...x, ...(x.chapter_lines ? { chapter_lines: less(x.chapter_lines) } : {}), ...(none ? { chapter_none: none.filter((id) => !unread.has(id)) } : {}),
+    ...(isMap(x.s) && x.s.chapter_lines !== undefined ? { s: { ...x.s, chapter_lines: less(x.s.chapter_lines) } } : {}) };
+}
+/** A record without its edges to pages that are not built, without its stops there and without its lines of such an age: a page that waits leaves no trace. The check `second-reader` names the stops that wait. */
 export function withoutUnread<T extends Ties>(r: T, unread: { has: (id: string) => boolean }): T {
-  if (!r.rel?.some((e) => unread.has(e[1])) && !r.stops?.some((s) => s.id && unread.has(s.id))) return r;
-  return { ...r, ...(r.rel ? { rel: r.rel.filter((e) => !unread.has(e[1])) } : {}), ...(r.stops ? { stops: r.stops.filter((s) => !s.id || !unread.has(s.id)) } : {}) };
+  const x = linesLeft(r.x, unread);
+  if (!x && !r.rel?.some((e) => unread.has(e[1])) && !r.stops?.some((s) => s.id && unread.has(s.id))) return r;
+  return { ...r, ...(r.rel ? { rel: r.rel.filter((e) => !unread.has(e[1])) } : {}), ...(r.stops ? { stops: r.stops.filter((s) => !s.id || !unread.has(s.id)) } : {}), ...(x ? { x } : {}) };
 }
 
 /**
  * Takes every page that is not built out of the records, with the edges to it and the pictures that no other record shows, and returns what it
- * took. The build of the site (store.ts), the graph database (tools/graph/project.ts) and the media tools (tools/media/lib/unread.ts) all ask this,
+ * took. A place that waits is still the place of another record: that record keeps the edge under `away`, and its page says the name without a link.
+ * The build of the site (store.ts), the graph database (tools/graph/project.ts) and the media tools (tools/media/lib/unread.ts) all ask this,
  * before anything is derived from the records.
  */
 export function leaveOutUnread<T extends Rec>(byId: Map<string, T>, links: () => readonly Link[], read?: PageReview[]): Map<string, T> {
@@ -382,7 +393,10 @@ export function leaveOutUnread<T extends Rec>(byId: Map<string, T>, links: () =>
   for (const r of byId.values()) if (r.id.startsWith('media/') && r.rel?.some((e) => e[0] === 'depicts' && unread.has(e[1]))) theirs.add(r.id);
   for (const m of theirs) { const r = byId.get(m); if (r && !shown.has(m)) unread.set(m, r); }
   for (const id of unread.keys()) byId.delete(id);
-  for (const r of byId.values()) Object.assign(r, withoutUnread(r, unread));
+  for (const r of byId.values()) {
+    const away = (r.rel ?? []).flatMap((e): [string, string][] => (e[1].startsWith('place/') && unread.has(e[1]) ? [[e[0], e[1]]] : []));
+    Object.assign(r, withoutUnread(r, unread), away.length ? { away } : {});
+  }
   return unread;
 }
 

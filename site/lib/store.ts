@@ -38,6 +38,8 @@ export type R = Rec & {
   areaBy?: 'given' | 'unit' | 'place' | 'kin';
   /** The administrative places that hold this record, from the widest down (record ids). */
   within?: string[];
+  /** The edges to a place whose page waits for a second reader: [predicate, id]. The place is in `store.unread`; its name is said, and nothing leads to it. */
+  away?: [string, string][];
   /** The year used to put the record in time order. */
   ty?: number;
   /** True for a record below the floor (floor.ts): it stands in the lists and in the search, and has no page. */
@@ -321,7 +323,7 @@ export function timeNeighbours(store: Pick<Store, 'byClass'>): void {
 function derive(store: Store): void {
   const { byId } = store;
   const all = [...byId.values()];
-  placeInTime(byId, store.areas, store.admin.unit_key);
+  placeInTime(byId, store.areas, store.admin.unit_key, store.unread);
   // The lists of each chapter, each area and each crossing.
   const push = (m: Map<string, R[]>, k: string, r: R) => { const l = m.get(k); if (l) l.push(r); else m.set(k, [r]); };
   for (const r of all) {
@@ -359,15 +361,17 @@ function derive(store: Store): void {
     let at: R | undefined = r;
     for (let depth = 0; at !== undefined && depth < 6; depth++) {
       const holders: R[] = [];
-      for (const e of at.rel ?? []) {
+      for (const e of [...(at.rel ?? []), ...(at.away ?? [])]) {
         if (e[0] !== 'located_in' && e[0] !== 'part_of') continue;
-        const x: R | undefined = byId.get(e[1]);
+        const x: R | undefined = byId.get(e[1]) ?? store.unread.get(e[1]);
         if (x && x.cls === 'place' && x !== r && !chain.includes(x.id)) holders.push(x);
       }
       holders.sort((a: R, b: R) => rank(a) - rank(b));
       at = holders[0];
       if (at) chain.unshift(at.id);
     }
-    if (chain.length) r.within = chain;
+    // A holder whose page waits is no part of the chain, and the holders above it are.
+    const open = chain.filter((id) => byId.has(id));
+    if (open.length) r.within = open;
   }
 }

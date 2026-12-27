@@ -34,8 +34,11 @@ function timeYear(r: R): number | undefined {
   return d && middle(d);
 }
 
-/** Gives every record its year, its chapter and its area. `unitKey` is the key of `x` that names the administrative unit of a place. */
-export function placeInTime(byId: Map<string, R>, areas: readonly Area[], unitKey: string | undefined): void {
+/**
+ * Gives every record its year, its chapter and its area. `unitKey` is the key of `x` that names the administrative unit of a place. `unread` holds what
+ * waits for its second reader (frames.ts): a place of it gives its area to the records that lie in it, as before.
+ */
+export function placeInTime(byId: Map<string, R>, areas: readonly Area[], unitKey: string | undefined, unread: ReadonlyMap<string, R> = new Map()): void {
   const all = [...byId.values()];
   const unitArea = new Map<string, string>();
   for (const area of areas) {
@@ -56,19 +59,20 @@ export function placeInTime(byId: Map<string, R>, areas: readonly Area[], unitKe
     // A chapter that waits for its second reader (frames.ts) has no page, and no record stands in it.
     if (dated && byId.has(dated)) r.chapter = dated;
   }
+  const edgesOf = (r: R): readonly (readonly [string, string, ...unknown[]])[] => (r.away ? [...(r.rel ?? []), ...r.away] : r.rel ?? []);
   // Place: the area given by the record, by its administrative unit, or by the place it lies in.
   const areaOf = (r: R, depth = 0): [string, R['areaBy']] | undefined => {
     if (r.area) return [r.area, r.areaBy];
     if (r.cls === 'area') return [r.id, 'given'];
     const given = r.rel?.find((e) => e[0] === 'in_area')?.[1];
-    if (given) return [given, 'given'];
+    if (given && !unread.has(given)) return [given, 'given'];
     const unit = unitKey ? r.x?.[unitKey] : undefined;
     const byUnit = typeof unit === 'string' ? unitArea.get(unit) : undefined;
     if (byUnit) return [byUnit, 'unit'];
     if (depth > 6) return undefined;
-    for (const e of r.rel ?? []) {
+    for (const e of edgesOf(r)) {
       if (e[0] !== 'located_in' && e[0] !== 'part_of') continue;
-      const t = byId.get(e[1]);
+      const t = byId.get(e[1]) ?? unread.get(e[1]);
       if (!t || (t.cls !== 'place' && t.cls !== 'monument')) continue;
       const found = areaOf(t, depth + 1);
       if (found) return [found[0], 'place'];
@@ -96,9 +100,10 @@ export function placeInTime(byId: Map<string, R>, areas: readonly Area[], unitKe
         }
       }
       if (!r.area && r.cls !== 'place') {
-        for (const e of r.rel ?? []) {
+        for (const e of edgesOf(r)) {
           if (!KIN_PLACE.includes(e[0])) continue;
-          const c = byId.get(e[1])?.area;
+          const away = unread.get(e[1]);
+          const c = byId.get(e[1])?.area ?? (away && areaOf(away)?.[0]);
           if (c) { r.area = c; r.areaBy = 'kin'; break; }
         }
       }

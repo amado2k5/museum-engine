@@ -252,7 +252,7 @@ export function placedRecords(read?: PageReview[]): Placed[] {
     }
   }
   const unread = leaveOutUnread(byId, readLinks, read);
-  placeInTime(byId, museumSchema<{ areas: Area[] }>('areas', { areas: [] }).areas.filter((a) => !unread.has(a.id)).sort((a, b) => a.order - b.order), museumSchema<Admin>('admin', { levels: [] }).unit_key);
+  placeInTime(byId, museumSchema<{ areas: Area[] }>('areas', { areas: [] }).areas.filter((a) => !unread.has(a.id)).sort((a, b) => a.order - b.order), museumSchema<Admin>('admin', { levels: [] }).unit_key, unread);
   return [...byId.values()];
 }
 

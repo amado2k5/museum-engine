@@ -256,6 +256,10 @@ function factRows(store: Store, r: R, noteOf: (s?: number) => number | undefined
     if (l) l.push(p); else byKey.set(f.k, [p]);
   }
   for (const [key, parts] of byKey) rows.push({ key, label: factLabel(key), parts });
+  // A place whose page waits for a second reader: its name, and no link.
+  const away = new Map<string, Part[]>();
+  for (const [verb, id] of r.away ?? []) { const x = store.unread.get(id); if (x) away.set(verb, [...(away.get(verb) ?? []), { text: x.label }]); }
+  for (const [verb, parts] of away) rows.push({ key: verb, label: store.schema.predicates[verb]?.out ?? verb, parts });
   // The offices that the record gives with a date, each with the source of the statement.
   const offices = (r.rel ?? []).filter((e) => e[0] === 'held_office' && store.byId.has(e[1]) && officeWords(e[2]));
   if (offices.length) {
@@ -515,8 +519,8 @@ export function recordView(store: Store, r: R, o: RecordOpts = {}): RecordView {
   const kept = r.cls === 'object' ? keptBy(store, r) : '';
   const fullTitle = fullName(store, r);
   // A search engine shows this line under the title. An object says where it was found and who keeps it.
-  const foundId = r.cls === 'object' ? r.rel?.find((e) => e[0] === 'found_at')?.[1] : undefined;
-  const found = foundId ? store.byId.get(foundId)?.label : undefined;
+  const foundId = r.cls === 'object' ? [...(r.rel ?? []), ...(r.away ?? [])].find((e) => e[0] === 'found_at')?.[1] : undefined;
+  const found = foundId ? (store.byId.get(foundId) ?? store.unread.get(foundId))?.label : undefined;
   const plainLine = `${[kind, found ? t('rec.foundAt', found) : '', when].filter(Boolean).join(', ')}.`;
   const description = `${desc ? `${desc}${/[.!?…]$/.test(desc) ? '' : '.'}` : plainLine}${kept ? ` ${kept}.` : fullTitle !== r.label ? ` ${fullTitle}.` : ''}`;
   // Every source of the record is listed, used by a number or not.

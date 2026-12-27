@@ -93,7 +93,10 @@ museum does not show met a pattern of the list.
 Measured: Iraq 42 items caught by a name in any language, 33 in the kept languages; of the 33, 1 ended before 1900. Syria 45, 31
 and 1. So with this contract about 32 and 30 records stay out, and 9 and 14 are no longer looked at for a language nobody sees.
 
-An item that has a statement about a member of the list (`SENSITIVE_PROPS` in `lib/leftout.ts`) is left out as well: `verdict` does this. E-03 adds two properties to it: P945 (allegiance) and P1416 (affiliation).
+An item that has a statement about a member of the list (`SENSITIVE_PROPS` in `lib/leftout.ts`) is left out as well: `verdict` does this. P945 (allegiance) and P1416 (affiliation) are among them.
+The link can also stand on the other side alone: the organisation names its head, and the item of the head says nothing. So `keepRules(labels, entities)` reads
+`HEAD_PROPS` on every item whose label names an entry of the list: P488 chairperson, P3975 general secretary, P169 chief executive officer, P1037 director or
+manager, P35 head of state, P6 head of government. Whoever stands there, today or before, is left out. `wikidata-compact.ts` keeps these six properties.
 
 **A tie that no name shows.** A person can be tied to a listed organisation although no label and no description says so. The ground work reads the links, the descriptions and the openings of the Wikipedia articles, and keeps the numbers of such items in a private list. The gate refuses them (`docs/engineering/03-data-and-ingest.md`, section 6a). The list finds only what its sources state, so a second reader still reads every modern person, group and event before it is published.
 
@@ -348,7 +351,7 @@ An article or an office alone is not enough. Measured with `born_from` 1916, amo
 
 - **Persons on the private lists** (`docs/engineering/03-data-and-ingest.md`, section 6a): people tied to a listed organisation by a link that no name shows, and biographies that islam.museum removed. The gate refuses them. Without the lists the import stops.
 - Items that the hard block catches (section 3.1), and items tied to an entry of the list.
-- Persons whose words match `schema/caution.json` of the museum, unless it keeps them by name.
+- Persons whose words match `schema/caution.json` of the museum, unless it keeps them by name. The file must give all three patterns: `person_desc`, `person_occupation`, `event_desc`. A pattern that is missing or empty would match every item, so the run stops and names the key. A museum that wants no such caution writes `"(?!)"`, which matches nothing.
 - Lines of the class `withdrawn`: the gate gives none. What rested on them alone is taken back.
 - Every picture. P18 and P373 are kept as identifiers alone (section 3.7). When the importer `commons` brings pictures: a figurative picture of a religious subject is flagged; human remains are flagged; a picture of a person from 1900 or later is not taken without a review.
 - Words about how a thing came to a museum (P1028 donated by, P127 owned by, P793 with a sale or a find). Never "gift", "purchase" or "find" unless the holder's own record says so.

@@ -22,6 +22,8 @@ const HELP = `museum <command>
       --quick                 does not compare every line of the manifests with its file (minutes on a slow disk)
       --raw <folder>          the harvest of the country, in the place of "raw" in museum.json
       --blocked-report <file> a file outside every repository for the count of what the content-safety rule held back
+  private:check    asks the private lists for every Wikidata number of the museum, prints only how many stand in one, and writes the mark that CI reads
+      --on <day>              the day that a new mark names (2026-12-27)
   graph:plan       counts what the graph database would hold, and writes derived/graph-plan.json (no network)
       --summary <file>        adds the plan to this file
   design:copy      copies site/design.json into registry/designs/ of a working copy of the engine (MUSEUM_ENGINE_DEV=1)
@@ -103,6 +105,13 @@ try {
       if (values.raw) process.env.MUSEUM_RAW = values.raw;
       const { ingest } = await import('../tools/ingest/run.ts');
       process.exitCode = await ingest({ plan: on.has('plan'), quick: on.has('quick'), only: words, ...(values.on ? { on: values.on } : {}), ...(values['blocked-report'] ? { blockedReport: values['blocked-report'] } : {}) });
+      break;
+    }
+    case 'private:check': {
+      const { values, words } = flags(rest, ['on']);
+      if (words.length) fail(`"private:check" takes no word: ${words.join(' ')}`);
+      const { privateCheck } = await import('../tools/safety/private/check.ts');
+      process.exitCode = privateCheck(values);
       break;
     }
     case 'graph:plan': {

@@ -2,6 +2,7 @@
 // (jsonl.ts), so an importer cannot go round it. It keeps the rules of docs/engineering/03-data-and-ingest.md, section 7:
 //
 //   the hard block at the door      a line or a record that names a listed organisation is not imported; it is counted by the number of the entry
+//   the private lists               who is left out without being named (section 6a): refused at the door, and in the repository one number says how many
 //   the licence                     a picture is copied only when the class of the line and the engine's own reading agree (licence-class.ts)
 //   a name is not a person          a join needs an identifier, or the name, the years and the description (joins.ts); reports/joins.md
 //   the name guard                  insults and names that are no names are dropped and counted (names-guard.ts, living.ts)
@@ -24,6 +25,7 @@ import { schema } from '../../lib/schema.ts';
 import { clearedBefore, onEngineList, personClosed } from '../../safety/pictures/closed.ts';
 import { mustRead } from '../../safety/pictures/read.ts';
 import { engineLists, heldMessage, pictureRule } from '../../safety/pictures/rule.ts';
+import { isListed, numbersIn, privateHit, readPrivateLists, type PrivateLists } from '../../safety/private/lists.ts';
 import { flagsFor, isHumanRemainsCaption, type FlagText } from './flags.ts';
 import { Harvest, LEDGER, REPORTS } from './harvest.ts';
 import { identifierFits, jsonOf } from './identifiers.ts';
@@ -38,20 +40,22 @@ import { guardNames, holdsInsult } from './names-guard.ts';
 import { imMarks, imFlags, loadMarks, NO_DEPICTION } from './no-depiction.ts';
 import { oddFact, outsideLife } from './odd-facts.ts';
 import { Registry } from './registry.ts';
-import { keepBlocked, outsideRepository, writeReport, type HeldRow } from './reports.ts';
+import { keepBlocked, outsideRepository, privateCount, writeReport, type HeldRow, type PrivateRow } from './reports.ts';
 import { INDEXED, NameIndex } from './resolve.ts';
 import { Shards } from './shards.ts';
 import type { Rec } from './types.ts';
 
 const KEY = takeShardKey();
 /** Goes up when a rule of the gate changes what it lets through: then every step runs again. */
-export const GATE_V = 4;
+export const GATE_V = 5;
 
 const clsOf = (id: string): string => id.slice(0, id.indexOf('/'));
 const one = (s: string): string => s.replace(/\s+/g, ' ').trim();
 const flagClasses = (): Record<string, { classes: string[] }> => schema('flags').flags as Record<string, { classes: string[] }>;
 /** The section of reports/held.md for what waits for another record. */
 const OPEN = 'What waits for a record';
+/** The section for the one number of the private lists. */
+const PRIVATE = 'The private lists';
 
 /** What a run holds and no importer can reach: the records, the ledger as it grows, the rows of the reports. */
 type Inner = {
@@ -61,6 +65,8 @@ type Inner = {
   refused: Map<string, Set<string>>;
   /** The shards that a step of this run has finished. */
   done: Set<string>;
+  /** The private lists, what they held back in each step, and the ids of those records: no report of the repository names one. */
+  lists: PrivateLists; hidden: Map<string, PrivateRow[]>; secret: Set<string>;
 };
 const inners = new WeakMap<ImportRun, Inner>();
 const inner = (run: ImportRun): Inner => inners.get(run)!;
@@ -81,6 +87,21 @@ export type RunOptions = {
   steps?: string[];
 };
 
+/** The rows of a report without those that speak of what a private list holds back: a row with its number, or with the id of its record. */
+function openly(run: ImportRun, rows: readonly string[]): string[] {
+  const { lists, secret } = inner(run);
+  return rows.filter((r) => ![...numbersIn(r)].some((q) => isListed(q, lists)) && !(secret.size && (r.match(/[a-z]+\/[a-z0-9-]+/g) ?? []).some((id) => secret.has(id))));
+}
+/** A row about the files of the harvest keeps its place; a number of a private list in it does not. */
+const unnumbered = (run: ImportRun, row: string): string => [...numbersIn(row)].filter((q) => isListed(q, inner(run).lists)).reduce((s, q) => s.replace(new RegExp(`(?<![\\p{L}\\p{N}])${q}(?![\\p{L}\\p{N}])`, 'giu'), 'Q…'), row);
+function hide(run: ImportRun, step: string, row: PrivateRow, id?: string): void {
+  const { hidden, secret } = inner(run);
+  const of = hidden.get(step) ?? [];
+  hidden.set(step, of);
+  if (!of.some((r) => r.item === row.item)) of.push(row);
+  if (id) secret.add(id);
+}
+
 /** One run of the importer over a museum. Its steps share the records, the ledger and the reports. An importer reads here; it writes through a `Gate` alone. */
 export class ImportRun {
   readonly plan: boolean;
@@ -94,7 +115,9 @@ export class ImportRun {
     this.#opts = { ...opts };
     this.plan = opts.plan ?? false;
     this.steps = opts.steps ?? [];
-    inners.set(this, { shards: Shards.load(), entries: [], byImporter: new Map(), former: loadFormer(), joins: new Map(), said: new Map(), blocked: new Map(), rows: [], refused: new Map(), done: new Set() });
+    // First of all: without the private lists nothing is read, planned or written.
+    const lists = readPrivateLists();
+    inners.set(this, { lists, hidden: new Map(), secret: new Set(), shards: Shards.load(), entries: [], byImporter: new Map(), former: loadFormer(), joins: new Map(), said: new Map(), blocked: new Map(), rows: [], refused: new Map(), done: new Set() });
     setEntries(this, readLedger(LEDGER));
     if (opts.on !== undefined && (!/^\d{4}-\d\d-\d\d$/.test(opts.on) || Number.isNaN(Date.parse(opts.on)) || new Date(opts.on).toISOString().slice(0, 10) !== opts.on)) throw new Error(`"${opts.on}" is no day: write it as 2026-12-27`);
     if (opts.blockedReport) outsideRepository(opts.blockedReport);
@@ -105,6 +128,9 @@ export class ImportRun {
     if (!this.#opts.on) throw new Error('an import writes its day into the ledger: say which (--on 2026-12-27)');
     return this.#opts.on;
   }
+
+  /** The file outside the repository that the caller named for what may not be said inside. */
+  get outside(): string | undefined { return this.#opts.blockedReport; }
 
   get harvest(): Harvest {
     if (!this.#harvest) {
@@ -120,12 +146,16 @@ export class ImportRun {
   /** A copy of a record as it is written today. */
   record(id: string): Rec | undefined { return inner(this).shards.seen(id); }
   /** What was held back for a person in a step, for the screen. */
-  held(step: string): readonly string[] { return [...(inner(this).said.get(step) ?? [])]; }
+  held(step: string): readonly string[] { return openly(this, inner(this).said.get(step) ?? []); }
   /** What waits for a record that is not there. */
-  open(): readonly string[] { return inner(this).shards.openRows(); }
+  open(): readonly string[] { return openly(this, inner(this).shards.openRows()); }
   /** The files that a step refused because their hash or their size is not that of the line. */
   refused(step: string): readonly string[] { return [...(inner(this).refused.get(step) ?? [])].sort(); }
   get blockedCount(): number { return new Set([...inner(this).blocked.values()].flatMap((of) => [...of.values()].flatMap((s) => [...s]))).size; }
+  /** How many records the private lists held back in the steps of this run, as one number. */
+  get privateCount(): number { return new Set([...inner(this).hidden.values()].flat().map((r) => r.item)).size; }
+  /** One hash over the private lists: when they change, every step runs again. */
+  get privateHash(): string { return inner(this).lists.hash; }
   /** Whether the content-safety rule held something back in a step or in a report. */
   blockedIn(step: string): boolean { return Boolean(inner(this).blocked.get(step)?.size); }
 
@@ -150,13 +180,13 @@ export class ImportRun {
 
   /** Writes a report about the harvest itself. Like every report it goes through the hard block, row by row. */
   report(file: string, title: string, about: string, rows: ReadonlyMap<string, readonly string[]>): void {
-    writeReport({ file: join(REPORTS, file), title, about, rows, order: [...rows.keys()], asGiven: true }, (h) => inner(this).rows.push(h));
+    writeReport({ file: join(REPORTS, file), title, about, rows: new Map([...rows].map(([name, of]) => [name, of.map((r) => unnumbered(this, r))])), order: [...rows.keys()], asGiven: true }, (h) => inner(this).rows.push(h));
   }
   /** Keeps what the hard block held back, outside the repository. False: there is no place for it. */
   keepBlocked(): boolean {
-    const { blocked, rows } = inner(this);
-    if (this.plan || (!this.#opts.blockedReport && !rows.length && ![...blocked.values()].some((b) => b.size))) return true;
-    return keepBlocked(this.#opts.on ?? '', blocked, rows, this.#opts.blockedReport);
+    const { blocked, rows, hidden } = inner(this);
+    if (this.plan || (!this.#opts.blockedReport && !rows.length && ![...blocked.values()].some((b) => b.size) && ![...hidden.values()].some((h) => h.length))) return true;
+    return keepBlocked(this.#opts.on ?? '', blocked, rows, this.#opts.blockedReport, hidden);
   }
 }
 
@@ -189,7 +219,10 @@ function block(run: ImportRun, step: string, what: string, hits: readonly number
  */
 function writeRun(run: ImportRun, withdrawnRows: readonly string[]): void {
   if (run.plan) return;
-  const { shards, entries, former, joins, said, rows } = inner(run);
+  const { shards, entries, former, said: saidOf, joins: joinsOf, rows, hidden } = inner(run);
+  const plain = (of: ReadonlyMap<string, readonly string[]>) => new Map([...of].map(([step, r]) => [step, openly(run, r)]));
+  const [said, joins] = [plain(saidOf), plain(joinsOf)];
+  withdrawnRows = openly(run, withdrawnRows);
   // Everything that can stop the run is asked before the first byte is written.
   const day = withdrawnRows.length ? run.on : '';
   const held = (h: HeldRow) => void rows.push(h);
@@ -201,9 +234,11 @@ function writeRun(run: ImportRun, withdrawnRows: readonly string[]): void {
     about: 'What the import took out, for the second reader. An account, a story or a list that names a removed record needs a person; `museum check` names it.' }, held);
   shards.write(KEY);
   if (entries.length || existsSync(LEDGER)) writeLedger(LEDGER, entries);
-  const order = run.steps.length ? [...run.steps, OPEN] : [];
+  const order = run.steps.length ? [...run.steps, OPEN, PRIVATE] : [];
+  const many = privateCount(hidden, run.steps, run.outside);
+  const privately = many ? [`${many} record(s) are held back, in all steps and all lists together (docs/engineering/03-data-and-ingest.md, section 6a)`] : [];
   if (joins.size) writeReport({ file: join(REPORTS, 'joins.md'), title: 'Joins that a name proposed, and what was compared', rows: joins, order }, held);
-  if (said.size) writeReport({ file: join(REPORTS, 'held.md'), title: 'What the gate left out, for a person', rows: new Map([...said, [OPEN, shards.openRows()]]), order }, held);
+  if (said.size) writeReport({ file: join(REPORTS, 'held.md'), title: 'What the gate left out, for a person', rows: new Map([...said, [OPEN, openly(run, shards.openRows())], [PRIVATE, privately]]), order }, held);
   writeFileSync(join(REPORTS, 'missing.json'), JSON.stringify({ v: 1, about: 'For each class, how many records have no date, no place, no picture, no licence and no second source. Written by "museum ingest".', classes: missing(shards.view()) }, null, 1) + '\n');
 }
 
@@ -288,9 +323,9 @@ export class Gate {
   /** `whole`: the step gives all its records in each run, so a record that it does not give is gone. Otherwise it gives the new and the changed ones. */
   constructor(run: ImportRun, o: { by: string; v: number; step: string; shard: string; whole: boolean }) {
     this.run = run; this.by = o.by; this.v = o.v; this.step = o.step; this.#shard = o.shard; this.#whole = o.whole;
-    const { joins, said, blocked } = inner(run);
+    const { joins, said, blocked, hidden } = inner(run);
     // A step can have two gates (base.ts): the second one adds to the rows of the first.
-    if (!said.has(this.step)) { joins.set(this.step, []); said.set(this.step, []); blocked.set(this.step, new Map()); }
+    if (!said.has(this.step)) { joins.set(this.step, []); said.set(this.step, []); blocked.set(this.step, new Map()); hidden.set(this.step, []); }
   }
 
   /** Lists something for a person. */
@@ -411,7 +446,10 @@ export class Gate {
    * also when no join was made.
    */
   join(from: string, asked: Asked, classes: string[], except?: string): string | undefined {
-    const { shards, joins } = inner(this.run);
+    const { shards, joins, lists } = inner(this.run);
+    // Nobody of a private list is joined, and the report says nothing of it.
+    const secret = privateHit({ label: asked.name, ...(asked.ext?.wikidata ? { ext: { wikidata: asked.ext.wikidata.id } } : {}) }, lists, classes.includes('person'));
+    if (secret) { hide(this.run, this.step, secret.item ? secret : { ...secret, item: 'a relation by a name alone' }); return undefined; }
     const row = (s: string) => { joins.get(this.step)!.push(`${from}: ${s}`); };
     for (const [list, n] of Object.entries(asked.ext ?? {})) {
       const id = this.registry.lookup([`${list}:${n.id}`]);
@@ -435,11 +473,14 @@ export class Gate {
   /**
    * Hands a record over. The rules are applied when the step ends, because some of them need all its records. A line that the step
    * did not ask for, or that is withdrawn, blocked or not finished, stops the step: the importer is wrong. False: a line may
-   * not be copied, so the record is not taken; reports/held.md says why.
+   * not be copied, so the record is not taken; reports/held.md says why. False too for a record that a private list holds back: then
+   * the repository hears of a number alone.
    */
   add(rec: Rec, opts: AddOptions = {}): boolean {
     if (this.#ended) throw new Error(`the step "${this.step}" has ended`);
     if (this.#pending.has(rec.id)) throw new Error(`${rec.id} is given twice in the step "${this.step}"`);
+    const secret = privateHit(rec, inner(this.run).lists);
+    if (secret) { hide(this.run, this.step, secret, rec.id); return false; }
     const lines = opts.lines?.map((of) => (of ?? []).map(pathKey));
     const reads = opts.reads?.map(pathKey);
     for (const p of [...(lines?.flat() ?? []), ...(reads ?? [])]) this.line(p);
@@ -626,12 +667,13 @@ export class Gate {
     }
   }
 
-  /** Edges lead to the record that stands, and never to the record itself. An edge to a record that is not there waits for it (shards.ts). */
+  /** Edges lead to the record that stands, and never to the record itself. An edge to a record that is not there waits for it (shards.ts); one to a record that a private list holds back is dropped. */
   #edges(): void {
-    const { shards } = inner(this.run);
+    const { shards, secret } = inner(this.run);
     for (const { rec } of this.#pending.values()) {
       if (rec.rel) rec.rel = rec.rel.flatMap((e): typeof rec.rel & object => {
         const to = this.#heirs.get(e[1]) ?? shards.heirOf(e[1]) ?? e[1];
+        if (secret.has(to) || secret.has(e[1])) return [];
         if (to !== rec.id) return [e[2] ? [e[0], to, e[2]] : [e[0], to]];
         this.hold(`\`${rec.id}\``, `the edge ${e[0]} leads to the record itself and is left out`);
         return [];
@@ -660,6 +702,8 @@ export class Gate {
     if (this.#ended) throw new Error(`the step "${this.step}" has ended`);
     this.#ended = true;
     const held = inner(this.run), { shards } = held;
+    // A record of an earlier run whose item stands in a list today goes, whoever gave it and whether this run gave it again or not.
+    const listed = shards.ofShard(this.#shard).filter((r) => !this.#pending.has(r.id)).filter((r) => { const secret = held.secret.has(r.id) || privateHit(r, held.lists); if (secret && secret !== true) hide(this.run, this.step, secret, r.id); return Boolean(secret); });
     for (const [id, p] of [...this.#pending]) if (!this.#rules(p)) this.#pending.delete(id);
     this.#twins();
     this.#flags();
@@ -689,7 +733,7 @@ export class Gate {
     const touched = new Set(back.flatMap((l) => l.made));
     for (const [id, next] of out.changed) if (touched.has(id)) taken.push(`\`${id}\` lost what only that file said (${lostWords(shards.recs.get(id)!, next)})`);
 
-    const removed = this.#whole ? shards.ofShard(this.#shard).filter((r) => !this.#pending.has(r.id)) : [...out.removed].filter((id) => !this.#pending.has(id)).map((id) => shards.recs.get(id)!);
+    const removed = this.#whole ? shards.ofShard(this.#shard).filter((r) => !this.#pending.has(r.id)) : [...new Set([...out.removed, ...listed.map((r) => r.id)])].filter((id) => !this.#pending.has(id)).map((id) => shards.recs.get(id)!);
     const lost = new Set(removed.map((r) => r.id));
     const entries = [...others, ...mine.flatMap((e) => {
       if (!e.line.made.some((id) => lost.has(id))) return [e];
@@ -707,6 +751,8 @@ export class Gate {
     held.done.add(this.#shard);
     const again = [...this.#pending.keys()].filter((id) => formerly.has(id));
     if (removed.length || again.length) taken.push(...retire(this.run, removed, again));
+    // What named one of them does not wait for it: the list of what waits stands in the repository too.
+    for (const r of withoutRecords(shards.recs.values(), held.secret)) shards.put(r);
 
     setEntries(this.run, entries);
     writeRun(this.run, taken);

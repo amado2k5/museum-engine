@@ -1,7 +1,7 @@
 // Tests of the rules that keep a stored Wikidata entity or leave it out (tools/ingest/lib/leftout.ts).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { reasonOut, substance, typesFile, verdict, type KeepRules } from '../tools/ingest/lib/leftout.ts';
+import { cautionPattern, HEAD_PROPS, headsOf, reasonOut, SENSITIVE_PROPS, substance, typesFile, verdict, type KeepRules } from '../tools/ingest/lib/leftout.ts';
 import { classify, wdLabels, type WdEntity } from '../tools/ingest/lib/wd.ts';
 import { schema } from '../tools/lib/schema.ts';
 
@@ -30,6 +30,7 @@ const rules = (over: Partial<KeepRules> = {}): KeepRules => ({
   labelOf: (q) => ({ Q90000010: 'assassin', Q90000011: 'writer' } as Record<string, string>)[q],
   sensitive: ['P463'],
   blockedRefs: new Set(['Q90000020']),
+  blockedHeads: new Set(),
   ...over,
 });
 const entity = (type: string | undefined, over: Partial<WdEntity> = {}): WdEntity =>
@@ -119,4 +120,36 @@ test('"archaeological site" gives way to the type that says what stands there', 
   const r = rules({ classify, thin: new Set(['tomb']) });
   assert.equal(verdict(e('Q839954', 'Q381885'), r).keep, true);
   assert.equal(verdict(e('Q381885'), r).keep, false);
+});
+
+test('a pattern of schema/caution.json that is missing or empty stops the run; "(?!)" means none', () => {
+  const whole = { keep: [], person_desc: 'convicted', person_occupation: 'assassin', event_desc: '(?!)' };
+  for (const key of ['person_desc', 'person_occupation', 'event_desc'] as const) {
+    const { [key]: _, ...without } = whole;
+    assert.throws(() => cautionPattern(without, key), new RegExp(`"${key}" is missing`));
+    for (const empty of ['', '  ', null]) assert.throws(() => cautionPattern({ ...whole, [key]: empty } as never, key), new RegExp(`"${key}" is empty`));
+    // One empty choice matches everything too.
+    assert.throws(() => cautionPattern({ ...whole, [key]: 'convicted|' }, key), new RegExp(`"${key}" matches an empty text`));
+    assert.throws(() => cautionPattern({ ...whole, [key]: '(' }, key), new RegExp(`"${key}" is no regular expression`));
+  }
+  assert.throws(() => cautionPattern(undefined, 'event_desc'), /"event_desc" is missing/);
+  assert.ok(cautionPattern(whole, 'person_desc').test('A Convicted man'));
+  assert.ok(!cautionPattern(whole, 'event_desc').test('a massacre') && !cautionPattern(whole, 'event_desc').test(''));
+});
+
+test('an allegiance, an affiliation, and the head whom a listed organisation names lead to the hard block', () => {
+  for (const p of ['P945', 'P1416']) {
+    assert.ok(SENSITIVE_PROPS.includes(p), p);
+    const v = verdict(entity('Q90000001', { c: { [p]: ['Q90000020'] } }), rules({ sensitive: SENSITIVE_PROPS }));
+    assert.equal(!v.keep && v.why, 'the content-safety block', p);
+  }
+  const org = (p: string): WdEntity => ({ q: 'Q90000020', sl: {}, nsl: 1, c: { [p]: [{ v: 'Q90000100', q: { P582: ['1990'] } }] } });
+  for (const p of ['P488', 'P3975', 'P169', 'P1037', 'P35', 'P6']) {
+    assert.ok(Object.hasOwn(HEAD_PROPS, p), p);
+    const heads = headsOf([org(p), { ...org(p), q: 'Q90000021', c: { [p]: ['Q90000101'] } }], new Set(['Q90000020']));
+    assert.deepEqual([...heads], ['Q90000100'], 'the head of another organisation is nobody of the list');
+    const v = verdict(entity('Q90000001'), rules({ blockedHeads: heads }));
+    assert.deepEqual(v, { keep: false, why: 'the content-safety block', reason: 'skip: content-safety (the head of a listed organisation)' });
+  }
+  assert.equal(verdict(entity('Q90000001'), rules()).keep, true);
 });

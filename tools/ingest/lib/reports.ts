@@ -77,14 +77,30 @@ export function outsideRepository(file: string): void {
 
 /** Where the counts are kept when nobody names a file: the work folder of the museum. */
 export const BLOCKED_FILE = join(WORK, 'ingest', 'blocked.json');
-type Blocked = { steps: Record<string, Record<string, number>>; rows: HeldRow[] };
-const readBlocked = (file: string): Blocked => { const b = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) as Partial<Blocked> : {}; return { steps: b.steps ?? {}, rows: b.rows ?? [] }; };
+/** What the private lists held back in a step: the number of the item, or the id of a record that only shares a name, and why. */
+export type PrivateRow = { item: string; why: string };
+type Blocked = { steps: Record<string, Record<string, number>>; rows: HeldRow[]; private: Record<string, PrivateRow[]> };
+const readBlocked = (file: string): Blocked => { const b = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) as Partial<Blocked> : {}; return { steps: b.steps ?? {}, rows: b.rows ?? [], private: b.private ?? {} }; };
+/** How many records the private lists hold back, in all steps and lists together: what this run found, and for a step that did not run what is kept outside the repository. */
+export function privateCount(steps: ReadonlyMap<string, readonly PrivateRow[]>, all: readonly string[], asked?: string): number {
+  const kept: Record<string, readonly PrivateRow[]> = Object.assign({}, ...[BLOCKED_FILE, ...(asked ? [resolve(asked)] : [])].map((f) => readBlocked(f).private));
+  for (const [step, rows] of steps) kept[step] = rows;
+  return new Set(Object.entries(kept).flatMap(([step, rows]) => (all.length && !all.includes(step) ? [] : rows.map((r) => r.item)))).size;
+}
+/** Where `museum private:check` writes the places that it found. */
+export const PRIVATE_PLACES = join(WORK, 'ingest', 'private-places.json');
+/** Writes them outside every repository. False: there is no such place. */
+export function keepPlaces(places: readonly object[]): boolean {
+  try { mkdirSync(dirname(PRIVATE_PLACES), { recursive: true }); outsideRepository(PRIVATE_PLACES); } catch { return false; }
+  writeFileSync(PRIVATE_PLACES, JSON.stringify({ v: 1, about: 'Where a Wikidata number of a private list stands in the museum. Never copy anything of this file into a repository.', places }, null, 1) + '\n');
+  return true;
+}
 /**
  * Keeps the counts of what the hard block held at the door, by step and by the number of the entry, and the rows that a report left
  * out. It never says a name. A run that names no file keeps them in the work folder, and the next one that names a file gives all.
  * False: they could be kept nowhere.
  */
-export function keepBlocked(on: string, steps: ReadonlyMap<string, ReadonlyMap<number, ReadonlySet<string>>>, rows: readonly HeldRow[], asked?: string): boolean {
+export function keepBlocked(on: string, steps: ReadonlyMap<string, ReadonlyMap<number, ReadonlySet<string>>>, rows: readonly HeldRow[], asked?: string, hidden: ReadonlyMap<string, readonly PrivateRow[]> = new Map()): boolean {
   let own = true;
   try { mkdirSync(dirname(BLOCKED_FILE), { recursive: true }); outsideRepository(BLOCKED_FILE); } catch { own = false; }
   const files = [...(own ? [BLOCKED_FILE] : []), ...(asked ? [resolve(asked)] : [])];
@@ -92,8 +108,10 @@ export function keepBlocked(on: string, steps: ReadonlyMap<string, ReadonlyMap<n
   const all = files.map(readBlocked);
   const counts = Object.assign({}, ...all.map((b) => b.steps)) as Blocked['steps'];
   for (const [step, of] of steps) counts[step] = Object.fromEntries([...of].sort((a, b) => a[0] - b[0]).map(([n, what]) => [String(n), what.size]));
+  const privately = Object.assign({}, ...all.map((b) => b.private)) as Blocked['private'];
+  for (const [step, of] of hidden) privately[step] = [...new Map(of.map((r) => [r.item, r])).values()].sort((a, b) => (a.item < b.item ? -1 : 1));
   const held = new Map([...all.flatMap((b) => b.rows), ...rows].map((r) => [JSON.stringify(r), r]));
-  const text = JSON.stringify({ v: 1, on, about: 'How many lines and records the content-safety rule held back, by step and by the number of the entry in the list, and the rows that a report left out, without the names.', steps: counts, rows: [...held.values()] }, null, 1) + '\n';
+  const text = JSON.stringify({ v: 1, on, about: 'How many lines and records the content-safety rule held back, by step and by the number of the entry in the list, and the rows that a report left out, without the names. "private" is what the private lists held back: the number of the item, or the id of a record that shares a name.', steps: counts, private: privately, rows: [...held.values()] }, null, 1) + '\n';
   for (const f of files) writeFileSync(f, text);
   return true;
 }

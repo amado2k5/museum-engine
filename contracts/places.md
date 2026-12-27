@@ -77,7 +77,7 @@ It is a port of Egypt's `/Volumes/egypt-build/egypt-museum/tools/ingest/wikidata
 rules as they are: statements of rank "deprecated" are dropped; a normal statement beside a preferred one is marked `n: 1`; a
 position off the Earth is dropped; positions have five decimals. Add:
 
-1. Properties: P300 (the ISO code of a unit) and P2561 (name).
+1. Properties: P300 (the ISO code of a unit), P2561 (name), and those by which an organisation is tied to people and people to it: P945, P1416, P488, P3975, P169, P1037, P35, P6 (`contracts/wikidata.md`, section 3.1).
 2. Qualifiers kept: P580 P582 P585 P1545 P1365 P1366 P642 P1326 P1319 P518 P2241 P1480 P5102 P1039 P1001, and the unit. They are written into `compact.meta.json` as `quals`, for `needQualifiers`.
 3. Two new keys: `l` (labels by language) and `al` (aliases by language), **only** for the languages of section 3.2. `en`, `ar`, `aen` and `aar` stay, because the shared library reads them. P18 and P373 stay too: the importer writes them as identifiers in `x` (section 3).
 4. A new key `f`: the path of the part file. It becomes the manifest line of the record.

@@ -36,7 +36,8 @@ data, have = tool.cut(SOURCE, [0x41, 0x56], None, True)
 TTFont.save = real
 got = TTFont(io.BytesIO(data))
 assert failed, "the first writing did not fail"
-assert have == [0x41, 0x56], have
+# The last glyph of the source ("\u2026") comes with them, so that no glyph loses its number, and the list says so.
+assert have == [0x41, 0x56, 0x2026], have
 assert got.getTableData("GPOS") == places, "the table of places is not the one of the source"
 assert len(got.getGlyphOrder()) == last, "a glyph lost its number"
 for code in have:

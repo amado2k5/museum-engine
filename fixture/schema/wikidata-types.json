@@ -1,0 +1,10 @@
+{
+ "about": "The types of the units of Testland. None of these items exists at Wikidata.",
+ "map": [
+  ["Q90000911", "province of Testland", "place", "province"],
+  ["Q90000910", "district of Testland", "place", "district"],
+  ["Q90000912", "subdistrict of Testland", "place", "subdistrict"],
+  ["Q90000913", "governorate of Testland", "place", "governorate"]
+ ],
+ "skip": []
+}

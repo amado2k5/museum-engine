@@ -40,7 +40,7 @@ const WIDE = new Set(['region', 'river', 'sea']);
 /** Our predicate for each of theirs. `turn`: the statement stands on the other record. What is not here is dropped and counted. */
 export const PRED: Record<string, { p: string; turn?: true }> = {
   ...Object.fromEntries(['born_in', 'died_in', 'buried_in', 'lived_in', 'located_in', 'part_of', 'occurred_at', 'child_of', 'spouse_of', 'sibling_of', 'successor_of', 'student_of', 'teacher_of', 'member_of', 'founder_of', 'founded_by',
-    'patron_of', 'built', 'commissioned_by', 'participated_in', 'had_participant', 'about', 'depicts', 'capital_of', 'had_capital', 'ruler_of'].map((p) => [p, { p }])),
+    'patron_of', 'built', 'commissioned_by', 'participated_in', 'had_participant', 'about', 'depicts', 'capital_of', 'had_capital', 'ruler_of', 'made_in', 'commissioned', 'influenced_by'].map((p) => [p, { p }])),
   ruled_over: { p: 'ruler_of' }, authored: { p: 'author_of' }, authored_by: { p: 'written_by' }, during_reign: { p: 'in_reign_of' }, traveled_to: { p: 'travelled_to' },
   parent_of: { p: 'child_of', turn: true }, influenced: { p: 'influenced_by', turn: true }, site_of: { p: 'occurred_at', turn: true }, built_by: { p: 'built', turn: true },
 };
@@ -54,6 +54,12 @@ const TIES: Record<string, readonly string[]> = {
 const TIE_WORDS: Record<string, string> = {
   born_in: 'born in', died_in: 'died in', buried_in: 'buried in', lived_in: 'lived in', built: 'built', patron_of: 'patron of', ruler_of: 'ruled', ruled_over: 'ruled',
   occurred_at: 'it took place at', located_in: 'at', made_in: 'made in', found_in: 'found in', found_at: 'found at', discovered_in: 'found in', held_in: 'kept in', held_by: 'kept in', kept_in: 'kept in', about: 'about',
+};
+/** A later year, or in one year and calendar a later month or day, stands before an earlier one. */
+const endsFirst = (a: DateV, b: DateV): boolean => {
+  if (a.y !== b.y) return b.y < a.y;
+  const exact = [a, b].every((d) => d.p === 'day' || d.p === 'month') && a.cal === b.cal;
+  return exact && (b.m! < a.m! || (b.m === a.m && a.d !== undefined && b.d !== undefined && b.d < a.d));
 };
 /** Where each class has its dates. */
 const DATES: Record<string, readonly [string, string?]> = { person: ['born', 'died'], building: ['built'], event: ['date'], polity: ['start', 'end'], group: ['founded', 'dissolved'], work: ['composed'], object: ['made'], place: ['founded'] };
@@ -271,8 +277,16 @@ export function buildIm(input: ImInput): ImResult {
       if (d.fault) dateRows.push(`\`${r.id}\`, ${k}: "${d.fault}"`);
       if (d.kept?.words) { facts.push({ k: 'date', v: `${cls === 'person' ? (k === 'start' ? 'born ' : 'died ') : k === 'end' ? 'until ' : ''}${d.kept.words}`, ...s(d.sources) }); hijriRows.push(`\`${r.id}\`, ${k}: ${d.kept.words}`); }
     }
+    // One of the two is wrong, and nobody here can say which: neither stands in the record, nor what islam.museum notes of them.
+    const said = { ...dates }, wrong = Boolean(said.start && said.end && endsFirst(said.start, said.end));
+    if (wrong) {
+      const row = (k: 'start' | 'end'): string => { const g = given[k] as { edtf?: unknown; sources?: unknown }, of = strings(g.sources).length ? strings(g.sources) : strings(r.sources); return `"${String(g.edtf)}" (${of.length ? of.join(', ') : 'no source named'})`; };
+      suggestions.push(`\`${r.id}\`: it ends in ${said.end!.y}, before it begins in ${said.start!.y}, so neither date is in the copy. Begin: ${row('start')}; end: ${row('end')}; https://islam.museum/en/${r.id}/`);
+      for (const k of ['start', 'end'] as const) { delete dates[k]; delete kept[k]; }
+    }
     const work = cls === 'person' ? readDate(r.floruit, { bare: alive }) : undefined;
-    const last = dates.end?.y ?? (saysDate(given.end) ? nearYear((given.end as { hijri?: unknown }).hijri) : cls === 'event' ? dates.start?.y : undefined);
+    // With dates that cannot be right nobody knows that it ended before 1900: a caught name then holds the whole record.
+    const last = wrong ? undefined : dates.end?.y ?? (saysDate(given.end) ? nearYear((given.end as { hijri?: unknown }).hijri) : cls === 'event' ? dates.start?.y : undefined);
 
     // The names, each asked of the hard block alone.
     const more = [...(Array.isArray(r.names) ? r.names as { kind?: string; lang?: string; value?: string }[] : []).map((n) => ({ t: plain(n.value), lang: n.lang, type: NAME_TYPE[n.kind ?? ''] ?? 'variant' })),
@@ -320,10 +334,9 @@ export function buildIm(input: ImInput): ImResult {
     const numbers = [...caught].sort((m, n) => m - n);
     if (!found.label || (numbers.length && !old)) return { hold: true, item, caught: numbers };
 
-    if (dates.start && dates.end && dates.end.y < dates.start.y) suggestions.push(`\`${r.id}\`: it ends in ${dates.end.y}, before it begins in ${dates.start.y}`);
     if (cls === 'person' && q) {
       const theirYears = input.years?.(q);
-      for (const [what, mine, other] of [['birth', dates.start, theirYears?.born], ['death', dates.end, theirYears?.died]] as const) if (mine && other?.length && other.every((y) => Math.abs(mine.y - y) > 2)) suggestions.push(`\`${r.id}\`: its year of ${what} is ${mine.y}, and the item ${q} of Wikidata says ${other.join(' or ')}`);
+      for (const [what, mine, other] of [['birth', said.start, theirYears?.born], ['death', said.end, theirYears?.died]] as const) if (mine && other?.length && other.every((y) => Math.abs(mine.y - y) > 2)) suggestions.push(`\`${r.id}\`: its year of ${what} is ${mine.y}, and the item ${q} of Wikidata says ${other.join(' or ')}`);
     }
     if (disputed) forWriter.push(`\`${id}\`: islam.museum sets out several positions, so its first sentence is not copied. Write one, with the link https://islam.museum/en/${r.id}/`);
     if (alive) counts.living++;
@@ -379,6 +392,14 @@ export function buildIm(input: ImInput): ImResult {
       const [on, other] = p.turn ? [to!, w.rec.id] : [w, id];
       if (other === on.rec.id) { dropped(type, 'it leads to the record itself'); continue; }
       if (on.rel.some((e) => e[0] === p.p && e[1] === other)) { dropped(type, 'it stands there already'); continue; }
+      // Who learned from whom is a judgement: it stands here with the source that says so, or not at all. A relation from the other record brings its source with it.
+      // A record that names islam.museum alone gets none: its words would then count as those of the book.
+      if (p.p === 'influenced_by' && !strings(x.sources).some((s) => on.rows.includes(s))) {
+        const s = on.rows.length > 1 ? strings(x.sources).find(hasSource) : undefined;
+        if (!s) { dropped(type, 'no source for it can be named'); continue; }
+        on.rec.src.push({ id: s });
+        on.rows.push(s);
+      }
       const quals = qualifiers(x, on);
       on.rel.push(Object.keys(quals).length ? [p.p, other, quals] : [p.p, other]);
       if (other.startsWith('wikidata:')) waiting++;

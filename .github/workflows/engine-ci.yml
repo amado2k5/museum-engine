@@ -62,6 +62,10 @@ jobs:
       - name: Run the types, the tests, the checks and the build
         run: npm run ci
 
+      # A version exists in a copy of the repository alone: a museum that is pinned to it fetches it, installs it and builds.
+      - name: Run a museum that is pinned to a version
+        run: node tests/deploy/from-a-tag.mjs
+
   browser:
     name: Accessibility and every screen size
     runs-on: ubuntu-latest

@@ -42,7 +42,8 @@ enforces it. Every list is built from these forms:
 - `Finding of <a UN body or a court>`: what an inquiry or a judgment established, with its document number.
 - `Academic consensus` and `Academic debate`: the second when scholars disagree; then at least two positions are given.
 - `Official position of <state>`: from a published statement of that state, dated.
-- `<Community>'s own account`: from the community's own published sources.
+- `<Community>'s own account`: from the community's own published sources. A group whose name has no good possessive has the form
+  `The own account of <group>`; it is the same label in every order.
 - `As <tradition> tells it`: for scripture and sacred history.
 
 A label is never a judgment ("the truth", "the myth", "propaganda", "denial"). A position that scholars widely reject

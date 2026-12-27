@@ -31,6 +31,9 @@ try {
   cpSync(join(ENGINE, 'museum-template'), dir, { recursive: true });
   renameSync(join(dir, 'gitignore-additions'), join(dir, '.gitignore'));
   for (const f of git(ENGINE, 'ls-files', 'fixture').split('\n')) cpSync(join(ENGINE, f), join(dir, f.slice('fixture/'.length)));
+  // The test museum names the engine beside it; a museum names the one that it fetched.
+  const site = join(dir, 'site/museum.ts');
+  writeFileSync(site, readFileSync(site, 'utf8').replaceAll("'../../site/", "'#engine/site/"));
   // As the first museums stand: the pin and every `uses:` line name a commit.
   const old = 'abcdef0123'.repeat(4);
   const pin = join(dir, 'museum.json');

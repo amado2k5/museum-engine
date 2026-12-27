@@ -40,7 +40,12 @@ test('a label has one of the forms of the method', () => {
   assert.deepEqual(formOf('Finding of the Test Court', base.forms), { form: 'finding', who: 'the Test Court' });
   assert.deepEqual(formOf("The Gammans' own account", base.forms), { form: 'community', who: 'The Gammans' });
   assert.deepEqual(formOf('Testland’s own account', base.forms), { form: 'community', who: 'Testland' });
-  for (const l of ['Official position of ', 'Academic consensus of all', 'The truth', '']) assert.equal(formOf(l, base.forms), undefined, l);
+  // A group whose name has no good possessive.
+  const women = 'The own account of women forced into the test camps';
+  assert.deepEqual(formOf(women, base.forms), { form: 'community', who: 'women forced into the test camps' });
+  for (const { steps } of Object.values(base.orders)) assert.equal(stepOf(women, steps, base.forms), stepOf("The Gammans' own account", steps, base.forms));
+  assert.equal(stepOf('The own account of the Sunni scholars', base.orders.islamic!.steps, base.forms), 0);
+  for (const l of ['The own account of ', 'the own account of women', 'Own account of women', 'Official position of ', 'Academic consensus of all', 'The truth', '']) assert.equal(formOf(l, base.forms), undefined, l);
   assert.match(faults({}, {}, [...LABELS, 'The truth']), /the label "The truth" has none of the forms/);
 });
 
@@ -50,6 +55,7 @@ test('the labels of a frame stand in the order of section 4', () => {
   assert.equal(faults({ labels: ['Official position of Betaland', 'Official position of Testland'] }), '');
   assert.match(faults({ labels: ['Official position of Testland', 'Academic consensus'] }), /"Academic consensus" must stand before "Official position of Testland"/);
   assert.match(faults({ labels: ['Academic consensus', 'Finding of the Test Court'] }), /"Finding of the Test Court" must stand before/);
+  assert.equal(faults({ labels: ['Finding of the Test Court', 'Official position of Testland', 'The own account of women forced into the test camps'] }, {}, [...LABELS, 'The own account of women forced into the test camps']), '');
   assert.equal(faults({ order: 'islamic', labels: ["The Sunni scholars' own account", 'Academic debate', "The Gammans' own account"] }), '');
   assert.match(faults({ order: 'islamic', labels: ['Academic debate', "The Sunni scholars' own account"] }), /must stand before "Academic debate"/);
   assert.match(faults({ order: 'ancient', labels: ['Official position of Testland'] }), /has no place in the order "ancient"/);

@@ -146,7 +146,7 @@ export function sourceRows(store: Store, notes: Notes): SourceRow[] {
 }
 
 /** Links whose name says already what stands at the other end. */
-const ALONE = new Set(['born_in', 'died_in', 'buried_in', 'lived_in', 'worked_in', 'travelled_to', 'educated_at', 'occurred_at', 'near', 'found_at', 'made_in', 'minted_at', 'signed_at', 'ruler_of', 'member_of']);
+const ALONE = new Set(['born_in', 'died_in', 'buried_in', 'lived_in', 'worked_in', 'travelled_to', 'educated_at', 'occurred_at', 'near', 'found_at', 'made_in', 'minted_at', 'from_place', 'signed_at', 'ruler_of', 'member_of']);
 /**
  * The place of each group in an order. An entry of the order is the key of one group ("o-born_in", "i-places"), the word
  * "units" for the units of government inside a unit, or the id of a class for every group that holds its records. The

@@ -1,24 +1,17 @@
 // The importer of museum objects (contracts/objects.md, work order E-13). Everything here is made up: the files in tests/fixtures/objects/
 // have the shape of the holders' files and no text of a real holder.
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import sharp from 'sharp';
 import { capCoins, type Coin } from '../tools/ingest/lib/coin-cap.ts';
-import { dutchGermanWords } from '../tools/ingest/lib/dutch-german-words.ts';
 import { holderDate } from '../tools/ingest/lib/holder-date.ts';
+import { holderWords } from '../tools/ingest/lib/holder-words.ts';
 import * as read from '../tools/ingest/lib/holders-read.ts';
 import { objectOrigin, type OriginSettings } from '../tools/ingest/lib/object-origin.ts';
 import { pictureBarred, pictureFile } from '../tools/ingest/lib/picture.ts';
 import { cutTitle, readSettings } from '../tools/ingest/objects.ts';
 import { pictureRule } from '../tools/safety/pictures/rule.ts';
-import { ENGINE, TestMuseum } from './lib/ingest-museum.ts';
+import { json, objectsMuseum, png, settingsOf, text } from './lib/objects-museum.ts';
 
-const FILES = join(ENGINE, 'tests', 'fixtures', 'objects');
-const text = (f: string): string => readFileSync(join(FILES, f), 'utf8');
-const json = (f: string): any => JSON.parse(text(f));
 const AT = { record: 'museums/x/metadata/1.json', pictures: [] };
 
 // ── The dates of section 6: one test for each row of its table. ───────────────────────────────────────────
@@ -34,8 +27,8 @@ test('date 3: a year of the Hijra alone', () => {
 test('date 4: a year of the Hijra with the common era', () => assert.deepEqual(years(holderDate('AH 648/1250–51 CE', 1250, 1251)), [1250, 1251, 'year', 'text']));
 test('date 5: "dated 715 AH/1315 CE"', () => assert.deepEqual(years(holderDate('dated 715 AH/1315 CE', 1314, 1316)), [1315, 1315, 'year', 'text']));
 test('date 6: a German date', () => assert.deepEqual(years(holderDate('ca. 311-300 v. Chr.', -311, -300)), [-311, -300, 'circa', 'text']));
-test('date 7: "1100s" of Cleveland is the 12th century', () => assert.deepEqual(years(holderDate('1100s', 1100, 1199, true)), [1101, 1200, 'century', 'text']));
-test('date 8: "1000s-1100s" of Cleveland', () => assert.deepEqual(years(holderDate('1000s-1100s', 1000, 1199, true)), [1001, 1200, 'century', 'text']));
+test('date 7: "1100s" of Cleveland is the 12th century', () => assert.deepEqual(years(holderDate('1100s', 1100, 1199)), [1101, 1200, 'century', 'text']));
+test('date 8: "1000s-1100s" of Cleveland', () => assert.deepEqual(years(holderDate('1000s-1100s', 1000, 1199)), [1001, 1200, 'century', 'text']));
 test('date 9: two centuries named, the numbers of the holder reach further', () => {
   const h = holderDate('late 18th century and early 19th century', 1750, 1850);
   assert.deepEqual(years(h), [1750, 1850, 'circa', 'wider']);
@@ -141,10 +134,10 @@ test('cap: 0, 13 and 2.5 stop the step', () => { for (const cap of [0, 13, 2.5])
 test('cap: a cap of 5 gives five', () => assert.equal(run(many(9), 5).chosen.size, 5));
 
 // ── The Dutch and German words: section 8. ────────────────────────────────────────────────────────────────
-test('words: "Schedel van een man" is human remains', () => assert.equal(dutchGermanWords('Schedel van een man').remains?.toLowerCase(), 'schedel'));
-test('words: "De profeet Mohammed" is a prophet', () => assert.equal(dutchGermanWords('De profeet Mohammed').prophet?.toLowerCase(), 'profeet'));
-test('words: "Brieventas" and "Skull Cap" give nothing', () => { for (const t of ['Brieventas', 'Skull Cap']) assert.deepEqual(dutchGermanWords(t), {}); });
-test('words: the dead of war, in any capitals', () => assert.ok(dutchGermanWords('GESNEUVELDE SOLDATEN').dead));
+test('words: "Schedel van een man" is human remains', () => assert.equal(holderWords('Schedel van een man').remains?.toLowerCase(), 'schedel'));
+test('words: "De profeet Mohammed" is a prophet', () => assert.equal(holderWords('De profeet Mohammed').prophet?.toLowerCase(), 'profeet'));
+test('words: "Brieventas" and "Skull Cap" give nothing', () => { for (const t of ['Brieventas', 'Skull Cap']) assert.deepEqual(holderWords(t), {}); });
+test('words: the dead of war, in any capitals', () => assert.ok(holderWords('GESNEUVELDE SOLDATEN').dead));
 
 // ── The adapters: a full file and one with everything missing for each holder. ────────────────────────────
 type Read = (file: unknown, at: read.Where) => read.HolderObject;
@@ -163,7 +156,6 @@ const holders: [string, Read, () => unknown, (o: read.HolderObject) => void][] =
     assert.equal(o.ext.wikidata, 'Q90000009');
     assert.equal(pairs(o).provenance, 'A made-up dealer, by 1960');
     assert.equal(o.kind.classification, 'Sculpture');
-    assert.equal(o.dates.hundreds, true);
   }],
   ['rijksmuseum', read.readRijksmuseum, () => json('rijksmuseum.json'), (o) => {
     assert.deepEqual([o.number, o.ext.rijksmuseum, o.kind.name], ['TEST-MP-1', '90000003', 'coin']);
@@ -228,7 +220,6 @@ test('the settings without "home" or "elsewhere" stop the step', () => {
 });
 
 // ── Pictures: section 7. ──────────────────────────────────────────────────────────────────────────────────
-const png = (width: number, height: number) => sharp({ create: { width, height, channels: 3, background: '#888' } }).png().toBuffer();
 test('a picture of 900 × 688 pixels has the widths 400 and 900', async () => {
   assert.deepEqual(await pictureFile('media/met-1', await png(900, 688)), { file: { base: 'met/1', w: [400, 900], ow: 900, oh: 688, fmt: 'avif' } });
   assert.ok('why' in await pictureFile('media/met-1', await png(150, 100)));
@@ -244,17 +235,8 @@ test('the holders whose pictures are never copied', () => {
 });
 
 // ── The whole step on a scratch copy of the test museum (step 11 of the order). ───────────────────────────
-const CC0 = 'CC0 1.0 (made-up open data)';
-async function museum(t: { after(f: () => void): void }) {
-  const m = new TestMuseum(t);
-  const lines: any[] = [];
-  const put = (source: string, path: string, content: string | Buffer, more: object = {}) => {
-    const line = { ...m.file(path, ''), source, source_id: path, local_path: path, source_url: `https://example.org/${path}`, license: CC0, license_class: 'cc0', kind: 'metadata', title: undefined, ...more };
-    lines.push({ ...line, ...fileOf(m, path, content) });
-  };
-  const picture = await png(900, 688);
-  const image = (source: string, path: string, more: object = {}) => put(source, path, picture, { kind: 'image', ...more });
-  const met = (n: number, change: object) => put('met', `met-open-access/metadata/${n}.json`, JSON.stringify({ ...json('met.json'), objectID: n, accessionNumber: `90.${n}`, ...change }));
+const museum = (t: { after(f: () => void): void }) => objectsMuseum(t, ({ put, image, met: file }) => {
+  const met = (n: number, change: object) => file(n, change, false);
   const metPicture = (n: number) => image('met', `met-open-access/images/${n}.jpg`);
   met(1, { title: 'Made-up Bowl of home' }); metPicture(1);
   met(2, { title: 'Made-up Bowl of two lands', country: 'Testland or Otherland', city: '' });
@@ -271,35 +253,7 @@ async function museum(t: { after(f: () => void): void }) {
   put('rijksmuseum', 'museums/rijksmuseum/metadata/TEST-MP-1.json', JSON.stringify(json('rijksmuseum.json')));
   image('rijksmuseum', 'museums/rijksmuseum/images/TEST-MP-1.jpg', { license: 'Public Domain Mark', license_class: 'pdm' });
   put('penn-museum', 'museums/penn/penn-museum-testland.csv', text('penn.csv'), { kind: 'dataset-file', license: 'CC BY 4.0 (made-up)', license_class: 'cc-by' });
-  put('wikidata', 'wikidata/entities/test.jsonl', JSON.stringify({ id: 'Q90000001', labels: { en: { value: 'Testville' } } }) + '\n', { license: 'CC0 1.0 (Wikidata)', kind: 'entities' });
-  m.harvest('harvest_manifest-objects.jsonl', ...lines);
-
-  const holders = m.json<{ holders: object[] }>('schema/holders.json');
-  const sources = m.json<{ sources: object[] }>('schema/sources.json');
-  for (const [id, host, source] of [
-    ['metropolitan-museum-of-art', 'www.metmuseum.org', 'met-open-access'], ['cleveland-museum-of-art', 'clevelandart.org', 'cleveland'], ['rijksmuseum', 'www.rijksmuseum.nl', 'rijks'],
-    ['muenzkabinett-berlin', 'ikmk.smb.museum', 'berlin'], ['minneapolis-institute-of-art', 'collections.artsmia.org', 'mia'], ['penn-museum', 'www.penn.museum', 'penn'],
-    ['wellcome-collection', 'wellcomecollection.org', 'wellcome'],
-  ]) {
-    holders.holders.push({ id: `holder/${id}`, label: `The Made-up Holder ${source}`, short: source, city: 'Test City', country: 'Testland', url: `https://${host}/`, source: `source/${source}` });
-    sources.sources.push({ id: `source/${source}`, kind: 'museum-collection', label: `Made-up data ${source}`, desc: 'Made-up data of a test holder', lic: 'cc0', url: `https://${host}/`, publisher: 'Test Publisher' });
-  }
-  m.write('schema/holders.json', holders);
-  m.write('schema/sources.json', sources);
-  m.write('data/place/trial-00.jsonl', JSON.stringify({ id: 'place/testville', kind: 'city', label: 'Testville', geo: [5, 5], ext: { wikidata: 'Q90000001' }, src: [{ id: 'source/test-dataset', loc: 'testville' }], prov: { by: 'tests/fixture', v: 1 } }) + '\n');
-  m.write('ingest/objects.json', {
-    v: 1, holders: ['met', 'mia', 'wellcome', 'berlin-muenzkabinett', 'rijksmuseum', 'penn-museum'], home: ['testland', 'testville'], elsewhere: ['otherland'],
-    places: [{ word: 'testville', name: 'Testville', id: 'Q90000001', line: 'wikidata/entities/test.jsonl' }],
-  });
-  m.steps({ name: 'objects', run: 'objects', stage: 'objects' });
-  return m;
-}
-
-function fileOf(m: TestMuseum, path: string, content: string | Buffer): { sha256: string; file_size_bytes: number } {
-  mkdirSync(dirname(join(m.raw, path)), { recursive: true });
-  writeFileSync(join(m.raw, path), content);
-  return { sha256: createHash('sha256').update(content).digest('hex'), file_size_bytes: Buffer.byteLength(content) };
-}
+}, settingsOf({ holders: ['met', 'mia', 'wellcome', 'berlin-muenzkabinett', 'rijksmuseum', 'penn-museum'] }));
 
 test('the whole step: the records of the contract, a second run that writes nothing, a withdrawn line that takes its record back', async (t) => {
   const m = await museum(t);

@@ -17,13 +17,13 @@ Form of a question:
 | Date | Order | Question | Who answers | Answer |
 |---|---|---|---|---|
 | 27 December 2026 | E-15 | May a page link to a view of the moving map? | Fable | |
-| 2026-12-27 | E-13 | The copy of the contract on the disk of the country builds is older than the one in the repository | Fable | |
-| 2026-12-27 | E-13 | A picture record has two keys more than the example of section 9.1 | Fable | |
-| 2026-12-27 | E-13 | Princeton's 753 lines would pass the gate | Fable | |
-| 2026-12-27 | E-13 | The Smithsonian's names of donors and makers have no fact key | Fable | |
-| 2026-12-27 | E-13 | Chicago and Wellcome files give no page of the holder | Fable | |
-| 2026-12-27 | E-13 | `Probably made in` of the Met with a country and a city | Fable | |
-| 2026-12-27 | E-13 | The graph's hand-read statements do not hold `from_place` yet | a person | |
+| 2026-12-27 | E-13 | The copy of the contract on the disk of the country builds is older than the one in the repository | Fable | 27 December 2026 |
+| 2026-12-27 | E-13 | A picture record has two keys more than the example of section 9.1 | Fable | 27 December 2026 |
+| 2026-12-27 | E-13 | Princeton's 753 lines would pass the gate | Fable | 27 December 2026 |
+| 2026-12-27 | E-13 | The Smithsonian's names of donors and makers have no fact key | Fable | 27 December 2026 |
+| 2026-12-27 | E-13 | Chicago and Wellcome files give no page of the holder | Fable | 27 December 2026 |
+| 2026-12-27 | E-13 | `Probably made in` of the Met with a country and a city | Fable | 27 December 2026 |
+| 2026-12-27 | E-13 | The graph's hand-read statements do not hold `from_place` yet | a person | 27 December 2026 |
 
 ## 27 December 2026 · E-15 · May a page link to a view of the moving map?
 
@@ -43,7 +43,7 @@ no page links to a view, and a view is shared from the address bar alone.
 
 **What the work does meanwhile.** The importer follows the repository's copy, the order and the decision. Step 3 (copy the contract) was already done on `main`, so nothing was copied.
 
-**Answer.**
+**Answer.** Answered by the session eight-countries, 27 December 2026. The contract of the repository holds. The copy on the disk is outdated and stays as it is.
 
 ## 2026-12-27 · E-13 · A picture record has two keys more than the example of section 9.1
 
@@ -53,7 +53,7 @@ no page links to a view, and a view is shared from the address bar alone.
 
 **What the work does meanwhile.** The gate is not touched. Every other key of the two records of 9.1 is compared.
 
-**Answer.**
+**Answer.** Answered by the session eight-countries, 27 December 2026. Both keys stay. They stand in the example of section 9.1 now.
 
 ## 2026-12-27 · E-13 · Princeton's 753 lines would pass the gate
 
@@ -63,7 +63,7 @@ no page links to a view, and a view is shared from the address bar alone.
 
 **What the work does meanwhile.** The importer holds them and lists them in the report (the stricter way).
 
-**Answer.**
+**Answer.** Answered by the session eight-countries, 27 December 2026. The lines stay held. Section 8 stands.
 
 ## 2026-12-27 · E-13 · The Smithsonian's names of donors and makers have no fact key
 
@@ -73,7 +73,7 @@ no page links to a view, and a view is shared from the address bar alone.
 
 **What the work does meanwhile.** Left out.
 
-**Answer.**
+**Answer.** Answered by the session eight-countries, 27 December 2026. Donors stay out. Makers come later, as a wish of its own. Provenance and earlier owners are carried now (facts `provenance` and `previous owner`).
 
 ## 2026-12-27 · E-13 · Chicago and Wellcome files give no page of the holder
 
@@ -83,7 +83,7 @@ no page links to a view, and a view is shared from the address bar alone.
 
 **What the work does meanwhile.** The address of the manifest line. No address is built.
 
-**Answer.**
+**Answer.** Answered by the session eight-countries, 27 December 2026. No machine address is shown as the page of the holder. One table of patterns (`PAGES` in `tools/ingest/lib/holders-read.ts`; contract, section 5) holds Chicago, Washington and Wellcome, each opened with two things. Without a page the object keeps the address of the manifest line as the source of its data; a picture without a page is held, because the check `records` asks for one.
 
 ## 2026-12-27 · E-13 · `Probably made in` of the Met with a country and a city
 
@@ -92,7 +92,7 @@ no page links to a view, and a view is shared from the address bar alone.
 **The options.** no edge at all; or `from_place` to the wider place.
 
 **What the work does meanwhile.** No edge (the stricter way); the words stand in the fact.
-**Answer.**
+**Answer.** Answered by the session eight-countries, 27 December 2026. No edge. The words stay in the fact.
 
 ## 2026-12-27 · E-13 · The graph's hand-read statements do not hold `from_place` yet
 
@@ -100,4 +100,4 @@ no page links to a view, and a view is shared from the address bar alone.
 **The options.** (a) A person reads the four texts and changes the file: under `relationships` a new row `FROM_PLACE`, the text of `MINTED_AT` with `FROM_PLACE` for `MINTED_AT`; in `PATH_DIRECT`, `PATH_HOLDER` and `PATH_ANY` of `worker`, `|FROM_PLACE` after `|MINTED_AT`. Nothing else differs. (b) `from_place` stays out of the graph, which its schema and its tests do not allow for today. Also open: whether `from_place` belongs in `PROVENANCE_TYPES`; the contract does not say, and it is not there.
 **What the work does meanwhile.** `REL_TYPES` holds `FROM_PLACE`. `statements.json` is not changed, so one test fails until a person has read the texts: "every statement is, word for word, the one that a person has read".
 
-**Answer.**
+**Answer.** Answered by the session eight-countries, 27 December 2026. Accepted. The second reader of the order, an AI model, read the four texts as Cypher and found the change right and safe; `tests/graph/statements.json` is changed exactly as option (a) says. Still open: whether `from_place` belongs in `PROVENANCE_TYPES`.

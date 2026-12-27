@@ -11,12 +11,12 @@ import { siSlug } from '../media/lib/originals.ts';
 import { chapterForYear, yearText } from './lib/chronology.ts';
 import { capCoins, capOf, type Coin } from './lib/coin-cap.ts';
 import { placesProblems, wordPattern } from './lib/commons-places.ts';
-import { dutchGermanWords } from './lib/dutch-german-words.ts';
 import { englishTitle } from './lib/english-titles.ts';
 import { flagsFor } from './lib/flags.ts';
 import { Gate, type ImportRun } from './lib/gate.ts';
 import { LEDGER } from './lib/harvest.ts';
-import { holderDate, type HolderDate } from './lib/holder-date.ts';
+import { holderDate, holderDates, type HolderDate } from './lib/holder-date.ts';
+import { claimWord, holderWords } from './lib/holder-words.ts';
 import {
   berlinMint, readAic, readBerlin, readCleveland, readCsv, readMet, readMia, readNga, readPenn, readPrinceton, readRijksmuseum,
   readSmithsonian, readWalters, readWellcome, type Fact, type HolderObject, type Where,
@@ -142,15 +142,18 @@ class Report {
   readonly counts = new Map<string, number>();
   readonly lists = new Map<string, string[]>();
   readonly words = new Map<string, number>();
+  /** Joined places beside wider words that no list knows. */
+  readonly beside = new Map<string, number>();
   count(what: string, n = 1): void { this.counts.set(what, (this.counts.get(what) ?? 0) + n); }
   list(name: string, row: string): void { const of = this.lists.get(name) ?? []; this.lists.set(name, of); of.push(row); }
   /** The sections of one holder. */
   sections(source: string): Map<string, string[]> {
     const out = new Map<string, string[]>();
     out.set(`${source}: counts`, [...this.counts].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}: ${v}`));
-    if (this.words.size) {
-      const all = [...this.words].sort(([a, x], [b, y]) => y - x || (a < b ? -1 : 1));
-      out.set(`${source}: place words with no row in "places" (${all.length})`, all.slice(0, MOST).map(([w, n]) => `${w}: ${n}`));
+    for (const [title, words] of [['place words with no row in "places"', this.words], ['places joined beside words that no list knows: is it that place, or a namesake?', this.beside]] as const) {
+      if (!words.size) continue;
+      const all = [...words].sort(([a, x], [b, y]) => y - x || (a < b ? -1 : 1));
+      out.set(`${source}: ${title} (${all.length})`, all.slice(0, MOST).map(([w, n]) => `${w}: ${n}`));
     }
     for (const [name, rows] of [...this.lists].sort(([a], [b]) => (a < b ? -1 : 1))) out.set(`${source}: ${name} (${rows.length})`, rows.slice(0, MOST));
     return out;
@@ -177,6 +180,14 @@ type Ctx = {
   given: Set<string>;
 };
 
+/** Whether the place of one row lies in that of another, by the records of the museum (`located_in`, `part_of`). */
+function lies(c: Ctx, id: string, a: PlaceRow, b: PlaceRow): boolean {
+  const [from, to] = [placeOf(c, id, a), placeOf(c, id, b)];
+  if (!from || !to || from === to) return false;
+  const seen = new Set([from]);
+  for (const at of seen) for (const [p, up] of c.run.record(at)?.rel ?? []) if (p === 'located_in' || p === 'part_of') { if (up === to) return true; seen.add(up); }
+  return false;
+}
 /** The place record of a row of the table: asked once for each row, for all holders (each asking unpacks a large file). */
 function placeOf(c: Ctx, id: string, row: PlaceRow): string | undefined {
   const key = `${row.word} | ${row.id}`;
@@ -184,7 +195,7 @@ function placeOf(c: Ctx, id: string, row: PlaceRow): string | undefined {
   return c.joined.get(key);
 }
 
-const FACT_ORDER = ['accession number', 'object name', 'classification', 'place of origin', 'find place', 'place used', 'place collected', 'culture', 'period', 'medium', 'technique', 'dimensions', 'inscription', 'date in the words of the holder', 'credit line', 'provenance', 'acquisition', 'native name'];
+const FACT_ORDER = ['accession number', 'object name', 'classification', 'place of origin', 'find place', 'place used', 'place collected', 'culture', 'period', 'medium', 'technique', 'dimensions', 'inscription', 'date in the words of the holder', 'credit line', 'provenance', 'previous owner', 'acquisition', 'native name'];
 const factsOf = (o: HolderObject, d: Decided): NonNullable<Rec['facts']> => {
   const have = new Set(o.facts.map((f) => f.k));
   const all: Fact[] = [...o.facts, ...d.facts.filter((f) => !(f.k === 'culture' && have.has('culture')))];
@@ -215,33 +226,65 @@ function labelOf(c: Ctx, o: HolderObject, kind: string, date: HolderDate, placeI
   return [word, o.accession ?? o.number].filter(Boolean).join(', ');
 }
 
-/** The flags that the importer must give itself: the harvest's marks and the Dutch and German words. The engine's words are read by the gate. */
-function ownFlags(c: Ctx, id: string, o: HolderObject, line: ManifestLine, kind: string): string[] {
+/** Every text that may say what a thing is or shows: its titles, its kind, its tags and subjects, and the longer texts. Not the medium: "bone" is a material. */
+const textsOf = (o: HolderObject): string[] => [...o.titles.map((t) => t.t), o.kind.name, o.kind.classification, ...o.flagWords.flatMap((w) => [w.title, w.name, w.desc])].filter((t): t is string => Boolean(t));
+
+/**
+ * The flags that the importer must give itself: the harvest's marks and the words of the holders' languages. The engine's words are read by the
+ * gate. `picture`: the words of saints and angels hold back the picture alone, until two readers have looked: the thing itself says nothing wrong.
+ */
+function ownFlags(c: Ctx, id: string, o: HolderObject, line: ManifestLine, kind: string): { flags: string[]; picture: string[] } {
   const out = new Map<string, string>();
   const marks = { ...o.marks };
   if (line.human_remains === true || line.sensitive === 'human-remains') marks.human_remains = true;
-  if (typeof line.image_withheld === 'string') marks.image_withheld = line.image_withheld;
+  else if (line.sensitive) marks.sensitive = String(line.sensitive);
+  if (line.image_withheld) marks.image_withheld = String(line.image_withheld);
   if (marks.human_remains || marks.sensitive === 'human-remains') out.set('human-remains', 'the mark of the harvest');
+  else if (marks.sensitive && !/^(?:false|no|0)$/i.test(marks.sensitive)) out.set('image-withheld', `the field sensitive ("${marks.sensitive}")`);
   if (marks.image_withheld === 'depicts-prophet-or-companion') out.set('prophet-depiction', 'the field image_withheld');
-  const dg = dutchGermanWords(...o.titles.map((t) => t.t), o.kind.name, o.kind.classification, ...o.flagWords.map((w) => w.desc));
-  if (dg.remains) out.set('human-remains', `the word "${dg.remains}"`);
-  if (dg.prophet) out.set('prophet-depiction', `the word "${dg.prophet}"`);
+  // Another reason than the one that the engine knows: a person reads it before the picture is shown.
+  else if (marks.image_withheld && !/^(?:false|no|0)$/i.test(marks.image_withheld)) out.set('image-withheld', `the field image_withheld ("${marks.image_withheld}")`);
+  const said = holderWords(...textsOf(o));
+  if (said.remains) out.set('human-remains', `the word "${said.remains}"`);
+  if (said.prophet) out.set('prophet-depiction', `the word "${said.prophet}"`);
   if (kind === 'human-remains') out.set('human-remains', 'the kind');
   for (const [flag, why] of out) c.report.list('records with a flag', `\`${id}\`: ${flag}, by ${why}`);
   for (const flag of o.flagWords.flatMap(flagsFor)) if (!out.has(flag)) c.report.list('records with a flag', `\`${id}\`: ${flag}, by the words of the engine`);
-  return [...out.keys()].sort();
+  const holy = said.holy && !out.has('image-withheld') && o.pictures.length ? ['image-withheld'] : [];
+  if (holy.length) c.report.list('pictures that wait for two readers: a saint, an angel or a halo', `\`${id}\`: the word "${said.holy}"`);
+  return { flags: [...out.keys()].sort(), picture: [...out.keys(), ...holy].sort() };
 }
 
-/** Whether a picture shows the modern dead, by the words and the date: then it has no record. */
-function ofModernDead(o: HolderObject, date: HolderDate): boolean {
+/** The word by which a picture may show the modern dead, the wounded or the detained, when its date does not say that it is older: then it has no record. */
+export function ofModernDead(o: HolderObject, date: HolderDate): string | undefined {
   const year = (date.span.end ?? date.span.start)?.y;
-  if (year !== undefined && year < 1900) return false;
-  const texts = [...o.titles.map((t) => t.t), ...o.flagWords.map((w) => w.desc)].filter((t): t is string => Boolean(t));
-  return texts.some((t) => modernDeadWord(t) !== undefined) || dutchGermanWords(...texts).dead !== undefined;
+  if (year !== undefined && year < 1900) return undefined;
+  const all = textsOf(o);
+  return all.map(modernDeadWord).find(Boolean) ?? holderWords(...all).dead;
+}
+
+/** The word before the name of a person: "mamzelle palmyre", "Saint John of Damascus". */
+const PERSON_BEFORE = /(?:^|[^\p{L}])(?:mamzelle|mademoiselle|mlle|madame|mme|monsieur|mrs?|miss|lady|lord|sir|saint|st|san|santa|sankt|sint)\.?\s+(?:\p{L}+\s+(?:of|de|von|van|di)\s+)?$/iu;
+/**
+ * What ties a view to the country (section 4, rule 3): a place that the holder names as the subject, or else a word of the country in the title. A
+ * word in small letters, a word after "Miss" or "Saint John of", and a word of the name of a person of the subjects are names of persons.
+ */
+export function tieOfView(o: HolderObject, home: string[]): string | undefined {
+  const word = wordPattern(home);
+  const subject = o.places.filter((p) => p.says === 'depicted').map((p) => p.text).find((t) => word.test(t));
+  if (subject) return subject;
+  const people = (o.people ?? []).join(' | ').toLowerCase();
+  for (const { t } of o.titles) for (const m of t.matchAll(new RegExp(word.source, 'giu'))) {
+    if (m[0][0] === m[0][0]!.toLowerCase() || PERSON_BEFORE.test(t.slice(0, m.index)) || people.includes(m[0].toLowerCase())) continue;
+    return m[0];
+  }
+  return undefined;
 }
 
 type Picture = { rec: Rec; path: string };
 type Make = { id: string; label: string; o: HolderObject; kind: 'photograph' | 'image'; rel: Rel[]; place?: string; dateWords?: string; flags: string[]; dates?: HolderDate; set: string };
+
+const dateOf = (o: HolderObject): HolderDate => (o.dates.texts ? holderDates(o.dates.texts) : holderDate(o.dates.text, o.dates.begin, o.dates.end));
 
 /** The media record of one picture line, or nothing: counted. */
 async function picture(c: Ctx, p: HolderObject['pictures'][number], m: Make): Promise<Picture | undefined> {
@@ -250,7 +293,11 @@ async function picture(c: Ctx, p: HolderObject['pictures'][number], m: Make): Pr
   if (!gate.usable(path)) return undefined;
   const lic = gate.licence(path, 'picture');
   if (!lic.copy) { report.count('pictures refused by the licence'); return undefined; }
-  if (ofModernDead(m.o, m.dates ?? holderDate(m.o.dates.text, m.o.dates.begin, m.o.dates.end, m.o.dates.hundreds))) { report.count('pictures left out: modern dead, wounded or detained'); return undefined; }
+  // The stricter of the two holds: the licence line of the harvest, and what the holder's own file says.
+  if (m.o.closed) { report.count('pictures left out: the holder says that the work is not free'); report.list('pictures that the holder closes', `\`${m.id}\`: ${m.o.closed}`); return undefined; }
+  const dead = ofModernDead(m.o, m.dates ?? dateOf(m.o));
+  if (dead) { report.count('pictures left out: modern dead, wounded or detained'); report.list('pictures left out: modern dead, wounded or detained', `\`${m.id}\`: "${dead}"`); return undefined; }
+  if (!m.o.page) { report.count('pictures left out: no page of the holder'); gate.hold(`\`${m.id}\``, 'the file of the holder gives no page for visitors, and a picture needs one'); return undefined; }
   const line = gate.line(path);
   const old = run.record(m.id);
   const kept = old && old.x?.original === path ? old : undefined;
@@ -273,10 +320,10 @@ async function picture(c: Ctx, p: HolderObject['pictures'][number], m: Make): Pr
   const rec: Rec = {
     id: m.id, kind: m.kind, label: m.label, desc: pictureText(m.label, m.place, m.dateWords),
     ...(m.dates?.span.start ? { start: m.dates.span.start } : {}), ...(m.dates?.span.end ? { end: m.dates.span.end } : {}),
-    ...(m.rel.length ? { rel: m.rel } : {}), facts: [licenceFact(lic.cls, lic.version)],
+    ...(m.rel.length ? { rel: m.rel } : {}), facts: [licenceFact(lic.cls, lic.version), ...(m.kind === 'image' ? m.o.facts.filter((f) => f.k === 'provenance' || f.k === 'previous owner').map((f) => ({ ...f, s: 0 })) : [])],
     ...(file ? { file } : {}),
     credit: pictureCredit(line, { label: run.record(c.holderId(m.o))?.label, creditLine, accession: m.o.accession, photographer: p.photographer }),
-    page: m.o.page || line.source_url,
+    page: m.o.page,
     x: { set: m.set, original: path, ...(base ? { base } : {}) },
     src: [{ id: c.src(m.o), loc: m.o.accession ?? m.o.number, url: line.source_url, at: gate.dayOf(path) }],
     prov: { by: gate.by, v: V },
@@ -292,6 +339,8 @@ async function picture(c: Ctx, p: HolderObject['pictures'][number], m: Make): Pr
 async function view(c: Ctx, t: Thing): Promise<void> {
   const { o, date } = t;
   if (!o.pictures.length) { c.report.count('views without a picture: no record'); return; }
+  if (c.settings.not_the_country.length && wordPattern(c.settings.not_the_country).test([...o.titles.map((x) => x.t), ...o.flagWords.map((w) => w.title)].join(' | '))) { c.report.count('left out: a phrase of not_the_country'); return; }
+  if (!tieOfView(o, c.settings.home)) { c.report.count('views without a tie to the country: no record'); c.report.list('views without a tie to the country', `${o.number}: ${o.titles[0]?.t ?? ''}`); return; }
   const kind = objectKind(o.kind);
   const rel: Rel[] = [];
   const reads: string[] = [];
@@ -308,7 +357,7 @@ async function view(c: Ctx, t: Thing): Promise<void> {
   for (const [n, p] of o.pictures.entries()) {
     const id = `media/${slug}${p.suffix ? `-${p.suffix}` : n ? `-${n + 1}` : ''}`;
     const flags = ownFlags(c, id, o, c.gate.line(p.path), kind);
-    const made = await picture(c, p, { id, label, o, kind: 'image', rel, place, dateWords, flags, dates: date, set: `views-${c.source}` });
+    const made = await picture(c, p, { id, label, o, kind: 'image', rel, place, dateWords, flags: flags.picture, dates: date, set: `views-${c.source}` });
     if (made && c.gate.add(made.rec, { lines: [[made.path]], reads, words: o.flagWords })) c.report.count('views made');
   }
 }
@@ -321,7 +370,7 @@ function leftOut(t: Thing, d: Decided, joins: boolean): number | undefined {
   if (!d.exact || !joins) return 3;
   const all = JSON.stringify(t.raw);
   if (o.marks?.human_remains || o.flagWords.flatMap(flagsFor).includes('human-remains')
-    || dutchGermanWords(...o.titles.map((x) => x.t), o.kind.name, ...o.flagWords.map((w) => w.desc)).remains || REMAINS_WORDS.test(all)) return 4;
+    || holderWords(...textsOf(o)).remains || REMAINS_WORDS.test(all)) return 4;
   return BURIAL_WORDS.test(all) ? 5 : undefined;
 }
 
@@ -329,11 +378,10 @@ async function object(c: Ctx, t: Thing): Promise<void> {
   const { gate, report, run, source, holder, settings } = c;
   const { o, path, date } = t;
   const careful = source === 'penn-museum' || o.unit === 'nmnhanthro';
-  const d = objectOrigin(o, settings, { near: careful });
-  if (VIEWS_ONLY.has(source)) {
-    if (source === 'wellcome' && settings.not_the_country.length && wordPattern(settings.not_the_country).test(o.flagWords.map((w) => w.title).join(' | '))) { report.count('left out: a phrase of not_the_country'); return; }
-    return view(c, t);
-  }
+  const d = objectOrigin(o, settings, { inside: (a, b) => lies(c, `${source} ${o.number}`, a, b) });
+  const claim = claimWord(...o.facts.map((f) => f.v), ...textsOf(o));
+  if (claim) report.list('words of loot, of a taking or of a claim', `${source} ${o.number}: "${claim}"`);
+  if (VIEWS_ONLY.has(source)) return view(c, t);
   if (careful) {
     const joins = d.edges.length > 0;
     const step = leftOut(t, d, joins);
@@ -352,6 +400,7 @@ async function object(c: Ctx, t: Thing): Promise<void> {
     return;
   }
   for (const w of d.unknown) report.words.set(w, (report.words.get(w) ?? 0) + 1);
+  for (const w of d.beside) report.beside.set(w, (report.beside.get(w) ?? 0) + 1);
 
   const key = o.ext[holder.ext] ?? o.number;
   const slug = source === 'smithsonian' ? siSlug(o.number) : slugify(o.number);
@@ -372,7 +421,8 @@ async function object(c: Ctx, t: Thing): Promise<void> {
   report.count(rel.length ? 'with a place edge' : 'without a place edge');
   rel.push(['held_by', c.holderId(o), { s: 0 }]);
   report.count(`dates: ${date.how}`);
-  if (date.how === 'unread') report.list('date texts that could not be read', o.dates.text ?? '');
+  if (['unread', 'several', 'against the numbers', 'refused'].includes(date.how)) report.list(`date texts that give no date: ${date.how}`, `${o.number}: ${o.dates.text ?? ''}`);
+  if (!o.page) report.count('without a page of the holder');
   if (!o.titles.length) report.count('without a title');
   if (!o.accession) report.count('without an accession number');
 
@@ -387,7 +437,7 @@ async function object(c: Ctx, t: Thing): Promise<void> {
   for (const [n, p] of o.pictures.entries()) {
     const pid = `media/${id.slice('object/'.length)}${p.suffix ? `-${p.suffix}` : n ? `-${n + 1}` : ''}`;
     // The picture of an object carries no date of its own: the rule of the pictures judges it by its object.
-    const made = await picture(c, p, { id: pid, label, o, kind: 'photograph', rel: [['depicts', id, { s: 0 }]], place: placeWords, dateWords: fact(facts, 'date in the words of the holder'), flags, set: `objects-${source}` });
+    const made = await picture(c, p, { id: pid, label, o, kind: 'photograph', rel: [['depicts', id, { s: 0 }]], place: placeWords, dateWords: fact(facts, 'date in the words of the holder'), flags: flags.picture, set: `objects-${source}` });
     if (made) pictures.push(made);
   }
   const names = o.titles.filter((x) => x.lang !== 'en').map((x) => ({ t: x.t, lang: x.lang, s: 0 }));
@@ -397,9 +447,9 @@ async function object(c: Ctx, t: Thing): Promise<void> {
     ...(date.span.start ? { start: date.span.start } : {}), ...(date.span.end ? { end: date.span.end } : {}),
     rel, facts, ext: o.ext,
     ...(pictures.length ? { img: pictures.map((p) => p.rec.id) } : {}),
-    src: [{ id: c.src(o), loc: o.accession ?? o.number, url: o.page || undefined, at: gate.dayOf(path) }],
+    src: [{ id: c.src(o), loc: o.accession ?? o.number, url: o.page || gate.line(path).source_url, at: gate.dayOf(path) }],
     prov: { by: gate.by, v: V }, imp,
-    ...(flags.length ? { flags } : {}),
+    ...(flags.flags.length ? { flags: flags.flags } : {}),
   };
   if (!Object.keys(rec.ext!).length) delete rec.ext;
   englishTitle(rec);
@@ -421,8 +471,8 @@ function thingsOf(c: Ctx, lines: Lines, path: string, bytes: Buffer): Thing[] {
     const suffix = source === 'berlin-muenzkabinett' ? /_(vs|rs)\.[^.]+$/.exec(p)?.[1] : undefined;
     return { path: p, ...(suffix ? { suffix } : {}) };
   }).sort((a, b) => Number(a.suffix === 'rs') - Number(b.suffix === 'rs'));
-  const at = (number: string, page?: string): Where => ({ record: path, pictures: pictures(number), page });
-  const thing = (o: HolderObject, raw: unknown, mint?: string): Thing => ({ o, path, raw, date: holderDate(o.dates.text, o.dates.begin, o.dates.end, o.dates.hundreds), ...(mint ? { mint } : {}) });
+  const at = (number: string): Where => ({ record: path, pictures: pictures(number) });
+  const thing = (o: HolderObject, raw: unknown, mint?: string): Thing => ({ o, path, raw, date: dateOf(o), ...(mint ? { mint } : {}) });
   const text = bytes.toString('utf8');
   if (source === 'penn-museum') return readCsv(text).map((row) => thing(readPenn(row, { record: path }), row));
   // The table of the National Gallery has one row for each object; its pictures stand in a folder with the object's number.
@@ -438,8 +488,7 @@ function thingsOf(c: Ctx, lines: Lines, path: string, bytes: Buffer): Thing[] {
   }
   let file: unknown;
   try { file = JSON.parse(text); } catch { gate.hold(`\`${path}\``, 'it is no JSON (the holder may have sent a page of an error)'); return []; }
-  // Wellcome's catalogue has no page in its file: the address of the line.
-  const o = READERS[source]!(file, at(source === 'berlin-muenzkabinett' ? path.split('/').at(-2)! : keyOfData(path), line.source_url));
+  const o = READERS[source]!(file, at(source === 'berlin-muenzkabinett' ? path.split('/').at(-2)! : keyOfData(path)));
   if (!o.number) { gate.hold(`\`${path}\``, 'it holds no record of the holder'); return []; }
   return [thing(o, file, source === 'berlin-muenzkabinett' ? berlinMint(file) : undefined)];
 }

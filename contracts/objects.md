@@ -67,6 +67,8 @@ One flat object. Missing is `""`.
 | `geographyType` | `""`, `"Made in"`, `"Attributed to"`, `"Country of Origin"`, `"From"`, `"Found/excavated"`, `"Excavated in"`, `"Found"`, `"Probably made in"`, `"Used"` | says what the place fields mean |
 | `country`, `region`, `subregion`, `state`, `city`, `locale`, `locus`, `excavation`, `river` | `"Iraq or Iran"`, `"probably from Palmyra"` (`subregion`), `"probably Konya"` (`city`) | a doubt can stand inside the text |
 | `culture`, `period`, `dynasty`, `reign` | `"Aceh, Sumatra; lock, British"` | |
+| `tags[].term` | `"Horses"` | read for flags only |
+| `isPublicDomain`, `rightsAndReproduction` | `true`, `""` | the holder's own word on the rights: section 7 |
 | `isHighlight`, `primaryImage`, `additionalImages`, `objectURL`, `objectWikidata_URL` | `false`, an address, a list | only the primary picture is in the harvest |
 
 ### cleveland: `cleveland-open-access/metadata/<id>.json`, picture `cleveland-open-access/images/<id>.jpg`
@@ -81,7 +83,9 @@ One flat object. Missing is `""`.
 | `technique`, `measurements`, `creditline` | `"limestone"`, `"Overall: 55.3 x 73.7 x 18.5 cm (…)"`, `"Leonard C. Hanna Jr. Fund"` | `dimensions` holds numbers in metres: do not use it |
 | `provenance` | `[{"description":"H. Herzer & Co., Munich","date":"by 1964","footnotes":…,"sortorder":…}]` | a list, or `[]` |
 | `external_resources.wikidata` | `["https://www.wikidata.org/wiki/Q80038619"]` | on nearly every file |
-| `description` | text with `<br>` | read for flags only |
+| `is_nazi_era_provenance` | `true` | becomes the fact `provenance`: `is_nazi_era_provenance: true` |
+| `share_license_status`, `copyright` | `"CC0"`, `null` | the holder's own word on the rights: section 7 |
+| `description`, `did_you_know`, `artlens_description`, `alternate_titles` | text with `<br>` | read for flags only |
 
 ### rijksmuseum: `museums/rijksmuseum/metadata/<object number>.json`, picture `museums/rijksmuseum/images/<object number>.jpg`
 
@@ -113,30 +117,33 @@ object.** `notation` too. Write one helper that always gives a list. Types are n
 | `date_verbal`, `year_start`, `year_end` | `"ca. 440-420 v. Chr."`, `"-440"`, `"-420"` | `"0"` is missing |
 | `item.item_en`, `material.material_name_en`, `weight`, `diameter`, `die_axis` | `"Coin"` | |
 | `accession`, `access_year`, `access_type.access_type_name` | `"1875 Prokesch-Osten"`, `"Kauf"` | German |
-| `avers` and `revers`: `photographer`, `copyright.short` | | front and back |
+| `avers` and `revers`: `photographer`, `copyright.short`, `image_description`, `legend` | | front and back. The two texts are read for flags only |
+| `provenienz_extern` | | earlier owners: a fact `provenance` |
+| `image_restriction`, `image_right.short` | `"free"`, `"PDM 1.0"` | the holder's own word on the rights: section 7 |
 
 ### princeton: `museums/princeton/metadata/<objectid>.json`, picture `museums/princeton/images/<objectid>.jpg`
 
 All below `record`: `objectid`, `objectnumber`, `displaytitle`, `displaydate`, `datebegin`, `dateend` (`0` is missing), `medium`, `creditline`,
 `classification` (`"Metal"`: a broad group), `terms[].term`, `cultures[]`, `periods[]`, `texts[]` (`textpurpose` `"Provenance"`, `textentryhtml`), and
 `geography[]` with `displaygeography` and `code`: `"Place made"`, `"Place excavated"`, `"Place collected"`, `"Place depicted"`.
+`terms[]` and all `texts[]` are read for flags. `restrictions`, `nowebuse` and `_harvest.image_open` are the holder's own word on the rights (section 7).
 **Never use `daterange`**: it names a section of the gallery (`"15000-2000 B.C."`), not the object.
 
 ### walters: `museums/walters/metadata/<ObjectID>.json`
 
 All below `object`; every value is text: `ObjectID`, `AccessionNumber` `"42.569"`, `ObjectName` `"cylinder seals"`, `Title`, `DateText`
 `"ca. 2334-2193 BCE (Akkadian)"`, `DateBeginYear` `"-2334"`, `DateEndYear`, `Medium`, `Culture` `"Akkadian"`, `Period`, `Classification`,
-`Provenance`, `CreditLine`, `Description` (HTML), `ResourceURL`. There is **no place field**, and no picture in the harvest.
+`Provenance`, `CreditLine`, `Description` (HTML), `Keywords`, `ResourceURL`. The last two texts are read for flags. There is **no place field**, and no picture in the harvest.
 
 ### aic: `museums/aic/metadata/<id>.json`
 
 Flat: `id`, `main_reference_number` `"1947.928"`, `title`, `date_display` `"1775/1825"`, `date_start`, `date_end`, `place_of_origin` `"Syria"`,
-`medium_display`, `classification_title` `"glass"` (broad), `credit_line`, `provenance_text`. No pictures.
+`medium_display`, `classification_title` `"glass"` (broad), `credit_line`, `provenance_text`. The titles of subjects, terms and categories are read for flags. No pictures. The file has no page of the holder: section 5.
 
 ### mia: `museums/mia/metadata/<id>.json`
 
 Below `record`: `id`, `accession_number`, `title`, `object_name`, `classification`, `medium`, `dated` `"19th century"`, `country` `"Iran, Iraq"`,
-`culture`, `style`, `creditline`, `text`. No numbers for the date, no pictures.
+`culture`, `style`, `creditline`, `text` (read for flags). No numbers for the date, no pictures. The commas of `country` are a list of countries, never a town and its country.
 
 ### nga: `datasets/nga/objects.csv`, pictures `images/nga/<objectid>/<uuid>.jpg`
 
@@ -152,10 +159,12 @@ One record on each line. A file of a unit without records holds one blank line (
 | List | Labels to use | Not to use |
 |---|---|---|
 | `date` | `"date made"`, `"Date"`, `"Date made"` | **`"Accession Date"` and `"Collection Date"`: the day it came to the museum, never the day it was made** |
-| `place` | `"place made"`, `"made in"`, `"Origin"`, `"Place"` | |
-| `identifier` | `"Accession Number"`, `"USNM Number"`, `"ID Number"`, `"catalog number"` | |
+| `place` | `"place made"`, `"made in"`, `"possibly made in"`, `"probably made in"`, `"Origin"`, `"Place"`. With a colon the wide place stands first (`"Syria: Ḩalab, Aleppo"`), without one the narrow place (`"Raqqa, Syria"`) | |
+| `identifier` | in this order: `"ID Number"`, `"USNM Number"`, `"Accession Number"`, `"Object number"`, `"catalog number"`. In American History the accession number is that of the whole gift, and the ID number that of the thing | |
+| `notes` | `"Provenance"` → facts `provenance`; `"Previous custodian or owner"` → facts `previous owner`; all are read for flags | |
 | `culture`, `objectType`, `physicalDescription`, `creditLine` | all | |
-| `name` | `"Donor Name"` and makers, as facts | |
+| `topic`, `name` (sitters) | read for flags only | |
+| `name` | – | `"Donor Name"` stays out: the names of private persons. Makers wait for an order of their own (session eight-countries, 27 December 2026) |
 
 ### penn-museum: `museums/penn/penn-museum-<country>.csv`
 
@@ -166,7 +175,7 @@ One row for each object: `Record URL`, `identifier`, `curatorialSection`, `objec
 ### wellcome: `museums/wellcome/metadata/<id>.json`, picture `museums/wellcome/images/<id>.jpg`
 
 `locations[0].credit`, `locations[0].license.id`, `source.title`, `source.id`, `source.genres[].label`, `source.subjects[].label` with
-`concepts[].type` (`"Place"`). It has **no origin, no date and no accession number**. These are pictures, not objects: section 4, rule 3.
+`concepts[].type` (`"Place"`, `"Person"`). `source.id` is the number of the **work**, `id` that of the picture alone. It has **no origin, no date and no accession number**. These are pictures, not objects: section 4, rule 3.
 
 ## 3. The records: which field becomes what
 
@@ -182,11 +191,11 @@ Everything in a fact stands in the holder's words, in the holder's language, on 
 | `start`, `end` | section 6 | no date; counted |
 | `rel` `held_by` | the record of the holder, section 5 | the step stops: the museum's `schema/holders.json` lacks the row |
 | `rel` `found_at`, `made_in`, `minted_at`, `from_place` | section 4 | no edge; counted |
-| `facts[]` | `accession number`, `object name`, `classification`, `place of origin`, `find place`, `culture`, `period`, `medium`, `technique`, `dimensions`, `inscription`, `date in the words of the holder`, `credit line`, `provenance` (one fact for each entry), `acquisition` | no fact |
+| `facts[]` | `accession number`, `object name`, `classification`, `place of origin`, `find place`, `culture`, `period`, `medium`, `technique`, `dimensions`, `inscription`, `date in the words of the holder`, `credit line`, `provenance` (one fact for each entry, and one for each of its notes), `previous owner`, `acquisition` | no fact |
 | `ext` | the holder's own number (section 5), and `wikidata` where the holder's file gives it | no `wikidata` |
 | `img[]` | the ids of the pictures made in the same step | no `img` |
 | `imp` | `Importance.load().of(id) ?? importanceByRule({ highlight, picture, spot })`. `highlight` is `isHighlight` of `met`; `spot` is true with a `found_at` edge | – |
-| `src[0]` | `{ "id": "<the holder's source, section 5>", "loc": accession number, "url": page at the holder, "at": gate.dayOf(path) }` | – |
+| `src[0]` | `{ "id": "<the holder's source, section 5>", "loc": accession number, "url": page at the holder; where section 5 gives none, the `source_url` of the manifest line, "at": gate.dayOf(path) }` | – |
 | `x` | `{}`; the engine adds nothing here | – |
 
 **The label.** Use the first that is there: (1) the English title; (2) for Smithsonian and Penn the object name, first letter large; (3) for a title in
@@ -200,6 +209,8 @@ holder's words: `medium` and `technique`. Do not translate, split or tidy them.
 **Provenance.** The facts `provenance`, `credit line` and `acquisition` repeat the holder word for word. The importer never writes "gift", "purchase", "found",
 "excavated" or "bought" by itself. So the German word `Kauf` stays `Kauf`. What a holder says of an acquisition in colonial times stands as the holder says it.
 A judgement on it is a text of the museum, written by a person.
+**Nothing on a loss or a claim is lost silently.** Notes of an owner, earlier owners and `is_nazi_era_provenance` are facts too, also on the record of a view. Where one of these texts, a description or a credit line has a word of a taking or of a claim
+(looted, confiscated, restituted, Raubkunst, geroofd, spolié …; `claimWord` in `tools/ingest/lib/holder-words.ts`), the report names the record, so that a person reads it. The word changes nothing else.
 
 ## 4. Where an object comes from
 
@@ -229,9 +240,10 @@ One edge for each object, at most two (found and made). **The predicate says wha
 | Met `Found/excavated`, `Excavated in`, `Found`; Princeton `Place excavated`; Cleveland `find_spot` | `found_at` |
 | Met `Made in`; Princeton `Place made`; Rijksmuseum `took_place_at` (it stands under `produced_by`); Smithsonian `place made`, `made in` | `made_in` |
 | Berlin `mint[0]`; a Rijksmuseum object of the kind `coin` with `took_place_at` | `minted_at` |
-| Met `""`, `Country of Origin`, `From`, `Attributed to`; Cleveland `culture`; AIC `place_of_origin`; Mia `country`; Smithsonian `Origin`, `Place`; Penn `placeName` | `from_place` |
-| Met `Probably made in`, or any of the above with a word of doubt at the place | no edge to that place. A wider place that the same holder gives without a doubt takes the edge `from_place`; if there is none, no edge. The holder's words, with the doubt, stand in the fact `place of origin` or `find place` |
-| Met `Used`; Princeton `Place collected` | none: a fact `place used` or `place collected` |
+| Met `""`, `Country of Origin`, `From`, `Attributed to` (these two words, and any that is not in this table, stand before the place in the fact); Cleveland `culture`; AIC `place_of_origin`; Mia `country`; Smithsonian `Origin`, `Place`; Penn `placeName` | `from_place` |
+| Met `Probably made in`, Smithsonian `possibly made in` or `probably made in` | no edge at all: the doubt is of every place that follows |
+| Any of the above with a word of doubt at the place | no edge to that place. A wider place that the same holder gives without a doubt takes the edge `from_place`; if there is none, no edge. The holder's words, with the doubt, stand in the fact `place of origin` or `find place` |
+| Met `Used`; Princeton `Place collected` | none: a fact `place used` or `place collected`. They decide the origin (rule 1) only when the holder gives nothing else |
 | Princeton `Place depicted` | none, and it is no origin |
 
 `from_place` is new: "comes from", as the holder states it. It says neither made nor found. Order E-13 adds it to `schema/predicates.json`, after `minted_at`:
@@ -243,8 +255,17 @@ One edge for each object, at most two (found and made). **The predicate says wha
 `found_at`, `made_in` and `minted_at` are in the schema already. `made_in` stands only where the holder says made; `found_at` only where the holder says found or excavated. Three lists of place predicates in the code need the new word too:
 `ALONE` in `site/kit/views.ts`, `KIN_PLACE` in `site/lib/place-in-time.ts` (after `minted_at`) and `PLACE` in `tools/ingest/lib/ledger.ts` (after `minted_at`). The two places that read `found_at` for the words "found at" (`site/kit/views.ts`, `site/lib/store.ts`) stay as they are.
 
-Words of doubt: `probably`, `possibly`, `perhaps`, `said to be`, `uncertain`, `reportedly`, `?`. Example: Met `country` "Syria", `subregion` "probably from Palmyra" gives `from_place` Syria when the table `places` has Syria, and none to Palmyra.
+Words of doubt: `probably`, `possibly`, `perhaps`, `likely`, `said to be`, `uncertain`, `not certain`, `reportedly`, `?`; and `near`, `vicinity of`: a thing from near a town is not from the town. Example: Met `country` "Syria", `subregion` "probably from Palmyra" gives `from_place` Syria when the table `places` has Syria, and none to Palmyra.
 Penn's `placeName` is an origin and no statement of a find, although much of it was dug up: the column does not say so.
+
+**How a place text is read** (`tools/ingest/lib/object-origin.ts`). The importer never chooses silently among several places: it takes what all of them say, or makes no edge and keeps the words.
+
+- **The nearest place that is named for certain and has a row** gets the edge. "Raqqa, Syria" is Raqqa. The adapter says in which order the holder writes.
+- A doubt is of the place where it stands, and of every narrower one: "Possibly Raqqa, Syria" gives Syria; "Raqqa, possibly Syria" gives nothing. A doubt alone in a bracket is of the place before it: "Syria(?)". A place in a bracket is the more exact one: "Syria (Aleppo)".
+- **Several places.** Several entries, a `;`, a `/`, an "and" or an "or", or the list of Minneapolis: when one place holds all the others, the narrowest gets the edge; when they share a wider one, that one; else there is no edge, and all of them stand in the fact, joined with `; `. What lies in what is read from the words themselves and from `located_in` and `part_of` of the museum's own places.
+- **Another land that has the name of the country in its own** is not the country: "Syria-Palestine", "Greater Syria", "Coele-Syria", "Roman Syria", "Syria/Palestine". The origin is `both`, and there is no edge.
+- **A town of another land with the same name.** A place text that names the United States, Canada, Cameroon and a few more (`NAMESAKES`) is of that land: "United States: New York, Batavia", "Cameroon, Bali". "Antioch of Pisidia" is not the row `antioch`. Where a joined place stands beside
+  wider words that no list knows ("Turkey: Denizli, Antioch"), the report lists the pair with its count, so that a person sees a namesake.
 
 The place is joined **by identifier only**. The settings hold a table `places`: a word, the name that stands beside the identifier in the Wikidata file, the
 identifier, and the manifest path of that file. Take the most exact place word that is in the table (city before region before country). Then:
@@ -265,12 +286,14 @@ A Dutch print of Baghdad is not an object of Iraq. It may be a good picture of I
 `nga` and `wellcome`:
 
 - no object record;
+- **a tie to the country**, for every holder: a word of `home` stands in a place or subject of the holder, or in the title, where it is no part of a person's name ("Portrait of Syrie Maugham", "Saint John of Damascus" are none). Without a tie: no record, counted and listed.
+  Give `home` the words of the languages of the titles too (`syrie`, `damas`, `palmyre`);
 - when the line has a picture that may be copied, a record `media/<source>-<number>` of the kind `image`, with the set `views-<source>`;
 - `depicts` only when a **subject field** of the holder names a place of the table `places` (Wellcome `subjects` with the type `Place`, Princeton `Place depicted`).
   A word in a title makes no edge;
 - without a picture: counted, no record.
 
-A line of `wellcome` whose title or subjects name a plant of the settings' list `not_the_country` ("turkey rhubarb") is left out and counted.
+A line whose title or subjects have a phrase of the settings' list `not_the_country` ("turkey rhubarb") is left out and counted, for every holder.
 
 ## 5. Identifiers, addresses and joins
 
@@ -303,48 +326,26 @@ A line of `wellcome` whose title or subjects name a plant of the settings' list 
    (`sourcesOfHost`, `tools/lib/holder-sources.ts`). Two museums may call one source by two names (`source/met` in Turkey and Indonesia, `source/met-open-access` in Iraq, Syria and Yemen): judged pages cite both, so nobody
    renames. The column of the table is the name for a museum that has no row yet. No tool has an id of a holder's source in its code.
 
+8. **The page of the holder is a page for people, never the address of a machine.** Three files do not give one. Their pages are built from the number, in ONE table (`PAGES` in `tools/ingest/lib/holders-read.ts`), and only where the pattern was opened and proved with two things:
+
+| `source` | Pattern | Proved on 27 December 2026 with |
+|---|---|---|
+| `aic` | `https://www.artic.edu/artworks/<id>` | 65644, 62022 |
+| `nga` | `https://www.nga.gov/collection/art-object-page.<objectid>.html` (`/artworks/<objectid>` is an error page) | 155358, 54316 |
+| `wellcome` | `https://wellcomecollection.org/works/<source.id>`: the number of the work; that of the picture is an error page | u37cmjsq, m32dgh8g |
+
+   An object without a page has the `source_url` of its line in `src[0].url`, as the source of the data. A picture must have a page (the check `records`): without one it is held and listed.
+
 ## 6. Dates
 
-Copy this function into `tools/ingest/lib/holder-date.ts`. It was run on a sample of 2,260 records of eight holders in the four countries:
-2,064 were read from the words, 27 from the numbers, 8 with the wider numbers; 133 have no date at the holder, 22 are too wide, 6 could not be read.
+The function `holderDate(text, begin, end)` stands in `tools/ingest/lib/holder-date.ts`; for a holder that gives several texts and no numbers (Smithsonian) there is `holderDates(texts)`. A year is never a guess:
 
-```ts
-import { dateFromHijriYear } from './chronology.ts';
-import { readSpan, type Span } from './object-date.ts';
-
-export type HolderDate = { span: Span; how: 'text' | 'hijri' | 'numbers' | 'wider' | 'none' | 'unread' | 'too-wide' | 'refused' };
-const nth = (n: number): string => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
-const WIDTH: Record<string, number> = { day: 1, month: 1, year: 1, circa: 10, decade: 10, century: 100, millennium: 1000 };
-
-/** The date of a holder: its words first, its two numbers second. `hundreds`: "1100s" is the 12th century (Cleveland). */
-export function holderDate(given: string | undefined, b?: unknown, e?: unknown, hundreds = false): HolderDate {
-  const words = (given ?? '').trim();
-  const text = hundreds ? words.replace(/\b(\d{1,2})00s\b(?!\s*B)/g, (_, n: string) => `${nth(Number(n) + 1)} century`) : words;
-  const begin = Number(b) || undefined, end = Number(e) || undefined;
-  const ah = /^A\.?H\.?\s*(\d{1,4})$/i.exec(text);
-  if (ah && !begin && !end) {
-    const d = dateFromHijriYear(Number(ah[1]));
-    return d ? { span: { start: d, end: d }, how: 'hijri' } : { span: {}, how: 'unread' };
-  }
-  const note = words ? `the holder's own years for "${words}"` : "the holder's own years";
-  const read = readSpan(text || undefined).span;
-  if (!read.start && !read.end) {
-    if (begin === undefined || end === undefined) return { span: {}, how: words ? 'unread' : 'none' };
-    if (!words && end - begin > 500) return { span: {}, how: 'too-wide' };
-    const n = readSpan(undefined, begin, end);
-    if (n.refused || !n.span.start || !n.span.end) return { span: {}, how: 'refused' };
-    return { span: { start: { ...n.span.start, p: 'circa', note }, end: { ...n.span.end, p: 'circa', note } }, how: 'numbers' };
-  }
-  const whole = readSpan(text, begin, end);
-  const { start, end: last } = whole.span;
-  // The words name two times and the reader took one of them: the numbers of the holder reach further.
-  if (begin !== undefined && end !== undefined && start && last && !/\bA\.?\s?H\b/i.test(text) && /\b(?:and|or|to)\b|[;,/&]/.test(text)) {
-    const w = (WIDTH[last.p ?? 'year'] ?? 1) / 2;
-    if ((end - last.y >= w || start.y - begin >= w) && begin <= last.y && end >= start.y) return { span: { start: { y: begin, p: 'circa', note }, end: { y: end, p: 'circa', note } }, how: 'wider' };
-  }
-  return whole.refused ? { span: {}, how: 'refused' } : { span: whole.span, how: 'text' };
-}
-```
+1. **The words come first, and the holder's own numbers are the fence.** A year that the words seem to give and that lies outside the numbers never passes. The reading stands when it lies within them (one year beside is the same: 1201 to 1300 and 1200 to 1299),
+   or when it is a decade, a century or a millennium that holds both. Else the numbers are taken, `circa`, with the note. When words and numbers have no year in common, there is no date: `against the numbers`.
+2. A side that the words leave open ("before 1350") stays open, when the number of that side agrees.
+3. `1100s` is the 12th century, for every holder. For one who means the ten years it is still true.
+4. Without numbers, a year before our era needs the words for it: "1925-04" is not read as a span.
+5. **Several texts must agree:** one of them holds all the others, and a year of the Hijra must be that of the years beside it. Else there is no date (`several`), and all of them stand in the fact.
 
 What it gives (these are the tests to write):
 
@@ -356,14 +357,18 @@ What it gives (these are the tests to write):
 | `AH 648/1250–51 CE`, 1250, 1251 | 1250 to 1251, `year` |
 | `dated 715 AH/1315 CE`, 1314, 1316 | 1315, `year` |
 | `ca. 311-300 v. Chr.`, -311, -300 | -311 to -300, `circa` |
-| `1100s`, 1100, 1199, Cleveland | 1101 to 1200, `century` |
-| `1000s-1100s`, 1000, 1199, Cleveland | 1001 to 1200, `century` |
+| `1100s`, 1100, 1199 | 1101 to 1200, `century` |
+| `1000s-1100s`, 1000, 1199 | 1001 to 1200, `century` |
+| `last quarter of 3rd century BCE–middle of 1st century BCE`, -225, -50 | -225 to -50, `circa`, with a note |
+| `April 24–May 16, 1868` | 1868, `year` |
+| `12th century`, 1300, 1400 | no date, `against the numbers` |
+| `295 BC` and `312 - 280 BCE` (two entries) | -312 to -280 |
+| `1900` and `1950` (two entries) | no date, `several` |
 | `late 18th century and early 19th century`, 1750, 1850 | 1750 to 1850, `circa`, with a note |
 | no text, -550, -331 | -550 to -331, `circa`, note `the holder's own years` |
 | no text, -10000, 637 (wider than 500 years) | no date, counted as `too-wide` |
 | `Seljuk period`, no numbers | no date, counted as `unread`; the words stay in the fact |
 
-- The words come first. Pass `hundreds: true` for Cleveland alone. Its `1100s` means the century; without this the engine reads 1100 to 1109.
 - `0` as a year is missing. Never write `cal`: the computed year is of the common era, and the note keeps the year of the Hijra.
 - Holders without words or numbers (all of Wellcome) have no date.
 - The words of the holder always go into the fact `date in the words of the holder`.
@@ -375,7 +380,10 @@ The shared code goes into `tools/ingest/lib/picture.ts`, because the family `com
 
 1. One media record for each picture line, of the kind `photograph` for an object and `image` for a view. It is handed to the gate **in the same step** as its
    object: only then do the flags pass from one to the other.
-2. First ask the list `no_pictures_from` (below). Then ask `gate.licence(path, 'picture')`. The gate refuses the rest.
+2. First ask the list `no_pictures_from` (below). Then ask `gate.licence(path, 'picture')`. The gate refuses the rest. **The stricter of the licence line and the holder's own file wins:**
+   - A line that clears the text and not the photograph ("CC0 1.0 for texts; photographs © …", "isPublicDomain=false", "images on request") clears no picture. The words are in the key `not_the_picture` of `schema/manifest-classes.json`. The record of the object may still be made.
+   - When the holder's own file closes the work, no picture is made, whatever the line says; the report lists it with the field. Met `isPublicDomain: false` or a text in `rightsAndReproduction`; Cleveland `share_license_status` that is not CC0, or a `copyright`; Berlin `image_restriction`
+     that is not free, or an `image_right` that is not open; Princeton `restrictions`, `nowebuse` or `image_open: false`; Chicago `is_public_domain: false`; Minneapolis `image_open: false`; Wellcome a licence that is not open.
 3. `file`: read the bytes with `gate.look(path)`, and the size with `sharp`, as `tools/ingest/selected.ts` does: turned when the orientation is 5 or more, longer side
    at least 200 pixels, `{ "base": baseOfMediaId(id), "w": widthsFor(ow), "ow", "oh", "fmt": FORMAT }`. When the line is in `same` of the answer of `gate.want`, take the
    `file` of the record that is there: a run must not read every picture again.
@@ -384,7 +392,7 @@ The shared code goes into `tools/ingest/lib/picture.ts`, because the family `com
 5. `desc` is the text for people who do not see the picture. The importer writes `<label>, <place in the holder's words>, <date in the holder's words>`. It names what
    the thing is, and says nothing of what the picture shows. A better sentence is written by a person, in `ingest/alt.json` of the museum: the gate puts it on the record as `x.alt`, and
    the page says it in the place of `desc` (`docs/engineering/03-data-and-ingest.md`, section 7a). The importer never writes `x.alt`.
-6. `facts`: `licence`, for example `CC0 1.0`. `page`: the page at the holder. `x`: `{ "set": "objects-<source>", "original": <manifest path> }`.
+6. `facts`: `licence`, for example `CC0 1.0`; on a view also `provenance` and `previous owner`, because there is no object record to hold them. `page`: the page at the holder. `x`: `{ "set": "objects-<source>", "original": <manifest path> }`.
 7. `rel`: `[["depicts", <id of the object>, { "s": 0 }]]`.
 8. `opts.lines[0][0]` is the manifest path of the picture file.
 
@@ -416,6 +424,7 @@ Some hosts forbid our agent to fetch pictures, or anything at all, in their `rob
 | `aleppo-codex` | `aleppocodex.org` | Syria 7 and 18 |
 | – | `www.penn.museum`, `www.smb.museum` (these hosts alone: `collections.penn.museum` and `ikmk.smb.museum` allow us) | Iraq 23, Syria 7 |
 
+An address is read in every form: without `https:` (`//ids.si.edu/x`), without a scheme, and the address inside a copy of a web archive. **An address that is missing or cannot be read counts as barred.**
 A host on the list covers its subdomains (`data.rijksmuseum.nl`), but a host that begins with `www.` covers itself alone. The first three rows are `source` names of today's harvest, and so is `vhmml`; the other names are given here so that a later harvest uses them.
 The decisions also name the Iraqi Jewish Archive (Iraq 18), HMML, the Smithsonian's Cultural Rescue site and the website of Pleiades (Syria 7), without an address. When a line of one of them appears, add its host first.
 A copy of such a holder's picture on Wikimedia Commons is another host with another `source`: it is allowed (Indonesia 1).
@@ -428,11 +437,13 @@ A copy of such a holder's picture on Wikimedia Commons is another host with anot
 | **A holder whose terms forbid the harvest** | cited by link only. Today: the American Numismatic Society. Its `robots.txt` names our agent (`sources-raw/decisions.md`: Turkey 24, Iraq 22, Syria 10). The importer makes no record from it. A link to a coin there is written by a person |
 | A line whose record may not be copied | the gate refuses it (`mayUse`). Today 1,152 record lines: see below the table |
 | Lines and records with an entry of the hard-block list | the gate refuses them. In the lines of these sources there was none on 26 December. Never write the name of an entry anywhere |
-| **Human remains** | flag `human-remains`: (a) when the engine's words say so; (b) when the kind is `human-remains`; (c) when the line or `_harvest` has `human_remains: true` or `sensitive: "human-remains"`; (d) when a Dutch or German word of the list below is in the title, the kind or the description. The record stays; the picture is not made until a person has looked (`schema/media-review/<source>.json`, list `seen`) |
+| **Human remains** | flag `human-remains`: (a) when the engine's words say so; (b) when the kind is `human-remains`; (c) when the line or `_harvest` has `human_remains: true` or `sensitive: "human-remains"`; (d) when a word of the importer's own list below is in the title, the kind, a tag, a subject or a text of the holder. The record stays; the picture is not made until a person has looked (`schema/media-review/<source>.json`, list `seen`) |
 | **Funerary objects** (coffin, sarcophagus, shroud, urn, tomb relief) | they are no human remains and get no flag from the word alone. List each in the report under "things from graves", so that a person reads the words on its page |
 | **Pictures of a prophet or a Companion** | flag `prophet-depiction`: by the engine's words, by `image_withheld: "depicts-prophet-or-companion"` on the line or in `_harvest`, or by a word of the list below. The gate then removes the file. The record keeps its text. No tradition is an exception: icons, prints and miniatures alike |
 | **A picture of a record that is never shown** | the gate asks the rule of the pictures (`tools/safety/pictures/rule.ts`): a picture that `depicts` an object, an event, a topic or a person that carries `prophet-depiction`, `no-depiction` or `modern-dead` is not written with a file, also when the picture itself has no flag and no word. So is the picture of an object or a work that itself `depicts` or `features` such a record, to the end of the chain, also over `part_of`, `same_as` and `example_of`: give the object its edge `depicts` to the person or the event that it shows. A painting, a print, a miniature, a leaf or a textile, and an object of an unknown kind, that shows an event in which such a person took part, shows that person. Where a vessel, a coin or a manuscript shows such an event, where an object shows a monument that shows such a record, and where it is only `about` one, the picture is written, and waits for one reader (`no-figure`) |
-| Other figures of a religious subject (saints, angels, the Virgin) | the gate holds a picture until `content/reviews/media.json` has a line of two readers for it (`"answer": "no-figure"`) |
+| Saints, angels, apostles and figures with a halo | the picture gets `image-withheld`: the words seldom say whom it shows, and a prophet may be meant. The object has no flag. The picture waits for the review mark of two readers |
+| A reason that nobody knows in `image_withheld` or `sensitive` of the line or of `_harvest` | flag `image-withheld` on the object: held back until two readers have looked |
+| Other figures of a religious subject | the gate holds a picture until `content/reviews/media.json` has a line of two readers for it (`"answer": "no-figure"`) |
 | A picture of a work of art whose words hold a name of the engine's lists (the wide net) | written, and it waits: no file is made, shown or uploaded until one reader who is not the importer has answered `no-figure` in `content/reviews/media.json` |
 | **A holder's picture of its own object** (the kind `photograph`, made by this importer: `prov.by` is `ingest/objects-<source>`; one `depicts` edge, to its object) | written, and **it does not wait for the look for people**, when the object is not of the kind `photograph`, `postcard`, `negative`, `film` or `album`; when its `medium` or its `classification` has a word of the closed list of materials and things that are never photographs, in English, Dutch, German or French (`tools/safety/pictures/own-object.ts`; silver, platinum and glass count only where the kind or a word says which thing it is); when no word for a photograph, a negative, a print from a negative, a postcard, a film, a tintype, a cabinet card or an album (`PHOTOGRAPHIC_WORDS`) stands in its medium, classification, object name, technique, label, names or description, nor in the title of the picture; when, for an object of 1840 or later or without a date, no word there says paper, print, poster, book or newspaper, and it is no part of an album (an object dated before 1840 on paper keeps the exemption); when no record that is no object names the picture; and when neither the picture nor the object carries or owes `human-remains`, `prophet-depiction`, `no-depiction`, `modern-dead` or `image-withheld`. The nets, the word list of the modern dead and every flag apply to it as to any picture |
 | **Every other photograph** of 1900 or later, or without a date: the picture of an object that is itself a photograph, a postcard, a negative, a film or an album, by its kind or by the words of its holder; the picture of an object whose medium and classification have no word of the list ("Unknown", "Mixed media", or nothing); the picture of a work on paper, a print, a book or a newspaper of 1840 or later or without a date; a view (the kind `image`, which depicts a place) with a year of 1900 or later **or without a year**; a film, a plate or a slide with such a year or without one | written, and they wait in the same way until one reader has answered `no-people` or `people-alive-and-free`; `refuse` sets `modern-dead` |
@@ -463,7 +474,9 @@ A copy of such a holder's picture on Wikimedia Commons is another host with anot
 The harvest's own flag for human remains is often wrong: `museums/mia/metadata/105679.json` in Iraq is a print of 2006 from a project on detainees. The importer keeps the flag, and a person clears it.
 
 The engine's word lists are English and French. The Rijksmuseum writes Dutch, Berlin German. On 26 December `flagsFor` gave nothing for "Schedel van een man" or
-"De profeet Mohammed", and `modernDeadWord` nothing for "Gesneuvelde soldaten". So the importer has a list of its own in `tools/ingest/lib/dutch-german-words.ts`. Whole words, any capitals:
+"De profeet Mohammed", and `modernDeadWord` nothing for "Gesneuvelde soldaten". And short titles and tags pass by them in English too ("Christ", "Muhammad", "Bones"). So the importer has lists of its own in `tools/ingest/lib/holder-words.ts`, in English, French, Dutch and German: remains, prophets and Companions,
+modern dead, holy figures, and words of a claim (section 3). They are read in **every** text that the holder gives: titles in all languages, kind, material, tags, subjects, iconography, sitters, labels, descriptions, both sides of a coin.
+A name that many people bear (Muhammad, Ali, Umar) counts where it stands alone or where the words after it tell a deed ("Ali receives …"). Whole words, any capitals. The first words of the lists were:
 
 - remains: `schedel`, `skelet`, `mummie`, `lijk`, `lijken`, `menselijke resten`, `schädel`, `skelett`, `mumie`, `menschliche überreste`;
 - prophets and Companions: `profeet`, `mohammed`, `mohamed`, `mozes`, `abraham`, `noach`, `jona`, `jonas`, `jozef`, `david`, `salomo`, `christus`, `jezus`, `prophet`, `moses`, `noah`, `jesus`;
@@ -502,11 +515,11 @@ The records:
  "desc": "Tomb Relief, Syria, Palmyra, 230 CE",
  "rel": [["depicts", "object/cleveland-140425", {"s": 0}]],
  "facts": [{"k": "licence", "v": "CC0 1.0", "s": 0}],
- "file": {"base": "cleveland/140425", "w": [400, 900], "ow": 900, "oh": 688},
+ "file": {"base": "cleveland/140425", "w": [400, 900], "ow": 900, "oh": 688, "fmt": "avif"},
  "lic": "cc0",
  "credit": "The Cleveland Museum of Art, Leonard C. Hanna Jr. Fund, 1964.359",
  "page": "https://clevelandart.org/art/1964.359",
- "x": {"set": "objects-cleveland", "original": "cleveland-open-access/images/140425.jpg"},
+ "x": {"set": "objects-cleveland", "original": "cleveland-open-access/images/140425.jpg", "sha256": "7ccaa6c88d70e38f689fe428e318ea2cd1899e7175265363c9032a9a4d238e6e"},
  "src": [{"id": "source/cleveland", "loc": "1964.359", "url": "https://openaccess-cdn.clevelandart.org/1964.359/1964.359_web.jpg", "at": "2026-12-26"}],
  "prov": {"by": "ingest/objects-cleveland", "v": 1}}
 
@@ -559,22 +572,12 @@ counted under "made elsewhere". Its picture is copied only as a view (rule 3), w
 
 One importer, with one small adapter for each holder. An adapter only reads fields. It gives one common shape, and everything after it is shared:
 
-```ts
-type HolderObject = {
-  source: string; number: string; accession?: string; titles: { t: string; lang: string }[];
-  kind: { name?: string; title?: string; classification?: string };
-  places: { text: string; says: 'found' | 'made' | 'minted' | 'origin' | 'used' | 'collected' | 'depicted'; doubt?: string; wikidata?: string }[];
-  cultures: string[]; dates: { text?: string; begin?: unknown; end?: unknown; hundreds?: boolean };
-  facts: { k: string; v: string }[]; ext: Record<string, string>; page: string; highlight?: boolean;
-  flagWords: { name?: string; title?: string; medium?: string; desc?: string }[];
-  record: string; pictures: { path: string; suffix?: string; photographer?: string }[];
-};
-```
+The type `HolderObject` stands in `tools/ingest/lib/holders-read.ts`. Beside titles, kind, places, dates and facts it has `flagWords` (every text that is read for flags), `people` (persons among the subjects), `closed` (the field in which the holder closes the work) and, for each place, the words of the holder before it.
 
 | Holder | File | `kind.name` | `kind.classification` | Place fields | Date | Language of titles | Licence of the record / of the picture |
 |---|---|---|---|---|---|---|---|
 | Met | one JSON for each | `objectName` | `classification` | `country` … `river`, with `geographyType` | text and two numbers | English | CC0 / CC0 |
-| Cleveland | one JSON for each | – | `type` | `find_spot`, `culture[]` | text and two numbers, `hundreds` | English | CC0 / CC0 |
+| Cleveland | one JSON for each | – | `type` | `find_spot`, `culture[]` | text and two numbers | English | CC0 / CC0 |
 | Rijksmuseum | one JSON for each, Linked Art | English `notation` of `classified_as`, all joined with `; ` | – | `took_place_at` | English `Name` and two times | mostly Dutch | CC0 / never copied (`no_pictures_from`) |
 | Berlin | two for each coin, use `.json` | `item.item_en` | – | `mint[0]`: country, region, mint | German text and two numbers | German | CC BY-SA / mark of the public domain |
 | Princeton | one JSON for each | – | `classification` | `geography[]` with `code` | `displaydate`, `datebegin`, `dateend` | English | not established (section 8) / public domain with the holder's mark |
@@ -712,8 +715,14 @@ Beside the engine's reports the importer writes `ingest/reports/objects.md` with
   3. date texts that could not be read;
   4. records with a flag, and the word or field that gave it;
   5. things from graves;
-  6. records whose licence line stops them;
+  6. records whose licence line stops them, and pictures that the holder's own file closes;
   7. Smithsonian and Penn rows that the settings leave out: their number for each unit; and, when one is on, the number that each of the five steps of section 11 leaves out.
+
+  8. date texts of several entries that do not agree, and words against the numbers;
+  9. records with a word of a taking or of a claim (section 3);
+  10. pictures left out because they may show modern dead, wounded or detained people;
+  11. views without a tie to the country, and pictures without a page;
+  12. places joined beside words that no list knows (section 4).
 
 ## 13. Open points
 

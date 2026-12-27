@@ -1,0 +1,6 @@
+{"ikmk_mds_id": "90000004", "title": "Erfundener Herrscher", "permalink": "https://ikmk.smb.museum/object?id=90000004",
+ "item": {"item_en": "Coin"}, "material": {"material_name_en": "Silver"}, "weight": "5.46 g", "diameter": "20 mm", "die_axis": "12 h",
+ "date_verbal": "ca. 440-420 v. Chr.", "year_start": "-440", "year_end": "-420", "accession": "1900/1", "access_type": {"access_type_name": "Kauf"},
+ "mint": [{"country_name_en": "Testland", "region_name": "Test Region", "mint_name_en": "Testville", "mint_nomisma_id": "http://nomisma.org/id/testville", "ikmk_mint_id": "1"}],
+ "avers": {"photographer": "A Made-up Person"}, "revers": {"photographer": "B Made-up Person"}
+}

@@ -33,6 +33,9 @@ export function pdReason(names: readonly string[]): PdReason | undefined {
   return government.length ? { reason: 'government', words: government } : undefined;
 }
 
+/** Whether a name speaks of the photograph itself: its author or its owner released it, or a government made it. A reason of age speaks of the work that the photograph shows. */
+export const releasedByName = (names: readonly string[]): boolean => RELEASED(names).length > 0 || GOVERNMENT(names).length > 0;
+
 /** What the names of a file say that has no accepted reason: the group in which it is listed for the founder. */
 export const PD_GROUPS = ['age', 'us', 'old', 'one-law', 'none'] as const;
 export type PdGroup = (typeof PD_GROUPS)[number];

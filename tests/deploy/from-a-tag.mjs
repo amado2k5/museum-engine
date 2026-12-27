@@ -18,9 +18,9 @@ const env = Object.fromEntries(Object.entries({ ...process.env, MUSEUM_ENGINE_UR
 const git = (at, ...args) => execFileSync('git', ['-C', at, '-c', 'user.name=Test', '-c', 'user.email=test@example.org', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const run = (cwd, command, ...args) => {
   const got = spawnSync(command, args, { cwd, env, encoding: 'utf8' });
-  const out = `${got.stdout}${got.stderr}`.trim();
-  if (got.status !== 0) throw new Error(`${command} ${args.join(' ')} ended with ${got.status}:\n${out}`);
-  return out;
+  if (got.status !== 0) throw new Error(`${command} ${args.join(' ')} ended with ${got.status}:\n${got.stdout}${got.stderr}`);
+  // What the command says, without the notices that npm writes beside it (a newer npm, for example).
+  return got.stdout.trim();
 };
 const last = (out) => out.split('\n').at(-1);
 const must = (ok, what) => { if (!ok) throw new Error(what); console.log(`ok  ${what}`); };
@@ -53,7 +53,8 @@ try {
       if (moved.state !== 'committed') throw new Error(`roll.mjs: ${moved.state}: ${moved.detail}`);
       git(dir, 'switch', '--quiet', `engine-${VERSION}`);
     }
-    must(last(run(dir, 'npm', 'run', 'engine')) === `.engine is ${VERSION} (${sha.slice(0, 7)}).`, `npm run engine fetches and installs a version with a ${kind} tag`);
+    const said = last(run(dir, 'npm', 'run', 'engine'));
+    must(said === `.engine is ${VERSION} (${sha.slice(0, 7)}).`, `npm run engine fetches and installs a version with a ${kind} tag${said.startsWith('.engine is') ? '' : `: its last line is "${said}"`}`);
     must(git(join(dir, '.engine'), 'rev-parse', 'HEAD') === sha, 'the commit is the one that museum.json names');
   }
   must(last(run(dir, 'npm', 'run', 'engine')) === `.engine is ${VERSION} (${sha.slice(0, 7)}).`, 'a second run finds the version there and ends the same');

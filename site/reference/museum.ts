@@ -3,7 +3,7 @@
 import type { Museum } from '../kit/museum.ts';
 import { axisPages } from './axes.ts';
 import { classIndex, writeIndexes, writeList } from './lists.ts';
-import { aboutPages, homePage, notFound, searchPage, storyPages } from './pages.ts';
+import { aboutPages, homePage, mapPage, notFound, searchPage, storyPages } from './pages.ts';
 import { recordPage } from './record.ts';
 import { LOOK } from './shell.ts';
 import { nameGroups } from '../lib/search.ts';
@@ -30,6 +30,7 @@ export default {
     storyPages(ctx);
     aboutPages(ctx);
     searchPage(ctx);
+    mapPage(ctx);
     notFound(ctx);
   },
 } satisfies Museum;

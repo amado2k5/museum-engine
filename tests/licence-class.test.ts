@@ -314,3 +314,13 @@ test('the rows of the notes and of the lands are read strictly, and the list of 
   }
   assert.deepEqual([sheetBox('NI 37-9'), sheetBox('SA 54-1'), sheetBox('NI 37-17')], [[36, 33, 37.5, 34], [138, -1, 139.5, 0], undefined]);
 });
+
+test('a scan of the library is under the guard whatever a harvest calls its source', () => {
+  const line = { local_path: 'maps/kashmir/kashmir_disputed_2003.jpg', license_class: 'us-gov', license: 'Public domain (US government work)' };
+  for (const from of [{ source: 'ut-austin-pcl' }, { source: 'another-name', source_url: 'https://maps.lib.utexas.edu/maps/a.jpg' }]) {
+    const v = classOfLine({ ...line, ...from });
+    assert.equal(v.copied, 'no');
+    assert.match(v.look ?? '', /a scan of the University of Texas/);
+  }
+  assert.equal(classOfLine({ ...line, source: 'another-library', source_url: 'https://example.org/lib.utexas.edu/a.jpg' }).copied, 'yes');
+});

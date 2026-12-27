@@ -141,17 +141,17 @@ function museum(t: { after(f: () => void): void }) {
   return { m, segments, plan };
 }
 const copy = (r: Row, id: number, name: string, more: Partial<Row> = {}): Row => ({ ...r, id, properties: { ...r.properties, name }, ...more });
-const AB = 'route/test-town-alpha-test-town-beta';
+const AB = 'route/test-gate-test-well';
 
 test('a road: its stops as places where the number joins one, else as named points; its facts and its doubt', (t) => {
   const { plan } = museum(t);
   const got = plan();
   const road = got.of(AB)!;
   assert.deepEqual(road.stops, [{ id: 'place/test-town-alpha', s: 0 }, { t: 'Test Station', geo: [5.1, 5.1], s: 0 }, { id: 'place/test-town-beta', s: 0 }]);
-  assert.deepEqual([road.kind, road.label, road.x], ['roman-road', 'Test Town Alpha–Test Town Beta road', { conjectured: true, segments: [101, 102] }]);
+  assert.deepEqual([road.kind, road.label, road.x], ['roman-road', 'Test Gate–Test Well road', { conjectured: true, segments: [101, 102] }]);
   assert.equal(road.facts!.find((f) => f.k === 'certainty')!.v, 'certain 50%, conjectured 50%');
   assert.equal(road.src[0]!.loc, 'segments 101, 102');
-  assert.equal(got.of('route/test-town-beta-test-ford')!.x!.conjectured, undefined);
+  assert.equal(got.of('route/test-well-test-ford')!.x!.conjectured, undefined);
   assert.equal(got.of('route/test-track'), undefined, 'a secondary road makes no record');
   assert.match(got.report, /stops joined to a place: 3/);
   assert.match(got.report, /segments of the secondary layer: 1/);
@@ -168,13 +168,13 @@ test('a number that stands beside another name is no proof of it', () => {
 
 test('a road mostly abroad is listed with its share, and the setting "to" gives it to a museum', (t) => {
   const { m, segments, plan } = museum(t);
-  segments((all) => { all.push(copy(all.find((r) => r.id === 201)!, 401, 'Test Town Beta-Abroad', { in_country: false })); });
+  segments((all) => { all.push(copy(all.find((r) => r.id === 201)!, 401, 'Test Well-Abroad', { in_country: false })); });
   const got = plan();
-  assert.equal(got.of('route/test-town-beta-abroad'), undefined);
-  assert.match(got.report, /Test Town Beta-Abroad: 0% of its length in the country/);
-  m.write('ingest/routes.json', { v: 1, near_km: 2, gap_km: 2, min_stops: 2, to: { 'Test Town Beta-Abroad': 'testland', 'No Such-Road': 'testland' } });
+  assert.equal(got.of('route/test-well-abroad'), undefined);
+  assert.match(got.report, /Test Well-Abroad: 0% of its length in the country/);
+  m.write('ingest/routes.json', { v: 1, near_km: 2, gap_km: 2, min_stops: 2, to: { 'Test Well-Abroad': 'testland', 'No Such-Road': 'testland' } });
   const next = plan();
-  assert.ok(next.of('route/test-town-beta-abroad'));
+  assert.ok(next.of('route/test-well-abroad'));
   assert.match(next.report, /Names in "to" of the settings that no road has\n\n- No Such-Road/);
 });
 
@@ -237,7 +237,7 @@ test('the lines of the map: the same bytes twice, source, licence and credit at 
   assert.deepEqual([file.source, file.licence], ['source/itiner-e', 'CC BY 4.0']);
   assert.match(file.credit, /made-up terms/);
   assert.deepEqual(file.features.map((f) => f.properties), [
-    { route: AB, certainty: 'certain' }, { route: AB, certainty: 'conjectured' }, { route: 'route/test-town-beta-test-ford', certainty: 'certain' },
+    { route: AB, certainty: 'certain' }, { route: AB, certainty: 'conjectured' }, { route: 'route/test-well-test-ford', certainty: 'certain' },
     { layer: 'secondary', name: 'Test Track', certainty: 'hypothetical' },
   ]);
 });
@@ -248,6 +248,6 @@ test('the page of a road says that a part, or the whole, of its line is a recons
   const says = (r: R) => recordView(store, r).remarks.join(' ');
   assert.equal(says(road), "A part of this line is a scholar's reconstruction.");
   assert.equal(says({ ...road, facts: [{ k: 'certainty', v: 'conjectured' }] }), "This line is a scholar's reconstruction.");
-  assert.equal(says(store.byId.get('route/test-town-beta-test-ford')!), '');
-  assert.ok(!road.low && store.byId.get('route/test-town-beta-test-ford')!.low, 'a road with two stops at places has a page; one with one does not');
+  assert.equal(says(store.byId.get('route/test-well-test-ford')!), '');
+  assert.ok(!road.low && store.byId.get('route/test-well-test-ford')!.low, 'a road with two stops at places has a page; one with one does not');
 });

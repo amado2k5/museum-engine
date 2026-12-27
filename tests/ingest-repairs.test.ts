@@ -235,12 +235,12 @@ test('a file that was refused for its hash or its size is looked at again when i
     writeFileSync(join(m.raw, PICTURE), wrong ?? bad);
     assert.match(m.ingest().text, /1 file\(s\) are not those of their lines; the step gets no stamp/);
     assert.equal(m.record('media/test-cup'), undefined);
-    assert.deepEqual(stamps(m), ['base']);
+    assert.deepEqual(stamps(m), ['base', 'routes']);
     assert.match(held(m), /`pictures\/cup\.png`: .*the next run looks again/);
     writeFileSync(join(m.raw, PICTURE), right);
     assert.equal(m.ingest(NEXT).code, 0);
     assert.ok(m.record('media/test-cup'));
-    assert.deepEqual(stamps(m), ['base', 'first-objects']);
+    assert.deepEqual(stamps(m), ['base', 'first-objects', 'routes']);
   }
 });
 
@@ -371,7 +371,7 @@ test('every import says what the manifests hold and what a person must decide, a
   assert.equal(got.code, 0, got.text);
   const report = m.read('ingest/reports/manifest.md');
   const section = (name: string) => report.split(`## ${name}\n`)[1]?.split('\n## ')[0] ?? '';
-  assert.match(section('The manifests'), /2 files, 21 lines/);
+  assert.match(section('The manifests'), /2 files, 22 lines/);
   assert.match(section('The manifests'), /1 paths are withdrawn/);
   assert.match(section('Waiting'), /the file is not there: 5, such as `a\/bare`/);
   assert.match(section('Lines that cannot be read, by the reason'), /lacks license_class: 12, such as/);

@@ -1,7 +1,7 @@
 {
  "about": "Written by \"museum graph:plan\": what of the records goes into the graph database, in the order of schema/graph.json, and what is left out (docs/engineering/05-graph.md).",
  "museum": "testland",
- "rev": "7af32e6b82896d16",
+ "rev": "dbe14be940db6b32",
  "limits": {
   "nodes": 200000,
   "relationships": 400000,

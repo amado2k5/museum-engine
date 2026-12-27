@@ -6,6 +6,6 @@
 
 ## routes
 
-- `route/test-town-alpha-test-town-beta`, a stop: joined to `place/test-town-alpha`: both have the identifier pleiades 990000001, and its file names "Test Town Alpha"
-- `route/test-town-alpha-test-town-beta`, a stop: joined to `place/test-town-beta`: both have the identifier pleiades 990000002, and its file names "Test Town Beta"
-- `route/test-town-beta-test-ford`, a stop: joined to `place/test-town-beta`: both have the identifier pleiades 990000002, and its file names "Test Town Beta"
+- `route/test-gate-test-well`, a stop: joined to `place/test-town-alpha`: both have the identifier pleiades 990000001, and its file names "Test Town Alpha"
+- `route/test-gate-test-well`, a stop: joined to `place/test-town-beta`: both have the identifier pleiades 990000002, and its file names "Test Town Beta"
+- `route/test-well-test-ford`, a stop: joined to `place/test-town-beta`: both have the identifier pleiades 990000002, and its file names "Test Town Beta"

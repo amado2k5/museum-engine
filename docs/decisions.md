@@ -526,3 +526,21 @@ with the new pin stand in the runbook ("When a museum takes a new version of the
 **Why.** A stop without a way out, a duty that names no command, and a report that hides a name but shows its place all cost a museum more than the repair costs the engine.
 
 **To reverse.** Each point is one module or one key, named in the documents of its part. The founder has not looked at this decision.
+
+## E32. The founder's decisions of 27 December 2026 (UTC)
+
+1. **The first deploys go to the preview addresses only** ("Preview addresses only"). The eight previews went live on this day.
+   The public addresses wait for the founder's own word, and the launch check stays as strict as it is.
+2. **The graph of each museum is loaded** ("Yes, load it"). Eight dry runs came first, then Yemen alone, then the other seven.
+   This was a yes to that load. A later load is again the founder's to start or to allow.
+3. **Every website is visited in Chrome on the Mac** ("Yes, everything"), and downloads go through Chrome too. No script, API or
+   curl against a website. The ground work's own large downloads are the exception ("Keep downloads running").
+4. **A scan is read with Apple Vision on the Mac**, one job at a time, agreed with the ground work first.
+5. **ChatGPT and Gemini give leads, never sources.** Each lead is opened and read before anything rests on it.
+6. **Sites whose `robots.txt` turns AI readers away may be used in Chrome on the founder's Mac**, under their authority ("Yes, use them").
+   Scripts still obey `robots.txt`. No login, paywall, CAPTCHA or bot check is passed, and a page that is refused stays closed. The
+   licence of each file still decides whether it is published or only cited.
+7. **A museum opens at its public address when it is full** ("Fill them first"). The founder first asked for all eight on the public addresses;
+   eight plan runs showed that `check:launch` stops each of them by its fullness alone (coverage, places, ways in, shared subjects), and
+   its safety checks pass. The founder chose to fill first over an early opening with an exception. The check stays as it is.
+   The pictures of Turkey, Iraq, Syria and Indonesia lie in the production bucket already; no page shows them yet.

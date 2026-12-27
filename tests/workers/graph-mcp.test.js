@@ -116,6 +116,58 @@ test('a doubt of the source goes with the tie and with the year, in every tool a
   assert.deepEqual([card.born, card.start_precision, card.died, card.end_precision], [-1870, 'circa', -1820, 'decade']);
 });
 
+test('a way upward has the doubt and the sources of each step, and the year of a tie its precision', async () => {
+  const w = await world();
+  const x = (await w.tool('trace_provenance', { slug: 'object/stela-of-sened' })).structuredContent;
+  const step = x.links.find((l) => l.predicate === 'found_at').chain[0];
+  assert.deepEqual([step.of, step.cert, step.note, step.sources, step.qualifiers], ['monument/tomb-of-sened', 'probable', 'the plan of the dig is lost', ['source/test-notes'], { cert: 'probable', note: 'the plan of the dig is lost' }]);
+  assert.match(await (await w.get('/v1/graph/provenance?id=object/stela-of-sened')).text(), /"cert":"probable","note":"the plan of the dig is lost"/);
+  const kept = x.links.find((l) => l.predicate === 'held_by');
+  assert.deepEqual([kept.from, kept.from_precision, kept.from_note], [1905, 'circa', 'before the list of 1910']);
+  for (const id of x.links.flatMap((l) => l.chain.map((s) => s.id))) assert.ok(x.records.some((r) => r.id === id), id);
+});
+
+test('an answer of more than 25 records names every one whose doubt, sources and terms it does not give, and every tie without its sources', async () => {
+  const w = await world();
+  const rulers = Array.from({ length: 30 }, (_, i) => ({ id: `person/r${i}`, kind: 'person', label: `Ruler ${i}`, src: [], prov: { by: 't', v: 1 }, start: { y: 1000 + i * 10, p: 'circa', note: 'at the latest' }, rel: i ? [['successor_of', `person/r${i - 1}`, { cert: 'probable' }]] : [] }));
+  await w.fake.load(rulers, { stamp: 'testland-museum', commit: '1'.repeat(40), at: '2026-12-24T06:00:00Z' });
+  forgetRevision();
+  for (const r of rulers) w.bucket.objects.set(`testland/site/api/v1/${r.id}.json`, JSON.stringify({
+    id: r.id, label: { en: r.label }, born: r.start.y, start_precision: 'circa', start_note: 'at the latest', record: `${SITE}/api/v1/${r.id}.json`, sources: [], license: {},
+    connections: rulers.flatMap((o) => o.rel.filter(([, to]) => o === r || to === r.id).map(([type, to, qualifiers]) => ({ to: o === r ? to : o.id, type, inverse: o !== r, says: 'x', sources: ['source/test-notes'], qualifiers }))),
+  }));
+  const x = (await w.tool('trace_succession', { slug: 'person/r0', direction: 'forward' })).structuredContent;
+  const cards = [x.record, ...x.forward[0].nodes];
+  assert.equal(cards.length, 30);
+  const told = new Map(x.records.map((r) => [r.id, r]));
+  assert.equal(told.size, 25);
+  for (const r of told.values()) assert.deepEqual([r.start_precision, r.start_note], ['circa', 'at the latest']);
+  assert.deepEqual([...x.records_missing].sort(), cards.map((c) => c.id).filter((id) => !told.has(id)).sort());
+  assert.match(x.records_note, /5 are not in "records".*precision.*sources.*terms.*get_record/);
+  const bare = x.edges.filter((e) => !e.sources);
+  assert.ok(bare.length > 0);
+  assert.deepEqual(x.ties_missing, [...new Set(bare.map((e) => e.a))].sort());
+  assert.match(x.ties_note, /get_record/);
+  for (const e of x.edges) assert.equal(e.cert, 'probable');
+  // A small answer has nothing to say of it.
+  const near = (await w.tool('get_entity_neighborhood', { slug: 'person/r3' })).structuredContent;
+  assert.deepEqual([near.records_missing, near.records_note, near.ties_missing, near.ties_note], [undefined, undefined, undefined, undefined]);
+  // Without the bucket nothing of it can be given: then every record and every tie is named.
+  w.bucket.failing = true;
+  const none = (await w.tool('get_entity_neighborhood', { slug: 'person/r3' })).structuredContent;
+  assert.deepEqual([none.records_missing.sort(), none.ties_missing], [['person/r2', 'person/r3', 'person/r4'], ['person/r3', 'person/r4']]);
+});
+
+test('every way to the cards says that their years and points are plain', async () => {
+  const w = await world();
+  const hello = await w.rpc('initialize', { protocolVersion: LEGACY[0] });
+  assert.match(hello.result.instructions, /plain years and points/);
+  assert.match(hello.result.instructions, /start_note/);
+  for (const t of TOOLS) if (t.name !== 'get_record') assert.match(t.description, /plain numbers/, t.name);
+  assert.match((await w.tool('find_entity', { query: 'sened' })).structuredContent.cards_note, /start_precision.*start_note/);
+  for (const path of ['/search?q=sen', '/neighbours?id=person/sened', '/path?from=person/sened&to=person/hor-aha', '/lineage?id=person/sened', '/provenance?id=object/stela-of-sened']) assert.match((await (await w.get(`/v1/graph${path}`)).json()).notice, /plain numbers/, path);
+});
+
 test('an office held twice: each term has its own years and its own source, and a tie that cannot be told apart names all', async () => {
   const w = await world();
   const near = (await w.tool('get_entity_neighborhood', { slug: 'person/teti-ankh', limit: 25 })).structuredContent;

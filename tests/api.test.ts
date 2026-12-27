@@ -8,9 +8,10 @@ import { after, test } from 'node:test';
 import { build } from '../site/build.ts';
 import { withFootLinks, footLinks } from '../site/lib/foot-links.ts';
 import { apiFiles, apiIds, publicLine } from '../site/lib/api.ts';
-import { IM_TEXT_LICENCE, licenceName } from '../site/lib/licence.ts';
+import { IM_TEXT_LICENCE, licenceName, termsOf } from '../site/lib/licence.ts';
 import { load as loadStore } from '../site/lib/store.ts';
 import { fromPack, PACKS, packOf } from '../workers/site/src/route.js';
+import { closedFaults } from '../tools/check/records.ts';
 import { apiFaults, type Built } from '../tools/check/api.ts';
 import { openapiFaults, schemaFaults } from '../tools/check/json-schema.ts';
 import type { Rec } from '../tools/ingest/lib/types.ts';
@@ -109,7 +110,69 @@ test('the text of a source that asks for credit stands in the file of the record
   assert.equal(credited.record.license.description, licenceName(store, source));
   assert.ok(credited.record.license.credit.some((c: { source: string }) => c.source === source.id));
   const im = made({ desc: 'Words of islam.museum.', own: 'im', prov: { by: 'ingest/im', v: 1 } });
-  assert.deepEqual([im.record.license.description, im.row.summary], [IM_TEXT_LICENCE, { en: 'Words of islam.museum.' }]);
+  assert.deepEqual([im.record.license.description, im.record.summary, im.row.summary], [IM_TEXT_LICENCE, { en: 'Words of islam.museum.' }, {}]);
+  assert.deepEqual([im.record.license.terms, im.row.terms, im.node.terms], ['by-sa', 'by-sa', 'by-sa']);
+  assert.match(im.record.license.data, /CC BY-SA 4\.0/);
+  const credit = im.record.license.credit.find((c: { name: string }) => c.name === 'islam.museum');
+  assert.deepEqual([credit.source, credit.licence, new URL(credit.url).host], ['source/islam-museum', IM_TEXT_LICENCE, 'islam.museum']);
+  assert.deepEqual(schemaFaults({ $ref: '#/components/schemas/Record' }, im.record, json('openapi/v1.json')), []);
+  // A tool copied the words and did not say so with x.ds: they still do not go out without the credit.
+  const copied = made({ desc: 'Words that a tool copied.', src: [{ id: source.id }], prov: { by: 'ingest/x', v: 1 } });
+  assert.deepEqual([copied.record.summary, copied.row.summary, copied.record.license.terms === 'cc0'], [{ en: 'Words that a tool copied.' }, {}, false]);
+});
+
+test('a source whose licence is not known, or closed, never gives free data: the build stops, and the check says the same', () => {
+  const id = 'object/test-cup';
+  const tool = { by: 'ingest/x', v: 1 };
+  const writer = { by: 'x', v: 1, model: 'a model' };
+  const of = (lic: string | undefined, kind: string, change: object) => {
+    const store = loadStore();
+    const source = [...store.byId.values()].find((s) => s.id.startsWith('source/'))!;
+    Object.assign(source, { kind, lic, x: undefined });
+    const r = Object.assign(store.byId.get(id)!, { own: undefined, x: undefined, facts: [], rel: [], desc: undefined, src: [{ id: source.id }], ...change });
+    let terms: string;
+    try { terms = termsOf(store, r); } catch (e) { terms = (e as Error).message; }
+    return { terms, check: closedFaults(r as unknown as Rec, store.byId as unknown as Map<string, Rec>) };
+  };
+  const closed: [string | undefined, string, object][] = [
+    ...[undefined, 'unknown', 'withdrawn', 'no-such-class'].flatMap((l): [string | undefined, string, object][] => [[l, 'dataset', { prov: tool }], [l, 'dataset', { prov: writer }], [l, 'book', { prov: writer, desc: 'Copied.', x: { ds: [0] } }], [l, 'book', { prov: tool, desc: 'Copied.' }]]),
+    ...['read-only', 'nc', 'link-only'].flatMap((l): [string, string, object][] => [[l, 'dataset', { prov: tool }], [l, 'book', { prov: writer, desc: 'Copied.', x: { ds: 0 } }], [l, 'book', { prov: tool, desc: 'Copied.' }]]),
+  ];
+  for (const [lic, kind, change] of closed) {
+    const { terms, check } = of(lic, kind, change);
+    const label = `${lic} ${kind} ${JSON.stringify(change)}`;
+    assert.match(terms, /and that is closed/, label);
+    assert.deepEqual(check, [terms], label);
+  }
+  // Facts in the museum's own words, from a page that may be read; and what is free.
+  for (const [lic, kind, change] of [['read-only', 'museum-collection', { prov: writer, desc: 'Own words.' }], ['unknown', 'book', { prov: writer, desc: 'Own words.' }], ['cc0', 'dataset', { prov: tool, desc: 'Free words.' }], ['pd', 'book', { prov: tool, desc: 'Free words.' }]] as const) assert.deepEqual(of(lic, kind, change), { terms: 'cc0', check: [] }, `${lic} ${kind}`);
+  assert.equal(of('cc-by', 'book', { prov: tool, desc: 'Copied.' }).terms, 'by');
+  assert.equal(of('odbl', 'dataset', { prov: tool }).terms, 'odbl');
+});
+
+test('a note of a date, a doubt of the point and a doubt of the area go out with them, in the record, the list and the graph', () => {
+  const lines = new Map<string, Rec>([...built().lines] as [string, Rec][]);
+  const id = 'object/test-cup';
+  const area = [...lines.keys()].find((x) => x.startsWith('area/'))!;
+  const make = (change: object) => {
+    const out = apiFiles({ store: loadStore(), lines: new Map([...lines, [id, { ...lines.get(id)!, ...change } as unknown as Rec]]), origin: 'https://testland.islam.museum', leads: built().leads });
+    const get = (f: string) => JSON.parse(String(out.get(f)));
+    return [get(`api/v1/${id}.json`), get('api/v1/object/index.json').items.find((r: Rec) => r.id === id), String(out.get('api/v1/graph/nodes.ndjson')).split('\n').filter(Boolean).map((l) => JSON.parse(l)).find((r) => r.id === id)];
+  };
+  const doc = json('openapi/v1.json');
+  const made = make({ start: { y: 1800, note: 'before' }, end: { y: 1900, p: 'circa', note: 'at the latest' }, geo: [30, 31], geop: 'centroid', rel: [['in_area', area, { cert: 'possible', note: 'disputed' }]] });
+  for (const [i, r] of made.entries()) {
+    assert.deepEqual([r.start, r.start_note, r.start_precision, r.end, r.end_note, r.end_precision], [1800, 'before', undefined, 1900, 'at the latest', 'circa'], String(i));
+    assert.deepEqual([r.coordinates, r.coordinates_precision], [[30, 31], 'centroid']);
+    assert.deepEqual([r.regions, r.doubts], [[area], [{ type: 'in_area', to: area, qualifiers: { cert: 'possible', note: 'disputed' } }]]);
+    assert.deepEqual(schemaFaults({ $ref: `#/components/schemas/${i ? 'Row' : 'Record'}` }, r, doc), []);
+  }
+  assert.equal(make({ geo: [30, 31], geop: 'exact', flags: ['doubtful-position'] })[1].coordinates_precision, 'doubtful');
+  assert.equal(make({ geo: [30, 31], geop: 'exact', flags: ['rough-position'] })[1].coordinates_precision, 'approx');
+  assert.equal(make({ rel: [['in_area', area]] })[1].doubts, undefined);
+  // The row of a picture: the terms of its data are not the licence of the picture.
+  const picture = json('api/v1/media/index.json').items.find((r: Rec) => r.id === 'media/test-cup');
+  assert.deepEqual([picture.picture.licence, picture.picture.credit], [json('api/v1/media/test-cup.json').pictures[0].licence, 'Test Maker, Test Holder One']);
 });
 
 test('the page says what differs, what a missing record means and where a doubt stands; its lists have marks', () => {

@@ -473,7 +473,12 @@ the veiled ones. Two things of a line stay out: `prov`, and every field of `x` t
 (`license`), which differ from record to record. While the museum is being filled, the front door and the coverage say so under `opening`.
 
 **A doubt goes with the fact.** `start_precision` and `end_precision` stand beside the years in the record, in the lists, in `nodes.ndjson` and in the answers of the MCP server (for a person they belong to `born` and `died`). The `qualifiers` of a tie keep
-`cert` and `note`, in the files and in the graph. Of `x`, `conjectured` comes out, and `tensions` with the names of those cards alone that a second reader has read.
+`cert` and `note`, in the files and in the graph. `start_note` and `end_note` hold what the source adds to a year: "before 1800" is `1800` with `before`, and with no precision. `coordinates_precision` says how sure a point is
+(`exact`, `approx`, `centroid`, or `doubtful` by the flag of the record), and `doubts` names the areas and periods of a row whose tie has a doubt. A row also has its `terms`, and the row of a picture the licence and the credit of the picture. Of `x`, `conjectured` comes out, and `tensions` with the names of those cards alone that a second reader has read.
+
+**What the terms are made of.** They come from `site/lib/licence.ts`. A record with words of islam.museum is `by-sa`, CC BY-SA 4.0, with islam.museum in its credit, until the founder answers the question in `docs/work-orders/QUESTIONS.md`; `dist/data/` says the same
+in the licence of the file. Words that a tool copied from a source which asks for credit give `credit` or `by-sa`, also without `x.ds`. **Unknown is closed:** a source with no licence, with `unknown`, or with one that was withdrawn stops the build, and `museum check` (`sources`) names it
+before; so does a source that may only be read, unless a named writer took facts alone from it. A list has no place for a credit, so a description that needs one stands in the file of the record alone.
 
 **No file says when it was made.** The front door, `meta/index.json` and `meta/coverage.json` have a `revision`, a hash of the content. A second build of the same commit writes the same bytes, so a deploy sends only what changed.
 
@@ -491,7 +496,7 @@ section and `robots.txt` has comments. The meta tag is no standard. It is the on
 2. `/about/api/` into `site/addresses.lock` (`museum addresses:lock`) and into `also` of `site/check-pages.json`.
 3. If the template reads its own line for each page (`tl.about.api.line` in Turkey, `about.api.desc` in Pakistan, `about.api` in Sudan), that line in `site/strings/en.json`.
 
-4. `museum graph:plan`, and `derived/graph-plan.json` with it: the graph now holds `cert` and `note` of a tie, so the revision changes in a museum that has such ties (Turkey, Syria, Pakistan and Sudan on 27 December 2026).
+4. `museum graph:plan`, and `derived/graph-plan.json` with it: the graph now holds `cert` and `note` of a tie, and the precision and the note of its years, so the revision changes in a museum that has such ties (Turkey, Syria, Pakistan and Sudan on 27 December 2026).
 
 The check `api` of `check:built` compares the API with `dist/data/` in both directions, reads every file against `/openapi/v1.json`, and is red when a museum has no page.
 
@@ -503,7 +508,7 @@ The check `api` of `check:built` compares the API with `dist/data/` in both dire
 | `prose.en.text`, whole Markdown | the same place | `article.markdown` | a text twice would double the file |
 | `data`: the record of the open data | the same place | only the fields without a name of their own | as above |
 | `items` in the list of a class | the same | `records` | as above |
-| `start`, `end`, `born`, `died`: years, with `start_precision` and `end_precision`; the full date in `data` | years without a precision | `start`, `end`: objects | as above |
+| `start`, `end`, `born`, `died`: years, with `start_precision`, `end_precision`, `start_note`, `end_note`; the full date in `data` | years without a precision | `start`, `end`: objects | as above |
 | `connections`: up to 500 of the others' statements, `qualifiers` apart | all of them; a second file holds two steps | up to 100 of each relation, qualifiers inside | a museum has no file of two steps |
 | `revision` | a date | a date | a date in a file is a write at every deploy |
 | terms: `cc0`, `credit`, `by-sa`, `odbl` | always CC0 | `cc0`, `credit`, `odbl` | the sources ask for it |
@@ -585,7 +590,7 @@ read the records and need no package: the workflow `neo4j-sync` waits for it bef
 
 Records and sources: `hygiene`, `encoding`, `engine-pin`, `own-design`, `safety`, `honorifics`, `quran`, `ids`,
 `private-lists`, `addresses`, `gaps`, `closed`, `schema`, `sources`, `values`, `rawtext`, `lives`, `licences`, `originals`, `depiction`,
-`flags` (no protective flag has left a record without a line of two readers, and the lock is up to date), `reviewed`, `cites`, `accounts`, `written` (a text whose record gets no page is named, with what the record lacks; a text that waits for its second reader is no fault), `textlinks`, `doclinks`, `contrast`, `fingerprint` (the design shares no value with
+`flags` (no protective flag has left a record without a line of two readers, and the lock is up to date), `reviewed`, `cites`, `accounts`, `written` (a text whose record gets no page is named, with what the record lacks; a text that waits for its second reader is no fault), `textlinks`, `doclinks`, `contrast`, `map-styles` (the colours of the map belong to the design, and no key draws a border), `fingerprint` (the design shares no value with
 another museum's copy in `registry/designs/`, Egypt and Morocco included, except by a ruling; on a release of the engine the museum's own copy must be
 its design), `scripts`, `positions`, `floor`, `ledes`,
 `claims`, `class-paths`, `registry` (a shared subject is written only by its home museum), `own-voice` (no word that

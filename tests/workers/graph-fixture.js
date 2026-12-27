@@ -50,10 +50,10 @@ export function fixture() {
 
     // Monuments, a holder and objects: a findspot with a way upward.
     rec('monument/reed-necropolis', 'necropolis', 'Reed Necropolis', { rel: rel(['located_in', 'place/kom-al-ahmar-east']) }),
-    rec('monument/tomb-of-sened', 'tomb', 'Tomb of Sened', { rel: rel(['part_of', 'monument/reed-necropolis'], ['commissioned_by', 'person/sened']) }),
+    rec('monument/tomb-of-sened', 'tomb', 'Tomb of Sened', { rel: rel(['part_of', 'monument/reed-necropolis', { cert: 'probable', note: 'the plan of the dig is lost' }], ['commissioned_by', 'person/sened']) }),
     rec('holder/reed-museum', 'museum', 'Reed Museum', { imp: 2, rel: rel(['located_in', 'place/reedtown']) }),
     rec('object/stela-of-sened', 'stela', 'Stela of Sened', {
-      rel: rel(['found_at', 'monument/tomb-of-sened'], ['held_by', 'holder/reed-museum', { from: 1905 }], ['made_in', 'place/kom-al-ahmar-east', { cert: 'possible', note: 'attributed by the holder' }],
+      rel: rel(['found_at', 'monument/tomb-of-sened'], ['held_by', 'holder/reed-museum', { from: { y: 1905, p: 'circa', note: 'before the list of 1910' } }], ['made_in', 'place/kom-al-ahmar-east', { cert: 'possible', note: 'attributed by the holder' }],
         ['depicts', 'person/sened'], ['in_period', 'period/second-age']),
     }),
     rec('object/loose-bead', 'bead', 'Loose bead', { rel: rel(['in_period', 'period/third-age']) }),

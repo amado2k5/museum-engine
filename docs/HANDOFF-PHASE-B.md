@@ -27,7 +27,7 @@ After every compaction of your context, read 1, 2 and 3 again.
 
 | Thing | Where | State |
 |---|---|---|
-| The engine, version `v0.1.0` | `amado2k5/museum-engine` | Checks, generator, search, maps, media, publisher, smoke test, two Workers, graph tools, importer with ledger and gate, editorial tools, registry |
+| The engine, version `v0.1.3` | `amado2k5/museum-engine` | Checks, generator, search, maps, media, publisher, smoke test, two Workers, graph tools, importer with ledger and gate, editorial tools, registry |
 | The design of each museum | `docs/engineering/` and `site/design.json` of each museum | Finished. Change it only through a decision in the museum's `decisions.md` |
 | The thin slice of each museum | `main` of each museum | A handful of real records through every layer; every check passes |
 | The frames for hard history | `docs/engineering/05-editorial-frames.md` of each museum | Finished. Section 4 holds the sentences that the founder decided on 26 December 2026 (E25) |
@@ -41,7 +41,8 @@ address only when `check:launch` passes as it stands. Never weaken it, and never
 ## 3. The order of the work
 
 1. **The engine's orders first**, because every museum needs them: `docs/work-orders/` of the engine, in the order
-   of the table in its `README.md` (five steps; orders of one step may run beside each other). They build the
+   of the table in its `README.md` (five steps; orders of one step may run beside each other), with one exception: E-15
+   comes first of all. They build the
    importers of the families of sources from the contracts in `contracts/`, the registry's identifiers and the
    doors on islam.museum. A change of the engine is released as a new tag, and a museum moves to it by changing
    the pin in its `museum.json` in a pull request of its own.
@@ -119,7 +120,49 @@ the thin slice, the page types with a real example, the number of work orders, a
 
 ## 10. What phase A did not do
 
-<to be filled at the end of phase A: every known gap, with the order that closes it>
+**In the engine**
+
+| Gap | What closes it |
+|---|---|
+| The importers of the large sources are contracts, not code | The engine's orders E-01 to E-14 |
+| The moving map in the browser is not built | E-15. It comes first of the engine's orders, and before any new deploy or media run |
+| No door on islam.museum leads to the eight museums | E-20 prepares it; only the founder merges there |
+
+**In every museum**
+
+| Gap | What closes it |
+|---|---|
+| Few records: phase A made a slice through every layer, not a collection | The orders `X-01` to `X-69` of the museum |
+| Few framed pages: phase A wrote examples, each read by two readers. The other subjects of `05-editorial-frames.md` have no page | The museum's orders for hard history, by `docs/engineering/08-editorial-method.md`, sections 9 and 9a |
+| The articles are written in English only | The founder names the next language. No order starts a translation before that |
+| `check:launch` does not pass, and must not be made to pass by a change of the check | The content orders, then `X-70` and `X-71` |
+| `floors.min_nodes` is set from the slice | The last order of each museum sets it from real counts |
+
+**In single museums**
+
+| Museum | Gap |
+|---|---|
+| Sudan | The uncut font sources of `latin-ext` were trimmed: fetch whole files before a new letter is needed |
+| Indonesia | The typefaces lack "ć": the subset `latin-ext` adds it. Until then the name stays without the sign |
+| Syria | Order S-09a names a source on `escholarship.org`: see `schema/closed-sites.json` before you open it |
+
+**What the first readers would still like to see**
+
+These hold no page back. Take them up when the page is next opened, and have it read again, because every change of a text
+ends the readers' signature.
+
+| Page | Wish |
+|---|---|
+| Sudan, Abyei | Cite article 201 for 9 July 2011; say that the administration was dissolved on 21 May 2011 |
+| Sudan, the museum in Khartoum | Say that the force was made of older militias |
+| Iraq, Halabja | A number for the whole campaign of 1988, with its source |
+| Iraq, the Flood | Say that al-Majlisi graded the report as weak |
+| Yemen, Saada | Who entered over the border in 2009 |
+| Yemen, the Great Mosque | The building works of later times |
+| Indonesia, the indigenous beliefs | Who asked for the step of 1969 (Mackowiak, page 10); the teacher who had to resign (decision of the Court, pages 7 and 8); the number for Marapu in 2008 (page 6) |
+| Indonesia, the nine saints | What the chronicle was written for (edition of 2022, introduction); the dagger of Sunan Gunung Jati (Muhaimin, page 125) |
+| Syria, the census of 1962 | How the rule differed for Christians (CRC/C/SR.361, paragraph 34); "Human Rights Watch found" before the loss of citizenship |
+| Syria, the Ismailis | The other villages attacked in 1919, and the groups that helped French troops (Douwes, page 33) |
 
 ---
 

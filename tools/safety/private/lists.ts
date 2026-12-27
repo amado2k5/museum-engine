@@ -31,7 +31,7 @@ const numbered = (v: unknown): v is string => typeof v === 'string' && /^Q[1-9]\
 const isTextList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string' && x.trim() !== '');
 
 /** True for a folder inside a git repository. */
-function inRepository(folder: string): boolean {
+export function inRepository(folder: string): boolean {
   for (let d = existsSync(folder) ? realpathSync(folder) : resolve(folder); ; d = dirname(d)) { if (existsSync(join(d, '.git'))) return true; if (d === dirname(d)) return false; }
 }
 

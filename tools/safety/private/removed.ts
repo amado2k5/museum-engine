@@ -12,7 +12,7 @@ import { existsSync, realpathSync, renameSync, rmSync, statSync, writeFileSync }
 import { join } from 'node:path';
 import { nameKey, namesIn } from '../never-shown/names.ts';
 import { namesOfPerson } from '../never-shown/build.ts';
-import { LIST_FILES } from './lists.ts';
+import { inRepository, LIST_FILES } from './lists.ts';
 
 type Yaml = Record<string, unknown>;
 export type Counts = { deleted: number; moved: number; removed: number; rows: number };
@@ -34,7 +34,8 @@ export function targetFolder(folder: string): string {
   const at = realpathSync(folder);
   const r = spawnSync('git', ['-C', at, 'rev-parse', '--git-dir'], { env: ENV, stdio: 'ignore' });
   if (r.error) fail('git is not on this machine, so nobody can say whether the target lies in a repository');
-  if (r.status === 0) fail('the target lies in a git repository: the list stays out of every one');
+  // Git says no also for a repository of another owner, so the folders above are asked too.
+  if (r.status === 0 || inRepository(at)) fail('the target lies in a git repository: the list stays out of every one');
   return at;
 }
 
@@ -50,7 +51,8 @@ while at < len(data):
     try:
         r = yaml.load(data[end + 1:end + 1 + size].decode("utf-8"), loader)
         if not isinstance(r, dict): raise ValueError
-        print(json.dumps(r, ensure_ascii=False, default=str))
+        # NaN and Infinity are no JSON: such a value becomes null. No name and no number is one.
+        print(json.dumps(json.loads(json.dumps(r, default=str), parse_constant=lambda c: None), ensure_ascii=False, allow_nan=False))
     except Exception:
         bad += 1
         print("null")
@@ -78,7 +80,8 @@ function readAll(repo: string, names: readonly string[]): Map<string, Yaml> {
     if (!there.length) continue;
     let text: string;
     try { text = (execFileSync('python3', ['-I', '-c', READER], { ...BIG, input: Buffer.concat(parts), env: { ...ENV, PYTHONIOENCODING: 'utf-8' } }) as Buffer).toString('utf8'); } catch { return fail('Python with PyYAML could not read the records'); }
-    const rows = text.split('\n').filter(Boolean).map((l) => JSON.parse(l) as Yaml | null);
+    // The error of the parser quotes the record, so it is not passed on: a line that is no JSON counts as a record that cannot be read.
+    const rows = text.split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l) as Yaml | null; } catch { return null; } });
     const bad = rows.filter((r) => !r).length;
     if (bad || rows.length !== there.length) fail(`${bad || 'some'} record(s) of the clone cannot be read as YAML`);
     there.forEach((name, i) => out.set(name, rows[i]!));

@@ -116,6 +116,25 @@ test('the target is a folder outside every repository, and the clone is whole; e
   assert.throws(() => removedOf(new Map([['person/x', [{ id: 'person/x' }]]]), [], 'c'), /neither a number nor a name/);
 });
 
+test('a value that JSON does not know stops nothing and shows nothing of the record', (t) => {
+  const h = history(t);
+  h.put('person/stays', yaml('person/stays', 'Test Stays'));
+  h.put('person/gone', yaml('person/gone', 'Test Gone Far', { q: Q(51), more: 'h: .nan\nsizes: [.inf, -.inf, 1]\n' }));
+  h.commit('one');
+  h.gone('person/gone');
+  h.commit('two');
+  assert.equal(makeRemoved(h.repo, h.to).removed, 1);
+  assert.deepEqual([listIn(h.to).wikidata, listIn(h.to).names.includes('test gone far')], [[Q(51)], true]);
+});
+
+test('a folder in a repository that git does not open for this user is still in a repository', (t) => {
+  const h = history(t);
+  mkdirSync(join(h.repo, 'inner'));
+  const code = `import { targetFolder } from ${JSON.stringify(join(ENGINE, 'tools/safety/private/removed.ts'))}; targetFolder(${JSON.stringify(join(h.repo, 'inner'))});`;
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8', env: { ...process.env, GIT_TEST_ASSUME_DIFFERENT_OWNER: '1' } });
+  assert.match(r.stderr, /lies in a git repository/);
+});
+
 test('the command prints four counts and nothing else, and has no default for the target', (t) => {
   const h = history(t);
   h.put('person/stays', yaml('person/stays', 'Test Stays'));

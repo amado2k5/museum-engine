@@ -11,7 +11,7 @@
 // With --environment it stops for an environment that the founder has closed, before anything is built or uploaded.
 import { appendFileSync } from 'node:fs';
 import { isMain, parseArgs } from './lib/args.mjs';
-import { isFilling, robotsWait } from '../lib/config.mjs';
+import { isFilling, robotsWait, upperOf } from '../lib/config.mjs';
 import { assertOpenEnvironment, environment, hosting, museumOf } from './lib/environments.mjs';
 import { TEST_MUSEUM } from './lib/guard.mjs';
 
@@ -23,7 +23,7 @@ export function factsOf(slug, repository) {
   if (slug === TEST_MUSEUM) throw new Error(`${slug} is the test museum of the engine: no workflow runs for it`);
   if (repository !== museum.repository) throw new Error(`museum.json names the museum "${slug}", whose repository is ${museum.repository}, and this checkout is ${repository}`);
   const { production, uat } = museum.environments;
-  return { country: slug, upper: slug.toUpperCase(), host: production.host, origin: production.origin, uat_origin: uat.origin };
+  return { country: slug, upper: upperOf(slug), host: production.host, origin: production.origin, uat_origin: uat.origin };
 }
 
 export function main(argv, { env = process.env, log = console.log } = {}) {

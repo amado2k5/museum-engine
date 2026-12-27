@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { matrixOf, oneMuseum } from '../../tools/deploy/countries.mjs';
-import { CLOSED_PREFIXES, MUSEUMS } from '../../tools/lib/config.mjs';
+import { CLOSED_PREFIXES, MUSEUMS, SLUG_FORM, upperOf } from '../../tools/lib/config.mjs';
 import { SLUG } from './helpers.js';
 
 const folder = (path) => {
@@ -618,7 +618,7 @@ const TOKEN_ENTRY = `          GH_TOKEN: \${{ secrets.${TOKEN} }}`;
 const GRAPH_STEPS = ['Check that the token for the museums is set', 'Start the graph sync of the museum and wait for its end'];
 const NOT_SET = (slug) => `The secret ${TOKEN} is not set. The graph sync of ${slug} was not started: start neo4j-sync.yml in amado2k5/${slug}-museum by hand.`;
 const START = 'if ! gh api --method POST "repos/$repo/actions/workflows/$workflow/dispatches" -f "ref=$ref" -f "inputs[dry_run]=$PLAN_ONLY" --silent; then';
-const SLUG_CHECK = 'if ! [[ "$SLUG" =~ ^[a-z]+$ ]]; then';
+const SLUG_CHECK = 'if ! [[ "$SLUG" =~ ^[a-z]+(-[a-z]+)*$ ]]; then';
 
 const graphSteps = (text) => stepsOf(jobsOf(text).graph ?? '');
 /** The environment of a step: name -> value, as written. */
@@ -689,7 +689,7 @@ const RULES = {
     if (exposed(text).length) faults.push(`the token is an argument: ${exposed(text).join(' / ')}`);
     return faults;
   },
-  /** The repository is made from a slug of small letters; the workflow file, the branch and the fields are fixed. */
+  /** The repository is made from a slug of small letters and single hyphens; the workflow file, the branch and the fields are fixed. */
   target(text) {
     const faults = [];
     const [check, start] = graphSteps(text);
@@ -770,8 +770,9 @@ const BROKEN = [
   ['target', 'the repository of another owner', (t) => t.replaceAll('repo="amado2k5/${SLUG}-museum"', 'repo="$GITHUB_REPOSITORY_OWNER/${SLUG}-museum"')],
   ['target', 'the slug is not checked', (t) => t.replaceAll(SLUG_CHECK, 'if [ -z "$SLUG" ]; then')],
   ['target', 'the slug check lets other signs in', (t) => t.replaceAll(SLUG_CHECK, 'if ! [[ "$SLUG" =~ ^[a-z/.-]+$ ]]; then')],
-  ['target', 'the slug check is not anchored', (t) => t.replaceAll(SLUG_CHECK, 'if ! [[ "$SLUG" =~ [a-z]+ ]]; then')],
-  ['target', 'a wrong slug is printed', (t) => t.replaceAll('echo "::error::The slug of a museum is small letters only. No graph sync was started."', 'echo "::error::$SLUG is not a slug."')],
+  ['target', 'the slug check is not anchored', (t) => t.replaceAll(SLUG_CHECK, 'if ! [[ "$SLUG" =~ [a-z]+(-[a-z]+)* ]]; then')],
+  ['target', 'the slug check lets a hyphen stand at an end, or two together', (t) => t.replaceAll(SLUG_CHECK, 'if ! [[ "$SLUG" =~ ^[a-z-]+$ ]]; then')],
+  ['target', 'a wrong slug is printed', (t) => t.replaceAll('echo "::error::The slug of a museum is small letters, with single hyphens between them. No graph sync was started."', 'echo "::error::$SLUG is not a slug."')],
   ['target', 'the sync always writes', (t) => t.replace('-f "inputs[dry_run]=$PLAN_ONLY"', '-f "inputs[dry_run]=false"')],
   ['target', 'the sync may delete much', (t) => t.replace('-f "inputs[dry_run]=$PLAN_ONLY"', '-f "inputs[dry_run]=$PLAN_ONLY" -f "inputs[allow_large_delete]=true"')],
   ['target', 'the plan-only field is another input', (t) => t.replace('          PLAN_ONLY: ${{ inputs.plan_only }}\n', '          PLAN_ONLY: ${{ inputs.media }}\n')],
@@ -849,7 +850,7 @@ function graphStep(index, env) {
     rmSync(folder, { recursive: true, force: true });
   }
 }
-const WRONG_SLUGS = ['', 'Turkey', 'turkey-museum', 'turkey/x', '../turkey', 'turkey x', 'turkey\nx', 'x\nturkey', 'turkey;id', '$(id)', 'türkiye', 'turkey2', '*'];
+const WRONG_SLUGS = ['', 'Turkey', '-turkey', 'turkey-', 'saudi--arabia', '-', 'saudi-Arabia', 'saudi_arabia', 'saudi.arabia', 'saudi-arabia/x', 'saudi-2', 'saudi-\narabia', 'turkey/x', '../turkey', 'turkey x', 'turkey\nx', 'x\nturkey', 'turkey;id', '$(id)', 'türkiye', 'turkey2', '*'];
 
 test('the job graph, first step: without the secret it says so in the log and in the summary, and fails', () => {
   const without = graphStep(0, { GH_TOKEN: '', SLUG: 'iraq' });
@@ -858,11 +859,11 @@ test('the job graph, first step: without the secret it says so in the log and in
   assert.equal(without.summary, `${NOT_SET('iraq')}\n`);
   const set = graphStep(0, {});
   assert.deepEqual([set.status, set.out, set.summary, set.calls], [0, 'The secret is set.\n', '', []]);
-  // A slug that is not small letters names no repository, with the secret and without it, and is not printed.
+  // A slug of another form names no repository, with the secret and without it, and is not printed.
   for (const slug of WRONG_SLUGS) {
     for (const token of ['', 'an-invented-token']) {
       const wrong = graphStep(0, { SLUG: slug, GH_TOKEN: token });
-      assert.deepEqual([wrong.status, wrong.out, wrong.summary, wrong.calls], [1, '::error::The slug of a museum is small letters only. No graph sync was started.\n', '', []], JSON.stringify(slug));
+      assert.deepEqual([wrong.status, wrong.out, wrong.summary, wrong.calls], [1, '::error::The slug of a museum is small letters, with single hyphens between them. No graph sync was started.\n', '', []], JSON.stringify(slug));
     }
   }
 });
@@ -886,6 +887,12 @@ test('the job graph, second step: it starts the sync of the museum on main, find
   assert.equal(real.status, 0, real.out + real.err);
   assert.deepEqual(real.calls, [ask, start('false'), 'sleep 5', ask, state]);
   assert.equal(real.summary, `The graph sync of turkey, a run that writes: ${address}\n`);
+
+  // A slug with a hyphen names the repository of its own museum, in both steps and in every call.
+  const hyphen = graphStep(1, { SLUG: 'saudi-arabia', BUSY: '0' });
+  assert.equal(hyphen.status, 0, hyphen.out + hyphen.err);
+  assert.deepEqual(hyphen.calls, [ask, start('true'), 'sleep 5', ask, state].map((call) => call.replace('/turkey-museum/', '/saudi-arabia-museum/')));
+  assert.equal(graphStep(0, { SLUG: 'saudi-arabia', GH_TOKEN: '' }).out, `::error::${NOT_SET('saudi-arabia')}\n`);
 
   // A sync that does not end as success fails this job, with the address of the run.
   for (const conclusion of ['failure', 'cancelled', 'timed_out', 'skipped', 'neutral', 'action_required', null]) {
@@ -921,7 +928,7 @@ test('the job graph, second step: it starts the sync of the museum on main, find
   // A wrong slug, or a field that is not true or false, makes no call at all.
   for (const slug of WRONG_SLUGS) {
     const wrong = graphStep(1, { SLUG: slug });
-    assert.deepEqual([wrong.status, wrong.out, wrong.summary, wrong.calls], [1, '::error::The slug of a museum is small letters only. No graph sync was started.\n', '', []], JSON.stringify(slug));
+    assert.deepEqual([wrong.status, wrong.out, wrong.summary, wrong.calls], [1, '::error::The slug of a museum is small letters, with single hyphens between them. No graph sync was started.\n', '', []], JSON.stringify(slug));
   }
   for (const field of ['', 'True', 'yes', '0', 'true -f inputs[allow_large_delete]=true', 'false\ntrue']) {
     const wrong = graphStep(1, { PLAN_ONLY: field });
@@ -929,11 +936,11 @@ test('the job graph, second step: it starts the sync of the museum on main, find
   }
 });
 
-test('the list of museums that the job graph gets: every slug is of the registry and of small letters', () => {
+test('the list of museums that the job graph gets: every slug is of the registry and has the form of a slug', () => {
   // The job `countries` makes the matrix, and one wrong name stops the run before any job that deploys or starts a sync.
   for (const slug of Object.keys(MUSEUMS).filter((s) => s !== SLUG)) {
-    assert.match(slug, /^[a-z]+$/);
-    assert.deepEqual(matrixOf(slug), [{ country: slug, upper: slug.toUpperCase(), repository: `amado2k5/${slug}-museum` }]);
+    assert.match(slug, SLUG_FORM);
+    assert.deepEqual(matrixOf(slug), [{ country: slug, upper: upperOf(slug), repository: `amado2k5/${slug}-museum` }]);
   }
   for (const list of ['', 'turkey,', ',', 'turkey,egypt', 'turkey,morocco', 'turkey,testland', 'turkey,turkey', 'Turkey', 'turkey/../iraq', 'turkey;iraq', 'turkey iraq', '__proto__', 'constructor']) {
     if (list === 'turkey,') continue;

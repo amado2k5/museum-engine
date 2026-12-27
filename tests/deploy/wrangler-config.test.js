@@ -11,9 +11,10 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { assertNoInstance, main, wranglerConfig } from '../../tools/deploy/wrangler-config.mjs';
 import { CLOSED_PREFIXES, MUSEUMS } from '../../tools/lib/config.mjs';
-import { MUSEUM, SLUG } from './helpers.js';
+import { MUSEUM, REGISTERED, SLUG } from './helpers.js';
 
-const EIGHT = ['turkey', 'iraq', 'syria', 'indonesia', 'pakistan', 'yemen', 'sudan', 'algeria'];
+/** Every museum of the registry. tests/config.test.js holds the first eight to their places. */
+const EVERY = REGISTERED;
 /** What the two older museums hold in the same account. No file of this engine may ever carry one of these. */
 const TAKEN = { namespaces: ['7311', '7312', '7321', '7322'], crons: ['23 4 * * *', '53 4 * * *'] };
 
@@ -40,13 +41,13 @@ function factsOf(text) {
 }
 const filesOf = (slug, environmentName) => Object.fromEntries(['site', 'graph'].map((worker) => [worker, wranglerConfig({ slug, environmentName, worker})]));
 
-test('the eight museums of the registry are the eight of this test', () => {
-  assert.deepEqual(Object.keys(MUSEUMS).filter((slug) => slug !== SLUG), EIGHT);
+test('the museums that the tools know are those of the registry, and the test museum', () => {
+  assert.deepEqual(Object.keys(MUSEUMS).filter((slug) => slug !== SLUG), EVERY);
 });
 
 test('every museum, both environments, both Workers: each value is the one of that museum', () => {
-  for (const [i, slug] of EIGHT.entries()) {
-    const order = i + 3;
+  for (const slug of EVERY) {
+    const { order } = MUSEUMS[slug];
     for (const [environmentName, suffix, host, bucket, robots, n, minute] of [
       ['production', '', `${slug}.islam.museum`, 'islam-museum-search', 'allow', 1, 23],
       ['uat', '-uat', `uat-${slug}.islam.museum`, 'islam-museum-uat', 'noindex', 2, 53],
@@ -100,7 +101,7 @@ test('no value repeats in the family, and none belongs to a museum with an engin
     assert.ok(!seen.has(key), `${key} is of ${seen.get(key)} and of ${who}`);
     seen.set(key, who);
   };
-  for (const slug of EIGHT) {
+  for (const slug of EVERY) {
     const both = ['production', 'uat'].map((name) => [name, filesOf(slug, name)]);
     for (const [name, texts] of both) {
       const who = `${slug} ${name}`;
@@ -116,12 +117,16 @@ test('no value repeats in the family, and none belongs to a museum with an engin
       assert.ok(!TAKEN.crons.includes(graph.cron), who);
       // No file names another museum anywhere, comments included.
       for (const text of Object.values(texts)) {
-        for (const other of [...EIGHT.filter((s) => s !== slug), SLUG, ...CLOSED_PREFIXES.map((p) => p.slice(0, -1))]) assert.doesNotMatch(text, new RegExp(`\\b${other}\\b`, 'i'), `${who} names ${other}`);
+        for (const other of [...EVERY.filter((s) => s !== slug), SLUG, ...CLOSED_PREFIXES.map((p) => p.slice(0, -1))]) {
+          // A slug that holds the other one (guinea-bissau, guinea) is taken out first: what is left must not name the other.
+          const left = slug.includes(other) ? text.replaceAll(slug, '') : text;
+          assert.doesNotMatch(left, new RegExp(`\\b${other}\\b`, 'i'), `${who} names ${other}`);
+        }
       }
     }
     claim('stamp', factsOf(both[0][1].graph).MUSEUM, slug);
   }
-  assert.equal(seen.size, 8 * (2 * 6 + 1));
+  assert.equal(seen.size, EVERY.length * (2 * 6 + 1));
 });
 
 test('egypt and morocco are refused, and so is every other name', () => {

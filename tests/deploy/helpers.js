@@ -1,6 +1,7 @@
 // Shared by the tests of the deploy tools and of the site Worker: a small built site on disk, an S3 held in
 // memory, and a tar writer. Nothing here is a test; the file name keeps the test runner from running it.
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -11,6 +12,8 @@ import { writeManifest } from '../../tools/deploy/manifest.mjs';
 
 /** The museum of these tests. The engine lets it publish only to a store in memory. */
 export const SLUG = 'testland';
+/** The slugs of the museums that registry/countries.json lists, in its order, read from the file itself: a test that counts the museums counts these. */
+export const REGISTERED = JSON.parse(readFileSync(new URL('../../registry/countries.json', import.meta.url), 'utf8')).museums.map((museum) => museum.slug);
 /** A small museum repository of its own: museum.json, the promises and a few built files. */
 export const MUSEUM = fileURLToPath(new URL('./fixture-museum/', import.meta.url));
 // Every tool of a test file works on that museum, whatever folder or variable the test run was started with.

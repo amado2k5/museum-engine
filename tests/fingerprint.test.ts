@@ -10,7 +10,7 @@ import { MUSEUMS } from '../tools/lib/config.mjs';
 
 const ENGINE = join(import.meta.dirname, '..');
 const { designs, rulings, faults } = readRegistry();
-const EIGHT = Object.keys(MUSEUMS).filter((s) => s !== 'testland').sort();
+const EVERY = Object.keys(MUSEUMS).filter((s) => s !== 'testland').sort();
 const theme = (ground: string, link: string, ground2: string, ring: string): DesignFile['themes']['light'] => ({
   ground, link, tokens: { ground, link, ground2, focus_on_accent: ring },
   surfaces: [{ name: 'ground', ground, text: ['#111111', link], ui: [] }, { name: 'ground2', ground: ground2, text: ['#111111'], ui: [] }],
@@ -34,13 +34,13 @@ const OPEN: string[] = [];
 
 test('fingerprint: the ten copies are whole, and what the designs share is the 62 values that were ruled on and the open list', () => {
   assert.deepEqual(faults, []);
-  assert.equal(EIGHT.length, 8);
-  assert.deepEqual(Object.keys(designs).sort(), [...EIGHT, ...SISTERS].sort());
+  assert.deepEqual(EVERY, (JSON.parse(readFileSync(join(ENGINE, 'registry', 'countries.json'), 'utf8')) as { museums: { slug: string }[] }).museums.map((m) => m.slug).sort());
+  assert.deepEqual(Object.keys(designs).sort(), [...EVERY, ...SISTERS].sort());
   const open: string[] = [];
   let ruled = 0;
   const used = new Set<Ruling>();
-  EIGHT.forEach((a, i) => {
-    for (const b of [...EIGHT.slice(i + 1), ...SISTERS]) for (const s of sharedValues(designs[a]!, designs[b]!)) {
+  EVERY.forEach((a, i) => {
+    for (const b of [...EVERY.slice(i + 1), ...SISTERS]) for (const s of sharedValues(designs[a]!, designs[b]!)) {
       const ruling = rulingFor(s, a, b, rulings);
       if (ruling) { ruled++; used.add(ruling); } else open.push([a, b, s.kind, s.value === s.other ? s.value : `${s.value} ~ ${s.other}`, ...(s.distance === undefined ? [] : [s.distance.toFixed(1)])].join(' | '));
     }

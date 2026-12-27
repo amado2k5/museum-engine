@@ -40,7 +40,7 @@ export const hasMap = (root: string = ROOT): boolean => existsSync(join(root, TI
 const VENDOR = [['leaflet.js', 'leaflet/dist/leaflet.js'], ['pmtiles.js', 'pmtiles/dist/pmtiles.js'], ['leaflet.css', 'leaflet/dist/leaflet.css']] as const;
 const KEYS = ['in', 'out', 'north', 'south', 'west', 'east', 'whole'] as const;
 /** The words that the script says itself. The same list stands in site/scripts/atlas.js. */
-export const SCRIPT_WORDS = ['wait', 'off', 'part-off', 'count', 'count-most', 'none', 'close'] as const;
+export const SCRIPT_WORDS = ['wait', 'off', 'loading', 'part-off', 'land-off', 'lines-off', 'count', 'count-most', 'none', 'close'] as const;
 const OSM = '© OpenStreetMap contributors';
 /** The most bytes of the file of one overlay. */
 const MOST_LINES = 500_000;
@@ -114,11 +114,11 @@ export function mapPartOf(root: string, ctx: Pick<Ctx, 'config' | 'out' | 'count
   const words = JSON.stringify(Object.fromEntries(SCRIPT_WORDS.map((w) => [w, t(`map.${w}`)])));
   const address = o.address === undefined ? undefined : `/assets/${o.address}`;
   const part = h`<div class="map-part" id="map-part" data-fills="map" data-v="1" data-index="/map/index.json" data-tiles-light="${index.tiles.light}" data-tiles-dark="${index.tiles.dark}" data-point-light="${light.point}" data-point-dark="${dark.point}" data-ground-light="${light.background}" data-ground-dark="${dark.background}" data-words="${words}"${address ? h` data-address="${address}"` : ''}>
-<a class="map-to-list" href="#map-list">${t('map.to-list')}</a>
+<a class="map-to-list" href="#map-list" hidden>${t('map.to-list')}</a>
 <div class="map-room">
 <div class="map-still">${o.still}</div>
 <div class="map-moving" id="map-moving" tabindex="0" role="group" aria-label="${t('map.label')}" hidden></div>
-<div class="map-keys" hidden>${KEYS.map((k) => h`<button type="button" data-act="${k}">${t(`map.${k}`)}</button>`)}</div>
+<div class="map-keys" role="group" aria-label="${t('map.keys')}" hidden>${KEYS.map((k) => h`<button type="button" data-act="${k}">${t(`map.${k}`)}</button>`)}</div>
 <div class="map-card" id="map-card" hidden></div>
 </div>
 <p class="map-status" id="map-status" role="status"></p>
@@ -133,7 +133,8 @@ ${lists}
     part,
     scripts: h`<script defer src="/assets/vendor/leaflet.js"></script>
 <script defer src="/assets/vendor/pmtiles.js"></script>
-${address ? h`<script type="module" src="${address}"></script>\n` : ''}<script type="module" src="/assets/atlas.js"></script>`,
+${address ? h`<script type="module" src="${address}"></script>\n` : ''}<script type="module" src="/assets/basemap.js"></script>
+<script type="module" src="/assets/atlas.js"></script>`,
     styles: ['/assets/vendor/leaflet.css', '/assets/atlas.css'],
     moving: true,
   };

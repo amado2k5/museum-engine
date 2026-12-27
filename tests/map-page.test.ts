@@ -45,10 +45,11 @@ test('the page holds everything that a visitor needs, in its order, and no switc
   const at = order.map((x) => html.indexOf(x));
   assert.ok(at.every((x, i) => x > (at[i - 1] ?? 0)), at.join());
   assert.deepEqual([...html.matchAll(/data-act="(\w+)"/g)].map((m) => m[1]), ['in', 'out', 'north', 'south', 'west', 'east', 'whole']);
+  assert.match(html, /<div class="map-keys" role="group" aria-label="Move the map" hidden>/);
   assert.match(html, /data-lines="\/map\/lines\/test-shires\.json"> Shires of Testland, 2020<\/label> <span>Test Dataset, CC0 1\.0<\/span>/);
   assert.match(html, /<a href="https:\/\/www\.openstreetmap\.org\/copyright" rel="external">© OpenStreetMap contributors<\/a>, ODbL 1\.0/);
   assert.match(html, /data-point-light="#1a1a1a" data-point-dark="#ececec" data-ground-light="#ffffff" data-ground-dark="#16181c"/);
-  assert.deepEqual([...scripts.s.matchAll(/<script (defer|type="module") src="([^"]+)"/g)].map((m) => `${m[1]} ${m[2]}`), ['defer /assets/vendor/leaflet.js', 'defer /assets/vendor/pmtiles.js', 'type="module" /assets/own.js', 'type="module" /assets/atlas.js']);
+  assert.deepEqual([...scripts.s.matchAll(/<script (defer|type="module") src="([^"]+)"/g)].map((m) => `${m[1]} ${m[2]}`), ['defer /assets/vendor/leaflet.js', 'defer /assets/vendor/pmtiles.js', 'type="module" /assets/own.js', 'type="module" /assets/basemap.js', 'type="module" /assets/atlas.js']);
   assert.deepEqual(styles, ['/assets/vendor/leaflet.css', '/assets/atlas.css']);
   assert.deepEqual([...files.keys()].sort(), ['assets/atlas.css', 'assets/atlas.js', 'assets/basemap.js', 'assets/vendor/leaflet.css', 'assets/vendor/leaflet.js', 'assets/vendor/licences.txt', 'assets/vendor/pmtiles.js', 'map/first.json', 'map/index.json', 'map/lines/test-shires.json', 'map/towns.json']);
   assert.ok(![...files.values()].some((b) => b.includes('sourceMappingURL')));

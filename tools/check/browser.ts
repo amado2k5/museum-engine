@@ -215,6 +215,8 @@ export async function lookAtStates(browser: Browser, base: string, s: Scripted, 
           const is = await page.evaluate("document.querySelector('[data-fills=\"map\"]')?.getAttribute('data-answered') ?? 'none'") as string;
           const want = state === 'no-land' ? 'away' : state;
           if (is !== want) add(`the map is in the state "${is}", and "${want}" is right`);
+          // The words of the whole part always hold the lists, so the status is asked for itself.
+          if (!(await page.evaluate("document.querySelector('#map-status')?.textContent.trim() ?? ''"))) add('the status of the map says nothing');
         }
         const region = await page.evaluate(`(() => { const e = document.querySelector(${JSON.stringify(s.region)}); if (!e) return null; const r = e.getBoundingClientRect(); return r.width && r.height ? e.innerText.trim() : ''; })()`) as string | null;
         if (region === null) add(`the page has no part ${s.region}`);

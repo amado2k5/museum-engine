@@ -2,8 +2,7 @@
 // page, the index and the points; contracts/maps.md, section 6a, says what each file holds (decision E30).
 //
 // The page is whole without this script. The still map stays until the land, the index and the first points are there, and it
-// comes back when one of them is not. Every name goes into the page as text, never as HTML. Nothing is asked of another host.
-import { basemapLayer, lastZoomOf } from './basemap.js';
+// comes back when one of them is not. basemap.js is asked for inside the start, so that its absence ends in that state too. Every name goes into the page as text, never as HTML. Nothing is asked of another host.
 
 const NEAR = 8;        // from this zoom the files of points are loaded, and the points of step 2 are seen
 const CLOSE = 11;      // from this zoom the points of step 3 are seen
@@ -12,7 +11,7 @@ const LISTED = 40;     // the most places in the list under the map
 const KNOWN = 75;      // from this rank a point is larger
 const PATIENCE = 15000; // so long may the index, the first points and the land take, and later each file
 const PAN = 120;       // pixels of one step with a key or a button
-const WORDS = ['wait', 'off', 'part-off', 'count', 'count-most', 'none', 'close'];
+const WORDS = ['wait', 'off', 'loading', 'part-off', 'land-off', 'lines-off', 'count', 'count-most', 'none', 'close'];
 /** The places of the values in a row of a file of points. */
 const [LAT, LON, ID, NAME, GROUP, STEP, RANK, OWN, LANG] = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 
@@ -21,12 +20,16 @@ export const say = (text, ...values) => text.replace(/\{(\d)\}/g, (_, i) => Stri
 
 const isView = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite) && Math.abs(v[1]) <= 90 && Math.abs(v[2]) <= 180;
 /**
- * What an address asks for: { view: [zoom, lat, lon] }, { group }, both, or null when it is no address of a view (it can be an
- * anchor of the page). `hash` stands without its "#". `own` is the museum's `readAddress`, or null.
+ * What an address asks for: { view: [zoom, lat, lon] }, { group }, both ("7/5.1/5.2/towns"), or null when it is no address of a
+ * view (it can be an anchor of the page). `hash` stands without its "#". `own` is the museum's `readAddress`, or null.
  */
 export function readHash(hash, own, index) {
-  const m = /^(\d{1,2})\/(-?\d{1,3}(?:\.\d+)?)\/(-?\d{1,3}(?:\.\d+)?)$/.exec(hash);
-  if (m) { const view = m.slice(1).map(Number); return isView(view) ? { view } : null; }
+  const m = /^(\d{1,2})\/(-?\d{1,3}(?:\.\d+)?)\/(-?\d{1,3}(?:\.\d+)?)(?:\/([\w-]+))?$/.exec(hash);
+  if (m) {
+    const view = m.slice(1, 4).map(Number);
+    if (!isView(view) || (m[4] && !index.groups.some((g) => g.id === m[4]))) return null;
+    return { view, ...(m[4] && { group: m[4] }) };
+  }
   if (!hash || !own) return null;
   let asked = null;
   try { asked = own(hash, index); } catch { /* The museum's reader cannot read it: then it is no address of a view. */ }
@@ -44,10 +47,11 @@ export const byRank = (a, b) => b[RANK] - a[RANK] || (a[ID] < b[ID] ? -1 : a[ID]
  * Chooses the names that the map writes, in the order of `list` (by rank), and the side of the point for each: right, left,
  * above or below. A name keeps clear of all points; where it cannot, it may cover a point of lower rank. A name that would
  * cover another name, or the edge of the map, on every side is left out: it comes when the visitor is closer.
+ * `taken` holds the boxes of what lies over the map (the buttons, the card), as [left, top, right, bottom]: no name goes below them.
  * `size` is the map in pixels, `at` gives the pixel of a point, `width` the width of a name, `tall` its height. Returns a Map
  * from the point to the left upper corner of its name.
  */
-export function nameSides(list, { size, at, width, tall }) {
+export function nameSides(list, { size, at, width, tall, taken = [] }) {
   const most = Math.max(10, Math.min(60, Math.round((size.x * size.y) / 12000)));
   const dots = list.map((p) => { const { x, y } = at(p); return { p, x, y, box: [x - 7, y - 7, x + 7, y + 7] }; });
   const hit = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
@@ -59,7 +63,7 @@ export function nameSides(list, { size, at, width, tall }) {
     const wide = width(p[NAME]) + 4;
     const sides = [[x + 9, y - tall / 2], [x - 9 - wide, y - tall / 2], [x - wide / 2, y - 9 - tall], [x - wide / 2, y + 9]]
       .map(([a, b]) => [a, b, a + wide, b + tall])
-      .filter((b) => b[0] >= 0 && b[1] >= 0 && b[2] <= size.x && b[3] <= size.y && !names.some((o) => hit(b, o)));
+      .filter((b) => b[0] >= 0 && b[1] >= 0 && b[2] <= size.x && b[3] <= size.y && ![...taken, ...names].some((o) => hit(b, o)));
     const clear = (rank) => sides.find((b) => !dots.some((d) => d.p !== p && d.p[RANK] >= rank && hit(b, d.box)));
     const box = clear(-1) ?? clear(p[RANK]);
     if (!box) continue;
@@ -76,7 +80,7 @@ async function run() {
   const root = document.documentElement;
   const { dataset } = part;
   const find = (selector) => part.querySelector(selector);
-  const [still, moving, keys, card, status, list] = ['.map-still', '#map-moving', '.map-keys', '#map-card', '#map-status', '#map-list'].map(find);
+  const [still, moving, keys, card, status, list, toList] = ['.map-still', '#map-moving', '.map-keys', '#map-card', '#map-status', '#map-list', '.map-to-list'].map(find);
   const switches = [...part.querySelectorAll('.map-switches')];
   let words = {};
   let map;
@@ -86,9 +90,13 @@ async function run() {
   function away() {
     if (over) return;
     over = true;
+    const gone = [moving, keys, card, list, toList, ...switches];
+    const lost = gone.some((e) => e.contains(document.activeElement));
     still.hidden = false;
-    for (const e of [moving, keys, card, list, ...switches]) e.hidden = true;
+    for (const e of gone) e.hidden = true;
     status.textContent = words.off ?? '';
+    // Who stood on a part that goes stands on the sentence that says so, and not at the top of the page.
+    if (lost) { status.tabIndex = -1; status.focus({ preventScroll: true }); }
     dataset.answered = 'away';
     try { map?.remove(); } catch { /* It is hidden already. */ }
   }
@@ -117,12 +125,13 @@ async function run() {
       return [index, await ask(index.first)];
     })();
     const own = dataset.address ? import(dataset.address).then((m) => m.readAddress ?? null, () => null) : null;
-    const [[index, first], land, readAddress] = await inTime(Promise.all([places, openLand(), own]));
-    show(index, first, land, readAddress);
+    const [[index, first], land, readAddress, tiles] = await inTime(Promise.all([places, openLand(), own, import('./basemap.js')]));
+    if (typeof tiles.basemapLayer !== 'function' || typeof tiles.lastZoomOf !== 'function') return away();
+    show(index, first, land, readAddress, tiles);
   } catch { away(); }
 
   /** Shows the moving map: everything that it needs is there. */
-  function show(index, first, land, readAddress) {
+  function show(index, first, land, readAddress, { basemapLayer, lastZoomOf }) {
     const { L } = window;
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const el = (tag, attributes = {}, ...kids) => {
@@ -136,7 +145,7 @@ async function run() {
     const labels = new Map(index.groups.map((g) => [g.id, g.label]));
 
     still.hidden = true;
-    for (const e of [moving, keys, list, ...switches]) e.hidden = false;
+    for (const e of [moving, keys, list, toList, ...switches]) e.hidden = false;
     map = L.map(moving, {
       attributionControl: false, zoomControl: false, scrollWheelZoom: false, keyboardPanDelta: PAN, zoomSnap: 1, fadeAnimation: false,
       ...(calm && { zoomAnimation: false, markerZoomAnimation: false, inertia: false }),
@@ -151,6 +160,7 @@ async function run() {
     let shown;      // true: the dark land is on the map
     let point;
     let ground;
+    let holes = new Set(); // the tiles of this view that did not load
     const layDown = ({ dark, archive, header }) => {
       base?.remove();
       shown = dark;
@@ -161,6 +171,14 @@ async function run() {
       map.setMaxZoom(lastZoomOf(header));
       map.setMaxBounds([[header.minLat, header.minLon], [header.maxLat, header.maxLon]]);
       base = basemapLayer(L, archive, header);
+      const failed = holes = new Set();
+      const keyOf = ({ coords: { x, y, z } }) => `${z}/${x}/${y}`;
+      let came = false;
+      base.on('tileload', () => { came = true; });
+      base.on('tileerror', (e) => { if (e.tile?.isConnected) failed.add(keyOf(e)); });
+      base.on('tileunload', (e) => { failed.delete(keyOf(e)); });
+      // The header came and no tile did: that is a map without its land. Some tiles did not: the status says it.
+      base.on('load', () => { if (failed.size && !came) setTimeout(away); else tell(); });
       return () => { map.setMinZoom(0).setMinZoom(least()); };
     };
     let fitAgain = layDown(land);
@@ -179,12 +197,14 @@ async function run() {
 
     const here = () => { const c = map.getCenter(); return `${map.getZoom()}/${c.lat.toFixed(4)}/${c.lng.toFixed(4)}`; };
     let last = here();
+    let unsaid = false; // the visitor has moved the map, and the address does not say it yet
     let byHand = false; // the visitor has touched the map or its buttons
     let quiet = false;  // the script moves the map itself
     for (const what of ['pointerdown', 'keydown', 'wheel', 'click']) find('.map-room').addEventListener(what, () => { byHand = true; }, { capture: true, passive: true });
     addEventListener('hashchange', () => {
       const now = over ? null : readHash(location.hash.slice(1), readAddress, index);
       if (!now) return;
+      unsaid = false;
       quiet = true;
       go(now);
       quiet = false;
@@ -214,12 +234,13 @@ async function run() {
     const nameOf = (p) => [el('a', { href: `/${p[ID]}/` }, p[NAME]), ...(p[OWN] ? [' ', el('span', { lang: p[LANG], dir: 'auto', class: 'map-own' }, p[OWN])] : []), ' ', el('span', { class: 'map-group' }, labels.get(p[GROUP]) ?? '')];
     const openCard = (p) => {
       const close = el('button', { type: 'button' }, words.close);
-      close.addEventListener('click', shut);
+      close.addEventListener('click', () => { shut(); soon(); });
       card.replaceChildren(el('p', {}, ...nameOf(p)), close);
       card.hidden = false;
       open = p[ID];
+      soon(); // the names make room for the card
     };
-    part.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) shut(); });
+    part.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) { shut(); soon(); } });
 
     // ---- The points ----
     const points = new Map();
@@ -238,11 +259,20 @@ async function run() {
     const pen = document.createElement('canvas').getContext('2d');
     let listed = '';
     let round = 0;
+    let told; // what the list and the status speak of: the last painting, and whether files are on their way or did not come
+
+    /** The boxes of the buttons and of the card, in the pixels of the map. */
+    const covered = () => {
+      const { left, top } = moving.getBoundingClientRect();
+      return [...keys.children, ...(card.hidden ? [] : [card])].map((e) => { const b = e.getBoundingClientRect(); return [b.left - left, b.top - top, b.right - left, b.bottom - top]; });
+    };
 
     function paint() {
       const on = new Set(boxes.filter((b) => b.checked).map((b) => b.dataset.group));
       const alone = boxes.length > 1 && on.size === 1;
       const [zoom, view] = [map.getZoom(), map.getBounds()];
+      // `disabled` would take the focus from the button under the finger of the visitor.
+      for (const [act, end] of [['in', map.getMaxZoom()], ['out', map.getMinZoom()]]) keys.querySelector(`[data-act=${act}]`).setAttribute('aria-disabled', String(zoom === end));
       const step = stepAt(zoom, alone);
       const seen = [...points.values()].filter((p) => p[STEP] <= step && on.has(p[GROUP]) && view.contains([p[LAT], p[LON]])).sort(byRank);
       const drawn = seen.slice(0, MOST);
@@ -257,7 +287,7 @@ async function run() {
       pane.replaceChildren(probe);
       const type = getComputedStyle(probe);
       pen.font = `${type.fontWeight} ${type.fontSize} ${type.fontFamily}`;
-      const sides = nameSides(drawn, { size: map.getSize(), at: (p) => map.latLngToContainerPoint([p[LAT], p[LON]]), width: (text) => pen.measureText(text).width, tall: parseFloat(type.fontSize) * 1.3 });
+      const sides = nameSides(drawn, { size: map.getSize(), at: (p) => map.latLngToContainerPoint([p[LAT], p[LON]]), width: (text) => pen.measureText(text).width, tall: parseFloat(type.fontSize) * 1.3, taken: covered() });
       for (const layer of lines.values()) layer.setStyle({ color: type.color }).bringToBack();
       pane.replaceChildren(...[...sides].map(([p, { x, y }]) => {
         const name = el('span', { class: 'map-name', 'aria-hidden': 'true' }, p[NAME]);
@@ -267,7 +297,24 @@ async function run() {
       return { on, alone, zoom, view, seen, drawn };
     }
 
-    /** Draws what is there, asks for the files that this view needs, and then says what the view holds. */
+    /** Says what the view holds, in the list and in the status. */
+    function tell() {
+      if (over || !told) return;
+      const { seen, drawn, coming: more, off } = told;
+      // The same places as a list: the way in for a screen reader. It is written again only when it changes, or a link in it would lose the focus.
+      const rows = drawn.slice(0, LISTED);
+      const nothing = more ? words.loading : words.none;
+      const key = rows.map((p) => p[ID]).join() || nothing;
+      if (key !== listed) {
+        listed = key;
+        list.replaceChildren(rows.length ? el('ul', {}, ...rows.map((p) => el('li', {}, ...nameOf(p)))) : el('p', {}, nothing));
+      }
+      const count = !seen.length ? nothing : seen.length > drawn.length ? say(words['count-most'], drawn.length, seen.length) : say(words.count, seen.length);
+      const text = [count, more && seen.length && words.loading, off && words['part-off'], holes.size && words['land-off']].filter(Boolean).join(' ');
+      if (status.textContent !== text) status.textContent = text;
+    }
+
+    /** Draws what is there and says it, asks for the files that this view needs, and then draws and says the whole view. */
     async function draw() {
       if (over) return;
       const mine = ++round;
@@ -278,35 +325,38 @@ async function run() {
         : [];
       const missing = wanted.filter((f) => !have.has(f));
       if (missing.length) {
+        told = { ...now, coming: true };
+        tell();
         await Promise.all(missing.map(load));
         if (over || mine !== round) return;
         now = paint();
       }
-      const { seen, drawn } = now;
-      // The same places as a list: the way in for a screen reader. It is written again only when it changes, or a link in it would lose the focus.
-      const rows = drawn.slice(0, LISTED);
-      const key = rows.map((p) => p[ID]).join();
-      if (key !== listed || !list.firstChild) {
-        listed = key;
-        list.replaceChildren(rows.length ? el('ul', {}, ...rows.map((p) => el('li', {}, ...nameOf(p)))) : el('p', {}, words.none));
-      }
-      const text = !seen.length ? words.none : seen.length > drawn.length ? say(words['count-most'], drawn.length, seen.length) : say(words.count, seen.length);
-      status.textContent = wanted.some((f) => !have.has(f)) ? `${text} ${words['part-off']}` : text;
-      dataset.answered = seen.length ? 'answer' : 'empty';
+      told = { ...now, off: wanted.some((f) => !have.has(f)) };
+      tell();
+      dataset.answered = now.seen.length ? 'answer' : 'empty';
     }
 
     let timer;
-    const soon = () => { clearTimeout(timer); timer = setTimeout(draw, 120); };
+    const soon = () => { clearTimeout(timer); timer = setTimeout(() => { write(); draw(); }, 120); };
+    /** Writes the view into the address, with the group when one alone is on. A browser may refuse it (Safari: 100 calls in 10 seconds). */
+    const write = () => {
+      if (over || !unsaid) return;
+      const on = boxes.filter((b) => b.checked);
+      const group = boxes.length > 1 && on.length === 1 && /^[\w-]+$/.test(on[0].dataset.group) ? `/${on[0].dataset.group}` : '';
+      try { history.replaceState(history.state, '', `#${here()}${group}`); unsaid = false; } catch { /* The next move tries again. */ }
+    };
     map.on('zoomstart', () => pane.replaceChildren());
     map.on('resize', () => { fitAgain(); last = here(); });
     map.on('moveend', () => {
       if (over) return;
       const now = here();
-      if (now !== last && byHand && !quiet) history.replaceState(history.state, '', `#${now}`);
+      if (now !== last && byHand && !quiet) unsaid = true;
       last = now;
       soon();
     });
-    for (const b of boxes) b.addEventListener('change', draw);
+    for (const b of boxes) b.addEventListener('change', () => { unsaid = true; soon(); });
+    // A typeface that comes late has other widths.
+    document.fonts.addEventListener('loadingdone', soon);
 
     // ---- The lines of a year: off until the visitor turns them on ----
     for (const box of part.querySelectorAll('[data-lines]')) {
@@ -318,7 +368,7 @@ async function run() {
             const { lines: { coordinates } } = await ask(file);
             layer ??= L.polyline(coordinates.map((line) => line.map(([lon, lat]) => [lat, lon])), { weight: 1.5, interactive: false });
           }
-        } catch { box.checked = false; status.textContent = words['part-off']; }
+        } catch { box.checked = false; if (!over) status.textContent = words['lines-off']; }
         if (over) return;
         if (box.checked) lines.set(file, layer.addTo(map)); else { layer?.remove(); lines.delete(file); }
         paint();

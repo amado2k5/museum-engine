@@ -139,7 +139,7 @@ test('a museum that is not ready is left alone and named, and the others go on',
   writeFileSync(join(yemen.dir, 'museum.json'), readFileSync(join(turkey.dir, 'museum.json')));
   const results = main(['--ref', 'v0.2.0', '--sha', SHA, '--repos', join(root, 'repos'), '--write'], { log: () => {} });
   const say = Object.fromEntries(results.map((one) => [one.slug, `${one.state}: ${one.detail}`]));
-  assert.equal(results.length, 8);
+  assert.deepEqual(results.map((one) => one.slug), JSON.parse(readFileSync(new URL('../../registry/countries.json', import.meta.url), 'utf8')).museums.map((one) => one.slug));
   assert.match(say.turkey, /^left: its working folder has changes/);
   assert.match(say.iraq, /^left: it has no museum\.json yet/);
   assert.match(say.yemen, /^left: its museum\.json is the museum "turkey"/);

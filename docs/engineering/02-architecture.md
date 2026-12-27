@@ -88,12 +88,12 @@ The one file that names the museum. `tools/lib/config.mjs` is the only reader; i
 **Everything about hosting is computed from the slug** by `hosting(slug)`: the hosts `<slug>.islam.museum` and
 `uat-<slug>.islam.museum`, the folder `<slug>/` in the buckets `islam-museum-search` and `islam-museum-uat`, the
 Worker names `<slug>-museum`, `<slug>-museum-uat`, `<slug>-museum-graph`, `<slug>-museum-graph-uat`, the repository
-`amado2k5/<slug>-museum`, the secret name `<SLUG>_INDEXNOW_KEY`, the rate-limit namespace of the graph Worker
+`amado2k5/<slug>-museum`, the secret name `<SLUG>_INDEXNOW_KEY` (a hyphen of the slug is an underscore there: `upperOf(slug)`, decision E39), the rate-limit namespace of the graph Worker
 (7300 + 10 × the museum's order in the family + 1 for production or 2 for UAT; Egypt and Morocco hold 7311, 7312,
 7321 and 7322) and the minute of its daily heartbeat. The slug must be in `registry/countries.json`, with the same
 Wikidata id and ISO code. `egypt/` and `morocco/` are closed: a tool that is asked for them stops (decision E4).
 `ownsKey(key, slug)` is the one guard that every writing tool asks; `tests/config.test.js` compares all of these
-values for the eight museums and against the two sisters.
+values for every museum of the registry and against the two sisters.
 
 Which graph database belongs to the museum stands in no file, because a part of its address is a part of a secret
 (decision E14). The database says it itself: the sync writes the museum's stamp (`<slug>-museum`) into it, and the

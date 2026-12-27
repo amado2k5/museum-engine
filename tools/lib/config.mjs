@@ -51,6 +51,22 @@ export function museumRoot(from = process.cwd()) {
   throw new Error('No museum here: run the tool inside a museum repository (a folder with museum.json), or set MUSEUM_ROOT');
 }
 
+/**
+ * The form of a slug: words of small letters with one hyphen between two of them (`turkey`, `saudi-arabia`), and nothing else. The slug becomes a
+ * host, a Worker name and a folder of a shared bucket. The site Worker (workers/site/src/route.js) and deploy-countries.yml cannot import this
+ * line and ask the same form again; tests/deploy/hyphen.test.js holds the three together (docs/decisions.md, E39).
+ */
+export const SLUG_FORM = /^[a-z]+(?:-[a-z]+)*$/;
+
+/**
+ * The slug as the names of secrets have it: `saudi-arabia` gives `SAUDI_ARABIA`, because GitHub allows no hyphen in the name of a secret. This is the
+ * only place that makes it. A slug holds no underscore, so two slugs never give one name.
+ */
+export function upperOf(slug) {
+  if (typeof slug !== 'string' || !SLUG_FORM.test(slug)) throw new Error(`${JSON.stringify(slug)} is no slug of a museum: small letters, with single hyphens between them`);
+  return slug.replaceAll('-', '_').toUpperCase();
+}
+
 const fail = (msg) => { throw new Error(`museum.json: ${msg}`); };
 const isText = (v) => typeof v === 'string' && v.trim() !== '';
 
@@ -206,7 +222,7 @@ export function hosting(slug = country().slug) {
     prefix,
     repository: `${OWNER}/${slug}-museum`,
     mediaRelease: 'media-packs',
-    indexnowSecret: `${slug.toUpperCase()}_INDEXNOW_KEY`,
+    indexnowSecret: `${upperOf(slug)}_INDEXNOW_KEY`,
     environments: Object.freeze({
       production: env('production', `${slug}.${ZONE}`, '', 'allow', 1),
       uat: env('uat', `uat-${slug}.${ZONE}`, '-uat', 'noindex', 2),

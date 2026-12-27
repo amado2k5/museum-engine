@@ -17,12 +17,13 @@
  * is `closed` of registry/countries.json; tests/workers/site-route.test.js fails if the two differ.
  */
 export const CLOSED_PREFIXES = Object.freeze(['egypt/', 'morocco/']);
-const PREFIX_FORM = /^[a-z]+\/$/;
+/** The slug of a museum and one slash. The form of the slug is SLUG_FORM of tools/lib/config.mjs, which a Worker cannot import (tests/deploy/hyphen.test.js). */
+const PREFIX_FORM = /^[a-z]+(?:-[a-z]+)*\/$/;
 
 /** What is wrong with a prefix, as a sentence, or null when a museum may live there. */
 export function prefixProblem(prefix) {
   if (prefix === undefined || prefix === null || prefix === '') return 'PREFIX is not set: the Worker does not know which folder of the bucket is its museum';
-  if (typeof prefix !== 'string' || !PREFIX_FORM.test(prefix)) return 'PREFIX is not the folder of a museum: lower-case letters and one slash at the end';
+  if (typeof prefix !== 'string' || !PREFIX_FORM.test(prefix)) return 'PREFIX is not the folder of a museum: lower-case letters, with single hyphens between them, and one slash at the end';
   if (CLOSED_PREFIXES.includes(prefix)) return 'PREFIX names the folder of a museum that this engine does not serve';
   return null;
 }

@@ -10,8 +10,9 @@ import { join } from 'node:path';
 import { frameOf, needsFrame, tensions, TENSIONS, unframedPages } from '../../site/lib/frames.ts';
 import { hasString, strings } from '../../site/lib/strings.ts';
 import { schemaWords } from '../../site/lib/store.ts';
+import { country } from '../lib/config.mjs';
 import { museumSchema, schema } from '../lib/schema.ts';
-import type { Rec } from '../ingest/lib/types.ts';
+import { copiedFromIm, type Rec } from '../ingest/lib/types.ts';
 import { records, ROOT, trackedFiles, type Check, type Problem } from './lib.ts';
 
 export type OwnVoice = { words: string[]; feeling: string[]; names: { name: string; why: string }[] };
@@ -43,12 +44,24 @@ export function nameFaults(list: OwnVoice): string[] {
  * voice does not use. It may stand whole and unchanged, and in no other form: a museum that shortens or changes it is read like any other text.
  */
 export const FOUNDERS_SENTENCE = 'This museum names an armed group of the modern period only if it became a government, an army or a legal party, or signed a published agreement with a state, and no official list of terrorist organisations holds it. For every other group it tells what was done, where, when and to whom.';
-/** The sentence where a sentence can begin: at the start of a text or of a line, also of a list, or behind the end of another sentence. */
-const WHOLE = new RegExp(`(?<=^|\\n|[.!?:]\\s)(\\s*(?:[-*]\\s+|\\d+\\.\\s+)?)${FOUNDERS_SENTENCE.split(' ').map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+')}(?=\\s|$)`, 'gu');
+/**
+ * The sentences that the founder decided for one museum on 26 December 2026 (its frames, section 4; the exceptions follow E25, number 24). Each says which list holds a group.
+ * The whole sentence, word for word, may stand in that museum. A changed word, a part of it, and the same sentence in another museum are read like any other text.
+ */
+export const DECIDED_SENTENCES: Readonly<Record<string, string>> = {
+  turkey: 'Turkey, the United States and the European Union list this group as a terrorist organisation.',
+  syria: 'The war was fought by the army and its allies, by armed opposition groups, by Kurdish-led forces in the north-east, and by armed groups that the United Nations lists as terrorist.',
+};
+/** A sentence where a sentence can begin: at the start of a text or of a line, also of a list, or behind the end of another sentence. A citation in front of its full stop is gone by now, and has left a space. */
+const whole = (sentence: string): RegExp => new RegExp(`(?<=^|\\n|[.!?:]\\s)(\\s*(?:[-*]\\s+|\\d+\\.\\s+)?)${sentence.slice(0, -1).split(' ').map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+')}\\s*\\.(?=\\s|$)`, 'gu');
+const WHOLE = whole(FOUNDERS_SENTENCE);
+const DECIDED = new Map(Object.entries(DECIDED_SENTENCES).map(([slug, sentence]) => [slug, whole(sentence)]));
 
-/** A text without the founder's sentence, and without the settled names that hold a word of the list. */
-export function withoutNames(text: string, names: OwnVoice['names']): string {
+/** A text without the founder's sentence and the one that was decided for this museum, and without the settled names that hold a word of the list. */
+export function withoutNames(text: string, names: OwnVoice['names'], slug: string = country().slug): string {
   let rest = text.normalize('NFC').replace(WHOLE, '$1 · ');
+  const own = DECIDED.get(slug);
+  if (own) rest = rest.replace(own, '$1 · ');
   for (const name of names.map((n) => n.name.normalize('NFC')).sort((a, b) => b.length - a.length)) rest = rest.split(name).join(' · ');
   return rest;
 }
@@ -58,11 +71,11 @@ export const ownWords = (text: string): string => text.replace(/\{cite:[^{}]*\}/
   .replace(/\]\([^)]*\)/g, ']').replace(/\]\[[^\]]*\]/g, ']').replace(/<https?:[^>]*>/g, ' ').replace(/“[^”]*”|"[^"]*"/g, ' ');
 
 /** The texts that hold a word of the list outside a settled name. */
-export function voiceFaults(said: Iterable<Said>, list: OwnVoice): Problem[] {
+export function voiceFaults(said: Iterable<Said>, list: OwnVoice, slug: string = country().slug): Problem[] {
   const re = wordRe(listed(list));
   const out: Problem[] = [];
   for (const { file, what, text } of said) {
-    const plain = withoutNames(text, list.names);
+    const plain = withoutNames(text, list.names, slug);
     const at = re.exec(plain);
     if (!at) continue;
     const from = Math.max(0, at.index - 60);
@@ -92,7 +105,7 @@ export function* ownVoice(): Generator<Said> {
 export function* recordVoice(rec: Rec, file: string): Generator<Said> {
   const cls = rec.id.slice(0, rec.id.indexOf('/'));
   const say = (what: string, v: unknown): Said[] => (typeof v === 'string' && v ? [{ file, what: `${what} of ${rec.id}`, text: ownWords(v) }] : []);
-  if (rec.own !== 'im') {
+  if (!copiedFromIm(rec)) {
     if (rec.x?.ds === undefined && cls !== 'media' && cls !== 'source') yield* say('the description', rec.desc);
     yield* say('the summary', rec.x?.summary);
   }
@@ -128,7 +141,7 @@ export type Label = { id: string; label: string; file: string; line: number };
 export function labelFaults(recs: Iterable<{ rec: Rec; file: string; line: number }>, list: OwnVoice, unframed: (recs: Rec[]) => { has: (id: string) => boolean } = unframedPages, framed: (id: string) => boolean = (id) => Boolean(frameOf(id))): { now: Label[]; waiting: Label[] } {
   const re = wordRe(listed(list));
   const hits: { rec: Rec; at: Label }[] = [];
-  for (const { rec, file, line } of recs) if (rec.own !== 'im' && !TITLED.has(rec.id.slice(0, rec.id.indexOf('/'))) && re.test(withoutNames(rec.label, list.names))) hits.push({ rec, at: { id: rec.id, label: rec.label, file, line } });
+  for (const { rec, file, line } of recs) if (!copiedFromIm(rec) && !TITLED.has(rec.id.slice(0, rec.id.indexOf('/'))) && re.test(withoutNames(rec.label, list.names))) hits.push({ rec, at: { id: rec.id, label: rec.label, file, line } });
   const need = unframed(hits.map((x) => x.rec).filter((r) => needsFrame(r)));
   const isNow = (id: string) => framed(id) || need.has(id);
   return { now: hits.filter((x) => isNow(x.rec.id)).map((x) => x.at), waiting: hits.filter((x) => !isNow(x.rec.id)).map((x) => x.at).sort((a, b) => (a.id < b.id ? -1 : 1)) };

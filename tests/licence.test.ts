@@ -32,6 +32,14 @@ const cases: [string, string, boolean][] = [
   // Sentences as the manifests of a harvest write them.
   ['Official text, excluded from protection by the law of Testland, Art. 8', 'official', true],
   ['Official document, excluded from protection by the law of Testland, Art. 8', 'official', true],
+  // The text of a law, as a state published it.
+  ['Official text of a law', 'law-text', true],
+  ['Official text of the Constitution of Testland (Official Gazette 12)', 'law-text', true],
+  ['Official French text of the treaty', 'law-text', true],
+  ['Official translation of the official text of a law', 'law-text', true],
+  ['Official text of a law, in the translation of a private person', 'read-only', false],
+  ['Official text of a law; non-commercial use only', 'nc', false],
+  ['Text of a law', 'unknown', false],
   ['Official text, excluded from protection by the law of Testland, Art. 8; PDF prepared by the Constitute Project (its terms not checked)', 'read-only', false],
   ['Official text, excluded from protection by the law of Testland, Art. 8; transcription by the Digithèque MJP (Jean-Pierre Maury, Université de Perpignan); site terms not stated, so the transcription is read and cited, the text itself is official', 'read-only', false],
   ["Public domain in Testland by the author's death; US status not checked: read and cite, republish only after checking", 'read-only', false],

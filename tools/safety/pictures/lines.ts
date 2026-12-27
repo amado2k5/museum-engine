@@ -19,9 +19,10 @@
 // is still reported (`refusalOf`). Every answer that begins with "refus" refuses, in any case and with any sign behind it. A list that is no JSON, and a line
 // that has no readable answer or names no picture, may hold a refusal that nobody can see: it stops the build, the pack and the upload (`unreadableLine`).
 //
-// A reader is never the tool or the model that wrote the record (`prov.by`), and two readers are two only when neither name holds the other. Where a record
+// A name is a model and its role: every reader of media.json has one behind a comma ("Claude Opus 5.6, reader A"), and never "writer" or "reviser". A reader is
+// never the tool or the writer of the record (`prov.by`; without a role it counts as "…, writer"), and two readers are two only when neither name holds the other. Where a record
 // does not say who wrote it, no single reader is enough for any answer, and no tool is a reader: the rule asks for two readers and a reason.
-import { isDay, isReader, isReason, lineFaults, sameReader, sawOf, type Second } from '../never-shown/review-line.ts';
+import { authorName, isDay, isReader, isReason, isTool, lineFaults, roleFault, sameReader, sawOf, type Second } from '../never-shown/review-line.ts';
 
 export const ANSWERS = ['no-figure', 'no-people', 'people-alive-and-free', 'remains-before-1900', 'refuse'] as const;
 export type Answer = (typeof ANSWERS)[number];
@@ -35,9 +36,8 @@ export const foldName = (s: string): string => s.normalize('NFKC').toLowerCase()
 /** True when two names are one reader: after folding, one holds the other. "Test Agent" and "Test Agent, second pass" are one. */
 export const oneReader = sameReader;
 /** True when a reader is the author or the importer of a record (`prov.by`): the side that would gain does not answer for it. */
-export const isAuthor = (reader: string, rec: { prov?: { by?: string } }): boolean => Boolean(rec.prov?.by?.trim()) && oneReader(reader, rec.prov!.by!);
-/** True for a name in the form of a tool of the engine ("ingest/commons", "tools/safety/pictures"). */
-export const isTool = (reader: string): boolean => /^[\w.-]+\/[\w./-]+$/.test(reader.trim());
+export const isAuthor = (reader: string, rec: { prov?: { by?: string } }): boolean => Boolean(rec.prov?.by?.trim()) && oneReader(reader, authorName(rec.prov!.by!));
+export { isTool };
 
 const SHA = /^[0-9a-f]{64}$/;
 /**
@@ -47,9 +47,11 @@ const SHA = /^[0-9a-f]{64}$/;
 const answersOf = (line: Record<string, unknown>): unknown[] => (line.answer === undefined ? ['no-figure'] : Array.isArray(line.answer) ? line.answer : [line.answer]);
 /** What is wrong with the shape of one line of content/reviews/media.json, in words. Pure. */
 export function lookFaults(line: Record<string, unknown>): string[] {
+  const second = line.second as Partial<Second> | null | undefined;
+  const roles = [isReader(line.reader) ? roleFault(line.reader, 'reader') : undefined, isReader(second?.reader) ? roleFault(second.reader, 'second.reader') : undefined].filter((f): f is string => Boolean(f));
   // The older form: no answer, and so two readers and a reason, as tools/safety/never-shown/review-line.ts asks of them.
-  if (line.answer === undefined) return lineFaults(line);
-  const out: string[] = [];
+  if (line.answer === undefined) return [...lineFaults(line), ...roles];
+  const out = roles;
   if (!isReader(line.reader)) out.push('"reader" must name who looked: a person, or a model with its version');
   if (!isDay(line.date)) out.push('"date" must be a day (2026-12-26)');
   const answer = answersOf(line);
@@ -60,7 +62,6 @@ export function lookFaults(line: Record<string, unknown>): string[] {
   if (line.reason !== undefined && !isReason(line.reason)) out.push('"reason" must say what the picture shows and why it may be shown, in 30 characters and five words or more');
   if (answer.includes('remains-before-1900') && (line.second === undefined || line.reason === undefined)) out.push('"remains-before-1900" needs a second reader and a reason that names the source of the date');
   if (line.second !== undefined) {
-    const second = line.second as Partial<Second> | null;
     if (!second || typeof second !== 'object' || !isReader(second.reader) || !isDay(second.date)) out.push('"second" must name a second reader and the day of the second look');
     else {
       if (typeof line.reader === 'string' && oneReader(second.reader, line.reader)) out.push('"second" must be another reader than the first: after folding case, spaces and punctuation, neither name may hold the other');

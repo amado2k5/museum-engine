@@ -366,6 +366,8 @@ test('fonts: the served name comes from the role, and two faces never share one'
   // The first files of a page are asked for under the served name.
   const row = { family: 'Two Stones Text', cutFrom: 'Tiny Serif', weight: '400', style: 'normal', subset: 'latin', file: 'text/a.woff2', licence: 'text/OFL.txt', copyright: 'Copyright X' };
   assert.deepEqual(firstFontFiles(['Two Stones Text'], [row]), ['/assets/fonts/text/a.woff2']);
+  // A museum that was never cut and never built: the message names the command that needs no build.
+  assert.throws(() => firstFontFiles(['Two Stones Text'], []), /no cut typeface yet: `museum fonts:subset --whole`/);
   assert.throws(() => firstFontFiles(['Tiny Serif'], [row]), /reserves its name, so its files are served as "Two Stones Text"/);
   assert.deepEqual(typefaceCredits([row, { ...row, subset: 'latin-ext' }]), [{ family: 'Two Stones Text', cutFrom: 'Tiny Serif', copyright: 'Copyright X', licence: '/assets/fonts/text/OFL.txt' }]);
 });
@@ -432,7 +434,10 @@ test('fonts:subset: the same pages give the same files, and the check passes on 
   assert.equal(letters('Tiny Serif', 'latin-ext'), 'ʿṣ');
   assert.ok(letters('Tiny Serif', 'latin').startsWith(ASCII));
   assert.equal(letters('Tiny Arabic', 'arab'), 'اب\u200c');
-  assert.equal(letters('Tiny Arabic', 'latin'), ' ');
+  // Chromium refuses a file that holds the space alone: none is written, and no rule names one.
+  assert.equal(rows.some((r) => r.family === 'Tiny Arabic' && r.subset === 'latin'), false);
+  assert.equal([...css.matchAll(/@font-face\s*\{[^}]*\}/g)].length, rows.length);
+  for (const r of rows) assert.ok([...readCmap(readFileSync(join(root, 'site/fonts', r.file)))].some((c) => !/^[\p{Z}\p{C}]$/u.test(String.fromCodePoint(c))), r.file);
   // The next build serves the files and the rules, and the check passes.
   cpSync(join(root, 'site/fonts/text'), join(root, 'dist/assets/fonts/text'), { recursive: true });
   writeFileSync(join(root, 'dist/assets/site.css'), css + CSS);

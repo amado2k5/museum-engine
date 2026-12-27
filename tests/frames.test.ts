@@ -190,6 +190,21 @@ test('the kit gives the core, then the accounts in the order of the frame with t
   assert.throws(() => tensionView('nothing', n), /has no card/);
 });
 
+test('a citation in a tension card is a numbered citation on the page, in the order of reading', () => {
+  const held = tensions().get('test-first-building')!;
+  const with_ = { ...held, question: 'Which is older? {cite:source/test-book 1}', agreed: 'One town & two walls. {cite:source/test-dataset}', open: 'No date. {cite:source/test-book 4}',
+    readings: [{ ...held.readings[0]!, says: 'By its stones. {cite:source/test-book 4}' }, held.readings[1]!] };
+  const notes = new Notes();
+  const c = tensionView('test-first-building', notes, with_)!;
+  assert.equal(c.question, 'Which is older?');
+  assert.match(c.agreed.text.s, /^One town &amp; two walls\. ?<sup[\s\S]*#src-1/);
+  assert.match(c.open.text.s, /#src-2/);
+  assert.doesNotMatch([c.agreed.text, c.open.text, ...c.readings.list.map((r) => r.says)].map((x) => x.s).join(), /\{cite|<p/);
+  // A source that the words of the reading cite is not numbered a second time behind them.
+  assert.match(c.readings.list[0]!.says.s, /#src-2/);
+  assert.deepEqual(c.readings.list.map((r) => r.notes), [[], [1, 3]]);
+});
+
 // ---- The second reader --------------------------------------------------------------------------------------------
 
 const text = readFileSync(join(ENGINE, 'fixture', PAGE_REVIEWS), 'utf8');
@@ -211,18 +226,37 @@ test('a line names two readers, answers five questions from the closed list, and
 
 test('a reader is not the author, and reads after the text was written and not in the future', () => {
   const by = authorsOf('---\nby: Writer One\nwritten: 2026-12-20\nrevised: Writer Two, 2026-12-22\n---\nText.\n');
-  assert.deepEqual(by, { by: ['Writer One', 'Writer Two'], since: '2026-12-22' });
-  const of = (more: object) => with_({ date: '2026-12-23', second: { reader: 'Test Reader Two', date: '2026-12-23' }, ...more }, () => by).problems.join();
+  assert.deepEqual(by, { by: ['Writer One, writer', 'Writer Two, reviser'], since: '2026-12-22' });
+  const of = (more: object) => with_({ date: '2026-12-23', second: { reader: 'Test Reader Two, reader B', date: '2026-12-23' }, ...more }, () => by).problems.join();
   assert.equal(of({}), '');
   for (const reader of ['Writer One', 'writer two']) assert.match(of({ reader }), /the reader wrote the text/);
   assert.match(of({ second: { reader: 'Writer Two', date: '2026-12-23' } }), /the second reader wrote the text/);
   assert.match(of({ date: '2026-12-21' }), /the reader read the page before its text was written \(2026-12-22\)/);
-  assert.match(of({ date: '2999-01-01', second: { reader: 'Test Reader Two', date: '2999-01-01' } }), /lies in the future/);
+  assert.match(of({ date: '2999-01-01', second: { reader: 'Test Reader Two, reader B', date: '2999-01-01' } }), /lies in the future/);
   const card = { id: 'tension/test-first-building' };
   assert.deepEqual(with_(card).problems, []);
   assert.match(with_({ ...card, reader: 'Test Writer' }).problems.join(), /wrote the text/, 'a card names its writer');
   assert.match(with_({ ...card, date: '2026-12-25' }).problems.join(), /before its text was written/);
   assert.match(with_({ reader: 'Test Writer' }).problems.join(), /wrote the text/, 'the author stands in the file of the page');
+});
+
+test('a name is a model and its role: another agent of the same model may read, the writer and the bare name may not', () => {
+  const page = (by: string, ...revised: string[]) => authorsOf(`---\nby: ${by}\nwritten: 2026-12-20\n${revised.map((r) => `revised: ${r}, 2026-12-21\n`).join('')}---\nText.\n`);
+  const said = (by: ReturnType<typeof page>, reader: string, second: string) => with_({ date: '2026-12-23', reader, second: { reader: second, date: '2026-12-23' } }, () => by).problems.join('\n');
+  const [OPUS, FABLE, SONNET] = ['Claude Opus 5.6', 'Claude Fable 5.2', 'Claude Sonnet 5.6'];
+  // The lines of the museums that are merged, with their writers and revisers.
+  for (const [by, reader, second] of [[page(OPUS, OPUS), `${SONNET}, reader A`, `${OPUS}, reader B`], [page(FABLE, OPUS), `${SONNET}, reader A`, `${OPUS}, reader B`], [page(OPUS, SONNET), `${SONNET}, reader A`, `${OPUS}, reader B`],
+    [page(OPUS), `${OPUS}, reader A`, `${OPUS}, reader B`], [page(FABLE, FABLE), `${OPUS}, reader A`, `${OPUS}, fresh reader B`]] as const) assert.equal(said(by, reader, second), '', `${reader}; ${second}`);
+  const own = page(OPUS, SONNET);
+  for (const [reader, why] of [[OPUS, /the reader wrote the text/], [`${OPUS}, writer`, /the reader wrote the text/], [`${SONNET}, reviser`, /the reader wrote the text/], [SONNET, /the reader wrote the text/]] as const) {
+    assert.match(said(own, reader, `${FABLE}, reader B`), why, reader);
+    assert.match(said(own, reader, `${FABLE}, reader B`), /"reader" must be a name and its role behind a comma, such as "Claude Opus 5\.6, reader A"/, reader);
+  }
+  // A reader who had no part in the text still says the role; a writer or a reviser of something else is no reader.
+  for (const reader of [FABLE, `${FABLE},`, `${FABLE}, B`, `${FABLE}, Writer`, `${FABLE}, second reviser`]) assert.match(said(own, `${OPUS}, reader A`, reader), /"second\.reader" must be a name and its role/, reader);
+  // Two names of one reader are one, as before, and a writer who gave a role keeps it.
+  assert.match(said(own, `${OPUS}, reader`, `${OPUS}, reader B`), /another reader than the first/);
+  assert.match(said(page(`${OPUS}, reader A`), `${OPUS}, reader A`, `${OPUS}, reader B`), /the reader wrote the text/);
 });
 
 test('the hash covers everything that the page prints, and the text shows it in words', () => {

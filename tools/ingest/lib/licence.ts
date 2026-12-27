@@ -9,7 +9,7 @@
 export type Licence = { cls: string; version?: string; copy: boolean };
 
 /** The classes whose pictures and texts a tool may copy. The check `schema` holds schema/licences.json to the same list. */
-export const COPY: ReadonlySet<string> = new Set(['pd', 'cc0', 'cc-by', 'cc-by-sa', 'ogl', 'us-gov', 'official', 'open-attribution']);
+export const COPY: ReadonlySet<string> = new Set(['pd', 'cc0', 'cc-by', 'cc-by-sa', 'ogl', 'us-gov', 'official', 'law-text', 'open-attribution']);
 /** The licences of data alone: the data may be taken into the records under its own terms, a picture or a text may not. */
 export const DATA_ONLY: ReadonlySet<string> = new Set(['odbl']);
 
@@ -63,6 +63,9 @@ function igo(l: string): { bare: boolean; version?: string } {
  */
 export const bareIgo = (statement: string): boolean => igo(plain(statement)).bare;
 
+/** "Official text of a law": the words by which a source says that it holds the law itself. */
+const LAW_TEXT = /\bofficial (?:\w+ )?texts? of (?:a |an |the )?(?:\w+ ){0,3}?(?:laws?|constitution|decrees?|treat(?:y|ies)|conventions?|statutes?|codes?|acts?)\b|\btextes? officiels? (?:de |du |d )(?:la |une? |l )?(?:lois?|constitution|decrets?|traites?|conventions?|codes?)\b/;
+
 /** What a statement says of the rights, as a class. */
 export function normaliseLicence(raw: string | undefined | null): Licence {
   const l = plain(raw ?? '');
@@ -91,6 +94,8 @@ export function normaliseLicence(raw: string | undefined | null): Licence {
   if (/\bcc ?by ?sa|\blicen[cs]es by sa\b|\b(?:attribution|paternite) share ?alike|\b(?:attribution|paternite) partage (?:dans les memes conditions|a l identique)/.test(l)) return done('cc-by-sa', ver);
   if (/\bcc ?by\b|\blicen[cs]es by\b|creative commons (?:attribution|paternite)\b|\b(?:attribution|paternite) \d/.test(l)) return done('cc-by', ver);
   if (/\bogl\b|open government licen[cs]e|open parliament licen[cs]e/.test(l)) return done('ogl', ver);
+  // The text of a law as a state published it. A translation of it is a work of whoever made it, unless the state made that too.
+  if (LAW_TEXT.test(l)) return done(/\btranslat|\btraduct|\btraduit|\bterjemah|\bceviri/.test(l.replace(/\bofficial (?:\w+ )?translations?\b|\btraductions? officielles?\b/g, ' ')) ? 'read-only' : 'law-text');
   if (/official document|excluded (?:from protection )?by (?:the )?[a-z ]{0,30}law|treaty text/.test(l)) return done('official');
   if (OPEN_ATTRIBUTION.test(l)) return done('open-attribution');
   if (/public domain|publicdomain mark|domaine public|^pd(?=$|[,.;:]| \()|\bpdm\b|pd-free|\bgov work\b|\b(?:united states|us|federal) government work\b|^government work\b|\bpd (?:old|us|usgov|art|mark|self|author|user|ineligible|textlogo|shape|expired)\b/.test(rest)) return done('pd');
@@ -114,8 +119,8 @@ export function statementsOf(rec: Stated): { field: string; text: string }[] {
   return out;
 }
 
-/** Classes that say the same thing of a work in two ways: a work of the United States Government is in the public domain. */
-const SAME: Record<string, string> = { 'us-gov': 'pd' };
+/** Classes that say the same thing of a work in two ways: a work of the United States Government is in the public domain, and the text of a law is an official document. */
+const SAME: Record<string, string> = { 'us-gov': 'pd', 'law-text': 'official' };
 const group = (cls: string): string => (COPY.has(cls) || DATA_ONLY.has(cls) ? SAME[cls] ?? cls : 'closed');
 
 /**

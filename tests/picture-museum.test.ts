@@ -93,10 +93,10 @@ picture('d12', 'Survivors in the test hospital, 1988', { kind: 'photograph', rel
 picture('p1', 'Test view of the bridge', { kind: 'photograph', rel: river });
 picture('p2', 'Test view of the harbour, 1960', { kind: 'photograph', rel: river, start: { y: 1960 } });
 picture('p3', 'Test view of the gate, 1961', { kind: 'photograph', rel: river, start: { y: 1961 } });
-picture('r6', 'Excavated remains at the test site, 1988', { kind: 'photograph', start: { y: 1988 }, rel: [['depicts', 'place/test-village-gamma']], flags: ['human-remains'], x: { set: 'test', reviewed: { by: 'Test Reviewer', at: DAY } } });
+picture('r6', 'Excavated remains at the test site, 1988', { kind: 'photograph', start: { y: 1988 }, rel: [['depicts', 'place/test-village-gamma']], flags: ['human-remains'], x: { set: 'test', reviewed: { by: 'Test Reviewer, reader A', at: DAY } } });
 // Human remains are judged by the date of the remains: those of a person who died in 1988, and a photograph of 2015 of the remains of the third century.
-picture('r7', 'Test find in the opened grave', { kind: 'photograph', rel: [['depicts', 'person/test-late']], flags: ['human-remains'], x: { set: 'test', reviewed: { by: 'Test Reviewer', at: DAY } } });
-picture('r8', 'Test find in its case, 2015', { kind: 'photograph', start: { y: 2015 }, rel: [['depicts', 'object/test-remains']], flags: ['human-remains'], x: { set: 'test', reviewed: { by: 'Test Reviewer', at: DAY } } });
+picture('r7', 'Test find in the opened grave', { kind: 'photograph', rel: [['depicts', 'person/test-late']], flags: ['human-remains'], x: { set: 'test', reviewed: { by: 'Test Reviewer, reader A', at: DAY } } });
+picture('r8', 'Test find in its case, 2015', { kind: 'photograph', start: { y: 2015 }, rel: [['depicts', 'object/test-remains']], flags: ['human-remains'], x: { set: 'test', reviewed: { by: 'Test Reviewer, reader A', at: DAY } } });
 
 const LISTED = [...loadMarks().entities, ...loadMarks().records].find((x) => x.wikidata)!.wikidata!;
 const src = (loc: string) => [{ id: 'source/test-dataset', loc }];
@@ -134,15 +134,15 @@ edit('data/place/test-00.jsonl', (recs) => {
   byId(recs, 'place/test-village-gamma').img = ['media/test-r6'];
 });
 editJson('schema/media-review/test.json', (v) => {
-  v.seen.push({ id: 'media/test-r6', by: 'Test Reviewer', at: DAY, says: 'Made up: bones in an opened trench of 1988, behind the notice.', saw: saw('r6'), second: { reader: 'Second Test Reader', date: DAY } });
-  v.seen.push({ id: 'media/test-r7', by: 'Test Reviewer', at: DAY, says: 'Made up: the opened grave of a person who died in 1988, behind the notice.', saw: saw('r7'), second: { reader: 'Second Test Reader', date: DAY } });
-  v.seen.push({ id: 'media/test-r8', by: 'Test Reviewer', at: DAY, says: 'Made up: the remains of the third century in their case, behind the notice.', saw: saw('r8'), second: { reader: 'Second Test Reader', date: DAY } });
+  v.seen.push({ id: 'media/test-r6', by: 'Test Reviewer, reader A', at: DAY, says: 'Made up: bones in an opened trench of 1988, behind the notice.', saw: saw('r6'), second: { reader: 'Second Test Reader, reader B', date: DAY } });
+  v.seen.push({ id: 'media/test-r7', by: 'Test Reviewer, reader A', at: DAY, says: 'Made up: the opened grave of a person who died in 1988, behind the notice.', saw: saw('r7'), second: { reader: 'Second Test Reader, reader B', date: DAY } });
+  v.seen.push({ id: 'media/test-r8', by: 'Test Reviewer, reader A', at: DAY, says: 'Made up: the remains of the third century in their case, behind the notice.', saw: saw('r8'), second: { reader: 'Second Test Reader, reader B', date: DAY } });
 });
 // The lines of the readers: one look opens the second portrait and the photograph of the harbour; a reader refuses the photograph of the gate.
 editJson('content/reviews/media.json', (v) => {
   v.v = 1;
-  (v.reviewed ??= []).push({ id: 'media/test-w2', reader: 'Test Reviewer', date: DAY, answer: 'no-figure', saw: saw('w2') }, { id: 'media/test-p2', reader: 'Test Reviewer', date: DAY, answer: 'no-people', saw: saw('p2') },
-    { id: 'media/test-p3', reader: 'Test Reviewer', date: DAY, answer: 'refuse', saw: saw('p3') });
+  (v.reviewed ??= []).push({ id: 'media/test-w2', reader: 'Test Reviewer, reader A', date: DAY, answer: 'no-figure', saw: saw('w2') }, { id: 'media/test-p2', reader: 'Test Reviewer, reader A', date: DAY, answer: 'no-people', saw: saw('p2') },
+    { id: 'media/test-p3', reader: 'Test Reviewer, reader A', date: DAY, answer: 'refuse', saw: saw('p3') });
 });
 // 5. The museum's own list clears a person of the engine's list, with one reader under two names; and lines for what is not there.
 const cleared = (id: string) => ({ id, reader: 'Test Agent', date: DAY, reason: 'Made up: the record only bears the name of the listed person.', second: { reader: 'Test Agent, second pass', date: DAY } });
@@ -305,7 +305,7 @@ test('finding 6: the dead, the wounded and the detained of the modern period; a 
   for (const slug of ['d04', 'd12', 'p1']) nowhere(slug, /it is a photograph of 1900 or later, or without a date: it waits for a look/);
   // The look of one reader opens the harbour; the reader who refuses sets the flag.
   assert.ok(where('test/p2-960.avif').includes('place/test-town-beta/index.html'));
-  assert.match(said('media/test-p3').join('\n'), /media\/test-p3 should carry the flag modern-dead: the reader Test Reviewer refused it/);
+  assert.match(said('media/test-p3').join('\n'), /media\/test-p3 should carry the flag modern-dead: the reader Test Reviewer, reader A refused it/);
   nowhere('p3', /refused it/);
   // A photograph of 1988 of human remains, flagged, with its review mark and the line of two readers. The place that it depicts dates nothing: it
   // waits for the look of two readers who say where the date of the remains comes from, and the mark does not open it. No veil.

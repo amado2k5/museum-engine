@@ -17,6 +17,18 @@ test('an alias that has nothing in common with the name of a modern person is dr
   assert.deepEqual(person(['المظفر قطز', 'سيف الدين'], { start: { y: 1230, p: 'year' } }), ['المظفر قطز', 'سيف الدين']);
 });
 
+test('a Persian, Urdu or Kurdish name is read in its own letters; an Arabic one as it stands', () => {
+  const kept = (names: { t: string; lang: string }[]) => {
+    const rec = { id: 'person/test', kind: 'person', label: 'Test', names: names.map((n) => ({ ...n, s: 0 })), prov: { by: 'ingest/wikidata', v: 1 } } as Record<string, unknown>;
+    guardNames(rec, { reviewed: {}, wrong: {} });
+    return (rec.names as { t: string }[]).map((n) => n.t);
+  };
+  // yeh and kaf: "یحیی" and "ملک" are "يحيى" and "ملك" with the letters of the language.
+  for (const lang of ['fa', 'ur', 'ckb', 'ps', 'ota']) assert.deepEqual(kept([{ t: 'يحيى', lang: 'ar' }, { t: 'یحیی', lang }]), ['يحيى', 'یحیی'], lang);
+  assert.deepEqual(kept([{ t: 'ملك', lang: 'ar' }, { t: 'ملک', lang: 'fa' }]), ['ملك', 'ملک']);
+  assert.deepEqual(kept([{ t: 'یحیی', lang: 'fa' }, { t: 'نزیف مخی', lang: 'fa' }]), ['یحیی'], 'a name that shares nothing is still dropped');
+});
+
 test('two spellings of one name stay, and an approved name stays', () => {
   assert.ok(related('علي جاجارين', 'علي قاقرين'));
   assert.ok(related('رودوكاناكس', 'رودو كناكس'));

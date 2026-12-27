@@ -204,9 +204,9 @@ put('content/tensions/test-first-building.json', `${JSON.stringify({
 // The two made-up readers have read the framed page and the card as they are now. The chapters, the areas and the sources come from base.ts, which has run before.
 const everything = new Map([...records()].map(({ rec }) => [rec.id, rec]));
 const readBy = (id: string, text: string, labels: string) => ({
-  id, reader: 'Test Reader One', date: '2026-12-26', saw: pageHash(text),
+  id, reader: 'Test Reader One, reader A', date: '2026-12-26', saw: pageHash(text),
   answers: { left_out: 'nothing-serious', labels, own_voice: 'none', hard_block: 'no-organisation', pictures: 'no-picture' },
-  note: 'The reader opened the made-up test book at every page that is cited, and the test dataset.', second: { reader: 'Test Reader Two', date: '2026-12-26' },
+  note: 'The reader opened the made-up test book at every page that is cited, and the test dataset.', second: { reader: 'Test Reader Two, reader B', date: '2026-12-26' },
 });
 const expulsion = everything.get('event/test-expulsion')!;
 put(PAGE_REVIEWS, `${JSON.stringify({ v: 1, reviewed: [readBy(expulsion.id, pageText(expulsion, textOf(expulsion.id), around(everything, readLinks())), 'right-and-in-order'),
@@ -218,7 +218,7 @@ const byId = new Map([...recs, ...imported].map((r) => [r.id, r]));
 for (const r of recs) markReviewed(r as unknown as Record<string, unknown>);
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 // The looks of the made-up reader: what each open photograph shows. The hash is the hash of the widest file, as the index below gives it.
-const look = (id: string, answer: string) => { const f = byId.get(id)!.file!; return { id, reader: 'Test Reviewer', date: '2026-12-26', answer, saw: sha(`${f.base}-${f.w.at(-1)}.${f.fmt}`) }; };
+const look = (id: string, answer: string) => { const f = byId.get(id)!.file!; return { id, reader: 'Test Reviewer, reader A', date: '2026-12-26', answer, saw: sha(`${f.base}-${f.w.at(-1)}.${f.fmt}`) }; };
 const looks = [look('media/test-1', 'no-people'), look('media/test-2', 'no-people'), look('media/test-3', 'no-people'), look('media/test-7', 'people-alive-and-free'), look('media/test-cup', 'no-people')];
 put(REVIEWS, `${JSON.stringify({ v: 1, reviewed: looks }, null, 1)}\n`);
 // The rule of the pictures says which files are published and which records have a card, here as everywhere.

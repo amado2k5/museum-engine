@@ -24,6 +24,21 @@ export function sameReader(a: string, b: string): boolean {
   const [x, y] = [fold(a), fold(b)];
   return x === '' || y === '' || x.includes(y) || y.includes(x);
 }
+/** True for a name in the form of a tool of the engine ("ingest/commons", "tools/safety/pictures"), whatever role stands behind it: a tool is no reader. */
+export const isTool = (name: string): boolean => /^[\w.-]+\/[\w./-]+$/.test(name.split(',')[0]!.trim());
+/** The role of a name: what stands behind its first comma, with three letters or more ("reader A" of "Claude Opus 5.6, reader A"). */
+export const roleOf = (name: string): string | undefined => { const role = /,(.*)$/s.exec(name)?.[1]!.trim(); return role && (role.match(/\p{L}/gu) ?? []).length >= 3 ? role : undefined; };
+/**
+ * The name of who wrote a text or a record, as it is compared with a reader: a name is a model and its role, so a name without a role gets the one that it had
+ * ("Claude Opus 5.6" is "Claude Opus 5.6, writer"). Another agent of the same model, with the role of a reader, is then somebody else, and the bare name of the
+ * model is still the writer. A tool has no role.
+ */
+export const authorName = (name: string, role: 'writer' | 'reviser' = 'writer'): string => (!name.trim() || isTool(name) || roleOf(name) ? name : `${name.trim()}, ${role}`);
+/** Why a name cannot stand as a reader of a page or a picture, or nothing: it must say the role behind a comma, and a writer or a reviser is no reader. */
+export function roleFault(name: unknown, key: string): string | undefined {
+  const role = typeof name === 'string' ? roleOf(name) : undefined;
+  return role && !/(?:^| )(?:writer|reviser)(?: |$)/.test(plain(role)) ? undefined : `"${key}" must be a name and its role behind a comma, such as "Claude Opus 5.6, reader A"; "writer" and "reviser" are no roles of a reader`;
+}
 /** A reason: 30 characters, five words, and not one word again and again. */
 export function isReason(v: unknown): v is string {
   if (typeof v !== 'string' || v.trim().length < 30) return false;

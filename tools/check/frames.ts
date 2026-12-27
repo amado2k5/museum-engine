@@ -20,6 +20,7 @@ import { loadStories, type Story } from '../../site/lib/story.ts';
 import { isDay } from '../safety/never-shown/review-line.ts';
 import { isSlug } from '../ingest/lib/slug.ts';
 import type { Rec } from '../ingest/lib/types.ts';
+import { country } from '../lib/config.mjs';
 import { ENGINE } from '../lib/paths.ts';
 import { schema } from '../lib/schema.ts';
 import { records, trackedFiles, type Check, type Problem } from './lib.ts';
@@ -99,12 +100,12 @@ export type Said = { what: string; text: string };
  * The texts that use a word which the frame leaves to others, a word that carries a judgment, or an adjective of feeling (section 5). The last two hold on every
  * page, whatever the frame lists. The word is named by its number in its list. Pure.
  */
-export function wordFaults(said: readonly Said[], f: Pick<Frame, 'left_to_others'>, voice: Partial<OwnVoice> = {}): string[] {
+export function wordFaults(said: readonly Said[], f: Pick<Frame, 'left_to_others'>, voice: Partial<OwnVoice> = {}, slug: string = country().slug): string[] {
   const lists = [{ name: '"left_to_others"', words: f.left_to_others, clean: (t: string) => t.replace(/\{cite:[^{}]*\}/g, ' ').replace(/\]\([^)]*\)/g, ']') },
     { name: '"words" (schema/own-voice.json)', words: voice.words ?? [], clean: ownWords }, { name: '"feeling" (schema/own-voice.json)', words: voice.feeling ?? [], clean: ownWords }]
     .map((l) => ({ ...l, res: l.words.map((w) => wordRe([w])) }));
   return said.flatMap(({ what, text }) => lists.flatMap(({ name, res, clean }) => {
-    const plain = withoutNames(clean(text), voice.names ?? []);
+    const plain = withoutNames(clean(text), voice.names ?? [], slug);
     return res.flatMap((re, i) => (re.test(plain) ? [`${what} uses word ${i + 1} of ${name} in the museum's own voice: it belongs to those who use it, inside a labelled account`] : []));
   }));
 }

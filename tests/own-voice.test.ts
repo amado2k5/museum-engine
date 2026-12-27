@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { FOUNDERS_SENTENCE, labelFaults, labelsReport, nameFaults, ownVoice, ownVoiceCheck, ownVoiceLaunchCheck, recordVoice, textVoice, voiceFaults, writtenVoice, type OwnVoice } from '../tools/check/own-voice.ts';
+import { DECIDED_SENTENCES, FOUNDERS_SENTENCE, labelFaults, labelsReport, nameFaults, ownVoice, ownWords, ownVoiceCheck, ownVoiceLaunchCheck, recordVoice, textVoice, voiceFaults, writtenVoice, type OwnVoice } from '../tools/check/own-voice.ts';
 import { wordFaults } from '../tools/check/frames.ts';
 import { ENGINE } from '../tools/lib/paths.ts';
+import { needsFrame, perspectives } from '../site/lib/frames.ts';
 import type { Rec } from '../tools/ingest/lib/types.ts';
 import { mergeSchema, schema } from '../tools/lib/schema.ts';
 
@@ -81,6 +82,38 @@ test('a label with such a word fails at once under a frame, and waits for the la
   assert.deepEqual(of({ ...list, names: [{ name: 'The Conquest of B', why: 'x' }] }).waiting, []);
   assert.match(labelsReport([{ id: 'event/b', label: 'The Conquest of B', file: 'f', line: 1 }]), /- `event\/b`: The Conquest of B\n/);
   assert.deepEqual(await ownVoiceLaunchCheck.run(), []);
+});
+
+test('a record that the museum wrote itself of a subject of islam.museum is the museum\'s own voice; a copied one is not', () => {
+  const rec = (by: string) => ({ id: 'state/x', kind: 'caliphate', label: `The ${list.words[0]} X`, own: 'im', desc: `A ${list.words[0]} state.`, src: [], prov: { by, v: 1 } }) as unknown as Rec;
+  const said = (by: string) => [...recordVoice(rec(by), 'f')].length;
+  assert.deepEqual([said('ingest/im'), said('ingest/selected-first')], [0, 1]);
+  const labels = (by: string) => { const { now, waiting } = labelFaults([{ rec: rec(by), file: 'f', line: 1 }], list); return now.length + waiting.length; };
+  assert.deepEqual([labels('ingest/im'), labels('ingest/selected-first')], [0, 1]);
+  // It needs a frame like any other record of the museum, too.
+  const event = (by: string) => ({ id: 'event/x', kind: perspectives().needs_frame.kinds[0]!, own: 'im', prov: { by, v: 1 } });
+  assert.deepEqual([needsFrame(event('ingest/im')), needsFrame(event('ingest/selected-first'))], [false, true]);
+});
+
+test('a sentence that the founder decided for one museum may stand there, whole and word for word; a changed word, a part and another museum are refused', () => {
+  assert.deepEqual(DECIDED_SENTENCES, {
+    turkey: 'Turkey, the United States and the European Union list this group as a terrorist organisation.',
+    syria: 'The war was fought by the army and its allies, by armed opposition groups, by Kurdish-led forces in the north-east, and by armed groups that the United Nations lists as terrorist.',
+  });
+  const at = (slug: string, text: string) => voiceFaults([{ file: 'f', what: 'x', text }], list, slug).length;
+  for (const [slug, sentence] of Object.entries(DECIDED_SENTENCES)) {
+    const word = list.words.find((w) => new RegExp(`\\b${w}\\b`).test(sentence))!;
+    assert.ok(word, slug);
+    for (const text of [sentence, `The first sentence. ${sentence} The next one.`, `- ${sentence}`, sentence.replace(' by ', '\nby '), ownWords(sentence.replace(/\.$/, ' {cite:source/a}.'))]) assert.equal(at(slug, text), 0, text);
+    for (const other of ['turkey', 'syria', 'iraq', 'yemen', 'testland'].filter((s) => s !== slug)) assert.equal(at(other, sentence), 1, `${slug} in ${other}`);
+    const without = sentence.split(' ').map((_, i, all) => all.filter((_w, n) => n !== i).join(' ')).filter((s) => new RegExp(`\\b${word}\\b`).test(s));
+    assert.ok(without.length > 10);
+    for (const text of [...without, sentence.replace(/\.$/, ', it says.'), `They say that ${sentence}`, `${sentence} It is a ${word} group.`]) assert.equal(at(slug, text), 1, text);
+    // On a framed page the same rule reads the same list.
+    const voice = { words: list.words, feeling: list.feeling, names: [] };
+    assert.deepEqual(wordFaults([{ what: 'the text', text: sentence }], { left_to_others: [] }, voice, slug), []);
+    assert.equal(wordFaults([{ what: 'the text', text: sentence }], { left_to_others: [] }, voice, 'iraq').length, 1);
+  }
 });
 
 test('the founder\'s sentence on armed groups may stand, whole and unchanged; a changed word and the word anywhere else are refused', () => {

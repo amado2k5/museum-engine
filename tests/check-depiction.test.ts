@@ -5,6 +5,9 @@ import { holyWords, PROPHETS } from '../tools/check/depiction-words.ts';
 import { clearLines, parseReviews, soundLines, unreviewed } from '../tools/check/depiction.ts';
 import { reviewProblems } from '../tools/check/media-review.ts';
 import { MediaReview } from '../tools/ingest/lib/media-review.ts';
+import { loadMarks } from '../tools/ingest/lib/no-depiction.ts';
+import { indexNames, loadNames } from '../tools/safety/never-shown/names.ts';
+import { closedRecords } from '../tools/safety/pictures/closed.ts';
 import type { Rec } from '../tools/ingest/lib/types.ts';
 import { cardKey } from './lib/pictures.ts';
 import { schema } from '../tools/lib/schema.ts';
@@ -70,7 +73,18 @@ test('a picture with such words fails unless it is withheld or in the review lis
 });
 
 const SHA = 'a'.repeat(64);
-const LINE = { id: 'media/test-1', reader: 'A reviewer', date: '2026-12-26', reason: 'A photograph of the door of a mosque; no person is in it.', saw: SHA, second: { reader: 'Another reader', date: '2026-12-26' } };
+const LINE = { id: 'media/test-1', reader: 'A reviewer, reader A', date: '2026-12-26', reason: 'A photograph of the door of a mosque; no person is in it.', saw: SHA, second: { reader: 'Another person, reader B', date: '2026-12-26' } };
+
+test('the name of the house of a forefather called Rasul is not the household of the Prophet', () => {
+  // The Banu Rasul of Yemen: the import marked 13 of their sultans as the household, because they are members of the house.
+  for (const name of ['بنو رسول', 'بني رسول', 'لبني رسول', 'المنصور عمر بن علي بن رسول', 'علي ابن رسول', 'الدولة الرسولية']) for (const how of ['name', 'text', 'picture'] as const) assert.equal(holyWords(name, how), undefined, `${name} (${how})`);
+  for (const name of ['آل الرسول', 'آل رسول', 'بنت الرسول', 'سبط الرسول', 'أصحاب الرسول', 'ابن رسول الله', 'بنو رسول الله', 'صحابیِ رسول', 'رسول', 'والرسول', 'آل البيت', 'بيت رسول الله']) assert.ok(holyWords(name, 'text'), name);
+  const lists = { marks: loadMarks(), names: indexNames(loadNames()) };
+  const sultan = { id: 'person/test-sultan', label: 'Test Sultan', rel: [['member_of', 'group/test-house']] } as unknown as Rec;
+  const closed = (name: string) => closedRecords([sultan, { id: 'group/test-house', label: 'Test House', names: [{ t: name, lang: 'ar' }] } as unknown as Rec], lists).has('person/test-sultan');
+  assert.equal(closed('بنو رسول'), false);
+  assert.equal(closed('آل الرسول'), true);
+});
 
 test('the review list: who looked, the day, the file, the reason and a second reader; an entry with a mistake clears nothing', () => {
   const read = (value: unknown) => parseReviews(JSON.stringify(value));
@@ -86,7 +100,10 @@ test('the review list: who looked, the day, the file, the reason and a second re
     [{ reason: 'incomprehensibilities notwithstanding' }, /five words/], [{ reason: 'fine fine fine fine fine fine fine fine' }, /what the picture shows/],
     [{ saw: undefined }, /SHA-256/], [{ saw: 'x' }, /SHA-256/], [{ saw: [] }, /SHA-256/], [{ saw: [SHA, 3] }, /SHA-256/],
     [{ second: undefined }, /a second reader/], [{ second: 'Another reader' }, /a second reader/], [{ second: { reader: 'x', date: '2026-12-26' } }, /a second reader/], [{ second: { reader: 'Another reader' } }, /a second reader/],
-    [{ second: { reader: 'a  Reviewer', date: '2026-12-26' } }, /another reader than the first/], [{ second: { reader: 'Another reader', date: '2026-12-25' } }, /before the first/],
+    [{ second: { reader: 'a  Reviewer, Reader A', date: '2026-12-26' } }, /another reader than the first/], [{ second: { reader: 'Another reader', date: '2026-12-25' } }, /before the first/],
+    // A name is a model and its role: a line of the older form too.
+    [{ reader: 'Claude Opus 5.6' }, /"reader" must be a name and its role behind a comma, such as "Claude Opus 5\.6, reader A"/], [{ second: { reader: 'Claude Opus 5.6', date: '2026-12-26' } }, /"second\.reader" must be a name and its role/],
+    [{ answer: 'no-people', reader: 'Claude Opus 5.6, writer' }, /"reader" must be a name and its role/],
   ];
   for (const [change, says] of cases) {
     const r = read({ v: 1, reviewed: [{ ...LINE, ...change }] });

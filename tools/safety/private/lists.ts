@@ -31,7 +31,7 @@ const numbered = (v: unknown): v is string => typeof v === 'string' && /^Q[1-9]\
 const isTextList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string' && x.trim() !== '');
 
 /** The three lists. A file that is not there, or that is no list, stops the caller. */
-export function readPrivateLists(folder: string = privateFolder()): PrivateLists {
+export function readPrivateLists(folder: string = privateFolder(), slug: string = country().slug): PrivateLists {
   const stop = (file: string, why: string): never => {
     throw new Error(`the private list ${join(folder, file)} ${why}. Nothing is imported and nothing is changed without the three lists (docs/engineering/03-data-and-ingest.md, section 6a); MUSEUM_PRIVATE names their folder.`);
   };
@@ -46,9 +46,15 @@ export function readPrivateLists(folder: string = privateFolder()): PrivateLists
   // The ground work always has entries here: an empty list is a file that broke, and it would let everybody in.
   if (!tied.length) stop(tiedFile, 'is empty');
   const office = ids(officeFile, read(officeFile));
-  const r = read(removedFile) as { v?: unknown; wikidata?: unknown; names?: unknown } | null;
+  const r = read(removedFile) as { v?: unknown; commit?: unknown; wikidata?: unknown; names?: unknown; made_up?: unknown } | null;
   if (r?.v !== 1 || !isTextList(r.names)) stop(removedFile, 'is not { "v": 1, "commit", "wikidata": […], "names": […] }');
   const removed = ids(removedFile, r!.wikidata);
+  // A list of the tests says so itself. Only the test museum takes it; for every other museum it is no list, whatever stands in it.
+  const madeUp = r!.made_up !== undefined;
+  if (madeUp && slug !== 'testland') stop(removedFile, 'is made up for the tests');
+  if (!madeUp && !/^[0-9a-f]{40}$/.test(String(r!.commit))) stop(removedFile, 'names no commit of islam.museum: tools/safety/private/removed.ts makes it');
+  // An empty list would switch the protection off without a word.
+  if (!madeUp && !removed.length && !(r!.names as string[]).length) stop(removedFile, 'is empty: tools/safety/private/removed.ts makes it');
   const names = (r!.names as string[]).map(nameKey).filter(Boolean);
   const h = createHash('sha256');
   for (const list of [tied, office, removed, names]) h.update(JSON.stringify([...new Set(list)].sort())).update('\n');

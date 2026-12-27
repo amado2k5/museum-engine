@@ -26,8 +26,8 @@ const holder = { by: 'ingest/objects-test', v: 1 };
 const rec = (id: string, more: Partial<Rec> = {}): One => ({ id, kind: id.slice(0, id.indexOf('/')), label: `The ${id}`, prov, ...more }) as One;
 /** A drawing of 1550 with a plain title: nothing but its edges can hold it back. */
 const pic = (more: Partial<Rec> = {}, id = 'media/r'): One => rec(id, { kind: 'drawing', label: 'Leaf 7', start: { y: 1550 }, file: { base: `test/${id.slice(6)}`, w: [400], fmt: 'avif' }, lic: 'cc0', ...more } as Partial<Rec>);
-const look = (answer: Look['answer'][number], more: Partial<Look> = {}): Look => ({ id: 'media/r', reader: 'First Test Reader', date: DAY, answer: [answer], saw: [SHA], ...more });
-const two = { reason: 'Made up: the leaf shows a garden with a pavilion and no person at all.', second: { reader: 'Second Test Reader', date: DAY } };
+const look = (answer: Look['answer'][number], more: Partial<Look> = {}): Look => ({ id: 'media/r', reader: 'First Test Reader, reader A', date: DAY, answer: [answer], saw: [SHA], ...more });
+const two = { reason: 'Made up: the leaf shows a garden with a pavilion and no person at all.', second: { reader: 'Second Test Reader, reader B', date: DAY } };
 const verdict = (recs: One[], ctx: Context = {}) => pictureRule(recs, ctx).of('media/r');
 const state = (recs: One[], ctx: Context = {}): string => verdict(recs, ctx).state;
 const edges = (...rel: [string, string][]) => ({ rel }) as unknown as Partial<Rec>;
@@ -134,17 +134,17 @@ test('2: without one of the three facts, and with a record that is no object and
 
 // ── 3. A refusal always closes ─────────────────────────────────────────────────────────────────────────────────────────
 test('3: a line that refuses closes, whatever its fault is, and the fault is still reported', () => {
-  const line = (more: object = {}) => ({ id: 'media/r', reader: 'First Test Reader', date: DAY, answer: 'refuse', saw: SHA, ...more });
+  const line = (more: object = {}) => ({ id: 'media/r', reader: 'First Test Reader, reader A', date: DAY, answer: 'refuse', saw: SHA, ...more });
   const ruled = (...lines: object[]) => { const got = parseLooks(JSON.stringify({ v: 1, reviewed: lines })); return { got, rule: pictureRule([pic(), pic({ rel: [] }, 'media/s')], { looks: got.looks, hashes: new Map([['test/r', [SHA]]]) }) }; };
   const good = { ...line({ answer: 'no-people' }) };
   for (const [what, ...lines] of [['a reason too short', line({ reason: 'Too short' })], ['no hash', line({ saw: undefined })], ['no day', line({ date: 'yesterday' })], ['no reader', line({ reader: undefined })], ['another answer beside it', line({ answer: ['refuse', 'no-people'] })],
-    ['a capital', line({ answer: 'Refuse' })], ['the second line for the picture', good, line()], ['a second reader who is the first', line({ reason: two.reason, second: { reader: 'First Test Reader, again', date: DAY } })]] as [string, ...object[]][]) {
+    ['a capital', line({ answer: 'Refuse' })], ['the second line for the picture', good, line()], ['a second reader who is the first', line({ reason: two.reason, second: { reader: 'First Test Reader, reader A again', date: DAY } })]] as [string, ...object[]][]) {
     const { got, rule } = ruled(...lines);
     assert.equal(rule.of('media/r').state, 'never', what);
     assert.ok(got.problems.length > 0, `${what}: the fault is reported`);
   }
   // The faults that the rule finds: the importer as the reader, another file, one reason for two pictures.
-  const own_ = ruled(line({ reader: prov.by }));
+  const own_ = ruled(line({ reader: `${prov.by}, reader A` }));
   assert.equal(own_.rule.of('media/r').state, 'never');
   assert.match(own_.rule.faults.map((f) => f.message).join('\n'), /is the importer of the record/);
   const other = ruled(line({ saw: 'b'.repeat(64) }));

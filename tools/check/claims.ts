@@ -75,7 +75,9 @@ export const claimsCheck: Check = {
 export type Count = (name: string) => number | undefined;
 /**
  * The figures that a museum may state, from its data: `records`, `stories`, `data-sources`, `records:<class>`, and a part of a
- * class: `records:<class>:kind:<kind>`, `:letter:<letter>` (as the A–Z lists cut it), `:chapter:<slug>`, `:area:<slug>`.
+ * class: `records:<class>:kind:<kind>`, `:letter:<letter>` (as the A–Z lists cut it), `:chapter:<slug>`, `:area:<slug>`,
+ * `:crossing:<chapter>:<area>` (one age in one part of the country), `:holder:<slug>` (what one museum or library keeps). `all:` in the place of
+ * `records:<class>:` counts every class together, without the pictures, as `records` does: `all:chapter:<slug>` is the total of an age or a level.
  */
 export function claimValues(): Count {
   const counts = new Map<string, number>([['records', 0], ['data-sources', 0], ['stories', 0]]);
@@ -94,14 +96,24 @@ export function claimValues(): Count {
   return (name) => {
     const n = counts.get(name);
     if (n !== undefined) return n;
-    const [, cls = '', part, value = ''] = /^records:([a-z-]+)(?::(kind|letter|chapter|area):([a-z0-9-]+))?$/.exec(name) ?? [];
+    // The records of an age, a part of the country, a crossing of the two or a holder; undefined for one that the museum does not have.
+    const group = (part: string, value: string): R[] | undefined => {
+      const { store } = theStore();
+      const [first = '', second = ''] = value.split(':');
+      if (part === 'crossing') return store.chapters.some((c) => c.id === `period/${first}`) && store.areas.some((a) => a.id === `area/${second}`) ? store.inCrossing.get(`area/${second}|period/${first}`) ?? [] : undefined;
+      if (second) return undefined;
+      if (part === 'holder') return store.byId.has(`holder/${first}`) ? [...store.byId.values()].filter((r) => r.rel?.some((e) => e[0] === 'held_by' && e[1] === `holder/${first}`)) : undefined;
+      return part === 'chapter' ? store.inChapter.get(`period/${first}`) : store.inArea.get(`area/${first}`);
+    };
+    const all = /^all:(chapter|area|crossing|holder):([a-z0-9:-]+)$/.exec(name);
+    if (all) return group(all[1]!, all[2]!)?.filter((r) => r.cls !== 'media').length;
+    const [, cls = '', part, value = ''] = /^records:([a-z-]+)(?::(kind|letter|chapter|area|crossing|holder):([a-z0-9:-]+))?$/.exec(name) ?? [];
     if (!(cls in known)) return undefined;
     if (!part) return 0;
     if (part === 'kind') return value in ((schema('kinds').kinds as Record<string, object>)[cls] ?? {}) ? 0 : undefined;
     const { store, letterOf } = theStore();
     if (part === 'letter') return (store.byClass.get(cls) ?? []).filter((r) => letterOf(r) === value).length;
-    const list = part === 'chapter' ? store.inChapter.get(`period/${value}`) : store.inArea.get(`area/${value}`);
-    return list ? list.filter((r) => r.cls === cls).length : undefined;
+    return group(part, value)?.filter((r) => r.cls === cls).length;
   };
 }
 let held: { store: Store; letterOf: (r: Pick<R, 'sort'>) => string } | undefined;
@@ -135,8 +147,15 @@ export function claimElements(html: string): { name: string; inner: string | nul
 }
 
 const INLINE = /<\/?(?:a|abbr|b|bdi|bdo|cite|code|data|em|i|mark|q|s|small|span|strong|sub|sup|time|u|var|wbr)(?![\w-])[^>]*>/g;
-/** The words of a piece of a page as a visitor reads them: a mark inside a line leaves nothing, any other element ends the line. */
-const textOf = (html: string): string => html.replace(/<(script|style|template)\b[\s\S]*?<\/\1>/g, '\n').replace(INLINE, '').replace(/<[^>]+>/g, '\n').replace(/&(?:nbsp|#160|#8239);/g, ' ');
+/** A year with its era ("275 CE") counts nothing. */
+const WITH_ERA = /(?<![\p{L}\p{N}])(\d{1,5} (?:BCE|CE|BC|AD|AH))(?![\p{L}\p{N}])/gu;
+/**
+ * A year at the end of one piece of a row, and the word that begins the next piece: `<a>Treaty of 24 July 1923</a> <span>Document</span>`. Style sets such pieces apart, and the
+ * markup alone looks like one line. Only a year is read so: four digits without a comma, behind other words of its own piece. `<b>1923</b> <span>documents</span>` is still a figure.
+ */
+const YEAR_AT_THE_END = /(>[^<>]*\p{L}[^<>]*(?<![\d,.])(?:1\d|20)\d\d\s*<\/(?:a|abbr|b|bdi|cite|em|i|q|span|strong|time)>)(?=\s*<(?:a|abbr|b|bdi|cite|em|i|q|small|span|strong|time)[\s>])/gu;
+/** The words of a piece of a page as a visitor reads them: a mark inside a line leaves nothing, any other element ends the line, and so does a year (above). */
+const textOf = (html: string): string => html.replace(/<(script|style|template)\b[\s\S]*?<\/\1>/g, '\n').replace(YEAR_AT_THE_END, '$1\n').replace(INLINE, '').replace(WITH_ERA, '$1\n').replace(/<[^>]+>/g, '\n').replace(/&(?:nbsp|#160|#8239);/g, ' ');
 
 /**
  * What is wrong with the figures of one built page. `untagged` asks for figures without the mark too: it holds the figures, in

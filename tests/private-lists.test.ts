@@ -46,8 +46,17 @@ test('the lists of the tests are made up, and a list that is missing, broken or 
     }
     put({ ...good, 'hard-block-ids.json': '[]' });
     assert.match(message(), /is empty/);
-    // The other two may have nobody.
-    put({ ...good, 'office-only-ids.json': '[]', 'removed-biographies.json': '{"v":1,"commit":"x","wikidata":[],"names":[]}' });
+    // The list of offices may have nobody.
+    put({ ...good, 'office-only-ids.json': '[]' });
+    assert.equal(message(), '');
+    // The removed biographies may not: an empty list, or one that the tool did not make, would switch the protection off without a word.
+    const commit = 'a'.repeat(40);
+    for (const [bad, says] of [['[]', /is not \{ "v": 1/], [{ v: 1, commit, wikidata: [], names: [] }, /is empty/], [{ v: 1, commit: 'x', wikidata: [REMOVED], names: [] }, /names no commit/], [{ v: 1, wikidata: [REMOVED], names: ['a b'] }, /names no commit/],
+      [{ v: 1, commit, wikidata: [REMOVED] }, /is not \{ "v": 1/], [{ v: 1, commit, names: ['a b'] }, /is no plain list/]] as const) {
+      put({ ...good, 'removed-biographies.json': typeof bad === 'string' ? bad : JSON.stringify(bad) });
+      assert.match(message(), says);
+    }
+    put({ ...good, 'removed-biographies.json': JSON.stringify({ v: 1, commit, wikidata: [REMOVED], names: [] }) });
     assert.equal(message(), '');
     // The hash says that a list changed, in whatever order it is written.
     put(good);
@@ -57,6 +66,12 @@ test('the lists of the tests are made up, and a list that is missing, broken or 
     put({ ...good, 'hard-block-ids.json': '["Q999000000001"]' });
     assert.notEqual(readPrivateLists(dir).hash, hash);
   } finally { rmSync(dir, { recursive: true }); }
+});
+
+test('a list that is made up for the tests is no list for any museum but the test museum', () => {
+  const folder = join(ENGINE, 'tests/fixtures/private');
+  assert.equal(readPrivateLists(folder, 'testland').removed.size, 1);
+  for (const slug of ['turkey', 'algeria']) assert.throws(() => readPrivateLists(folder, slug), /removed-biographies\.json is made up for the tests\. Nothing is imported/);
 });
 
 test('a number is found in every form, and a record is asked by its own number and by the item that it rests on', () => {

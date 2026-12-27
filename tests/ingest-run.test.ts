@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { readOrder } from '../tools/ingest/run.ts';
-import { listFaults, type SelectedList } from '../tools/ingest/selected.ts';
+import { listFaults, type Family, type SelectedList } from '../tools/ingest/selected.ts';
 import { identifierFits } from '../tools/ingest/lib/identifiers.ts';
 import { waysIn } from '../tools/ingest/lib/ways.ts';
 import { BLOCKED, findBlocked } from '../tools/safety/blocked.ts';
@@ -232,6 +232,34 @@ test('a list with a mistake is refused as a whole', () => {
     [{ ext: { wikidata: 'Q1' } }, /no identifier is typed/], [{ rel: [['no_such', 'place/x', { s: 0 }]] }, /no predicate/], [{ id: 'Object/X' }, /<class>\/<slug>/],
   ] as const) assert.match(faults([{ ...good, ...change }]).join('\n'), says);
   assert.match(faults([good, good]).join(), /twice/);
+});
+
+test('"own" in a list by hand is what the registry says of the subject, and nothing else', () => {
+  const subjects = [{ id: 'state/a', home: 'turkey' }, { id: 'state/b', home: null }, { id: 'topic/c', home: 'im' }] as unknown as Family['subjects'];
+  const faults = (change: object, slug = 'iraq') => listFaults({ v: 1, about: 'x', by: 'y', records: [{ id: 'state/a', kind: 'empire', label: 'A', src: [{ id: 'source/a', loc: 'p. 1' }], ...change }] } as unknown as SelectedList, schema('predicates').predicates, schema('kinds').kinds, { slug, subjects }).join('\n');
+  const tie = 'It ruled Mosul from 1534.';
+  assert.equal(faults({ own: 'turkey', tie }), '');
+  assert.equal(faults({ id: 'topic/c', kind: 'script', own: 'im', tie }), '');
+  assert.equal(faults({ id: 'state/b' }), '');
+  assert.equal(faults({}, 'turkey'), '');
+  assert.match(faults({ tie }), /must carry "own": "turkey"/);
+  assert.match(faults({ own: 'syria', tie }), /"own" is "syria", and the home of the subject is "turkey"/);
+  assert.match(faults({ own: 'turkey' }), /does not state its tie/);
+  assert.match(faults({ own: 'turkey', tie }, 'turkey'), /this museum is the home/);
+  assert.match(faults({ id: 'state/b', own: 'turkey', tie }), /has no home/);
+  assert.match(faults({ id: 'state/other', own: 'im', tie }), /this id is none of them/);
+});
+
+test('a list by hand brings in the short record of a subject of another museum, with its key', (t) => {
+  const m = new TestMuseum(t);
+  const add = (more: object) => m.list((l) => { l.records = l.records.filter((r) => r.id !== 'topic/arabic-script'); l.records.push({ id: 'topic/arabic-script', kind: 'script', label: 'Arabic script', desc: 'A made-up line of the test museum on the script of its stones.', src: [{ id: 'source/test-book', loc: 'p. 1' }], ...more } as unknown as (typeof l.records)[number]); });
+  add({ own: 'im', tie: 'The stones of Testland carry it.' });
+  const run = m.ingest();
+  assert.equal(run.code, 0, run.text);
+  const rec = m.record('topic/arabic-script')!;
+  assert.deepEqual([rec.own, rec.prov.by], ['im', 'ingest/selected-first']);
+  add({ tie: 'x' });
+  assert.match(m.ingest().text, /must carry "own": "im"/);
 });
 
 test('an identifier needs its own name beside it in the file', () => {

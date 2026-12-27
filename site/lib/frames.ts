@@ -9,8 +9,8 @@ import { records } from '../../tools/check/lib.ts';
 import { ROOT } from '../../tools/lib/paths.ts';
 import { schema } from '../../tools/lib/schema.ts';
 import type { Link } from '../../tools/ingest/lib/pictures.ts';
-import type { Rec } from '../../tools/ingest/lib/types.ts';
-import { lineFaults, sameReader, type Second } from '../../tools/safety/never-shown/review-line.ts';
+import { copiedFromIm, type Rec } from '../../tools/ingest/lib/types.ts';
+import { authorName, isReader, lineFaults, roleFault, sameReader, type Second } from '../../tools/safety/never-shown/review-line.ts';
 import { altOf } from './labels.ts';
 import { idOfAddress, ownHosts } from './address.ts';
 import { leavesOf } from './leaves.ts';
@@ -132,7 +132,7 @@ type Matters = Pick<Rec, 'id' | 'kind' | 'flags'>;
 const isEvent = (id: string): boolean => id.startsWith('event/');
 const painful = (rec: Matters, need: Perspectives['needs_frame']): boolean => (isEvent(rec.id) && need.kinds.includes(rec.kind)) || Boolean(rec.flags?.some((f) => need.flags.includes(f)));
 /** True for a record of the museum's own that tells of mass violence, of a forced movement, or of contested matter. A record copied from islam.museum has that museum's words. */
-export const needsFrame = (rec: Matters & Pick<Rec, 'own'>, need = perspectives().needs_frame): boolean => rec.own !== 'im' && painful(rec, need);
+export const needsFrame = (rec: Matters & Pick<Rec, 'own'> & Partial<Pick<Rec, 'prov'>>, need = perspectives().needs_frame): boolean => !copiedFromIm(rec) && painful(rec, need);
 /** True for an event of that kind, whoever owns the record: a story that tells of it is the museum's own text. A place or a person puts no story under a frame. */
 export const painfulEvent = (rec: Matters, need = perspectives().needs_frame): boolean => isEvent(rec.id) && painful(rec, need);
 /**
@@ -149,7 +149,7 @@ export function unframedPages(recs: Iterable<Rec>, stories: readonly StoryFile[]
     const event = isEvent(r.id);
     const why = `the record ${r.id}, which it names`;
     if (event) for (const s of open) if (s.told.has(r.id)) out.set(s.id, why);
-    if (r.own === 'im' || Object.hasOwn(p.frames, r.id)) continue;
+    if (copiedFromIm(r) || Object.hasOwn(p.frames, r.id)) continue;
     const told = event ? open.filter((s) => s.names.has(r.id)) : [];
     const text = hasText(r.id) ? textFile(r.id) : String(r.x?.summary ?? '').trim() ? 'its summary' : told[0] ? textFile(told[0].id) : undefined;
     if (!text) continue;
@@ -268,19 +268,19 @@ export type PageReview = { id: string; reader: string; date: string; saw: string
 export const PAGE_REVIEWS = 'content/reviews/pages.json';
 export const NOTE_LENGTH = 40;
 
-/** Who wrote a text and changed it, and the last day on which somebody did. */
+/** Who wrote a text and changed it, each with a role (a name without one is the writer or the reviser), and the last day on which somebody did. */
 export type Authors = { by: string[]; since: string };
 export function authorsOf(text: string | undefined): Authors {
   const front = /^---\n([\s\S]*?)\n---\n/.exec(text ?? '')?.[1] ?? '';
   const revised = [...front.matchAll(/^revised:\s*(.+?),\s*(\d{4}-\d{2}-\d{2})\s*$/gm)];
   const days = [/^written:\s*(\S+)/m.exec(front)?.[1], ...revised.map((m) => m[2])].filter((d): d is string => Boolean(d)).sort();
-  return { by: [...front.matchAll(/^by:\s*(.+?)\s*$/gm), ...revised].map((m) => m[1]!), since: days.at(-1) ?? '' };
+  return { by: [...[...front.matchAll(/^by:\s*(.+?)\s*$/gm)].map((m) => authorName(m[1]!)), ...revised.map((m) => authorName(m[1]!, 'reviser'))], since: days.at(-1) ?? '' };
 }
 /** The writers of a page, from its file, or of a tension card, from the card. */
 const writersOf = (id: string): Authors => {
   if (!id.startsWith('tension/')) return authorsOf(textOf(id));
   const c = tensions().get(id.slice('tension/'.length));
-  return { by: typeof c?.by === 'string' ? [c.by] : [], since: typeof c?.written === 'string' ? c.written : '' };
+  return { by: typeof c?.by === 'string' ? [authorName(c.by)] : [], since: typeof c?.written === 'string' ? c.written : '' };
 };
 /** The latest day that it is anywhere on the earth: a reader east of the machine that checks is not in the future. */
 const today = (): string => new Date(Date.now() + 14 * 3_600_000).toISOString().slice(0, 10);
@@ -306,6 +306,7 @@ export function parsePageReviews(text: string | undefined, authors: (id: string)
       if (typeof e.answers?.[q] !== 'string' || !may.includes(e.answers[q])) faults.push(`the answer "${q}" must be one of ${may.join(', ')}`);
     }
     for (const k of Object.keys(e.answers ?? {})) if (!(QUESTIONS as readonly string[]).includes(k)) faults.push(`"${k}" is none of the questions ${QUESTIONS.join(', ')}`);
+    for (const [who, key] of [[e.reader, 'reader'], [e.second?.reader, 'second.reader']] as const) { const f = isReader(who) ? roleFault(who, key) : undefined; if (f) faults.push(f); }
     const { by, since } = authors(e.id);
     for (const [who, day_, what] of [[e.reader, e.date, 'the reader'], [e.second?.reader, e.second?.date, 'the second reader']] as const) {
       if (typeof who === 'string' && by.some((b) => sameReader(b, who))) faults.push(`${what} wrote the text or a part of it: a page is read by somebody else`);

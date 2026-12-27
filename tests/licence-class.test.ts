@@ -25,6 +25,7 @@ test('the classes of the harvest map as the contract says', () => {
     ['cc-by-sa', 'CC BY-SA 4.0', 'cc-by-sa', 'yes'],
     ['us-gov', 'Public domain (US government work; made by a test bureau)', 'us-gov', 'yes'],
     ['official', 'Official document, excluded from protection by the law of Testland, Art. 8', 'official', 'yes'],
+    ['official', 'Official text of a law', 'official', 'yes'],
     ['odbl', 'ODbL 1.0 (OpenStreetMap contributors)', 'odbl', 'data'],
     ['copernicus', 'Copernicus DEM GLO-30 licence (free, with attribution)', 'copernicus', 'data'],
     ['read-only', 'Edition may be in copyright: read and cite only, never republish', 'link-only', 'no'],

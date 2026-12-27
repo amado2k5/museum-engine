@@ -35,6 +35,7 @@ import hashlib
 import io
 import json
 import sys
+import unicodedata
 from importlib import metadata
 from pathlib import Path
 
@@ -160,7 +161,8 @@ def cut(path: Path, codepoints: list[int], limits: dict | None, keep_all: bool =
         return font
 
     have = sorted(set(codepoints) & set(TTFont(path).getBestCmap()))
-    if not have:
+    # A file without one visible sign (the space alone, a joiner) is not written, so no style sheet names it: Chromium refuses such a font.
+    if not any(unicodedata.category(chr(c))[0] not in "ZC" for c in have):
         return b"", []
     try:
         data = subset_to(opened(), have, keep_all, False)

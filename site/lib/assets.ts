@@ -28,7 +28,7 @@ export function firstFontFiles(families: readonly string[], fonts: readonly Font
     const font = fonts.find((f) => f.family === family && f.style === 'normal' && f.subset === 'latin' && f.weight.startsWith('400'));
     const now = fonts.find((f) => f.cutFrom === family)?.family;
     if (!font && now) throw new Error(`the licence of ${family} reserves its name, so its files are served as "${now}": name that in firstFonts of site/museum.ts and in the styles`);
-    if (!font) throw new Error(`site/fonts/fonts.json has no Latin file of ${family} (weight 400, style normal), which site/museum.ts names in firstFonts`);
+    if (!font) throw new Error(`site/fonts/fonts.json has no Latin file of ${family} (weight 400, style normal), which site/museum.ts names in firstFonts${fonts.length ? '' : '. The museum has no cut typeface yet: `museum fonts:subset --whole` cuts them without a build; after the first build `museum fonts:subset` cuts them to what the pages show'}`);
     return `/assets/fonts/${font.file}`;
   });
 }

@@ -242,6 +242,9 @@ export function plain(text: string, notes: Notes): Raw {
   return raw(paras.map((p) => `<p>${honorify(withCites(markText(esc(p)), notes), notes.hon)}</p>`).join('\n'));
 }
 
+/** One line of plain text with citation markers, as it stands inside an element of a template: no paragraph around it. */
+export const line = (text: string, notes: Notes): Raw => raw(honorify(withCites(markText(esc(text.trim())), notes), notes.hon));
+
 /** The text without citation markers, for descriptions and search. */
 export function stripCites(text: string): string {
   return text.replace(CITE, '');

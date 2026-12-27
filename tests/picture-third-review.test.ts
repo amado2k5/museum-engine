@@ -27,8 +27,8 @@ const pic = (more: Partial<Rec> = {}): One => rec('media/r', { kind: 'image', la
 const edges = (...list: [string, string][]): Partial<Rec> => ({ rel: list.map(([p, to]) => [p, to, {}]) as Rec['rel'] });
 const verdict = (recs: One[], ctx: Context = {}) => pictureRule(recs, ctx).of('media/r');
 const state = (recs: One[], ctx: Context = {}): string => verdict(recs, ctx).state;
-const look = (answer: string, more: Partial<Look> = {}): Look => ({ id: 'media/r', reader: 'First Test Reader', date: DAY, answer: [answer as Look['answer'][number]], saw: [SHA], ...more });
-const two = { reason: 'Made up: a door of carved wood, and no figure on it.', second: { reader: 'Another Person', date: DAY } };
+const look = (answer: string, more: Partial<Look> = {}): Look => ({ id: 'media/r', reader: 'First Test Reader, reader A', date: DAY, answer: [answer as Look['answer'][number]], saw: [SHA], ...more });
+const two = { reason: 'Made up: a door of carved wood, and no figure on it.', second: { reader: 'Another Person, reader B', date: DAY } };
 const closed = rec('person/closed', { label: 'Test Closed Person', flags: ['no-depiction'] });
 const wells = (edge = 'had_participant', more: Partial<Rec> = {}) => rec('event/wells', { kind: 'battle', label: 'Test event at the wells', ...edges([edge, 'person/closed']), ...more });
 const ofPicture = edges(['depicts', 'object/a']);
@@ -240,7 +240,7 @@ test('4: the check says how a word that was caught wrongly is cleared, and the l
   assert.match(said, /under "clear" of schema\/media-review\/<source>\.json/);
   const line = JSON.parse(/\{ "id": .*\}\s*$/.exec(said)![0]) as Record<string, unknown>;
   assert.deepEqual([line.id, line.flag, Object.keys(line).sort()], ['object/o', 'human-remains', ['date', 'flag', 'id', 'reader', 'saw', 'second', 'why']]);
-  const written = { ...line, list: 'clear', file: 'test.json', why: two.reason, reader: 'First Test Reader', date: DAY, saw: SHA, second: two.second };
+  const written = { ...line, list: 'clear', file: 'test.json', why: two.reason, reader: 'First Test Reader, reader A', date: DAY, saw: SHA, second: two.second };
   const got = clearLines({ entries: [written], seen: new Map(), fileOf: () => 'test.json' } as unknown as MediaReview, recs as Rec[], { lines: [{ k: 'test/r-400.avif', h: SHA, n: 1, p: 'p' }] } as never);
   assert.deepEqual(got.faults, []);
   assert.ok(pictureRule(recs).of('media/r').state !== 'shown');
@@ -254,7 +254,7 @@ test('4: a picture that is called only "الخضر" waits; with a word of honour
 
 // ── 5. Refusals, and a list that cannot be read ────────────────────────────────────────────────────────────────────────
 test('5: every answer that begins with "refus" refuses', () => {
-  const line = (more: object) => ({ id: 'media/r', reader: 'First Test Reader', date: DAY, saw: SHA, ...more });
+  const line = (more: object) => ({ id: 'media/r', reader: 'First Test Reader, reader A', date: DAY, saw: SHA, ...more });
   for (const answer of ['refuse', 'refused', 'refuse.', 'REFUSE - figure', ' Refusal', '"refuse"', 'refusé', '- refuse', ['no-figure', 'Refused!']]) {
     const got = parseLooks(JSON.stringify({ v: 1, reviewed: [line({ answer })] }));
     assert.deepEqual([state([pic()], { looks: got.looks }), got.unreadable], ['never', []], JSON.stringify(answer));
@@ -264,7 +264,7 @@ test('5: every answer that begins with "refus" refuses', () => {
 });
 
 test('5: a list that cannot be read, and a line without a readable answer, stop every tool that lets a picture out; they never count as "no looks"', () => {
-  const good = { id: 'media/r', reader: 'First Test Reader', date: DAY, answer: 'no-figure', saw: SHA };
+  const good = { id: 'media/r', reader: 'First Test Reader, reader A', date: DAY, answer: 'no-figure', saw: SHA };
   const list = (...lines: unknown[]) => JSON.stringify({ v: 1, reviewed: lines });
   const bad: Record<string, string> = {
     'a comma too many': list(good).replace(']}', ',]}'), 'an empty file': '', 'no list': '{"v":1}', 'another version': JSON.stringify({ v: 2, reviewed: [good] }), 'a bare list': JSON.stringify([good]),

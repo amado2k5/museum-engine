@@ -698,6 +698,28 @@ no longer copied until the class of the harvest is right), 2 withdrawn lines, an
 
 **To reverse.** Take `notes` and `im` out of `tools/ingest/lib/words-of.ts` and `NUMBERED` in `tools/check/records.ts`. This decision was made by Claude Opus 5.6; the founder has not looked at it.
 
+## E40. A slug may hold a hyphen (27 December 2026)
+
+**Decided.** The slug of a museum is small letters, with single hyphens between them: `saudi-arabia`, `guinea-bissau`, `sierra-leone`, `burkina-faso`. No hyphen at an
+end, no two together, no dot, slash, digit, underscore or capital.
+
+- The host, the Worker names, the bucket folder and the repository keep the hyphen. The name of the secret cannot: GitHub allows letters, digits and underscores
+  there. So `saudi-arabia` gives `SAUDI_ARABIA_INDEXNOW_KEY`. **One function makes that name**, `upperOf(slug)` in `tools/lib/config.mjs`; `hosting()`, the matrix of the
+  list deploy and the facts of a run call it. It refuses a slug of another form, so a wrong row of the registry gets no folder either.
+- The form is asked in three places, because the Worker and the workflow cannot import the first: `SLUG_FORM` in `tools/lib/config.mjs`, the variable PREFIX of the site Worker
+  (`workers/site/src/route.js`) and the two steps of `deploy-countries.yml` that hold the token for the museums. `tests/deploy/hyphen.test.js` fails when they differ.
+- A folder ends with its slash in every comparison. So `guinea/` does not open `guinea-bissau/`, nor `niger/` `nigeria/`; the test asks both pairs, both ways.
+- Tests that counted eight museums read the registry. One keeps the eight by name: the orders 3 to 10 are in use as rate-limit namespaces and minutes, and may not move.
+
+**Why.** The next museums have names of two words. Without the hyphen the address would be `saudiarabia.islam.museum`, which nobody writes.
+
+**Set aside.** A field for the name of the secret in the registry: a second value that can differ from the slug (E4).
+
+**What does not change.** No page, and no value of the eight museums: each of their slugs is one word, and gives the same names as before. `turkey-museum` now has the form
+of a slug, and is still refused, because it is not in the registry.
+
+**To reverse.** Only while no museum has a hyphen: put `[a-z]+` back in the three places. This decision was made by Claude Opus 5.6, by the rules that the owner of the engine set.
+
 ## E41. An inscription says what is the stone's and what is the editor's (27 December 2026)
 
 **Decided.** Order E-11 built `tools/ingest/inscriptions.ts` after `contracts/inscriptions.md`. What the contract left open was decided on the way, each time on the stricter side.

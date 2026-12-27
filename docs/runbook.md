@@ -1,7 +1,7 @@
 # Runbook: taking a museum live
 
 The steps of the founder, once, in order, for any museum of the engine. `<slug>` is the museum (`turkey`), `<COUNTRY>`
-the same word in capitals (`TURKEY`). How each part works is in
+the same word in capitals (`TURKEY`), with an underscore for a hyphen (`saudi-arabia`, `SAUDI_ARABIA`). How each part works is in
 [04-hosting-and-deploy.md](engineering/04-hosting-and-deploy.md).
 
 **Only the founder starts the deploy, media and graph-sync workflows. Plan-only runs and dry runs are included.**

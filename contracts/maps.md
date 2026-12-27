@@ -502,7 +502,7 @@ The archives are not in git. They travel as the packs of the pictures do: as fil
 
 **Decided by the founder on 26 December 2026.** The series that agencies of the United States government made are accepted as public domain, as works of that government (`us-gov`). The series `historical`, and everything else, stays held until a person has looked at the sheet.
 
-**The guard.** The tool reads the *maker's part* of the line: what stands after "credit 'University of Texas Libraries')". A line is accepted when **all five** are true:
+**The guard.** It is for every line whose source is `pcl-maps` or `ut-austin-pcl`, or whose address is at `lib.utexas.edu`: one harvest may name the same library in another way. Pakistan's one scan, `maps/kashmir/kashmir_disputed_2003.jpg`, says only "Public domain (US government work)"; it is held until a person has read it. The tool reads the *maker's part* of the line: what stands after "credit 'University of Texas Libraries')". A line is accepted when **all five** are true:
 
 1. Its class is `us-gov`, and its folder is not `historical`.
 2. The maker's part has the word "Producer:".

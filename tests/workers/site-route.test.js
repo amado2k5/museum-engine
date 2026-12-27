@@ -19,21 +19,28 @@ test('the closed folders of the Worker are those of the registry', () => {
 
 test('every museum has its own places, and a folder that is no museum\'s has none', () => {
   const all = Object.keys(MUSEUMS).map((slug) => layout(hosting(slug).prefix));
-  assert.equal(new Set(all.map((one) => one.site)).size, 9);
+  assert.equal(new Set(all.map((one) => one.site)).size, all.length);
   assert.deepEqual(layout('turkey/'), {
     prefix: 'turkey/', site: 'turkey/site/', media: 'turkey/media/', tiles: 'turkey/tiles/', meta: 'turkey/_meta/',
     redirects: 'turkey/_meta/redirects.json', notFound: 'turkey/site/404.html',
   });
-  for (const prefix of [undefined, null, '', 'turkey', '/turkey/', 'Turkey/', 'turkey//', 'turkey/site/', '../', '/', 'a b/', 'turkey/\n', 7, ...CLOSED_PREFIXES]) {
+  for (const prefix of [undefined, null, '', 'turkey', '/turkey/', 'Turkey/', 'turkey//', 'turkey/site/', '../', '/', 'a b/', 'turkey/\n', '-turkey/', 'turkey-/', 'saudi--arabia/', 'saudi-Arabia/', 'saudi_arabia/', 'saudi.arabia/', 'saudi-2/', '-/', 7, ...CLOSED_PREFIXES]) {
     assert.match(prefixProblem(prefix), /^PREFIX /, String(prefix));
     assert.throws(() => layout(prefix), /PREFIX/, String(prefix));
   }
-  assert.equal(prefixProblem('turkey/'), null);
+  for (const prefix of ['turkey/', 'saudi-arabia/', 'a-b-c/']) assert.equal(prefixProblem(prefix), null, prefix);
 });
 
 test('PREFIX and HOST must name one museum', () => {
   for (const HOST of ['turkey.islam.museum', 'uat-turkey.islam.museum', undefined]) assert.equal(hostProblem({ PREFIX: 'turkey/', HOST }), null, String(HOST));
   for (const HOST of ['iraq.islam.museum', 'uat-iraq.islam.museum', 'islam.museum', '', 'turkeyish.islam.museum']) assert.match(hostProblem({ PREFIX: 'turkey/', HOST }), /two museums/, HOST);
+  // One slug begins like the other: neither answers from the folder of the other.
+  for (const [slug, other] of [['guinea', 'guinea-bissau'], ['guinea-bissau', 'guinea'], ['niger', 'nigeria'], ['nigeria', 'niger']]) {
+    for (const host of ['', 'uat-']) {
+      assert.equal(hostProblem({ PREFIX: `${slug}/`, HOST: `${host}${slug}.islam.museum` }), null, slug);
+      assert.match(hostProblem({ PREFIX: `${slug}/`, HOST: `${host}${other}.islam.museum` }), /two museums/, slug);
+    }
+  }
   assert.match(hostProblem(undefined), /PREFIX is not set/);
 });
 

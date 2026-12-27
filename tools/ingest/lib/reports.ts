@@ -90,8 +90,10 @@ export function outsideRepository(file: string): void {
 export const BLOCKED_FILE = join(WORK, 'ingest', 'blocked.json');
 /** What the private lists held back in a step: the number of the item, or the id of a record that only shares a name, and why. */
 export type PrivateRow = { item: string; why: string };
-type Blocked = { steps: Record<string, Record<string, number>>; rows: HeldRow[]; private: Record<string, PrivateRow[]>; look: Record<string, string[]>; quiet: Record<string, string[]> };
-const readBlocked = (file: string): Blocked => { const b = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) as Partial<Blocked> : {}; return { steps: b.steps ?? {}, rows: b.rows ?? [], private: b.private ?? {}, look: b.look ?? {}, quiet: b.quiet ?? {} }; };
+/** A name that was caught and left out of a record that stays: the step, the Wikidata number or the id of the record, the numbers of the entries. */
+export type BlockedCase = { step: string; item: string; entries: number[] };
+type Blocked = { cases: BlockedCase[]; steps: Record<string, Record<string, number>>; rows: HeldRow[]; private: Record<string, PrivateRow[]>; look: Record<string, string[]>; quiet: Record<string, string[]> };
+const readBlocked = (file: string): Blocked => { const b = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) as Partial<Blocked> : {}; return { cases: b.cases ?? [], steps: b.steps ?? {}, rows: b.rows ?? [], private: b.private ?? {}, look: b.look ?? {}, quiet: b.quiet ?? {} }; };
 /** How many records the private lists hold back, in all steps and lists together: what this run found, and for a step that did not run what is kept outside the repository. */
 export function privateCount(steps: ReadonlyMap<string, readonly PrivateRow[]>, all: readonly string[], asked?: string): number {
   const kept: Record<string, readonly PrivateRow[]> = Object.assign({}, ...[BLOCKED_FILE, ...(asked ? [resolve(asked)] : [])].map((f) => readBlocked(f).private));
@@ -131,12 +133,14 @@ export function lostLines(from: string, rows: readonly LostRow[], keep = true): 
  * out. It never says a name. A run that names no file keeps them in the work folder, and the next one that names a file gives all.
  * False: they could be kept nowhere.
  */
-export function keepBlocked(on: string, steps: ReadonlyMap<string, ReadonlyMap<number, ReadonlySet<string>>>, rows: readonly HeldRow[], asked?: string, hidden: ReadonlyMap<string, readonly PrivateRow[]> = new Map(), touched: ReadonlyMap<string, ReadonlySet<string>> = new Map(), quiet: ReadonlyMap<string, ReadonlySet<string>> = new Map()): boolean {
-  let own = true;
-  try { mkdirSync(dirname(BLOCKED_FILE), { recursive: true }); outsideRepository(BLOCKED_FILE); } catch { own = false; }
+export function keepBlocked(on: string, steps: ReadonlyMap<string, ReadonlyMap<number, ReadonlySet<string>>>, rows: readonly HeldRow[], asked?: string, hidden: ReadonlyMap<string, readonly PrivateRow[]> = new Map(), touched: ReadonlyMap<string, ReadonlySet<string>> = new Map(), quiet: ReadonlyMap<string, ReadonlySet<string>> = new Map(), cases: ReadonlyMap<string, readonly BlockedCase[]> = new Map(), plan = false): boolean {
+  // A plan writes the file that it was given, new, and touches the counts of the imports nowhere.
+  let own = !plan;
+  if (own) try { mkdirSync(dirname(BLOCKED_FILE), { recursive: true }); outsideRepository(BLOCKED_FILE); } catch { own = false; }
   const files = [...(own ? [BLOCKED_FILE] : []), ...(asked ? [resolve(asked)] : [])];
   if (!files.length) return false;
-  const all = files.map(readBlocked);
+  if (plan) for (const f of files) outsideRepository(f);
+  const all = plan ? [] : files.map(readBlocked);
   const counts = Object.assign({}, ...all.map((b) => b.steps)) as Blocked['steps'];
   for (const [step, of] of steps) counts[step] = Object.fromEntries([...of].sort((a, b) => a[0] - b[0]).map(([n, what]) => [String(n), what.size]));
   const privately = Object.assign({}, ...all.map((b) => b.private)) as Blocked['private'];
@@ -146,7 +150,9 @@ export function keepBlocked(on: string, steps: ReadonlyMap<string, ReadonlyMap<n
   const quietly = Object.assign({}, ...all.map((b) => b.quiet)) as Blocked['quiet'];
   for (const [where, of] of quiet) quietly[where] = [...of].map((r) => outsideRow(one(r))).sort();
   const held = new Map([...all.flatMap((b) => b.rows), ...rows].map((r) => [JSON.stringify(r), r]));
-  const text = JSON.stringify({ v: 1, on, about: 'How many lines and records the content-safety rule held back, by step and by the number of the entry in the list, and the rows that a report left out, without the names. "private" is what the private lists held back: the number of the item, or the id of a record that shares a name. "look" are the records that lost a connection to one of them: a person reads their titles and texts for the name. "quiet" are the rows that were left out of a report or of the screen, by their place, because they hold a number, an id or a name of a private list; somebody else can bear the name.', steps: counts, private: privately, look, quiet: quietly, rows: [...held.values()] }, null, 1) + '\n';
+  const row = (c: BlockedCase): string => JSON.stringify(c);
+  const caught = [...new Map([...all.flatMap((b) => b.cases).filter((c) => !cases.has(c.step)), ...[...cases.values()].flat()].map((c) => [row(c), c])).values()].sort((a, b) => (row(a) < row(b) ? -1 : 1));
+  const text = JSON.stringify({ v: 1, on, about: 'How many lines and records the content-safety rule held back, by step and by the number of the entry in the list, and the rows that a report left out, without the names. "private" is what the private lists held back: the number of the item, or the id of a record that shares a name. "look" are the records that lost a connection to one of them: a person reads their titles and texts for the name. "quiet" are the rows that were left out of a report or of the screen, by their place, because they hold a number, an id or a name of a private list; somebody else can bear the name. "cases" are the names that were caught and left out of a record that stays, for a person: the step, the item or the record, and the numbers of the entries.', cases: caught, steps: counts, private: privately, look, quiet: quietly, rows: [...held.values()] }, null, 1) + '\n';
   for (const f of files) writeFileSync(f, text);
   return true;
 }

@@ -19,6 +19,7 @@ const HELP = `museum <command>
   ingest [step …]  runs the steps of ingest/order.json that have something new, and ends with "check"
       --on <day>              the day that the ledger and the reports name (2026-12-27); an import needs it
       --plan                  says what would be imported, changed and removed, and writes nothing but ingest/reports/manifest.md
+      --plan-out <folder>     with --plan: writes the reports and the planned records into a folder outside every repository, and nothing into the museum
       --quick                 does not compare every line of the manifests with its file (minutes on a slow disk)
       --raw <folder>          the harvest of the country, in the place of "raw" in museum.json
       --blocked-report <file> a file outside every repository for the count of what the content-safety rule held back
@@ -108,10 +109,10 @@ try {
       break;
     }
     case 'ingest': {
-      const { values, on, words } = flags(rest, ['on', 'blocked-report', 'raw'], ['plan', 'quick']);
+      const { values, on, words } = flags(rest, ['on', 'blocked-report', 'plan-out', 'raw'], ['plan', 'quick']);
       if (values.raw) process.env.MUSEUM_RAW = values.raw;
       const { ingest } = await import('../tools/ingest/run.ts');
-      process.exitCode = await ingest({ plan: on.has('plan'), quick: on.has('quick'), only: words, ...(values.on ? { on: values.on } : {}), ...(values['blocked-report'] ? { blockedReport: values['blocked-report'] } : {}) });
+      process.exitCode = await ingest({ plan: on.has('plan'), quick: on.has('quick'), only: words, ...(values.on ? { on: values.on } : {}), ...(values['blocked-report'] ? { blockedReport: values['blocked-report'] } : {}), ...(values['plan-out'] !== undefined ? { planOut: values['plan-out'] } : {}) });
       break;
     }
     case 'private:check': {

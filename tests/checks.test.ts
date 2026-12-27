@@ -67,7 +67,7 @@ test('claims: the words of the holdings are those of the museum', () => {
 
 test('claims: a part of a class is counted, and a class or a kind that does not exist is none', () => {
   const count = claimValues();
-  assert.equal(count('records:place:kind:town'), 2);
+  assert.equal(count('records:place:kind:town'), 3);
   assert.equal(count('records:place:kind:oasis') ?? 0, 0);
   for (const name of ['records:palace', 'records:place:kind:nothing', 'records:place:colour:red']) assert.equal(count(name), undefined, name);
 });

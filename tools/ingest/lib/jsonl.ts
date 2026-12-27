@@ -9,6 +9,7 @@ import { formerIdsOfFixes, withFormer } from './fixes.ts';
 import { stripHonorifics } from './formulas.ts';
 import { houseStyle } from './house-style.ts';
 import { guardLiving } from './living.ts';
+import { textLines } from './manifest.ts';
 import { rankByHand } from './rank.ts';
 import { markReviewed } from './media-review.ts';
 import { flagBeforeRules } from './no-depiction.ts';
@@ -18,9 +19,9 @@ import { plainLabel } from './plain-names.ts';
 import type { Rec } from './types.ts';
 
 export function* readJsonl<T = unknown>(file: string): Generator<T> {
-  let text: string;
-  const buf = readFileSync(file);
-  text = file.endsWith('.gz') ? gunzipSync(buf).toString('utf8') : buf.toString('utf8');
+  // A plain file is read line by line: the compact file of a large country is longer than one string can be.
+  if (!file.endsWith('.gz')) { for (const l of textLines(file)) { const line = l.trim(); if (line) yield JSON.parse(line) as T; } return; }
+  const text = gunzipSync(readFileSync(file)).toString('utf8');
   let start = 0;
   while (start < text.length) {
     let end = text.indexOf('\n', start);

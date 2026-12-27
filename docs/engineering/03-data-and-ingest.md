@@ -174,7 +174,7 @@ The first run decides which record gets the plain slug, so the order is fixed, i
 museum, and `museum ingest` runs it. A step runs only when the steps before it have run on the same inputs.
 
 1. Base lists: the periods, the areas and the holders that the museum writes by hand, each with its sources.
-2. Places: the gazetteer.
+2. Places: `museum ingest places`, after `node tools/ingest/wikidata-compact.ts` (contracts/places.md).
 3. islam.museum's records, copied read-only (`own: "im"`), with their flags (`imFlags`).
 4. Wikidata: persons, states, events, works; through the name guard.
 5. Objects: the open collections of museums.
@@ -373,7 +373,7 @@ each importer from its contract without a decision of its own.
 | Family | Lives in | Manifest sources (examples) |
 |---|---|---|
 | `base` | each museum | none: hand-written lists with sources |
-| `places` | engine | the gazetteer extracts, `osm`, `pleiades` |
+| `places` | engine | `wikidata`, `pleiades`, `al-thurayya`, `hdx` (positions of OCHA), the lists of `index/`; never `osm` |
 | `im` | engine | islam.museum's records |
 | `wikidata` | engine | the Wikidata extracts of the country |
 | `objects` | engine | `met`, `cleveland`, `aic`, and other open collections |

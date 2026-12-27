@@ -1,7 +1,7 @@
 {
  "about": "Written by \"museum graph:plan\": what of the records goes into the graph database, in the order of schema/graph.json, and what is left out (docs/engineering/05-graph.md).",
  "museum": "testland",
- "rev": "5762ed88ddecdd2d",
+ "rev": "ec133441b81908ed",
  "limits": {
   "nodes": 200000,
   "relationships": 400000,
@@ -11,9 +11,9 @@
   "nodes": 170000,
   "relationships": 340000
  },
- "records": 62,
- "nodes": 46,
- "relationships": 69,
+ "records": 64,
+ "nodes": 48,
+ "relationships": 70,
  "used_percent": {
   "nodes": 0.02,
   "relationships": 0.02
@@ -27,7 +27,7 @@
   "Object": 8,
   "Period": 2,
   "Person": 7,
-  "Place": 10,
+  "Place": 12,
   "Route": 1,
   "State": 2,
   "Topic": 2,
@@ -46,7 +46,7 @@
   "HELD_BY": 8,
   "IN_REIGN_OF": 2,
   "LIVED_IN": 2,
-  "LOCATED_IN": 12,
+  "LOCATED_IN": 13,
   "MADE_IN": 1,
   "MEMBER_OF": 4,
   "NEAR": 1,
@@ -63,8 +63,8 @@
  "steps": [
   {
    "name": "first rank",
-   "records": 14,
-   "loaded": 14,
+   "records": 15,
+   "loaded": 15,
    "left_out": 0
   },
   {
@@ -93,8 +93,8 @@
   },
   {
    "name": "villages",
-   "records": 5,
-   "loaded": 5,
+   "records": 6,
+   "loaded": 6,
    "left_out": 0
   },
   {
@@ -115,6 +115,7 @@
   "relationships": 0
  },
  "properties": {
+  "in_area": 2,
   "in_period": 2
  }
 }

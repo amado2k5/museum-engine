@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { PMTiles } from 'pmtiles';
 import { rangeOf, serveSite, standIns, stateOf, statesOf } from '../tools/check/browser.ts';
 import { scriptedParts, type Scripted } from '../tools/check/check-pages.ts';
-import { MAP_SCRIPTS, mapFaults, mapScriptOf, packedBytes, type MapFacts } from '../tools/check/map.ts';
+import { MAP_SCRIPTS, mapFaults, mapPartOfPage, mapScriptOf, packedBytes, type MapFacts } from '../tools/check/map.ts';
 import { join } from 'node:path';
 import { ENGINE } from '../tools/lib/paths.ts';
 
@@ -32,7 +32,7 @@ test('a search file that is promised and not built is a fault, with a map and wi
 test('without a land the promise must be false, and no page loads a script of the map', () => {
   assert.deepEqual(mapFaults(undefined, facts({ list: undefined, promises: { atlas: false } })), []);
   for (const promises of [{ atlas: { page: '/map/', index: '/map/index.json' } }, {}, undefined]) one(HTML, facts({ list: undefined, promises }), /must say "atlas": false/);
-  one(undefined, facts({ list: undefined, promises: { atlas: false }, others: [['/x/', '/assets/atlas.js']] }), /the museum has no map/);
+  one(undefined, facts({ list: undefined, promises: { atlas: false }, others: [['/x/', 'loads /assets/atlas.js']] }), /the museum has no map/);
 });
 test('with a land the promise has exactly the page and the index', () => {
   for (const atlas of [false, undefined, { page: '/map/' }, { page: '/map/', index: '/map/index.json', top: 1 }]) one(HTML, facts({ promises: { atlas } }), /must be \{ "page": "\/map\/", "index": "\/map\/index\.json" \}/);
@@ -60,9 +60,12 @@ test('the index: another archive, a file that is missing, too large, outside its
   one(HTML, facts({}, { '/map/first.json': [point('place/b')] }), /the point place\/b has no page/);
 });
 test('a script of the map on another page', () => {
-  one(HTML, facts({ others: [['/', '/assets/vendor/leaflet.js']] }), /the page \/ loads \/assets\/vendor\/leaflet\.js/);
+  one(HTML, facts({ others: [['/', 'loads /assets/vendor/leaflet.js']] }), /the page \/ loads \/assets\/vendor\/leaflet\.js/);
   assert.equal(mapScriptOf('<script defer src="/assets/vendor/pmtiles.js"></script>'), '/assets/vendor/pmtiles.js');
   assert.equal(mapScriptOf('<script src="/assets/site.js"></script>'), undefined);
+  // Without this a second page with the mark would stand outside both budgets.
+  assert.equal(mapPartOfPage('<div data-fills="map"></div>'), 'has data-fills="map"');
+  assert.equal(mapPartOfPage('<div data-fills="search"></div>'), undefined);
 });
 test('the budget: 75,000 compressed bytes pass, and one more does not', () => {
   // Bytes that no program makes smaller, so that one byte more is one byte more.

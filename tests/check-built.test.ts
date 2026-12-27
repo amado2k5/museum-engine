@@ -128,7 +128,7 @@ test('each fault that is put into the build of Testland is found by its check, a
   const env = { ...process.env, MUSEUM_ROOT: join(engine, 'fixture') };
   const museum = join(engine, 'bin', 'museum.ts');
   execFileSync(process.execPath, [museum, 'build', '--out', dist], { env, stdio: 'pipe' });
-  const names = ['head', 'weight', 'shell', 'fills', 'method', 'addresses', 'class-paths', 'claims', 'images'];
+  const names = ['head', 'weight', 'shell', 'fills', 'method', 'addresses', 'class-paths', 'claims', 'images', 'map'];
   const run = () => spawnSync(process.execPath, [museum, 'check:built', '--dist', dist, ...names], { env, encoding: 'utf8' });
   const change = (file: string, f: (s: string) => string) => { const at = join(dist, file); const old = readFileSync(at, 'utf8'); const now = f(old); assert.notEqual(now, old, file); writeFileSync(at, now); };
   // A page below a page of the header says so on its link: that is no other header.
@@ -145,7 +145,8 @@ test('each fault that is put into the build of Testland is found by its check, a
   change('all/index.html', (s) => s.replaceAll('/share.jpg', '/media/cards/place/nobody.jpg'));
   writeFileSync(join(dist, 'share.jpg'), await sharp({ create: { width: 600, height: 315, channels: 3, background: '#888888' } }).jpeg().toBuffer());
   change('assets/search-keys.js', (s) => `${s}\n// ${'x'.repeat(50_000)}`);
-  change('areas/index.html', (s) => s.replace('<h1>', '<div data-fills="map"></div><h1>'));
+  change('areas/index.html', (s) => s.replace('<h1>', '<div data-fills="near"></div><h1>'));
+  change('chapters/index.html', (s) => s.replace('<h1>', '<div data-fills="map"></div><h1>'));
   change('about/method/index.html', (s) => s.replace('AI agents built this museum', 'People built this museum'));
   change('all/place/t/index.html', (s) => s.replace(/<span data-claim="[^"]*">(\d+)<\/span>/, '$1'));
   change('index.html', (s) => s.replace('</h1>', '</h1><p>We hold <b>4</b>0 places.</p>'));
@@ -160,7 +161,7 @@ test('each fault that is put into the build of Testland is found by its check, a
     /stories\/index\.html: the head differs from the head of the kit .* element 1/, /stories\/index\.html: <html> has no dir/,
     /object\/test-remains\/index\.html: the record is under a caution/, /test-figure-never-shown\/index\.html: an image in <main> is a picture of which no record says whose it is.*\/plates\/figure\.avif/, /dist\/: 1 row\(s\) name what the museum does not hold/,
     /the preview card \/share\.jpg is 600 × 315 pixels/, /search\/index\.html: the page loads \d+ bytes of scripts \(.*search-keys\.js.*\); the budget of the museum is 50000/,
-    /\/areas\/ has a part that a script fills, data-fills="map"/, /about\/method\/index\.html: the page does not say who made the museum/,
+    /\/areas\/ has a part that a script fills, data-fills="near"/, /the page \/chapters\/ has data-fills="map": the moving map and its scripts stand on \/map\/ alone/, /about\/method\/index\.html: the page does not say who made the museum/,
     /all\/place\/t\/index\.html: "\d+ records" is a figure/, /dist\/index\.html: "40 places" is a figure/,
     /site\/addresses\.lock: 1 row\(s\) name what the museum does not hold/, /the page \/extra\/ is not in the file/, /topic\/test-craft has neither a page/,
   ]) assert.match(bad.stdout, said);

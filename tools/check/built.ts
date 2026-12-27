@@ -24,7 +24,7 @@ import { ruleOf } from '../../site/lib/rule.ts';
 import { namer, withheldOf } from '../media/lib/withheld.ts';
 import { leaksIn } from './depiction-built.ts';
 import { DIST, records, ROOT, type Check, type Problem } from './lib.ts';
-import { isMapPage, mapPageOf, mapProblems, mapScriptOf, mapSettings, MAP_SCRIPTS, packedBytes } from './map.ts';
+import { isMapPage, mapPageOf, mapProblems, mapPartOfPage, mapSettings, MAP_SCRIPTS, packedBytes } from './map.ts';
 import { classAddressFaults } from './museum.ts';
 import { neverShownOf, neverShownProblems } from './never-shown.ts';
 import { waitingPages } from './second-reader.ts';
@@ -357,7 +357,7 @@ async function readBuild(): Promise<Found> {
   /** Pages that load the same scripts are reported once, by the first of them. */
   const loads = new Set<string>();
   const fills = new Map<string, string>();
-  const withMapScript: [page: string, script: string][] = [];
+  const withMap: [page: string, does: string][] = [];
   const pages: string[] = [];
   // The links that lead to a place inside a page: the page that links, the page it leads to, and the place there.
   const fragments: { file: string; path: string; fragment: string }[] = [];
@@ -391,8 +391,8 @@ async function readBuild(): Promise<Found> {
       if (cardless.has(address) && card.startsWith('/media/')) found.head.push({ file, message: `the record is under a caution (a flag, or an editorial frame), and its page names the picture card ${card}: it takes the card of the museum` });
     }
     for (const name of fillsOf(html)) if (!fills.has(name)) fills.set(name, address);
-    const mapScript = mapScriptOf(html);
-    if (mapScript) withMapScript.push([address, mapScript]);
+    const ofMap = mapPartOfPage(html);
+    if (ofMap) withMap.push([address, ofMap]);
     const markup = [...html.matchAll(/<script\b[^>]*\ssrc="[^"]*"/g)].join();
     if (markup && !loads.has(markup)) {
       loads.add(markup);
@@ -497,7 +497,7 @@ async function readBuild(): Promise<Found> {
   const places = new Set([...(store.byClass.get('place') ?? []), ...(store.byClass.get('monument') ?? [])].map((r) => r.url));
   const readBuilt = (path: string) => (have.has(path.slice(1)) ? readFileSync(join(DIST, path)) : undefined);
   const scripts = mapHtml === undefined ? [] : scriptsOf(mapHtml, codeOf).paths;
-  found.map.push(...mapProblems(mapHtml, { ...settings, read: readBuilt, isPlace: (url) => places.has(url) && pageSet.has(url), scripts, others: withMapScript.filter(([page]) => page !== mapPage || !settings.list) }));
+  found.map.push(...mapProblems(mapHtml, { ...settings, read: readBuilt, isPlace: (url) => places.has(url) && pageSet.has(url), scripts, others: withMap.filter(([page]) => page !== mapPage || !settings.list) }));
   found.notes.map = settings.list ? `the scripts of ${mapPage ?? 'the map'} have ${packedBytes(scripts, readBuilt)} bytes compressed, of ${MAP_SCRIPTS} (${scripts.map((x) => `${x} ${packedBytes([x], readBuilt)}`).join(', ')})` : 'the museum has no map yet';
   const classes = schema('classes').classes as Record<string, { page?: boolean }>;
   const ids: string[] = [];

@@ -6,7 +6,8 @@
 .map-part [hidden] { display: none; }
 
 /* The room of the map is there from the first paint, and the still map fills it. */
-.map-room { position: relative; height: var(--map-room, clamp(20rem, 70vh, 44rem)); }
+/* Leaflet counts its layers up to 1000: `isolation` keeps them inside the room, below a menu of the museum and below the focus ring of the link above. */
+.map-room { position: relative; isolation: isolate; height: var(--map-room, clamp(20rem, 70vh, 44rem)); }
 .map-still { position: absolute; inset: 0; overflow: hidden; }
 .map-still :is(figure, picture, a) { display: block; height: 100%; margin: 0; }
 .map-still :is(img, svg) { display: block; width: 100%; height: 100%; object-fit: contain; }
@@ -34,6 +35,7 @@
 /* The way to the list needs the list, and the list needs the script. */
 .map-to-list { display: none; }
 :root[data-js] .map-to-list { display: inline-block; min-height: 24px; }
+.map-to-list:focus { position: relative; z-index: 1; }
 .map-part[data-answered="away"] .map-to-list { visibility: hidden; }
 
 /* With scripts, what the script fills has its room before it comes, and keeps it: nothing below it moves. Without scripts it takes none. */

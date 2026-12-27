@@ -21,6 +21,11 @@ const MAP_ONLY = /<script\b[^>]*\ssrc="(\/assets\/(?:atlas|basemap|vendor\/leafl
 /** The script of the map that a page loads, or undefined. */
 export const mapScriptOf = (html: string): string | undefined => MAP_ONLY.exec(html)?.[1];
 export const isMapPage = (html: string): boolean => /<[a-z][^>]*\sdata-fills="map"/.test(html);
+/**
+ * What a page does that the page of the map alone may do, or undefined. A second page with data-fills="map" would stand outside both
+ * budgets: `weight` passes over it, and `map` counts the scripts of the promised page.
+ */
+export const mapPartOfPage = (html: string): string | undefined => { const script = mapScriptOf(html); return script ? `loads ${script}` : isMapPage(html) ? 'has data-fills="map"' : undefined; };
 
 const ENTITIES: Record<string, string> = { '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&nbsp;': ' ', '&amp;': '&' };
 const plain = (s: string): string => s.replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
@@ -40,8 +45,8 @@ export type MapFacts = {
   isPlace: (url: string) => boolean;
   /** The scripts that the page of the map loads, with the ones that they import (`scriptsOf`). */
   scripts: readonly string[];
-  /** The other pages that load a script of the map: their address and the script. */
-  others: readonly (readonly [page: string, script: string])[];
+  /** The other pages that load a script of the map, or say that they are its page: their address and what they do. */
+  others: readonly (readonly [page: string, does: string])[];
 };
 
 const promised = (atlas: unknown): { page: string; index: string } | undefined => {
@@ -80,12 +85,12 @@ export function mapFaults(html: string | undefined, o: MapFacts): string[] {
   for (const file of Array.isArray(o.promises?.search) ? o.promises.search as string[] : []) if (!o.read(file)) out.push(`${PROMISES} promises the search file ${file}, which is not in the build: take the line out when the museum no longer writes it, or the deploy is red after it was published`);
   if (!o.list) {
     if (o.promises?.atlas !== false) out.push(`the museum has no land under a map (${TILES} is not there), so ${PROMISES} must say "atlas": false`);
-    for (const [page, script] of o.others) out.push(`the page ${page} loads ${script}, and the museum has no map`);
+    for (const [page, does] of o.others) out.push(`the page ${page} ${does}, and the museum has no map`);
     return out;
   }
   const atlas = promised(o.promises?.atlas);
   if (!atlas) return [...out, `the museum has a land under its map (${TILES}), so "atlas" of ${PROMISES} must be { "page": "/map/", "index": "/map/index.json" }: without it nobody asks whether the map loads`];
-  for (const [page, script] of o.others) out.push(`the page ${page} loads ${script}: the scripts of the map stand on ${atlas.page} alone`);
+  for (const [page, does] of o.others) out.push(`the page ${page} ${does}: the moving map and its scripts stand on ${atlas.page} alone`);
   const names = o.list.archives.map((a) => a.name);
   if (html === undefined) out.push(`the page ${atlas.page}, which "atlas" of ${PROMISES} names, is not in the build`);
   else {

@@ -77,4 +77,4 @@ The University of Texas has one statement for all its scans, "most … are in th
 
 ## 9. The tests
 
-`tests/maps.test.ts` (the plan, the credit, the colours) runs with `npm test`. `uv run tests/maps/test_maps.py` builds the whole land of Testland, a small country over the equator that is made up in `tests/fixtures/maps/make.py`, and needs about a minute. **GitHub does not run the second one**: the runner has no `uv`. Run it by hand after every change in `tools/maps/*.py`.
+`tests/maps.test.ts` (the plan, the credit, the colours) runs with `npm test`. `uv run tests/maps/test_maps.py` builds the whole land of Testland, a small country over the equator that is made up in `tests/fixtures/maps/make.py`, and needs about a minute. GitHub runs both; it takes the packages of the second from `tests/maps/ci-requirements.txt`, each pinned by its hash.

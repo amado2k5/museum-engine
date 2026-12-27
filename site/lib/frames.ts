@@ -216,7 +216,7 @@ function pictureLines(id: string, m: Rec | undefined): string[] {
   // The hash of the picture where the record holds one: another picture under the old name is then another text.
   const hash = m.x?.sha256;
   const file: [string, unknown][] = typeof hash === 'string' && hash ? [['file, by its SHA-256', hash]] : [['file, by its name and size alone (the record holds no hash)', more.file ?? m.x?.base]];
-  const said: [string, unknown][] = [['alt text and description', altOf(m)], ['other titles', m.names?.map((n) => n.t).join('; ')], ...file, ['film, sound or model', more.play],
+  const said: [string, unknown][] = [['alt text and description', altOf(m)], ['note on the map', m.x?.map_note], ['other titles', m.names?.map((n) => n.t).join('; ')], ...file, ['film, sound or model', more.play],
     ['credit', more.credit], ['licence', [more.lic, ...(m.facts ?? []).filter((f) => f.k === 'licence').map((f) => f.v), m.x?.licence_url].filter(Boolean).join('; ')],
     ['page', more.page], ['original', m.src[0]?.url], ['flags', m.flags?.join(', ')]];
   return [`- ${named(id, m)}`, ...said.filter(([, v]) => v).map(([k, v]) => `  ${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`)];

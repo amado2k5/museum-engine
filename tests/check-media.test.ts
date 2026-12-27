@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { licenceProblems } from '../tools/check/media.ts';
+import { licenceProblems, mapNoteProblems } from '../tools/check/media.ts';
 import type { Rec } from '../tools/ingest/lib/types.ts';
 import { cardKey } from './lib/pictures.ts';
 
@@ -135,4 +135,12 @@ test('a picture that only an unread page uses is asked for in no pack, and a fil
   assert.deepEqual(of([], new Set(['media/x-1'])), []);
   assert.match(of(['x/1-400.avif'], new Set(['media/x-1'])).join(), /waiting for its second reader uses/);
   assert.deepEqual(of(['x/1-400.avif'], new Set()), []);
+});
+
+test('a printed map that shows a disputed border is not shown without the note of the museum', () => {
+  const rules = () => ({ country: 'testland', lands: [{ id: 'east-test', name: 'East Test', words: ['east test'], states: ['testland'] }] });
+  const map = (original: string, x: object = {}) => mapNoteProblems([media('media/test-map', { x: { original, ...x } })], rules).map((p) => p.message);
+  assert.match(map('maps/pcl/country/testland_1990.jpg')[0]!, /media\/test-map: the map shows East Test and has no note of the museum/);
+  assert.equal(map('maps/pcl/test-100k/east_test.jpg').length, 1);
+  assert.deepEqual([map('maps/pcl/country/testland_1990.jpg', { map_note: 'A made-up note.' }), map('maps/pcl/test-100k/a.jpg'), map('photos/east_test.jpg')], [[], [], []]);
 });

@@ -69,6 +69,9 @@ export function vendorFile(from: string): Buffer {
   return from.endsWith('.js') ? Buffer.from(body.toString('utf8').replace(/\n\/\/# sourceMappingURL=\S+\s*$/, '\n')) : body;
 }
 
+/** The lists and the distances of /about/api/, whose content the engine writes. Many museums take the marks from their lists; there the points of a list would run together on a phone. */
+export const API_PAGE_CSS = '.api-part{margin-block:.75rem 2rem}.api-part>*+*{margin-block-start:.75rem}.api-part ul{list-style:disc;padding-inline-start:1.25rem}.api-part li{padding-block:0;margin-block:0 .5rem}';
+
 /** Writes the stylesheet, the scripts, the typefaces and the static files of the museum. */
 export function buildAssets(museum: Pick<Museum, 'styles' | 'engineScripts' | 'vendor' | 'site'>, out: Out): void {
   const site = museum.site ?? join(ROOT, 'site');
@@ -84,7 +87,7 @@ export function buildAssets(museum: Pick<Museum, 'styles' | 'engineScripts' | 'v
   const served = (css: string) => css.replaceAll('url(../fonts/', 'url(/assets/fonts/');
   const read = (f: string) => readFileSync(join(dir, f), 'utf8');
   for (const f of own) out.write(`assets/${f}`, squeezeCss(served(read(f))));
-  out.write('assets/site.css', (fillingOf() ? FILLING_CSS : '') + squeezeCss(served(sheet.map((f) => read(f) + '\n').join(''))));
+  out.write('assets/site.css', (fillingOf() ? FILLING_CSS : '') + API_PAGE_CSS + squeezeCss(served(sheet.map((f) => read(f) + '\n').join(''))));
   // The client scripts of the engine that the museum serves, then its own. Two files of one name stop the build.
   for (const f of museum.engineScripts) out.write(`assets/${f}`, readFileSync(join(ENGINE, 'site', 'scripts', f)));
   for (const f of walk(join(site, 'scripts'))) if (f.endsWith('.js')) out.write(`assets/${f}`, readFileSync(join(site, 'scripts', f)));

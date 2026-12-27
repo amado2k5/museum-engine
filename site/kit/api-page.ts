@@ -42,7 +42,9 @@ export function apiPage(store: Store, { list = '' }: { list?: string } = {}): Ap
   const name = store.byId.get(example)?.label ?? example;
   const cls = example.slice(0, example.indexOf('/'));
   const { title } = config();
-  const intro = h`<p>A program can read every public record of ${title} as JSON. There is no key and no account, and a page of any website may ask. The addresses and the form of the answers are those of <a href="https://islam.museum" rel="external">islam.museum</a> and its other country museums, so a program that reads one of them can read this one.</p>`;
+  const intro = h`<p>A program can read every public record of ${title} as JSON. There is no key and no account, and a page of any website may ask. The addresses and the form of the answers follow those of <a href="https://islam.museum" rel="external">islam.museum</a> and its other country museums. Some things differ from museum to museum, so a program reads the description of each one first: ${link(OPENAPI)}</p>
+<p>The museum holds what its sources have given it so far. A record or a tie that is missing is not recorded yet. It does not mean that the thing did not exist or did not happen.</p>
+<p>Where a source is not sure, the answer says so beside the fact: <code>start_precision</code> and <code>end_precision</code> for a year, <code>cert</code> and <code>note</code> for a tie. Whoever repeats the fact repeats the doubt.</p>`;
   const sections = [
     { id: 'files', title: 'The files', body: ul([
       h`The front door, with the list of all others: ${link(`${API}index.json`)}`,
@@ -60,7 +62,9 @@ ${ul(TOOLS.map((x) => h`${code(x.name)}: ${DOES[x.name] ?? x.title}`))}
     { id: 'description', title: 'For programs that look for it', body: ul([h`The description in OpenAPI 3.1: ${link(OPENAPI)}`, h`The catalogue of the interfaces: ${link(CATALOG)}`, h`The same in words, for AI: ${link('/llms.txt')}`]) },
     { id: 'terms', title: 'Terms', body: h`<p>The terms differ from record to record, and each file states its own under <code>license</code>. The texts are under ${textLicence()}. Each picture has its own licence and the name of its maker or holder. Whoever uses a record names its sources and the page of the museum. The museum says more under <a href="/about/licences/">${t('about.licences.title')}</a>.</p>` },
   ];
-  return { title: t('about.api.title'), line: t('about.api.line'), intro, sections, body: h`${intro}${sections.map((s) => h`
+  // The frame gives the lists their marks and the parts their distance in every museum (API_PAGE_CSS in site/lib/assets.ts), also where the museum resets both.
+  const framed = sections.map((s) => ({ ...s, body: h`<div class="api-part">${s.body}</div>` }));
+  return { title: t('about.api.title'), line: t('about.api.line'), intro: h`<div class="api-part">${intro}</div>`, sections: framed, body: h`<div class="api-part">${intro}</div>${framed.map((s) => h`
 <h2 id="${s.id}">${s.title}</h2>
 ${s.body}`)}` };
 }

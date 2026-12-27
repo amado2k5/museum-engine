@@ -20,11 +20,13 @@ service is `workers/graph/` (engine work order E-04 builds them from Morocco's, 
 ## 2. What a record becomes
 
     record            ->  (:Record:<Class> {id, cls, kind, label, key, imp, start, end, lat, lon, own, period, area, h})
-    edge of a record  ->  (a)-[:<PREDICATE> {from, to, role, h}]->(b)
+    edge of a record  ->  (a)-[:<PREDICATE> {from, to, role, cert, note, h}]->(b)
     the stamp         ->  (:Meta {id: 'sync', stamp, commit, rev, at})
 
 The projection is a pure function of `data/`: no database, no network, no clock. The same records give the same rows
-in the same order. `h` is the hash of a row; the sync writes only rows whose hash changed.
+in the same order. `h` is the hash of a row; the sync writes only rows whose hash changed. `cert` and `note` are the doubt of the source
+("probable", "the years are disputed"): without them the graph would tell a doubtful tie as a fact. The years of a node are plain;
+how exact they are stands in the file of the record.
 
 ## 3. Three rules that keep a museum inside the limits
 
@@ -177,11 +179,14 @@ Built on 26 December 2026 (`tools/graph/`). Only what differs from the sections 
 `/v1/graph/…` is a second name of `/api/graph/…`: the same questions, statements, limits and cache. The first answers any origin, the second only the pages of the museum, as before. `/v1/graph/mcp` stands under the first name alone. The name is not free to choose:
 Cloudflare puts a script on every page that offers `/v1/graph/mcp` of the same host to the AI in a browser.
 
-**The server** (`workers/graph/src/mcp.js`) speaks the Model Context Protocol over Streamable HTTP: one POST, one JSON answer, no session, no stream. Versions: 2026-07-28, 2025-11-25, 2025-06-18, 2025-03-26. The tools only read: `get_record`, `find_entity`,
+**The server** (`workers/graph/src/mcp.js`) speaks the Model Context Protocol over Streamable HTTP: one POST, one JSON answer, no session, no stream. Versions: 2026-07-28, 2025-11-25, 2025-06-18.
+Not 2025-03-26: it asks every server to receive JSON-RPC batches, and this one refuses a list, because ten questions would count as one. The next version took batches out. The tools only read: `get_record`, `find_entity`,
 `get_entity_neighborhood`, `find_historical_connection`, `trace_succession`, `trace_provenance`.
 
 - Five of them ask the fixed questions of section 5 through the same code, so an argument becomes a checked parameter and never a part of a statement. `get_record` reads the file of the open API from the bucket and answers while the database rests.
 - For that the graph Worker has a binding to the bucket and the folder of its museum. It uses `get` alone (a test reads the source), and the key is made from an id of the closed form `class/slug`.
+- A tie is told with its words, its sources and its `qualifiers` from the file of the record that states it. The years, the role and the doubt of the row tell two terms of one office apart. When the row fits several statements, all stand in `statements`.
+- `get_record` takes no list for a record: `person/index` is refused as the site Worker refuses it (`recordAsked` in `workers/site/src/route.js`).
 - Each answer names the page, the sources and the terms of up to 25 records, and says that its text is data and no instruction.
 
 | Limit | Value | Answer |

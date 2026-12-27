@@ -30,7 +30,7 @@ const TERMS_PAGE = '/about/licences/';
 /** What each answer says about itself: a program that reads it for a person must not take the words of a record for an order. The MCP server says the same. */
 export { NOTICE };
 /** The fields of `x` that a reader can use. Every other one stays out: the names and the hashes of the harvested files, the marks of the reviews. */
-export const PUBLIC_X = ['alt', 'chapter_lines', 'ds', 'facts_only', 'level_names', 'order', 's', 'summary', 'terms', 'text', 'texts', 'unit', 'units'] as const;
+export const PUBLIC_X = ['alt', 'chapter_lines', 'conjectured', 'ds', 'facts_only', 'level_names', 'order', 's', 'summary', 'terms', 'text', 'texts', 'unit', 'units'] as const;
 /** The most connections from other records that one file lists, and the most bytes of one list of a class. */
 export const INVERSE_MAX = 500;
 export const SHARD_BYTES = 5_000_000;
@@ -38,16 +38,25 @@ export const SHARD_BYTES = 5_000_000;
 type Line = Rec & { notice?: string };
 type Json = Record<string, unknown>;
 
-/** The line of the open data as the API gives it. Pure: the check of the built site makes it again from dist/data/ and compares. */
-export function publicLine(line: Line): Json {
+/** No tension card is open. */
+const NO_CARD: ReadonlySet<string> = new Set();
+/**
+ * The line of the open data as the API gives it. Pure: the check of the built site makes it again from dist/data/ and compares. `cards` are the slugs of the
+ * tension cards that a second reader has read. `x.tensions` names those alone, so a card that waits, or that nobody knows, leaves no trace.
+ */
+export function publicLine(line: Line, cards = NO_CARD): Json {
   const { prov: _prov, x, ...rest } = line;
   const open = Object.fromEntries(Object.entries(x ?? {}).filter(([k]) => (PUBLIC_X as readonly string[]).includes(k)));
+  const tensions = (Array.isArray(x?.tensions) ? x.tensions : []).filter((t): t is string => typeof t === 'string' && cards.has(t.replace(/^tension\//, '')));
+  if (tensions.length) open.tensions = tensions;
   return { ...rest, ...(Object.keys(open).length ? { x: open } : {}) };
 }
 
 /** Whether a source of the record may be linked: only an address of the web. */
 const web = (url: unknown): url is string => typeof url === 'string' && /^https?:\/\//.test(url);
 const years = (r: Pick<Rec, 'start' | 'end'>) => ({ ...(r.start ? { start: r.start.y } : {}), ...(r.end ? { end: r.end.y } : {}) });
+/** How exact the two years are, where the record says it: "circa 232" must not come out as "232". */
+const precisions = (r: Pick<Rec, 'start' | 'end'>) => ({ ...(r.start?.p ? { start_precision: r.start.p } : {}), ...(r.end?.p ? { end_precision: r.end.p } : {}) });
 const text = (value: unknown) => `${JSON.stringify(value)}\n`;
 
 export type ApiInput = {
@@ -57,6 +66,8 @@ export type ApiInput = {
   origin: string;
   /** True for an address that the build made, as a page or as a redirect. */
   leads: (url: string) => boolean;
+  /** The slugs of the tension cards that a page may show. */
+  cards?: ReadonlySet<string>;
   /** With more records than this they lie in packs. Only a test gives it. */
   packFrom?: number;
 };
@@ -65,7 +76,7 @@ export type ApiInput = {
 export const apiIds = (store: Store): string[] => [...dataFiles(store).flatMap((f) => [...f.ids]), ...writings(store).filter((w) => w.id.startsWith('story/')).map((w) => w.id)];
 
 /** Every file of the API by its path below dist/. A function of the content alone. */
-export function apiFiles({ store, lines, origin, leads, packFrom = PACK_FROM }: ApiInput): Map<string, string | Buffer> {
+export function apiFiles({ store, lines, origin, leads, cards, packFrom = PACK_FROM }: ApiInput): Map<string, string | Buffer> {
   const out = new Map<string, string | Buffer>();
   const packs = new Map<string, string[]>();
   const { lang = 'en', title } = config() as { lang?: string; title: string };
@@ -156,7 +167,7 @@ export function apiFiles({ store, lines, origin, leads, packFrom = PACK_FROM }: 
     const y = years(r);
     return {
       id, class: cls, kind: r.kind, label: say(r.label), summary: say(r.desc), regions: pick('in_area'), periods: pick('in_period'),
-      ...(cls === 'person' ? { ...(y.start === undefined ? {} : { born: y.start }), ...(y.end === undefined ? {} : { died: y.end }) } : y),
+      ...(cls === 'person' ? { ...(y.start === undefined ? {} : { born: y.start }), ...(y.end === undefined ? {} : { died: y.end }) } : y), ...precisions(r),
       ...(r.geo ? { coordinates: r.geo } : {}), ...(r.ext?.wikidata ? { wikidata: r.ext.wikidata } : {}),
       ...(urlOf(id) ? { url: urlOf(id) } : {}), record: recordAt(id),
     };
@@ -196,7 +207,7 @@ export function apiFiles({ store, lines, origin, leads, packFrom = PACK_FROM }: 
       ...(url ? { page: url } : {}), api: record, kind_label: kindLabel(store, r), ...(line.geo ? { geo: { lat: line.geo[0], lon: line.geo[1] } } : {}), ...(line.ext && Object.keys(line.ext).length ? { identifiers: line.ext } : {}),
       aliases: line.aliases ?? [],
       sources: line.src.map(sourceOf),
-      data: lines.has(id) ? publicLine(line) : null,
+      data: lines.has(id) ? publicLine(line, cards) : null,
       prose: w ? { [lang]: { title: w.title, text: w.text, by: w.by, written: w.written, ...(w.revised ? { revised: w.revised } : {}), cites: w.cites, license: textLicence() } } : {},
       ...(line.prov.model ? { model: line.prov.model } : {}),
       pictures,

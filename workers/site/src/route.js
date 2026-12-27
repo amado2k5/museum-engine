@@ -121,6 +121,8 @@ export function kindOf(path) {
 
 /** The catalogue of the APIs of this host (RFC 9727) and the description of the open API, as paths below the site. */
 export const CATALOG = '.well-known/api-catalog';
+/** RFC 9727, section 4.2: the profile says that this set of links is a catalogue of APIs. */
+export const CATALOG_TYPE = 'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"';
 export const OPENAPI = 'openapi/v1.json';
 export const OPENAPI_TYPE = 'application/vnd.oai.openapi+json';
 /** Where a program finds the open API: a header of every page and of every file of the API (docs/decisions.md, E35). */
@@ -249,7 +251,7 @@ export const CONTENT_TYPES = Object.freeze({
 export const OCTET_STREAM = 'application/octet-stream';
 /** The type is decided from the name, never from what the upload said. An unknown kind is never served as a page. */
 export function contentType(path) {
-  if (path.endsWith(`/${CATALOG}`) || path === CATALOG) return 'application/linkset+json; charset=utf-8';
+  if (path.endsWith(`/${CATALOG}`) || path === CATALOG) return CATALOG_TYPE;
   if (path.endsWith(`/${OPENAPI}`) || path === OPENAPI) return `${OPENAPI_TYPE}; charset=utf-8`;
   const slash = path.lastIndexOf('/');
   const dot = path.lastIndexOf('.');

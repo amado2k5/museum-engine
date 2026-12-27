@@ -20,7 +20,7 @@ Every record that a museum publishes can be read by a program at an address of i
 ## Steps
 
 1. Built in the engine: the files, the two Workers, the links in head, footer and header, the check `api`, the smoke test, the documents.
-2. In each museum, with its move to the version that has this: the three steps of section 7d. Proved in copies of Turkey (`site/theme/about.ts`) and Algeria (`site/templates/about.ts`).
+2. In each museum, with its move to the version that has this: the four steps of section 7d. Proved in copies of Turkey (`site/theme/about.ts`) and Algeria (`site/templates/about.ts`).
 3. A deploy of each museum. The founder starts it. The graph Worker goes first: it gets a binding to the bucket.
 4. After the first deploy: connect one real AI program to `/v1/graph/mcp` of one museum, and write what it did under the row of `STATE.md`.
 

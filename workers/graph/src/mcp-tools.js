@@ -54,7 +54,7 @@ export const TOOLS = Object.freeze([
     async run(args, ctx) {
       const { record, groups, counts } = await ctx.ask('neighbours', given({ id: args.slug, limit: whole(args.limit, 'limit') }));
       const tie = await ctx.records.ties([record.id]);
-      const said = groups.map((g) => ({ ...g, items: g.items.map((x) => ({ ...x, ...(g.dir === 'in' ? tie(record.id, g.predicate, x.id, true) : tie(record.id, g.predicate, x.id)) })) }));
+      const said = groups.map((g) => ({ ...g, items: g.items.map((x) => ({ ...x, ...tie(record.id, g.predicate, x.id, x, g.dir === 'in') })) }));
       return ctx.records.withTerms({ record, groups: said, counts }, [record.id, ...said.flatMap((g) => g.items.map((x) => x.id))]);
     },
   },
@@ -65,7 +65,7 @@ export const TOOLS = Object.freeze([
     async run(args, ctx) {
       const { endpoint: _e, graph: _g, licence: _l, ...found } = await ctx.ask('path', given({ from: args.from, to: args.to }));
       const tie = await ctx.records.ties(found.paths.flatMap((p) => p.steps.map((s) => s.a)));
-      const paths = found.paths.map((p) => ({ ...p, steps: p.steps.map((s) => ({ ...s, ...tie(s.a, s.predicate, s.b) })) }));
+      const paths = found.paths.map((p) => ({ ...p, steps: p.steps.map((s) => ({ ...s, ...tie(s.a, s.predicate, s.b, s) })) }));
       return ctx.records.withTerms({ ...found, paths }, [found.from.id, found.to.id, ...paths.flatMap((p) => p.nodes.map((n) => n.id))]);
     },
   },
@@ -77,7 +77,7 @@ export const TOOLS = Object.freeze([
       const { endpoint: _e, graph: _g, licence: _l, ...found } = await ctx.ask('lineage', given({ id: args.slug, dir: args.direction }));
       const tie = await ctx.records.ties(found.edges.map((e) => e.a));
       const ids = [found.record.id, ...[...(found.back ?? []), ...(found.forward ?? [])].flatMap((c) => c.nodes.map((n) => n.id))];
-      return ctx.records.withTerms({ ...found, edges: found.edges.map((e) => ({ ...e, ...tie(e.a, e.predicate, e.b) })) }, ids);
+      return ctx.records.withTerms({ ...found, edges: found.edges.map((e) => ({ ...e, ...tie(e.a, e.predicate, e.b, e) })) }, ids);
     },
   },
   {
@@ -87,7 +87,7 @@ export const TOOLS = Object.freeze([
     async run(args, ctx) {
       const { endpoint: _e, graph: _g, licence: _l, ...found } = await ctx.ask('provenance', given({ id: args.slug }));
       const tie = await ctx.records.ties([found.record.id]);
-      return ctx.records.withTerms({ ...found, links: found.links.map((x) => ({ ...x, ...tie(found.record.id, x.predicate, x.target.id) })) }, [found.record.id, ...found.links.map((x) => x.target.id)]);
+      return ctx.records.withTerms({ ...found, links: found.links.map((x) => ({ ...x, ...tie(found.record.id, x.predicate, x.target.id, x) })) }, [found.record.id, ...found.links.map((x) => x.target.id)]);
     },
   },
 ]);

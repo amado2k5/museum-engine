@@ -442,7 +442,7 @@ test('the open API: any origin may read it, OPTIONS is answered, and every page 
   const bucket = site({ 'testland/site/api/v1/place/aldham.json': '{"id":"place/aldham"}', 'testland/site/api/v1/graph/nodes.ndjson': '{}\n', 'testland/site/openapi/v1.json': '{}', 'testland/site/.well-known/api-catalog': '{"linkset":[]}' });
   const env = production(bucket);
   for (const [path, type] of [['/api/v1/place/aldham.json', 'application/json; charset=utf-8'], ['/api/v1/graph/nodes.ndjson', 'application/x-ndjson; charset=utf-8'], ['/openapi/v1.json', 'application/vnd.oai.openapi+json; charset=utf-8'],
-    ['/.well-known/api-catalog', 'application/linkset+json; charset=utf-8'], ['/data/a.json', 'application/json; charset=utf-8'], ['/llms.txt', 'text/plain; charset=utf-8']]) {
+    ['/.well-known/api-catalog', 'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"'], ['/data/a.json', 'application/json; charset=utf-8'], ['/llms.txt', 'text/plain; charset=utf-8']]) {
     const res = await ask(env, path, { headers: { origin: 'https://somebody.example', cookie: 'a=b' } });
     assert.deepEqual([res.status, res.headers.get('content-type'), res.headers.get('access-control-allow-origin'), res.headers.get('access-control-allow-credentials'), res.headers.get('set-cookie')], [200, type, '*', null, null], path);
     assert.equal(res.headers.get('link'), API_LINK, path);

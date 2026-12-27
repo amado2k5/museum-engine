@@ -472,6 +472,9 @@ Every museum has an open API like the one of islam.museum (decision E35): JSON f
 the veiled ones. Two things of a line stay out: `prov`, and every field of `x` that is not in `PUBLIC_X`. So a new field of `x` is never published by accident. Each record has its page (`url`), its sources and its terms
 (`license`), which differ from record to record. While the museum is being filled, the front door and the coverage say so under `opening`.
 
+**A doubt goes with the fact.** `start_precision` and `end_precision` stand beside the years in the record, in the lists, in `nodes.ndjson` and in the answers of the MCP server (for a person they belong to `born` and `died`). The `qualifiers` of a tie keep
+`cert` and `note`, in the files and in the graph. Of `x`, `conjectured` comes out, and `tensions` with the names of those cards alone that a second reader has read.
+
 **No file says when it was made.** The front door, `meta/index.json` and `meta/coverage.json` have a `revision`, a hash of the content. A second build of the same commit writes the same bytes, so a deploy sends only what changed.
 
 **One file for each record, or packs.** Up to 4,096 records (`PACK_FROM` in `workers/site/src/route.js`) each record is a file. Above that they lie in 4,096 text files under `/api/v1/packs/`, in the form of the museum of Egypt, and both
@@ -481,12 +484,14 @@ Workers take a record out of its pack. The address of the record does not change
 "MCP for AI" in the footer (`site/lib/foot-links.ts`: after the link to `/about/data/`, else at the end of the list that has `/about/`; a footer with neither stops the build). The site Worker sends the same as a `Link` header; `llms.txt` has a
 section and `robots.txt` has comments. The meta tag is no standard. It is the one that Egypt uses.
 
-**What a museum does.** Three steps, in the pull request that moves it to this version:
+**What a museum does.** Four steps, in the pull request that moves it to this version:
 
 1. In its template of the pages about itself, add the key `api` to the list of pages and write the page: `apiPage(store)` gives `title`, `line` and `body`. A museum whose sections have a frame of their own takes `intro` and `sections` and keeps the ids
-   of the headings, because the footer leads to `#mcp`. `apiPage(store, { list: 'plain' })` gives the lists the class of the museum.
+   of the headings, because the footer leads to `#mcp`. `apiPage(store, { list: 'plain' })` gives the lists the class of the museum. Marks and distances of its lists come with the engine (`API_PAGE_CSS` in `site/lib/assets.ts`).
 2. `/about/api/` into `site/addresses.lock` (`museum addresses:lock`) and into `also` of `site/check-pages.json`.
 3. If the template reads its own line for each page (`tl.about.api.line` in Turkey, `about.api.desc` in Pakistan, `about.api` in Sudan), that line in `site/strings/en.json`.
+
+4. `museum graph:plan`, and `derived/graph-plan.json` with it: the graph now holds `cert` and `note` of a tie, so the revision changes in a museum that has such ties (Turkey, Syria, Pakistan and Sudan on 27 December 2026).
 
 The check `api` of `check:built` compares the API with `dist/data/` in both directions, reads every file against `/openapi/v1.json`, and is red when a museum has no page.
 
@@ -498,13 +503,13 @@ The check `api` of `check:built` compares the API with `dist/data/` in both dire
 | `prose.en.text`, whole Markdown | the same place | `article.markdown` | a text twice would double the file |
 | `data`: the record of the open data | the same place | only the fields without a name of their own | as above |
 | `items` in the list of a class | the same | `records` | as above |
-| `start`, `end`, `born`, `died`: years; the full date in `data` | the same | `start`, `end`: objects | as above |
+| `start`, `end`, `born`, `died`: years, with `start_precision` and `end_precision`; the full date in `data` | years without a precision | `start`, `end`: objects | as above |
 | `connections`: up to 500 of the others' statements, `qualifiers` apart | all of them; a second file holds two steps | up to 100 of each relation, qualifiers inside | a museum has no file of two steps |
 | `revision` | a date | a date | a date in a file is a write at every deploy |
 | terms: `cc0`, `credit`, `by-sa`, `odbl` | always CC0 | `cc0`, `credit`, `odbl` | the sources ask for it |
 | no `wings`, `themes`, `tags`, no `/features/`, no `meta/counts.json`; `related` is empty | has them | has none | a museum has no such thing |
 | no graph export, shape or backbone; `neighbours`, `path`, `lineage`, `provenance` | other names under `/v1/graph/` | the same as here | the questions of the engine existed before |
-| MCP tools of Egypt's names; one message for each POST | `trace_intellectual_lineage` and two more of its own subjects | the same names; up to 10 messages | a batch would be ten questions for one count, and MCP took it out in 2025-06-18 |
+| MCP tools of Egypt's names; one message for each POST, so no protocol version 2025-03-26 | `trace_intellectual_lineage` and two more of its own subjects | the same names; up to 10 messages | a batch would be ten questions for one count, and MCP took it out in 2025-06-18 |
 
 ## 8. Scripts and text
 

@@ -14,7 +14,7 @@ import type { Out } from './out.ts';
 import { capital } from './labels.ts';
 import type { Store } from './store.ts';
 import { rowAddress } from './ways.ts';
-import { withoutUnread } from './frames.ts';
+import { openTensions, withoutUnread } from './frames.ts';
 import { dataFiles, dataLicence, dataTermsLine, licenceName, textLicence } from './licence.ts';
 import { TEXTS_FILE, writings } from './writings.ts';
 import { API, API_PAGE, CATALOG, MCP, OPENAPI } from './api-address.ts';
@@ -162,7 +162,7 @@ ${about.length ? about.join('\n') + '\n' : ''}- Source code and data: https://gi
 
   // The same records once more as the open API, one file for each: from the lines above and from nothing else.
   const leads = (url: string) => has(url) || url in redirects || Boolean(info.partial);
-  for (const [path, body] of apiFiles({ store, origin: at, leads, lines: new Map([...open].map(([id, line]) => [id, JSON.parse(line) as Rec])) })) out.write(path, body);
+  for (const [path, body] of apiFiles({ store, origin: at, leads, cards: new Set(openTensions().keys()), lines: new Map([...open].map(([id, line]) => [id, JSON.parse(line) as Rec])) })) out.write(path, body);
 
   // The build report holds counts only. Times change from run to run and are printed, not written.
   const records: Record<string, number> = {};

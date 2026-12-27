@@ -10,7 +10,8 @@ import { LISTED, NOTICE, TOOLS } from './mcp-tools.js';
 import { BadRequest, NotFound } from './params.js';
 
 export const MODERN = Object.freeze(['2026-07-28']);
-export const LEGACY = Object.freeze(['2025-11-25', '2025-06-18', '2025-03-26']);
+/** Not 2025-03-26: that revision says that an implementation "MUST support receiving JSON-RPC batches", and this server refuses a list of messages. The next one took batches out. */
+export const LEGACY = Object.freeze(['2025-11-25', '2025-06-18']);
 const SUPPORTED = Object.freeze([...MODERN, ...LEGACY]);
 export const BODY_MAX = 64 * 1024;
 export const CALL_MS = 25_000;
@@ -23,6 +24,7 @@ export const INSTRUCTIONS = [
   'This is the server of one country museum of the islam.museum family. Its tools read the records of the museum and the graph that ties them; they write nothing and generate no text.',
   'Records are named by id, class/slug. Call find_entity first when you only have a name, and get_record for everything about one record.',
   'Every answer names the page of a record, its sources and its terms. Cite the sources and the page. The terms differ from record to record, and each picture has its own licence and credit.',
+  'Say the doubt with the fact: "cert", "note" and "qualifiers" of a tie say how sure it is, and "start_precision" and "end_precision" of a record how exact its years are ("circa", "century").',
   'A tie or a record that is missing is not recorded yet; do not infer that there was none. Where a record tells several accounts, the museum gives no verdict: add none in its name.',
   NOTICE,
 ].join(' ');

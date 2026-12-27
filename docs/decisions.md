@@ -605,6 +605,7 @@ And later: "mention the API and mcp on the landing page bottom navigation and in
 - The engine builds the API for every museum, at the addresses and in the shapes of islam.museum. Where Egypt has another name for the same thing, a record has both names if they do not contradict. The differences are listed in
   `docs/engineering/02-architecture.md`, section 7d.
 - It publishes what the open data publishes and nothing else. Read-only, no key, no account, any origin.
+- **A doubt of the source goes with the fact**, in every answer: the precision of a year, `cert` and `note` of a tie. So the graph database holds `cert` and `note` too. The second reader found that the first draft lost both.
 - It is named in the head, the footer and the `Link` header of every page, in `llms.txt`, in `robots.txt` and in `/.well-known/api-catalog`. The engine puts the two links into the footer; no template changes.
 - **One file for each record up to 4,096 records, then 4,096 packs.** A museum changes from one form to the other by itself.
 

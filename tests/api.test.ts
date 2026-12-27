@@ -70,6 +70,38 @@ test('nothing withheld comes out: no hidden picture, no file of a veiled one, no
   assert.deepEqual(publicLine({ id: 'media/a', kind: 'x', label: 'A', src: [], prov: { by: 'ingest/x', v: 1 }, x: { set: 'c' } }), { id: 'media/a', kind: 'x', label: 'A', src: [] });
 });
 
+test('a year keeps its precision in the record, in the list and in the graph; a card is named when it has been read', () => {
+  const made = (lines: ReadonlyMap<string, Rec>, cards?: ReadonlySet<string>) => apiFiles({ store: loadStore(), lines, origin: 'https://testland.islam.museum', leads: built().leads, cards });
+  const change = new Map<string, Rec>([...built().lines] as [string, Rec][]);
+  const person = [...change.keys()].find((id) => id.startsWith('person/'))!;
+  change.set('object/test-cup', { ...change.get('object/test-cup')!, start: { y: 232, p: 'circa' }, end: { y: 300, p: 'century' }, x: { conjectured: true, tensions: ['read', 'waits', 7] } } as unknown as Rec);
+  change.set(person, { ...change.get(person)!, start: { y: 700, p: 'decade' }, end: { y: 760 } } as Rec);
+  const out = made(change, new Set(['read']));
+  const get = (f: string) => JSON.parse(String(out.get(f)));
+  const doc = json('openapi/v1.json');
+  for (const [id, want] of [['object/test-cup', { start: 232, end: 300, start_precision: 'circa', end_precision: 'century' }], [person, { born: 700, died: 760, start_precision: 'decade' }]] as const) {
+    const nodes = String(out.get('api/v1/graph/nodes.ndjson')).trim().split('\n').map((l) => JSON.parse(l));
+    const places = [get(`api/v1/${id}.json`), get(`api/v1/${id.split('/')[0]}/index.json`).items.find((r: Rec) => r.id === id), nodes.find((r) => r.id === id)];
+    for (const [i, r] of places.entries()) {
+      assert.deepEqual(Object.fromEntries(['start', 'end', 'born', 'died', 'start_precision', 'end_precision'].filter((k) => r[k] !== undefined).map((k) => [k, r[k]])), want, `${id} ${i}`);
+      assert.deepEqual(schemaFaults({ $ref: `#/components/schemas/${i ? 'Row' : 'Record'}` }, r, doc), []);
+    }
+  }
+  assert.deepEqual(get('api/v1/object/test-cup.json').data.x, { conjectured: true, tensions: ['read'] });
+  assert.deepEqual(JSON.parse(String(made(change).get('api/v1/object/test-cup.json'))).data.x, { conjectured: true });
+});
+
+test('the page says what differs, what a missing record means and where a doubt stands; its lists have marks', () => {
+  const page = text.get('about/api/index.html')!;
+  assert.match(page, /follow those of/);
+  assert.match(page, /Some things differ from museum to museum/);
+  assert.doesNotMatch(page, /can read this one/);
+  assert.match(page, /missing is not recorded yet/);
+  assert.match(page, /<code>start_precision<\/code>/);
+  assert.match(page, /<div class="api-part"><ul/);
+  assert.match(readFileSync(join(tmp, 'one', 'assets/site.css'), 'utf8'), /\.api-part ul\{list-style:disc/);
+});
+
 test('a museum of many records keeps them in packs, with the same words in them', () => {
   const store = loadStore();
   const lines = built().lines as ReadonlyMap<string, Rec>;

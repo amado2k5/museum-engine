@@ -6,6 +6,7 @@ import { gunzipSync } from 'node:zlib';
 import { isDeepStrictEqual } from 'node:util';
 import { API, API_PAGE, CATALOG, MCP, OPENAPI, recordFile } from '../../site/lib/api-address.ts';
 import { NOTICE, publicLine } from '../../site/lib/api.ts';
+import { openTensions } from '../../site/lib/frames.ts';
 import { waitingPages } from './second-reader.ts';
 import { fromPack, packOf } from '../../workers/site/src/route.js';
 import { config, hosting, isFilling } from '../lib/config.mjs';
@@ -24,6 +25,8 @@ export type Built = {
   stories: readonly string[];
   /** The records that no visitor may see yet. */
   waiting: readonly string[];
+  /** The slugs of the tension cards that have been read. */
+  cards?: ReadonlySet<string>;
   leads: (path: string) => boolean;
   origin: string;
   filling: boolean;
@@ -66,7 +69,7 @@ export function apiFaults(b: Built): Problem[] {
     hold('Record', r, path);
     const line = b.lines.get(id);
     if (r.id !== id || r.record !== `${b.origin}${recordFile(id)}`) say(path, 'the file does not name its own record');
-    if (!isDeepStrictEqual(r.data, line ? JSON.parse(JSON.stringify(publicLine(line))) : null)) say(path, 'the record is not the one of the open data');
+    if (!isDeepStrictEqual(r.data, line ? JSON.parse(JSON.stringify(publicLine(line, b.cards))) : null)) say(path, 'the record is not the one of the open data');
     if (r.url && !b.leads(String(r.url).slice(b.origin.length))) say(path, `it names the page ${r.url}, which the build did not make`);
     if (r.notice !== NOTICE) say(path, 'it does not say that its text is data and no instruction');
     if (line && !line.src.every((s, i) => r.sources[i]?.id === s.id)) say(path, 'it does not name the sources of the record in their order');
@@ -133,6 +136,7 @@ function readDist(): Built {
     stories: unpack(listed.texts.file.slice(1)).map((w) => w.id as string).filter((id) => id.startsWith('story/')),
     read: (path) => { if (!known.has(path)) { if (!all.has(path)) return undefined; const text = readFileSync(join(DIST, path), 'utf8'); if (path.endsWith('.html')) return text; known.set(path, text); } return known.get(path); },
     waiting: [...waitingPages()].map((x) => (Array.isArray(x) ? x[0] : x) as string),
+    cards: new Set(openTensions().keys()),
     leads: (path) => all.has(`${path.slice(1)}index.html`) || path in redirects, origin: hosting().environments.production.origin, filling: isFilling(config()),
   };
 }

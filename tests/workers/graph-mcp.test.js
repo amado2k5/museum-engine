@@ -8,7 +8,7 @@ import { schemaFaults } from '../../tools/check/json-schema.ts';
 import { SAYS } from '../../workers/graph/src/neo4j.js';
 import { BODY_MAX, LEGACY, MODERN } from '../../workers/graph/src/mcp.js';
 import { NOTICE, TOOLS } from '../../workers/graph/src/mcp-tools.js';
-import { FILE_MAX } from '../../workers/graph/src/records.js';
+import { FILE_MAX, recordsOf } from '../../workers/graph/src/records.js';
 import { forgetRevision, handleRequest } from '../../workers/graph/src/service.js';
 import * as S from '../../workers/graph/src/statements.js';
 import { memoryBucket } from '../deploy/local-host.js';
@@ -23,10 +23,12 @@ const holds = (name, value) => assert.deepEqual(schemaFaults({ $ref: `#/componen
 /** The files of the open API for the records of the fixture, as short as the tools read them. */
 function files() {
   const all = fixture();
-  const ends = all.flatMap((r) => (r.rel ?? []).map(([type, to]) => ({ from: r.id, type, to })));
+  const ends = all.flatMap((r) => (r.rel ?? []).map(([type, to, { s: _s, ...q } = {}]) => ({ from: r.id, type, to, ...(Object.keys(q).length ? { qualifiers: q } : {}) })));
+  // The two terms of one office rest on two sources.
+  const more = (e) => ({ sources: [e.type === 'held_office' ? `source/term-${-e.qualifiers.from}` : 'source/test-notes'], ...(e.qualifiers ? { qualifiers: e.qualifiers } : {}) });
   return Object.fromEntries(all.map((r) => [`testland/site/api/v1/${r.id}.json`, JSON.stringify({
-    id: r.id, label: { en: r.label }, url: `${SITE}/${r.id}/`, record: `${SITE}/api/v1/${r.id}.json`, sources: [{ id: 'source/test-notes', label: 'Test notes', loc: 'page 1' }],
-    connections: [...ends.filter((e) => e.from === r.id).map((e) => ({ to: e.to, type: e.type, inverse: false, says: 'out', sources: ['source/test-notes'] })), ...ends.filter((e) => e.to === r.id).map((e) => ({ to: e.from, type: e.type, inverse: true, says: 'in', sources: ['source/test-notes'] }))],
+    id: r.id, label: { en: r.label }, url: `${SITE}/${r.id}/`, record: `${SITE}/api/v1/${r.id}.json`, ...(r.start ? { born: r.start.y, start_precision: 'circa' } : {}), ...(r.end ? { died: r.end.y, end_precision: 'decade' } : {}), sources: [{ id: 'source/test-notes', label: 'Test notes', loc: 'page 1' }],
+    connections: [...ends.filter((e) => e.from === r.id).map((e) => ({ to: e.to, type: e.type, inverse: false, says: 'out', ...more(e) })), ...ends.filter((e) => e.to === r.id).map((e) => ({ to: e.from, type: e.type, inverse: true, says: 'in', ...more(e) }))],
     license: { prose: 'CC BY-SA 4.0', data: 'CC0 1.0', terms: 'cc0', credit: [], page: `${SITE}/about/licences/` },
   })]));
 }
@@ -66,6 +68,9 @@ test('the sequence of a client: initialize, the notification, tools/list, tools/
   assert.deepEqual((await w.rpc('ping')).result, {});
   // A client that asks for a version that nobody knows gets the newest one of its kind.
   assert.equal((await w.rpc('initialize', { protocolVersion: '1999-01-01' })).result.protocolVersion, LEGACY[0]);
+  // 2025-03-26 asks every server to take a list of messages. This one refuses a list, so it does not offer that version.
+  assert.equal((await w.rpc('initialize', { protocolVersion: '2025-03-26' })).result.protocolVersion, LEGACY[0]);
+  assert.ok(![...MODERN, ...LEGACY].includes('2025-03-26'));
 });
 
 test('every tool answers with the page, the sources and the terms of the records, and says that the text is data', async () => {
@@ -86,6 +91,51 @@ test('every tool answers with the page, the sources and the terms of the records
   const only = (await w.tool('find_entity', { query: 'reed', classes: ['holder'], limit: 1 })).structuredContent;
   assert.deepEqual(only.results.map((r) => r.id), ['holder/reed-museum']);
   assert.equal((await w.tool('get_record', { slug: 'person/sened' })).structuredContent.id, 'person/sened');
+});
+
+test('a doubt of the source goes with the tie and with the year, in every tool and in the plain questions', async () => {
+  const w = await world();
+  const own = async (name, args) => (await w.tool(name, args)).structuredContent;
+  const doubt = { cert: 'probable', note: 'the years are disputed' };
+  const has = (x, want, label) => { assert.deepEqual(x.qualifiers, want, label); assert.deepEqual([x.cert, x.note], [want.cert, want.note], label); };
+  const near = await own('get_entity_neighborhood', { slug: 'person/sened', limit: 25 });
+  has(near.groups.find((g) => g.predicate === 'successor_of' && g.dir === 'out').items[0], doubt, 'neighbours');
+  const other = await own('get_entity_neighborhood', { slug: 'person/hor-aha', limit: 25 });
+  has(other.groups.find((g) => g.predicate === 'successor_of' && g.dir === 'in').items[0], doubt, 'neighbours, from the other side');
+  const way = await own('find_historical_connection', { from: 'person/sened', to: 'person/hor-aha' });
+  has(way.paths.flatMap((p) => p.steps).find((s) => s.predicate === 'successor_of'), doubt, 'path');
+  const line = await own('trace_succession', { slug: 'person/sened', direction: 'both' });
+  has(line.edges.find((e) => e.predicate === 'successor_of' && e.a === 'person/sened'), doubt, 'lineage');
+  const from = await own('trace_provenance', { slug: 'object/stela-of-sened' });
+  has(from.links.find((x) => x.predicate === 'made_in'), { cert: 'possible', note: 'attributed by the holder' }, 'provenance');
+  assert.equal(from.links.find((x) => x.predicate === 'found_at').qualifiers, undefined);
+  // The same without MCP: the answer has no file beside it, so the graph itself must know the doubt.
+  for (const path of ['/neighbours?id=person/sened', '/path?from=person/sened&to=person/hor-aha', '/lineage?id=person/sened']) assert.match(await (await w.get(`/v1/graph${path}`)).text(), /"cert":"probable","note":"the years are disputed"/, path);
+  assert.match(await (await w.get('/v1/graph/provenance?id=object/stela-of-sened')).text(), /"cert":"possible","note":"attributed by the holder"/);
+  const card = near.records.find((r) => r.id === 'person/sened');
+  assert.deepEqual([card.born, card.start_precision, card.died, card.end_precision], [-1870, 'circa', -1820, 'decade']);
+});
+
+test('an office held twice: each term has its own years and its own source, and a tie that cannot be told apart names all', async () => {
+  const w = await world();
+  const near = (await w.tool('get_entity_neighborhood', { slug: 'person/teti-ankh', limit: 25 })).structuredContent;
+  const terms = near.groups.find((g) => g.predicate === 'held_office').items;
+  assert.deepEqual(terms.map((x) => [x.from, x.to, x.sources]).sort(), [[-1821, -1820, ['source/term-1821']], [-1825, -1822, ['source/term-1825']]].sort());
+  // The graph knows less than the file: no guess, both statements.
+  const tie = await recordsOf(w.env).ties(['person/teti-ankh']);
+  const both = tie('person/teti-ankh', 'held_office', 'topic/keeper-of-the-seal', {});
+  assert.deepEqual([both.sources, both.statements.length, both.qualifiers], [['source/term-1825', 'source/term-1821'], 2, undefined]);
+  assert.deepEqual(tie('person/teti-ankh', 'held_office', 'person/nobody', {}), {});
+});
+
+test('get_record takes no list for a record, also when a file of that name is there', async () => {
+  const w = await world();
+  for (const slug of ['person/index', 'meta/index', 'meta/coverage', 'meta/words']) {
+    w.bucket.objects.set(`testland/site/api/v1/${slug}.json`, '{"class":"person","items":[]}');
+    const out = await w.tool('get_record', { slug });
+    assert.equal(out.isError, true, slug);
+    assert.match(out.content[0].text, /no public record/, slug);
+  }
 });
 
 test('revision 2026-07-28: the version in every message and in the headers', async () => {

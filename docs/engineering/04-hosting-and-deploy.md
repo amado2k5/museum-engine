@@ -113,7 +113,7 @@ must name the same museum as `HOST`. Otherwise every answer is a 500 with one pl
 | `/media/<file>`, `/tiles/<file>` | the object `<slug>/media/<file>` or `<slug>/tiles/<file>` |
 | `/api/graph…` | the graph Worker, through the binding `GRAPH`; without it 503 and `retry-after: 300` |
 | `/v1/graph…` | the graph Worker too, open to every origin; the only POST that passes is `/v1/graph/mcp` |
-| `/.well-known/api-catalog` | the object of that name, as `application/linkset+json` |
+| `/.well-known/api-catalog` | the object of that name, as `application/linkset+json` with the `profile` of RFC 9727 |
 | `/api/v1/<class>/<slug>.json` | the object; if there is none, the record out of its pack; else a former id or a 404 |
 | any other file name | the object `<slug>/site/<path>` |
 | `/_meta/…`, `/404.html`, `/media/`, a path with `..`, `//` or a hidden name | a 404 |

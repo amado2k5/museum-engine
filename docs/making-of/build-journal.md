@@ -194,3 +194,6 @@ The founder asked for an open API like that of islam.museum, and that AI and cra
 The smoke test of the first draft read a field of the index that only its own invented test site had.
 
 **What it taught.** A test site that is written by hand agrees with the code that was written beside it. The smoke test now also runs against the built test museum.
+
+The second reader found no leak, but a doubt that was lost: "found at Palmyra", where the record says "probable", and 232, where it says "about 232". Each short form of a record is a place where a doubt can fall out. The tests now follow one doubtful tie and one
+rough year through every answer.

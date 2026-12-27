@@ -10,6 +10,7 @@ import type { NameLanguages } from '../../tools/ingest/lib/names-in.ts';
 import { writeCompact } from '../../tools/ingest/wikidata-compact.ts';
 import type { SelectedList } from '../../tools/ingest/selected.ts';
 import type { Rec } from '../../tools/ingest/lib/types.ts';
+import { fixtureIm } from './im-repo.ts';
 
 export const ENGINE = join(import.meta.dirname, '..', '..');
 const OWN = join(ENGINE, 'tests', 'fixtures', 'ingest', 'own');
@@ -26,8 +27,9 @@ export class TestMuseum {
   /**
    * `fresh`: as before the first import. The lines of the museum's own manifest become a harvest, whose files a test can change.
    * `places`: with the step of that name and its small harvest (tests/lib/places-harvest.ts); a fresh museum has it only when a test asks.
+   * `im`: with the step of that name, which reads a made-up islam.museum (tests/lib/im-repo.ts); it needs the places.
    */
-  constructor(t: { after(f: () => void): void }, { fresh = true, places = !fresh }: { fresh?: boolean; places?: boolean } = {}) {
+  constructor(t: { after(f: () => void): void }, { fresh = true, places = !fresh, im = !fresh }: { fresh?: boolean; places?: boolean; im?: boolean } = {}) {
     t.after(() => rmSync(this.dir, { recursive: true, force: true }));
     cpSync(join(ENGINE, 'fixture'), this.root, { recursive: true, filter: (f) => !f.startsWith(join(ENGINE, 'fixture', 'dist')) });
     cpSync(join(ENGINE, 'tests', 'fixtures', 'private'), this.private, { recursive: true });
@@ -37,6 +39,12 @@ export class TestMuseum {
       for (const f of ['ingest/ledger', 'ingest/reports', 'ingest/stamps.json', 'data/object/selected-first-00.jsonl', 'data/media/selected-first-00.jsonl']) rmSync(join(this.root, f), { recursive: true });
       cpSync(OWN, this.raw, { recursive: true });
       rmSync(join(this.root, 'data/place/places-00.jsonl'));
+      for (const cls of ['event', 'person', 'place', 'source']) rmSync(join(this.root, `data/${cls}/im-00.jsonl`));
+      if (!im) {
+        for (const f of ['ingest/im.json', 'schema/geo']) rmSync(join(this.root, f), { recursive: true });
+        const order = this.json<{ steps: { name: string }[] }>('ingest/order.json');
+        this.write('ingest/order.json', { ...order, steps: order.steps.filter((s) => s.name !== 'im') });
+      }
       let lines = this.read('ingest/own-manifest.jsonl');
       if (!places) {
         for (const p of ['wikidata/entities', 'index']) rmSync(join(this.raw, p), { recursive: true });
@@ -90,19 +98,19 @@ export class TestMuseum {
   /** Runs a command of the museum. */
   museum(args: string[], env: Record<string, string> = {}): { code: number; text: string } {
     const r = spawnSync(process.execPath, [join(ENGINE, 'bin', 'museum.ts'), ...args], { cwd: this.root, encoding: 'utf8',
-      env: { ...process.env, MUSEUM_ROOT: this.root, MUSEUM_RAW: this.raw, MUSEUM_OWN_RAW: OWN, MUSEUM_PRIVATE: this.private, MUSEUM_WORK: join(this.dir, 'work'), MUSEUM_BASE_REF: 'published', ...env } });
+      env: { ...process.env, MUSEUM_ROOT: this.root, MUSEUM_RAW: this.raw, MUSEUM_OWN_RAW: OWN, MUSEUM_PRIVATE: this.private, MUSEUM_WORK: join(this.dir, 'work'), MUSEUM_BASE_REF: 'published', IM_REPO: fixtureIm().dir, ...env } });
     return { code: r.status ?? -1, text: `${r.stdout}${r.stderr}` };
   }
   /** Runs a tool of the engine that is no command of the museum. */
   tool(file: string, ...args: string[]): { code: number; text: string } {
     const r = spawnSync(process.execPath, [join(ENGINE, file), ...args], { cwd: this.root, encoding: 'utf8',
-      env: { ...process.env, MUSEUM_ROOT: this.root, MUSEUM_RAW: this.raw, MUSEUM_OWN_RAW: OWN, MUSEUM_PRIVATE: this.private, MUSEUM_WORK: join(this.dir, 'work'), MUSEUM_BASE_REF: 'published' } });
+      env: { ...process.env, MUSEUM_ROOT: this.root, MUSEUM_RAW: this.raw, MUSEUM_OWN_RAW: OWN, MUSEUM_PRIVATE: this.private, MUSEUM_WORK: join(this.dir, 'work'), MUSEUM_BASE_REF: 'published', IM_REPO: fixtureIm().dir } });
     return { code: r.status ?? -1, text: `${r.stdout}${r.stderr}` };
   }
   /** Runs `museum ingest`. `check` is the text of the result without the lines of the checks that passed. */
   ingest(args: string[] = ['--on', '2026-12-27'], env: Record<string, string> = {}): { code: number; text: string } {
     const r = spawnSync(process.execPath, [join(ENGINE, 'bin', 'museum.ts'), 'ingest', ...args], { cwd: this.root, encoding: 'utf8',
-      env: { ...process.env, MUSEUM_ROOT: this.root, MUSEUM_RAW: this.raw, MUSEUM_OWN_RAW: OWN, MUSEUM_PRIVATE: this.private, MUSEUM_WORK: join(this.dir, 'work'), MUSEUM_BASE_REF: 'published', ...env } });
+      env: { ...process.env, MUSEUM_ROOT: this.root, MUSEUM_RAW: this.raw, MUSEUM_OWN_RAW: OWN, MUSEUM_PRIVATE: this.private, MUSEUM_WORK: join(this.dir, 'work'), MUSEUM_BASE_REF: 'published', IM_REPO: fixtureIm().dir, ...env } });
     return { code: r.status ?? -1, text: `${r.stdout}${r.stderr}`.split('\n').filter((l) => !l.startsWith('ok ')).join('\n') };
   }
   /** The steps of the museum after "base". */

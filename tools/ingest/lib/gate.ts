@@ -51,7 +51,7 @@ import { dressed, FRAMES, missingRows, ofList, openWords, readOwnWords, undresse
 import { Registry } from './registry.ts';
 import { keepBlocked, lostLines, outsideRepository, privateCount, safeRow, writeReport, type BlockedCase, type HeldRow, type PrivateRow } from './reports.ts';
 import { INDEXED, NameIndex } from './resolve.ts';
-import { Shards } from './shards.ts';
+import { numberIn, Shards } from './shards.ts';
 import type { Rec } from './types.ts';
 
 const KEY = takeShardKey();
@@ -898,7 +898,9 @@ export class Gate {
       // The hash of the file that the record stands for. The second reader's line of a framed page rests on it (site/lib/frames.ts):
       // another picture under the old path makes that line stale. While a file is away, the record stands for the one that was imported.
       const state = this.stateOf(path);
-      rec.x = { ...rec.x, sha256: (state.state === 'live' ? state.sha256 : this.#was(path)?.sha256) ?? this.line(path).sha256.toLowerCase() };
+      // The note of the museum on a printed map comes from its file alone, whatever the record held before (schema/map-notes.json).
+      const { map_note: _, ...x } = rec.x ?? {};
+      rec.x = { ...x, ...(lic.note ? { map_note: lic.note } : {}), sha256: (state.state === 'live' ? state.sha256 : this.#was(path)?.sha256) ?? this.line(path).sha256.toLowerCase() };
       const kept = this.line(path).credit;
       if (kept && rec.credit !== undefined && one(kept) !== one(rec.credit)) { refuse('its credit is not the credit line of the manifest, word for word'); continue; }
       rec.credit ??= kept;
@@ -939,11 +941,12 @@ export class Gate {
 
   /** Edges lead to the record that stands, and never to the record itself. An edge to a record that is not there waits for it (shards.ts); one to a record that a private list holds back is dropped. */
   #edges(): void {
-    const { shards, secret } = inner(this.run);
+    const { shards, secret, lists } = inner(this.run);
     for (const { rec } of this.#pending.values()) {
       if (rec.rel) rec.rel = rec.rel.flatMap((e): typeof rec.rel & object => {
-        const to = this.#heirs.get(e[1]) ?? shards.heirOf(e[1]) ?? e[1];
-        if (secret.has(to) || secret.has(e[1])) { touch(this.run, this.step, rec.id); return []; }
+        const to = this.#heirs.get(e[1]) ?? shards.heirOf(e[1]) ?? e[1], number = numberIn(e[1]);
+        // A number of a private list never waits in ingest/state.json.
+        if (secret.has(to) || secret.has(e[1]) || (number && isListed(number, lists))) { touch(this.run, this.step, rec.id); return []; }
         if (to !== rec.id) return [e[2] ? [e[0], to, e[2]] : [e[0], to]];
         this.hold(`\`${rec.id}\``, `the edge ${e[0]} leads to the record itself and is left out`);
         return [];

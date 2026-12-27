@@ -2,8 +2,9 @@
 //   ENGINE  the engine checkout (code, base schema, reference theme);
 //   ROOT    the museum repository that the tool works on (museum.json, schema/, data/, content/, site/, derived/).
 // The harvested material of a country is read-only on the LaCie; work files live in the APFS build image.
-import { join } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { ENGINE, config, country, museumRoot } from './config.mjs';
+import { outsideRaw } from './raw-guard.ts';
 
 export { ENGINE };
 /** The museum repository. */
@@ -14,3 +15,6 @@ export const DATA = join(ROOT, 'data');
 export const RAW = process.env.MUSEUM_RAW ?? config().raw ?? `/Volumes/LaCie/${country().slug}-museum-raw`;
 /** Intermediate files that are not in git. */
 export const WORK = process.env.MUSEUM_WORK ?? `/Volumes/country-build/work/${country().slug}`;
+// Every tool writes below WORK or ROOT, so this one line keeps all of them out of the harvest. RAW itself is not touched here: its drive may sleep.
+if (`${resolve(WORK)}${sep}`.startsWith(`${resolve(RAW)}${sep}`)) throw new Error(`the work folder ${WORK} lies in ${RAW}, a folder of the harvest: it is read only`);
+outsideRaw(WORK);

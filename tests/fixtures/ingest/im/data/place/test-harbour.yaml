@@ -1,0 +1,11 @@
+# Made up, like everything in this folder: the small islam.museum of the test museum (tests/lib/im-repo.ts).
+id: place/test-harbour
+class: place
+kind: town
+label: {ar: "المرفأ", en: "Test Harbour"}
+summary: {en: "A made-up harbour of Testland."}
+coordinates: [6.21, 3.31]
+coordinate_precision: site
+external_ids: {wikidata: Q90000102}
+sources: [source/test-chronicle]
+status: {review: published}

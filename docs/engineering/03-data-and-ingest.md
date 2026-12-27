@@ -8,7 +8,10 @@ these rules are named there in section 11.
 
 - **The ground-work session harvests and reads scans (OCR)** for all eight countries, into
   `/Volumes/LaCie/<country>-museum-raw/`. The builder reads that folder and never writes to it. A SQLite file there
-  is opened with `?mode=ro`.
+  is opened with `?mode=ro`. **No tool of the engine writes, replaces or deletes a file there.** `tools/lib/paths.ts` and
+  `museum.py` stop when `MUSEUM_WORK` lies in a raw folder, and the map tools stop when `--copy`, `--work` or `--out`
+  does. So do the build of the site, which empties its folder first, and `left-out.ts --out`. A raw folder is known by its manifests or by its name, and a link that leads there counts as the folder
+  (`tools/lib/raw-guard.ts`, `raw_guard.py`).
 - **The builder imports.** It downloads nothing that a manifest, the catalogue or a queue of the ground work
   already names, and it runs no OCR. What the builder needs and the ground work does not have is asked for with a
   message to `ground-work` in the shared mailbox.
@@ -175,7 +178,8 @@ museum, and `museum ingest` runs it. A step runs only when the steps before it h
 
 1. Base lists: the periods, the areas and the holders that the museum writes by hand, each with its sources.
 2. Places: `museum ingest places`, after `node tools/ingest/wikidata-compact.ts` (contracts/places.md).
-3. islam.museum's records, copied read-only (`own: "im"`), with their flags (`imFlags`).
+3. islam.museum's records, copied read-only (`own: "im"`), by `museum ingest im` (contracts/im.md, section 8c here). The flag `no-depiction` comes from their marks
+   (`imMarks`) and from the frozen list `schema/never-shown-names.json`; `imFlags` gives `image-withheld` only should a record carry that key, and today none does.
 4. Wikidata: persons, states, events, works; through the name guard.
 5. Objects: the open collections of museums.
 6. Media: Wikimedia Commons and the holders' pictures; through the licence gate.
@@ -429,6 +433,25 @@ The order of work for a museum:
 
 A file that is not whole yet, because the harvest still runs, is passed over and counted, and the next run takes it. A sidecar without a manifest line stops the step before it writes.
 A record that was imported stays as it was while its files are away.
+
+### 8c. The records of islam.museum (order E-02, built 27 December 2026)
+
+`museum ingest im` copies the published records of islam.museum that belong to the country (`contracts/im.md`). It needs `IM_REPO` (a clone, which it reads and never changes), `ingest/im.json`, the outline `schema/geo/units-<level>.json`, the compact file of Wikidata and `source/islam-museum` in `schema/sources.json`; it stops and names what is missing.
+
+| File | What it does |
+|---|---|
+| `tools/ingest/im.ts` | the step: what it needs, what the harvest knows of the items, the gate, the reports |
+| `lib/im-read.ts` | `ingest/im.json`; one commit, read with `git archive` and PyYAML, kept in `$MUSEUM_WORK/im/<commit>/` |
+| `lib/im-dates.ts` | a date there to a date here, with all that makes it less sure |
+| `lib/im-build.ts` | which records belong, what of each is copied, relations, the living, the hard block; pure, without a disk |
+
+Three parts of the engine changed with it:
+
+- **An edge can name a Wikidata number** (`wikidata:Q43347`) in the place of a record that no step has made yet. It waits in `ingest/state.json` like every open edge and is led to the record when there is one (`lib/shards.ts`). The report counts these edges in one line. A number of a private list never waits there.
+- **`places` gives `ext.im`** to its own place when islam.museum has published it, with a row in `src`.
+- **`x.s` can say who wrote the words**: `notes` (of dates and edges) and `im`. Words that rest on a source without a known licence close a record (`site/lib/licence.ts`). The books that islam.museum cites have no licence class, and gave the fact, not the words. A record that does not say so is read as strictly as before; the number is checked like every other.
+
+For the tests, `tests/lib/im-repo.ts` makes a small islam.museum from `tests/fixtures/ingest/im/`, always with the same commit. After a change there run `node tests/lib/im-repo.ts`, write the commit into `fixture/ingest/im.json`, and make the fixture again (`tests/lib/fixture.ts`) with `IM_REPO` set.
 
 ## 9. The two import orders of each museum
 

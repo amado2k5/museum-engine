@@ -21,6 +21,9 @@ Form of a question:
 | 27 December 2026 | E-09 | The manifest lines of the extracts of Sudan and Algeria are missing | the ground work | |
 | 27 December 2026 | E-09 | Syria's order S-60 gives an overlay a sentence as its `name` | Fable | |
 | 27 December 2026 | E-11 | Under which licence are the `summary` texts in `data/` of islam.museum? | the founder | |
+| 27 December 2026 | E-02 | Who wrote the words of a copied record, when it cites books whose licence nobody read? | Fable | |
+| 27 December 2026 | E-02 | A copied record that ends before it begins | Fable | |
+| 27 December 2026 | E-02 | Relations of islam.museum that the contract drops and the engine could hold | Fable | |
 | 2026-12-27 | E-13 | The copy of the contract on the disk of the country builds is older than the one in the repository | Fable | 27 December 2026 |
 | 2026-12-27 | E-13 | A picture record has two keys more than the example of section 9.1 | Fable | 27 December 2026 |
 | 2026-12-27 | E-13 | Princeton's 753 lines would pass the gate | Fable | 27 December 2026 |
@@ -156,6 +159,27 @@ such a description. In both cases one line in `LICENSE-CONTENT.md` that names `s
 **What the work does meanwhile.** `REL_TYPES` holds `FROM_PLACE`. `statements.json` is not changed, so one test fails until a person has read the texts: "every statement is, word for word, the one that a person has read".
 
 **Answer.** Answered by the session eight-countries, 27 December 2026. Accepted. The second reader of the order, an AI model, read the four texts as Cypher and found the change right and safe; `tests/graph/statements.json` is changed exactly as option (a) says. Still open: whether `from_place` belongs in `PROVENANCE_TYPES`.
+
+## 27 December 2026 · E-02 · Who wrote the words of a copied record, when it cites books whose licence nobody read?
+
+**The case.** Since pull request 61 the check `sources` refuses a record whose words rest on a source without a known licence. A copied record cites up to twelve books and pages of islam.museum's own list, and none has a licence class. The check reads the notes of the dates, a long label and `x.im` as words of those books. On the harvest that is 586 of 958 copied records of Iraq and 279 of 436 of Turkey.
+**The options.** (a) The record says that islam.museum wrote these words (`x.s.notes`, `x.s.im`), and the check believes it as it believes every other number in `x.s`. (b) Such dates lose the number of the book and rest on islam.museum alone; then the page no longer shows where the date is from. (c) A person reads the licence of every cited source first.
+**What the work does meanwhile.** (a) for notes and `x.im`. A label has no number of a source, and a test of the check refuses one; so the 56 records with a label of more than 12 words name islam.museum alone. A record that does not say so is read as strictly as before, and nothing is taken out of the check. The words then count as islam.museum's, so the file stands under CC BY-SA 4.0.
+**Answer.**
+
+## 27 December 2026 · E-02 · A copied record that ends before it begins
+
+**The case.** Order E-02, step 9: such a record "is copied as it is, and stands in `im-suggestions.md`". The check `records` refuses every record with an end before its start. No published record of this commit has the fault; a later one could.
+**The options.** (a) The import stays red until islam.museum corrects the record or `leave_out` of `ingest/im.json` names it. (b) The importer leaves both dates out and lists the record.
+**What the work does meanwhile.** (a): the importer does what the order says, and the check is not changed.
+**Answer.**
+
+## 27 December 2026 · E-02 · Relations of islam.museum that the contract drops and the engine could hold
+
+**The case.** `contracts/im.md`, section 3.2, drops every predicate that its table does not name. Among them are `made_in`, `influenced_by` and `commissioned`, for which `schema/predicates.json` has words.
+**The options.** Three rows more in the table (`PRED` in `tools/ingest/lib/im-build.ts`); or they stay out.
+**What the work does meanwhile.** They stay out, and `im.md` counts them by predicate.
+**Answer.**
 
 ## 2026-12-27 · E-14 · The sidecars of Iraq have no manifest line
 

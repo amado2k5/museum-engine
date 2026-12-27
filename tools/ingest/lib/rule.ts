@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { chapterForYear, dateFromWikidata, shortDate } from './chronology.ts';
 import type { DateV, Rel, Src } from './types.ts';
 import { best, quals, val, type WdEntity, type WdTime } from './wd.ts';
+import { holderFiles, sourcesOfHost, type HolderFiles } from '../../lib/holder-sources.ts';
 import { museumSchema } from '../../lib/schema.ts';
 
 export type RuleOffice = { id: string; wikidata: string; label: string; of?: string[]; within?: string; years?: [number, number] };
@@ -149,10 +150,12 @@ export function officeStatements(e: WdEntity, about: Set<string>): OfficeStateme
  * the country: its office is on the list, and where the office names no country ("Emir"), the statement names one
  * of the listed states as its jurisdiction.
  */
-export function ruleReader(file: RuleFile = ruleFile()) {
+export function ruleReader(file: RuleFile = ruleFile(), files: () => HolderFiles = holderFiles) {
   const byQ = new Map(file.offices.map((o) => [o.wikidata, o]));
   const jurisdiction = new Map(file.jurisdictions.map((j) => [j.wikidata, j.id]));
   const about = new Set(file.about_dates.values.map((v) => v.wikidata));
+  // The page of an object of the Metropolitan Museum has the number of the object in its address.
+  let met: ReadonlySet<string> | undefined;
   const reigns = new Map<string, ReignRow[]>();
   for (const x of file.reigns ?? []) { const l = reigns.get(x.wikidata); if (l) l.push(x); else reigns.set(x.wikidata, [x]); }
   /**
@@ -167,7 +170,7 @@ export function ruleReader(file: RuleFile = ruleFile()) {
       if (!x.instead && same.some((r) => r[2]?.from !== undefined || r[2]?.to !== undefined)) throw new Error(`schema/rulers.json (reigns): the source gives years for ${x.office} of ${q} "${x.label}" now; take the row out`);
       if (x.instead && !same.some((r) => r[2]?.from !== undefined)) throw new Error(`schema/rulers.json (reigns): the source gives no years for ${x.office} of ${q} "${x.label}"; "instead" is not needed`);
       for (const r of same) rel.splice(rel.indexOf(r), 1);
-      const url = x.src === 'source/met-open-access' ? `https://www.metmuseum.org/art/collection/search/${x.loc}` : undefined;
+      const url = (met ??= sourcesOfHost('metmuseum.org', files())).has(x.src) ? `https://www.metmuseum.org/art/collection/search/${x.loc}` : undefined;
       const s = src.push({ id: x.src, loc: x.loc, ...(url ? { url } : {}), at }) - 1;
       rel.push([pred, x.office, { s, from: x.from, to: x.to, ...(x.circa ? { circa: true } : {}) }]);
     }

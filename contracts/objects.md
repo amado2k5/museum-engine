@@ -186,7 +186,7 @@ Everything in a fact stands in the holder's words, in the holder's language, on 
 | `ext` | the holder's own number (section 5), and `wikidata` where the holder's file gives it | no `wikidata` |
 | `img[]` | the ids of the pictures made in the same step | no `img` |
 | `imp` | `Importance.load().of(id) ?? importanceByRule({ highlight, picture, spot })`. `highlight` is `isHighlight` of `met`; `spot` is true with a `found_at` edge | – |
-| `src[0]` | `{ "id": "source/<name>", "loc": accession number, "url": page at the holder, "at": gate.dayOf(path) }` | – |
+| `src[0]` | `{ "id": "<the holder's source, section 5>", "loc": accession number, "url": page at the holder, "at": gate.dayOf(path) }` | – |
 | `x` | `{}`; the engine adds nothing here | – |
 
 **The label.** Use the first that is there: (1) the English title; (2) for Smithsonian and Penn the object name, first letter large; (3) for a title in
@@ -274,7 +274,7 @@ A line of `wellcome` whose title or subjects name a plant of the settings' list 
 
 ## 5. Identifiers, addresses and joins
 
-| `source` | id of the object | key in `ext` | `src.id` | holder record |
+| `source` | id of the object | key in `ext` | `src.id`, for a museum that has none yet | holder record |
 |---|---|---|---|---|
 | `met` | `object/met-<objectID>` | `met` | `source/met` | `holder/metropolitan-museum-of-art` |
 | `cleveland` | `object/cleveland-<id>` | `cleveland` | `source/cleveland` | `holder/cleveland-museum-of-art` |
@@ -299,6 +299,9 @@ A line of `wellcome` whose title or subjects name a plant of the settings' list 
    among `reads`. The importer does not search for it. Never join two objects by title, or by accession number across holders. So two records of one thing are possible; this is accepted.
 6. The records of `schema/holders.json` and `schema/sources.json` belong to the museum and are made by the step `base`. The importer makes none. When a row is
    missing, stop with one message that names every missing id.
+7. **`src.id` is the museum's.** The importer reads it from the museum: the `source` of the holder's row in `schema/holders.json`; where no row has the holder, the row of `schema/sources.json` with the host of the holder
+   (`sourcesOfHost`, `tools/lib/holder-sources.ts`). Two museums may call one source by two names (`source/met` in Turkey and Indonesia, `source/met-open-access` in Iraq, Syria and Yemen): judged pages cite both, so nobody
+   renames. The column of the table is the name for a museum that has no row yet. No tool has an id of a holder's source in its code.
 
 ## 6. Dates
 

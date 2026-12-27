@@ -19,6 +19,8 @@ export const CLASS_TABLE = JSON.parse(readFileSync(join(ENGINE, 'schema', 'manif
 
 /** The notice that the licence of Copernicus asks for, letter for letter (contracts/maps.md, section 3.0). */
 const NOTICE = (JSON.parse(readFileSync(join(ENGINE, 'schema', 'copernicus-notice.json'), 'utf8')) as { notice: string }).notice;
+/** What the lines of Copernicus say of its licence, letter for letter. Its articles 4 and 5 allow every use (contracts/maps.md, section 3.1), so these words limit nothing. */
+const COPERNICUS_USE = 'any use incl. commercial and derivatives';
 const NO_KNOWN = pattern(CLASS_TABLE.no_known_restrictions);
 const METADATA = pattern(CLASS_TABLE.metadata);
 /** The statement clears a text, or a work, and names the picture as something else ("CC0 1.0 for texts; photographs © the artist"). */
@@ -70,7 +72,7 @@ export function classOfLine(
   // Copernicus asks for a notice with the words "all rights reserved". Once, letter for letter and in this class alone they close nothing: the rest is read as ever.
   if (line.license_class === 'copernicus') {
     if (!line.license.includes(NOTICE)) return { cls: 'link-only', copied: 'no', look: 'the notice of Copernicus is missing or changed', sort: 'a detail is missing' };
-    line = { ...line, license: line.license.replace(NOTICE, ' notice ') };
+    line = { ...line, license: line.license.replace(NOTICE, ' notice ').replace(COPERNICUS_USE, 'any use') };
   }
   let said = read(line.license);
   const folded = foldStatement(line.license);

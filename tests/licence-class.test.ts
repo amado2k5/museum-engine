@@ -178,6 +178,14 @@ test('the exact notice of Copernicus closes the file in every other class', () =
   }
 });
 
+// Since the reader holds every line that names commercial use without clear words, "incl. commercial" beside "required credit" would hold all squares.
+test('the words of the Copernicus lines on their use are read letter for letter, once, and in this class alone', () => {
+  const USE = 'any use incl. commercial and derivatives';
+  assert.ok(COPERNICUS(NOTICE).includes(USE));
+  for (const s of [COPERNICUS(NOTICE).replace(USE, 'any use excl. commercial and derivatives'), COPERNICUS(NOTICE).replace(USE, 'any non-commercial use'), COPERNICUS(NOTICE, `; ${USE}`)]) assert.equal(of('copernicus', s).copied, 'no', s);
+  assert.equal(of('cc-by', `CC BY 4.0 (${USE}; required credit: 'a')`).copied, 'no');
+});
+
 test('beside the notice of Copernicus every word counts as before', () => {
   for (const after of ['. All rights reserved', `. ${NOTICE}`, '; non-commercial use only', ', status unknown']) {
     const v = of('copernicus', COPERNICUS(NOTICE, after));

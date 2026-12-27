@@ -365,8 +365,10 @@ async function run() {
       const turn = async () => {
         try {
           if (box.checked && !layer) {
-            const { lines: { coordinates } } = await ask(file);
-            layer ??= L.polyline(coordinates.map((line) => line.map(([lon, lat]) => [lat, lon])), { weight: 1.5, interactive: false });
+            // `broken` are the lines of which the source is not certain: they are drawn broken.
+            const { lines: whole, broken } = await ask(file);
+            const pen = (drawn, more) => L.polyline(drawn.coordinates.map((line) => line.map(([lon, lat]) => [lat, lon])), { weight: 1.5, interactive: false, ...more });
+            layer ??= broken ? L.featureGroup([pen(whole), pen(broken, { dashArray: '6 6' })]) : pen(whole);
           }
         } catch { box.checked = false; if (!over) status.textContent = words['lines-off']; }
         if (over) return;

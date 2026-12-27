@@ -241,6 +241,9 @@ function atWords(at: string): string {
   return from ? t('date.from', from) : to ? t('date.until', to) : at;
 }
 
+/** Whether the fact "certainty" of a road gives any part of its line as certain ("certain 34%, conjectured 66%"). */
+const certainPart = (r: R): boolean => r.facts?.some((f) => f.k === 'certainty' && /(?:^|, )certain\b/.test(String(f.v))) ?? true;
+
 /** The name of a fact: the string `rec.fact.<key>` of the museum, else the word of the record itself. */
 const factLabel = (key: string): string => (hasString(`rec.fact.${key}`) ? t(`rec.fact.${key}`) : capital(key));
 
@@ -536,7 +539,7 @@ export function recordView(store: Store, r: R, o: RecordOpts = {}): RecordView {
     through: r.cls === 'place' && area ? store.chapters.map((c) => ({ chapter: c, years: chapterYears(c), count: store.inCrossing.get(`${area.id}|${c.id}`)?.length ?? 0 })) : [],
     lines, texts, within, ...(earlier ? { earlier } : {}), ...(later ? { later } : {}), ...(!earlier && !later && index ? { way: listWay(store, r, index) } : {}),
     books: booksOf(store, r), ids: identifiers(r), ...(home ? { home } : {}), credits,
-    remarks: [...(r.flags?.includes('romanised') ? [t('rec.flag.romanised')] : []), ...(r.flags?.includes('snapped') ? [t('rec.flag.snapped')] : [])],
+    remarks: [...(r.cls === 'route' && r.x?.conjectured === true ? [t(certainPart(r) ? 'rec.route.conjectured' : 'rec.route.guessed')] : []), ...(r.flags?.includes('romanised') ? [t('rec.flag.romanised')] : []), ...(r.flags?.includes('snapped') ? [t('rec.flag.snapped')] : [])],
     sources: sourceRows(store, notes), jsonLd: jsonLdOf(store, r, desc, card, within),
   };
 }

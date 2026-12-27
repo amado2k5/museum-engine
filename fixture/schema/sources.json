@@ -29,6 +29,15 @@
    "publisher": "Wikimedia Foundation"
   },
   {
+   "id": "source/itiner-e",
+   "kind": "dataset",
+   "label": "Test Road Atlas",
+   "desc": "A made-up atlas of the roads of an empire",
+   "lic": "cc-by",
+   "url": "https://roads.example/",
+   "publisher": "Test Publisher"
+  },
+  {
    "id": "source/test-collection",
    "kind": "museum-collection",
    "label": "Test Collection Data",

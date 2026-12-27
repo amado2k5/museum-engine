@@ -45,7 +45,7 @@ const OSM = '© OpenStreetMap contributors';
 /** The most bytes of the file of one overlay. */
 const MOST_LINES = 500_000;
 
-type Settings = { notes?: string[]; no_points?: string[]; overlays?: { name: string }[] };
+type Settings = { notes?: string[]; no_points?: string[]; overlays?: { name: string }[]; /** The museum's map order asks for the lines of its roads (contracts/routes.md, section 3.5). */ routes?: { asked_in: string; secondary?: boolean } };
 type Overlay = { name: string; date: string | number; source: string; licence: string; credit?: string; lines: { type: string; coordinates: unknown[] } };
 const readJson = <T>(file: string): T => JSON.parse(readFileSync(file, 'utf8')) as T;
 
@@ -69,6 +69,22 @@ function overlay(root: string, name: string): Overlay & { file: string; body: st
   return { name: label, date, source, licence, credit, lines, file: `/map/lines/${name}.json`, body };
 }
 
+type RouteLines = { source: string; licence: string; credit: string; features: { properties: { certainty: string; route?: string }; geometry: { coordinates: unknown[] } }[] };
+/** The lines of the roads, from derived/geo/routes.geojson (tools/maps/route-lines.ts). A line that is not certain is drawn broken. */
+function roads(root: string, asked: NonNullable<Settings['routes']>, sources: readonly { id: string; label: string }[]) {
+  const from = 'derived/geo/routes.geojson';
+  if (typeof asked.asked_in !== 'string' || !asked.asked_in.trim()) throw new Error('the map: "routes" of ingest/maps.json says where the museum asks for the lines ("asked_in")');
+  if (!existsSync(join(root, from))) throw new Error(`the map: ingest/maps.json asks for the lines of the roads, and ${from} is not there (node tools/maps/route-lines.ts)`);
+  const { source, licence, credit, features } = readJson<RouteLines>(join(root, from));
+  if (!source || !licence || !credit || !Array.isArray(features)) throw new Error(`the map: ${from} has no "source", "licence", "credit" or "features"`);
+  const drawn = features.filter((f) => f.properties.route !== undefined || asked.secondary);
+  const linesOf = (certain: boolean) => ({ type: 'MultiLineString', coordinates: drawn.filter((f) => (f.properties.certainty === 'certain') === certain).map((f) => f.geometry.coordinates) });
+  const name = t('map.routes'), label = sources.find((s) => s.id === source)?.label ?? source;
+  const body = `${JSON.stringify({ v: 1, name, source: label, licence, credit, lines: linesOf(true), broken: linesOf(false) })}\n`;
+  if (Buffer.byteLength(body) > MOST_LINES) throw new Error(`the map: the lines of the roads have ${Buffer.byteLength(body)} bytes; the most is ${MOST_LINES}`);
+  return { name, source: label, licence, credit, file: '/map/lines/routes.json', body };
+}
+
 /** `no_points` of ingest/maps.json. A row that names nothing would leave a place on the map that must not be there. */
 function noPointsOf(rows: readonly string[]): readonly string[] {
   const kinds = new Set(Object.values(schema('kinds').kinds as Record<string, object>).flatMap((x) => Object.keys(x)));
@@ -85,7 +101,7 @@ export const mapPart = (ctx: Ctx, o: MapOptions): MapParts => mapPartOf(ROOT, ct
 /** The same for the museum in the folder `root`. */
 export function mapPartOf(root: string, ctx: Pick<Ctx, 'config' | 'out' | 'count' | 'records' | 'museum'>, o: MapOptions): MapParts {
   const settings = join(root, 'ingest', 'maps.json');
-  const { notes = [], no_points = [], overlays = [] } = existsSync(settings) ? readJson<Settings>(settings) : {};
+  const { notes = [], no_points = [], overlays = [], routes } = existsSync(settings) ? readJson<Settings>(settings) : {};
   const said = notes.length ? h`<div class="map-notes">${notes.map((n) => h`<p>${n}</p>`)}</div>` : '';
   const lists = h`<div class="map-lists">${o.lists}</div>`;
   if (!hasMap(root)) return { part: h`<div class="map-part"><div class="map-room"><div class="map-still">${o.still}</div></div>${said}${lists}</div>`, scripts: raw(''), styles: [], moving: false };
@@ -96,7 +112,7 @@ export function mapPartOf(root: string, ctx: Pick<Ctx, 'config' | 'out' | 'count
   if (o.address !== undefined && !existsSync(join(ctx.museum.site ?? join(root, 'site'), 'scripts', o.address))) throw new Error(`the map: the option "address" names ${o.address}, which is not in site/scripts/`);
 
   const list = readJson<TileList>(join(root, TILES));
-  const lines = overlays.map((x) => overlay(root, x.name));
+  const lines = [...overlays.map((x) => overlay(root, x.name)), ...(routes ? [roads(root, routes, ctx.records('source'))] : [])];
   const cut = cutPoints([...ctx.records('place'), ...ctx.records('monument')], { noPoints: noPointsOf(no_points), cut: o.cut, groups: o.groups });
   const index = mapIndex({ frame: ctx.config.map.frame as Frame, list, cut, notes, credits: lines.map((x) => x.credit!) });
 

@@ -67,6 +67,14 @@ test('the words of the script stand in the page, all that the script asks for', 
   const asked = /const WORDS = \[([^\]]*)\]/.exec(readFileSync(join(ENGINE, 'site', 'scripts', 'atlas.js'), 'utf8'))![1]!;
   assert.deepEqual(asked.split(',').map((x) => x.trim().slice(1, -1)), [...SCRIPT_WORDS]);
 });
+test('the lines of the roads, where the museum asks for them: a line that is not certain is drawn broken (contracts/routes.md, section 3.5)', () => {
+  assert.ok(!made(museum()).files.has('map/lines/routes.json'), 'nobody asked');
+  const { html, files } = made(museum((f) => f('ingest/maps.json', (v) => { v.routes = { asked_in: 'made up for the tests', secondary: true }; })));
+  assert.match(html, /data-lines="\/map\/lines\/routes\.json"> Roman roads \(a broken line is a scholar&#39;s reconstruction\)<\/label> <span>source\/itiner-e, CC BY 4\.0<\/span>/);
+  const { lines, broken } = JSON.parse(files.get('map/lines/routes.json')!);
+  assert.deepEqual([lines.coordinates.length, broken.coordinates.length], [2, 2]);
+  assert.match(readFileSync(join(ENGINE, 'site', 'scripts', 'atlas.js'), 'utf8'), /pen\(broken, \{ dashArray: '6 6' \}\)/);
+});
 test('without the list of the land: the still map, the notes, the lists, and nothing else', () => {
   const { html, moving, scripts, styles, files } = made(museum((f) => f('derived/tiles/tiles.json')));
   assert.deepEqual([moving, scripts.s, styles, files.size], [false, '', [], 0]);

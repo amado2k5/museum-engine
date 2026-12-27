@@ -454,6 +454,10 @@ of an invented country that uses it; the engine's own CI builds it and runs ever
 imports from `site/reference/` and no museum ships a file of it**: the check `own-design` fails if it does. The
 reference theme shows how the kit is used; it is not a starting look.
 
+**What a source says about a tie stands beside the tie.** `Group.cert` holds, for each other record, the words of `site/lib/tie-words.ts`: the doubt (`cert`), the note, and the years of the tie where they are rough or have a note
+("820–856 CE: about; the years are disputed"). `rowOf()` puts them into `Row.doubt`, on the pages of both ends, so a template that prints `row.doubt` needs no change: with `g.cert` the row has the words of that group, and with `from` alone it finds the ties of the two records itself and names each ("Made in: in the source: probable"). It is plain text, and the template escapes it. Exact years alone give no word.
+Of several statements of one tie, one without a doubt counts and the doubted ones fall away. `visitorNote()` leaves out by rule a note that is not for a visitor: a mark of open work, a remark to an editor, the path of a file, an address of the web, of mail or of a telephone.
+
 ### 7d. The open API
 
 Every museum has an open API like the one of islam.museum (decision E36): JSON for programs, a live graph service, and an MCP server for AI. The engine makes all of it. No key, no account, any origin.

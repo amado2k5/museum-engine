@@ -63,7 +63,6 @@ export async function manifestRows(harvest: Harvest, files = true, shown: (path:
       files ? `${n(waiting)} paths wait: their file is not finished` : 'the files were not looked at (--quick): how many wait is not known',
       `${left} paths are left to import`,
       `${counts.notJson + counts.invalid} lines cannot be read`,
-      ...(files && part.memory ? [`${part.memory.counts.remembered} sizes were remembered from a run before (MUSEUM_STATES), ${part.memory.counts.asked} were asked on the disk`] : []),
     ]);
     const rows = (m: Map<string, string[]>) => [...m].sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? -1 : 1)).map(([k, p]) => `${k}: ${p.length}${eg(p)}`);
     out.set(at('Waiting'), rows(waiting));

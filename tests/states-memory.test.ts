@@ -128,16 +128,14 @@ test('an import with the variable gives the museum that one without it gives, an
   assert.equal(plain.code, 0, plain.text);
   assert.equal(first.code, 0, first.text);
   const report = 'ingest/reports/manifest.md', a = off.snapshot(), b = on.snapshot();
-  const row = /- \d+ sizes were remembered from a run before \(MUSEUM_STATES\), \d+ were asked on the disk\n/;
-  assert.match(b[report]!, row);
-  assert.doesNotMatch(a[report]! + plain.text, /remembered/);
-  b[report] = b[report]!.replace(row, '');
+  // The report is a file of the museum: a second import must change none, so the counts stand on the screen alone.
+  assert.doesNotMatch(b[report]! + plain.text, /remembered/);
   assert.deepEqual(b, a);
   const asked = Number(/the sizes of the files: 0 remembered, (\d+) asked on the disk/.exec(first.text)?.[1]);
   assert.ok(asked > 0, first.text);
   const second = on.ingest(['--plan'], { MUSEUM_STATES: states });
   assert.match(second.text, new RegExp(`the sizes of the files: ${asked} remembered, 0 asked on the disk`));
-  assert.match(on.read(report), new RegExp(`- ${asked} sizes were remembered from a run before \\(MUSEUM_STATES\\), 0 were asked`));
+  assert.equal(on.read(report), b[report]);
   // A remembered size is no proof: whoever reads the bytes still hashes them.
   const line = on.lineOf('objects/cup.json');
   on.harvest('harvest_manifest-two.jsonl', { ...line, sha256: '0'.repeat(64), timestamp_utc: '2026-12-27T10:00:00Z' });

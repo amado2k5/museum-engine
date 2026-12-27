@@ -87,8 +87,8 @@ folder**; without the variable an import does what it always did.
   images lie on the slow disk too. A broken file counts as none.
 - **Two runs at once** do no harm: a run reads the file again before it writes, keeps the later answer for each path, writes under a
   name of its own and renames. At worst some answers are lost and asked again. During a long look the file is written every minute.
-- **The report says it:** one row in `ingest/reports/manifest.md` and one line on the screen give how many sizes were remembered and
-  how many were asked. The counts of the screen include what the steps asked. The row changes from run to run; without the variable it is not there.
+- **The screen says it:** one line gives how many sizes were remembered and how many were asked. The report
+  `ingest/reports/manifest.md` does not, because it is a file of the museum and a second import must change none.
 
 **Measured** on one real folder of Turkey, 2,467 files, one reader: the first look took 18.2 seconds, the second 0.07. A whole import with the memory was not measured.
 

@@ -12,6 +12,10 @@ export type Sidecar = {
   title?: string; pageid?: string | number; file_url?: string; description_url?: string; license?: string;
   license_url?: string; artist?: string; credit?: string; date?: string; description?: string; categories?: string;
   set?: string;
+  /** The names of the templates of the file page, as the ground work writes them since 26 December 2026. */
+  templates?: string[] | string;
+  /** The item numbers of the statement "depicts" (P180), joined with strokes. */
+  depicts?: string;
   /** The titles under which the file was asked for, when it was harvested by name (a renamed file has two). */
   asked?: string[];
 };
@@ -84,6 +88,9 @@ export function creditOf(credit: string | undefined): string {
 /** "No restrictions" is the short name that Commons gives to the statement "No known copyright restrictions". */
 const NO_KNOWN = /^no (?:known copyright )?restrictions$/i;
 
+/** The words of a file whose public institution knows of no copyright (contracts/commons.md, section 4, rule 4). `by` is the name of the institution. */
+export const byStatement = (by: string): string => `No known copyright restrictions, by the statement of ${by}`;
+
 /** The licence classes that ask for the name of the one to credit. */
 const ATTRIBUTION = /^cc[- ]by/i;
 
@@ -91,10 +98,11 @@ const ATTRIBUTION = /^cc[- ]by/i;
  * The credit line: author, licence, and where the file is. "Félix Bonfils, public domain, via Wikimedia Commons".
  * Third-party material keeps its credit: when Commons names no author and the licence asks for attribution, the
  * line names whom the credit field of the file names ("Unknown artist; credit: Mbzt 2011, CC BY 3.0, …").
+ * `by`: the public institution whose statement is the reason of a file with "No restrictions".
  */
-export function creditLine(s: Sidecar): string {
+export function creditLine(s: Sidecar, by?: string): string {
   const lic = plain(s.license);
-  const name = /^public domain$/i.test(lic) ? 'public domain' : NO_KNOWN.test(lic) ? 'no known copyright restrictions' : lic;
+  const name = /^public domain$/i.test(lic) ? 'public domain' : NO_KNOWN.test(lic) ? (by ? byStatement(by) : 'no known copyright restrictions') : lic;
   const author = authorOf(s.artist);
   const credited = authorUnknown(author) && ATTRIBUTION.test(lic) ? creditOf(s.credit) : '';
   return [credited ? `${author}; credit: ${credited}` : author, name, 'via Wikimedia Commons'].filter(Boolean).join(', ');
@@ -142,7 +150,8 @@ export type CommonsLicence = { cls: string; copy: boolean; name: string; why?: s
  *   which the museum does not copy. The same holds for the law of any one country other than the United States
  *   ("PD Israel", "PD-Syria", "PD France" alone): the museum is read everywhere, so such a file is not copied either.
  * `elsewhere` is what a person found on the status in the United States (`schema/commons-us-grounds.json`): with it a
- * file that Commons holds by the law of one country is copied.
+ * file that Commons holds by the law of one country is copied. `by` is the public institution whose statement `institutionReason` (pd-reason.ts) accepted:
+ * only with it is "No restrictions" copied, as public domain.
  */
 /** A ground of the public domain that is the law of one country other than the United States. */
 // Every country and territory of the world counts, by the table of regions of the platform, so no museum has to name one. The
@@ -168,8 +177,9 @@ const byOneLaw = (c: string): boolean => LOCAL_PD.test(c) || HOME_PD.test(c);
 /** A ground that holds nearly everywhere: the author died seventy years ago or more. */
 const LONG_DEAD = /^Author died more than (?:[7-9]\d|\d{3,}) years ago\b/i;
 
-export function commonsLicence(s: Sidecar, elsewhere?: string): CommonsLicence {
+export function commonsLicence(s: Sidecar, elsewhere?: string, by?: string): CommonsLicence {
   const name = plain(s.license);
+  if (NO_KNOWN.test(name) && by) return { cls: 'pd', copy: true, name: byStatement(by) };
   if (NO_KNOWN.test(name)) return { cls: 'no-known-restrictions', copy: false, name: 'No known copyright restrictions', why: 'the holder knows of no copyright and does not say that there is none ("no known copyright restrictions"): a person decides on each file' };
   const lic = normaliseLicence(s.license);
   if (!lic.copy) return { cls: lic.cls, copy: false, name, why: `the licence "${name}" does not allow copying` };
@@ -273,11 +283,11 @@ export function commonsFlags(s: Sidecar): string[] {
  */
 export function commonsMediaRecord(
   s: Sidecar, picture: { base: string; w: number[]; ow: number; oh: number; fmt: string }, at?: string,
-  look: (flags: string[]) => string[] = (flags) => flags, elsewhere?: string,
+  look: (flags: string[]) => string[] = (flags) => flags, elsewhere?: string, by?: string,
 ): { rec: Rec } | { why: string } {
   const id = String(s.pageid ?? '');
   if (!/^\d+$/.test(id)) return { why: 'no page id' };
-  const lic = commonsLicence(s, elsewhere);
+  const lic = commonsLicence(s, elsewhere, by);
   if (!lic.copy) return { why: lic.why! };
   const ai = aiMade(s);
   if (ai) return { why: `made or changed by an AI tool ("${ai}")` };
@@ -308,7 +318,7 @@ export function commonsMediaRecord(
       desc: clip(desc && LATIN.test(desc) ? desc : label, 240),
       facts,
       ...(hidden ? {} : { file: { base: picture.base, w: picture.w, ow: picture.ow, oh: picture.oh, fmt: picture.fmt } }),
-      lic: lic.cls, credit: creditLine(s), page: s.description_url,
+      lic: lic.cls, credit: creditLine(s, by), page: s.description_url,
       // The data does not hand out what the museum does not show: a hidden picture gives the address of its file page
       // only, not of the picture.
       src: [{ id: 'source/wikimedia-commons', loc: plain(s.title), url: (hidden ? s.description_url : s.file_url ?? s.description_url).split('?')[0], ...(at ? { at } : {}) }],

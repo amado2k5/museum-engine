@@ -13,7 +13,7 @@ import { gzipSync } from 'node:zlib';
 import type { Rec, Src } from '../../tools/ingest/lib/types.ts';
 import { keysOfRecord } from '../../tools/media/lib/published.ts';
 import { config, isFilling } from '../../tools/lib/config.mjs';
-import { creditedText, dataFiles, dataLicence, dataSources, holdsImText, IM_TEXT_LICENCE, licenceName, licenceOf, SHARE_ALIKE, termsOf, textLicence } from './licence.ts';
+import { dataFiles, dataLicence, dataSources, holdsImText, IM_TEXT_LICENCE, licenceName, licenceOf, mustCredit, SHARE_ALIKE, termsOf, textLicence } from './licence.ts';
 import { NOTICE, TOOLS } from '../../workers/graph/src/mcp-tools.js';
 import { PACK_FROM, PACKS, packOf } from '../../workers/site/src/route.js';
 import { API, API_PAGE, CATALOG, GRAPH, MCP, OPENAPI, OPENAPI_TYPE, recordFile } from './api-address.ts';
@@ -26,6 +26,8 @@ import { writings, type Writing } from './writings.ts';
 
 /** The page of the terms that every museum has. */
 const TERMS_PAGE = '/about/licences/';
+/** The source that the importer of islam.museum writes first on each of its records (contracts/im.md). */
+const IM_SOURCE = 'source/islam-museum';
 
 /** What each answer says about itself: a program that reads it for a person must not take the words of a record for an order. The MCP server says the same. */
 export { NOTICE };
@@ -55,8 +57,13 @@ export function publicLine(line: Line, cards = NO_CARD): Json {
 /** Whether a source of the record may be linked: only an address of the web. */
 const web = (url: unknown): url is string => typeof url === 'string' && /^https?:\/\//.test(url);
 const years = (r: Pick<Rec, 'start' | 'end'>) => ({ ...(r.start ? { start: r.start.y } : {}), ...(r.end ? { end: r.end.y } : {}) });
-/** How exact the two years are, where the record says it: "circa 232" must not come out as "232". */
-const precisions = (r: Pick<Rec, 'start' | 'end'>) => ({ ...(r.start?.p ? { start_precision: r.start.p } : {}), ...(r.end?.p ? { end_precision: r.end.p } : {}) });
+/** How exact the two years are and what the source adds, where the record says it: "circa 232" must not come out as 232, nor "before 1800" as 1800. */
+const precisions = (r: Pick<Rec, 'start' | 'end'>) => ({ ...(r.start?.p ? { start_precision: r.start.p } : {}), ...(r.end?.p ? { end_precision: r.end.p } : {}),
+  ...(r.start?.note ? { start_note: r.start.note } : {}), ...(r.end?.note ? { end_note: r.end.note } : {}) });
+/** How sure the point is, as the page of the record says it: a flag of doubt comes before the kind of the position. */
+const pointOf = (r: Pick<Rec, 'geop' | 'flags'>): string | undefined => (r.flags?.includes('doubtful-position') ? 'doubtful' : r.flags?.includes('rough-position') ? 'approx' : r.geop);
+/** The qualifiers of a tie that hold a doubt. */
+const doubted = (q: Json | undefined): boolean => Boolean(q && (q.cert || q.note));
 const text = (value: unknown) => `${JSON.stringify(value)}\n`;
 
 export type ApiInput = {
@@ -132,7 +139,10 @@ export function apiFiles({ store, lines, origin, leads, cards, packFrom = PACK_F
   const termsOfLine = (r: R, line: Line): Json => {
     const prose = textLicence();
     if (r.cls === 'story') return { prose, data: dataLicence(), terms: 'cc0', credit: [], page: `${origin}${TERMS_PAGE}` };
-    const terms = termsOf(store, r);
+    // The words of islam.museum are under CC BY-SA 4.0 until the founder answers (docs/work-orders/QUESTIONS.md, E-11): a record that holds them is not free of conditions.
+    const im = holdsImText(r);
+    const from_ = termsOf(store, r);
+    const terms = im && from_ !== 'odbl' ? 'by-sa' : from_;
     const asks = dataSources(store, r).filter((s) => s.lic && store.schema.licences[s.lic]?.attribution);
     const binding = terms === 'odbl' ? asks.filter((s) => s.lic === 'odbl') : terms === 'by-sa' ? asks.filter((s) => s.lic === SHARE_ALIKE) : asks;
     const names = [...new Set(binding.map((s) => licenceName(store, s)))].sort();
@@ -140,14 +150,20 @@ export function apiFiles({ store, lines, origin, leads, cards, packFrom = PACK_F
     const under = [...new Set(from.map((s) => licenceName(store, s)).filter(Boolean))].sort().join(' and ');
     return {
       prose,
-      data: terms === 'cc0' ? dataLicence() : terms === 'odbl' ? 'ODbL 1.0' : names.join(' and '),
+      data: terms === 'cc0' ? dataLicence() : terms === 'odbl' ? 'ODbL 1.0' : [...new Set([...names, ...(im ? [IM_TEXT_LICENCE] : [])])].sort().join(' and '),
       terms: terms === 'by' ? 'credit' : terms,
-      credit: asks.map((s) => ({ source: s.id, name: s.label, licence: licenceName(store, s), ...(web(s.page) ? { url: s.page } : {}) })),
+      credit: [
+        ...asks.filter((s) => !im || s.id !== IM_SOURCE).map((s) => ({ source: s.id, name: s.label, licence: licenceName(store, s), ...(web(s.page) ? { url: s.page } : {}) })),
+        ...(im ? [{ source: IM_SOURCE, name: 'islam.museum', licence: IM_TEXT_LICENCE, url: line.src.find((s) => s.id === IM_SOURCE && web(s.url))?.url ?? 'https://islam.museum/' }] : []),
+      ],
       // The words of a description can stand under other terms than the facts beside them.
-      ...(under ? { description: under } : holdsImText(r) ? { description: IM_TEXT_LICENCE } : {}),
+      ...(under ? { description: under } : im ? { description: IM_TEXT_LICENCE } : {}),
       page: `${origin}${TERMS_PAGE}`,
     };
   };
+
+  /** The licence of a picture in words. A picture that says none says "unknown", and not nothing. */
+  const licenceOfPicture = (m: Line): string => String((m.x?.terms as string | undefined) || (m.facts ?? []).find((f) => f.k === 'licence')?.v || (m.lic && store.schema.licences[m.lic]?.label) || store.schema.licences.unknown!.label);
 
   /** What a picture is, under which licence and by whom. The line of a veiled picture has no file, so neither has this. */
   const pictureOf = (id: string): Json | undefined => {
@@ -156,7 +172,7 @@ export function apiFiles({ store, lines, origin, leads, cards, packFrom = PACK_F
     const files = rule.of(id).state === 'shown' ? keysOfRecord(m).map((k) => `${origin}/media/${k}`) : [];
     const licenceUrl = licenceOf(store, store.byId.get(id)!)?.url;
     return {
-      id, label: say(m.label), licence: (m.x?.terms as string | undefined) ?? (m.facts ?? []).find((f) => f.k === 'licence')?.v ?? (m.lic ? store.schema.licences[m.lic]?.label : undefined) ?? '',
+      id, label: say(m.label), licence: licenceOfPicture(m),
       ...(licenceUrl ? { licence_url: licenceUrl } : {}), credit: m.credit ?? '', ...(web(m.page) ? { page: m.page } : {}), files, ...(m.notice ? { notice: m.notice } : {}), record: recordAt(id),
     };
   };
@@ -167,11 +183,15 @@ export function apiFiles({ store, lines, origin, leads, cards, packFrom = PACK_F
     const cls = classOf(id);
     const pick = (type: string) => (own.get(id) ?? []).filter((e) => e.type === type).map((e) => e.to);
     const y = years(r);
+    // The areas and the periods are ids alone, so a doubt about one of them stands beside them.
+    const doubts = (own.get(id) ?? []).filter((e) => (e.type === 'in_area' || e.type === 'in_period') && doubted(e.qualifiers)).map((e) => ({ type: e.type, to: e.to, qualifiers: e.qualifiers }));
     return {
-      id, class: cls, kind: r.kind, label: say(r.label), summary: row && creditedText(store, store.byId.get(id)!) ? {} : say(r.desc), regions: pick('in_area'), periods: pick('in_period'),
+      id, class: cls, kind: r.kind, label: say(r.label), summary: row && mustCredit(store, store.byId.get(id)!) ? {} : say(r.desc), regions: pick('in_area'), periods: pick('in_period'), ...(doubts.length ? { doubts } : {}),
       ...(cls === 'person' ? { ...(y.start === undefined ? {} : { born: y.start }), ...(y.end === undefined ? {} : { died: y.end }) } : y), ...precisions(r),
-      ...(r.geo ? { coordinates: r.geo } : {}), ...(r.ext?.wikidata ? { wikidata: r.ext.wikidata } : {}),
-      ...(urlOf(id) ? { url: urlOf(id) } : {}), record: recordAt(id),
+      ...(r.geo ? { coordinates: r.geo, ...(pointOf(r) ? { coordinates_precision: pointOf(r) } : {}) } : {}), ...(r.ext?.wikidata ? { wikidata: r.ext.wikidata } : {}),
+      ...(urlOf(id) ? { url: urlOf(id) } : {}), record: recordAt(id), terms: String(termsOfLine(store.byId.get(id)!, r).terms),
+      // The terms are those of the data. The picture itself has a licence of its own.
+      ...(cls === 'media' ? { picture: { licence: licenceOfPicture(r), credit: r.credit ?? '' } } : {}),
     };
   };
 

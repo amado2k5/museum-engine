@@ -191,6 +191,21 @@ test('the rules of the gate hold for every record of a list', (t) => {
   assert.deepEqual([m.record('person/test-prophet')!.flags, m.record('person/test-prophet')!.img], [['no-depiction'], undefined]);
 });
 
+test('no file is read again for a number that leads to the record itself, and a number of another record is still proven', (t) => {
+  const m = new TestMuseum(t);
+  const A = 'wikidata/a.jsonl', B = 'wikidata/b.jsonl';
+  m.harvest('harvest_manifest-two.jsonl', m.file(A, '{"id":"Q90000301","labels":["Test Bowl"]}\n'), m.file(B, '{"id":"Q90000012","labels":["Test Dynasty Again"]}\n'));
+  const rec = (id: string, label: string, wikidata: string) => ({ id, kind: id.startsWith('object') ? 'artefact' : 'dynasty', label, ext: { wikidata }, src: [{ id: 'source/wikidata' }] });
+  m.steps({ name: 'first-objects', run: 'selected', stage: 'objects', list: 'first' }, m.partial('mine', [{ rec: rec('object/test-bowl', 'Test Bowl', 'Q90000301'), lines: [[A]] }, { rec: rec('state/test-dynasty-again', 'Test Dynasty Again', 'Q90000012'), lines: [[B]] }], {
+    // The importer has the id of its record from the registry, as `places` has. From here on the reads are those of the end of the step.
+    code: `gate.registry.mint('object', ['test-bowl'], ['wikidata:Q90000301']); const look = gate.look.bind(gate); const read = []; gate.look = (p) => { read.push(p); return look(p); }; process.on('exit', () => console.log('read at the end:', read.join(' ')));`,
+  }));
+  assert.match(m.ingest().text, /^read at the end: (?:wikidata\/b\.jsonl ?)+$/m);
+  assert.deepEqual(m.record('object/test-bowl')!.ext, { wikidata: 'Q90000301' });
+  assert.equal(m.record('state/test-dynasty-again'), undefined);
+  assert.match(m.read('ingest/reports/held.md'), /the museum has it as `state\/test-dynasty-two`/);
+});
+
 test('no picture of a person who is never shown, and none with a holy word that nobody looked at', (t) => {
   const m = new TestMuseum(t);
   m.list((l) => { l.records[1]!.rel = [['depicts', 'person/test-figure-never-shown', { s: 0 }]]; });
@@ -272,8 +287,9 @@ test('an identifier needs its own name beside it in the file', () => {
 test('no tool of the import has a way to the shard writer but the gate', async () => {
   const dir = join(ENGINE, 'tools', 'ingest');
   // The gate with its parts, the runner that keeps the stamps, the memory of the file sizes (its one file lies outside every repository: states-memory.test.ts), and the tools that a person runs by hand on files that are no records of an import
-  // (the compact file of Wikidata goes into the work folder, and never into a repository).
-  const own = ['content-ids.ts', 'former.ts', 'honorifics.ts', 'lib/gate.ts', 'lib/jsonl.ts', 'lib/ledger.ts', 'lib/manifest.ts', 'lib/reports.ts', 'lib/shards.ts', 'lib/states-memory.ts', 'lib/ways.ts', 'quran-grams.ts', 'retidy.ts', 'run.ts', 'wikidata-compact.ts'];
+  // (the compact file of Wikidata goes into the work folder, and never into a repository). What `museum ingest commons` read (lib/read-once.ts) lies outside every repository, and
+  // the linker of the pictures (pictures.ts) writes derived/pictures/ and one report, and no record: both are proven in commons.test.ts.
+  const own = ['content-ids.ts', 'former.ts', 'honorifics.ts', 'lib/gate.ts', 'lib/jsonl.ts', 'lib/ledger.ts', 'lib/manifest.ts', 'lib/read-once.ts', 'lib/reports.ts', 'lib/shards.ts', 'lib/states-memory.ts', 'lib/ways.ts', 'pictures.ts', 'quran-grams.ts', 'retidy.ts', 'run.ts', 'wikidata-compact.ts'];
   const found = (readdirSync(dir, { recursive: true }) as string[]).filter((f) => f.endsWith('.ts') && waysIn(readFileSync(join(dir, f), 'utf8')).length).sort();
   assert.deepEqual(found, own);
   for (const text of ["import { writeShards } from 'x'", "const { takeShardKey: k } = m", "import * as fs from 'node:fs'", "import fs from 'fs'", "import { writeFileSync as w } from 'node:fs'", "import { rm } from 'node:fs/promises'", "await import('node:fs')", 'await import(name)', "await import('a' + b)",

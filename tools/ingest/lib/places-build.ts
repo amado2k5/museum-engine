@@ -6,6 +6,7 @@ import { areasAbove, ownAreas } from '../../lib/units.ts';
 import { dateFromWikidata } from './chronology.ts';
 import type { FixFile } from './fixes.ts';
 import { distanceKm, pointOf } from './geo.ts';
+import { AS_AT_WIKIDATA, latinNames, type Group, type LatinEntry, type LatinName, type Unlabelled } from './latin-names.ts';
 import type { Verdict } from './leftout.ts';
 import { blockReader, inScript, namesIn, type BlockReader, type NameLanguages, type NamesFound } from './names-in.ts';
 import { arAgree, latPlain, likeLabels } from './placenames.ts';
@@ -54,8 +55,8 @@ export function settingFaults(s: PlaceSettings): string[] {
 type Point = [number, number];
 export type PleiadesPlace = { id: string; title: string; types: string[]; precision: string; geo?: Point; periods: string; description?: string };
 export type Pleiades = { places: ReadonlyMap<string, PleiadesPlace>; /** The attested names of a place, with their language, and all its names in Latin letters. */ names: ReadonlyMap<string, { attested: { t: string; lang: string }[]; latin: string[] }>; lines: string[] };
-export type ThurayyaPlace = { id: string; ar: string; latin: string; geo: Point };
-export type ListedUnit = { id: string; level: number; ar: string; en: string; parent: string | null; file: string };
+export type ThurayyaPlace = { id: string; ar: string; latin: string; geo: Point; /** Its name in plain letters, and its sort: "towns", "regions". */ plain?: string; type?: string };
+export type ListedUnit = { id: string; level: number; ar: string; en: string; parent: string | null; file: string; geo?: Point };
 export type OchaPair = { item: string; list: string; code: string; match: string; candidates: number; inside: boolean };
 export type OchaList = { path: string; source: string; points: ReadonlyMap<string, CodedPoint> };
 export type Outline = { inside(lat: number, lon: number): boolean; /** Kilometres to the nearest edge, for a point outside. */ away(lat: number, lon: number): number };
@@ -75,11 +76,11 @@ export type PlacesInput = {
   mustNotMiss?: readonly string[]; gazetteer?: ReadonlySet<string>;
   /** The box of the museum's map: while there is no outline, a point in it is taken before one outside it. */
   frame?: readonly number[]; outline?: Outline;
-  pleiades?: Pleiades; thurayya?: { places: ThurayyaPlace[]; path: string }; units?: ListedUnit[]; pairs?: OchaPair[]; ocha?: ReadonlyMap<string, OchaList>; ochaSource?: string;
+  pleiades?: Pleiades; thurayya?: { places: ThurayyaPlace[]; path: string }; units?: ListedUnit[]; pairs?: OchaPair[]; /** Entries of other gazetteers with a name in Latin letters. Asked for only when a place has no label. */ latin?: () => LatinEntry[]; ocha?: ReadonlyMap<string, OchaList>; ochaSource?: string;
   reader?: BlockReader;
 };
 export type BuiltPlace = { rec: Rec; lines: string[][]; raw: string[]; /** The Wikidata number, or nothing for a place that Pleiades alone has. */ item?: string; caught: number[] };
-export type PlacesBuilt = { places: BuiltPlace[]; /** Names that were caught in items that did not become a record. */ held: { item: string; caught: number[] }[]; counts: Counts; report: Map<string, string[]> };
+export type PlacesBuilt = { places: BuiltPlace[]; /** The places in the country that have no published name in Latin letters, one line of JSON for each. */ unnamed: string[]; /** Names that were caught in items that did not become a record. */ held: { item: string; caught: number[] }[]; counts: Counts; report: Map<string, string[]> };
 export type Counts = { inside: number; abroad: number; pleiadesOnly: number; rules: Record<string, number>; kinds: Record<string, number>; refused: number; ocha: number; withArea: number; withoutArea: number; twoAreas: number; withoutPosition: number };
 
 // ---- The kinds --------------------------------------------------------------------------------------------------------------------------
@@ -93,6 +94,14 @@ const NATURE: ReadonlySet<string> = new Set(['bay', 'beach', 'cape', 'cave', 'de
 /** Kinds whose position is a spot. The point of every other kind is a middle point. */
 const SPOTS: ReadonlySet<string> = new Set(['city', 'town', 'village', 'quarter', 'hamlet', 'settlement', 'ancient-city', 'ancient-place', 'former-settlement', 'site', 'mine', 'spring', 'cave', 'pass', 'waterfall', 'mountain', 'hill', 'cape']);
 const RANGE = 'Q46831';
+/** The levels of a list of units. */
+const LEVEL: Record<string, number> = { governorate: 1, district: 2, subdistrict: 3 };
+/** Places where people live or lived, of any size. */
+const SETTLED: ReadonlySet<string> = new Set([...SETTLEMENT_KINDS, 'ancient-city', 'former-settlement']);
+/** The sorts of al-Thurayya that are such places. */
+const THURAYYA_SETTLED: ReadonlySet<string> = new Set(['metropoles', 'capitals', 'towns', 'villages']);
+/** The order of the list of places without a name in Latin letters. */
+const FIRST = ['city', 'governorate', 'province', 'regency', 'district', 'subdistrict', 'town', 'ancient-city', 'former-settlement'];
 /** Languages that nobody speaks as a mother tongue today. */
 const DEAD: ReadonlySet<string> = new Set(['grc', 'hit', 'hlu', 'akk', 'sux', 'arc', 'uga', 'phn', 'xld', 'xlc', 'xcr', 'xpg', 'hbo', 'pal', 'kaw']);
 const MAX_NAMES = 8;
@@ -168,9 +177,11 @@ export function floorOf(e: WdEntity, kind: string, o: { settings: Pick<PlaceSett
   if (UNIT_KINDS.has(kind) || o.unit) out.push('a');
   if (TOWN_KINDS.has(kind)) out.push('b');
   if (e.c.P1584?.length) out.push('c');
-  if (o.must.has(e.q)) out.push('d');
+  // A page that a program made is no sign that a place is known: neither for the list, which was ranked by pages, nor for rule f.
+  const people = e.npl ?? e.nsl;
+  if (o.must.has(e.q) && (people > 0 || !e.nsl)) out.push('d');
   if (o.named.has(e.q)) out.push('e');
-  if (NATURE.has(kind) && (e.sl.en || e.sl.ar) && e.nsl >= o.settings.nature_wikipedias) out.push('f');
+  if (NATURE.has(kind) && (e.sl.en || e.sl.ar) && people >= o.settings.nature_wikipedias) out.push('f');
   if (!out.length && o.settings.floor === 'C' && SETTLEMENT_KINDS.has(kind) && e.c.P625?.length) out.push('C');
   return out;
 }
@@ -196,7 +207,7 @@ export function nameRows(e: WdEntity, found: NamesFound): Name[] {
 // ---- The whole --------------------------------------------------------------------------------------------------------------------------
 
 type Chosen = { e: WdEntity; kind: string; abroad: boolean; rules: string[]; found: NamesFound; label: string };
-type Work = Chosen & { place?: Placed; from: 'wikidata' | 'pleiades' | 'ocha'; pleiades?: PleiadesPlace; thurayya?: ThurayyaPlace; unit?: ListedUnit; code?: { list: OchaList; code: string } };
+type Work = Chosen & { latin?: LatinName;  place?: Placed; from: 'wikidata' | 'pleiades' | 'ocha'; pleiades?: PleiadesPlace; thurayya?: ThurayyaPlace; unit?: ListedUnit; code?: { list: OchaList; code: string } };
 const TOP = 200;
 const byNumber = (a: string, b: string): number => Number(a.slice(1)) - Number(b.slice(1));
 const inc = (m: Map<string, number>, k: string): void => void m.set(k, (m.get(k) ?? 0) + 1);
@@ -266,42 +277,31 @@ export function buildPlaces(input: PlacesInput): PlacesBuilt {
     if (input.out?.has(e.q) && !kept) { drop('left out by name in the type table'); continue; }
     if (!kept && (inside ? !rules.length : !rules.includes('e'))) { drop(inside ? 'below the floor' : 'outside the country, and no record names it'); continue; }
     const found = namesIn({ labels: e.l ?? {}, ...(e.al ? { aliases: e.al } : {}), ...(e.sl.en ? { title: e.sl.en } : {}), more: [...texts(e, 'P1448'), ...texts(e, 'P1705')], languages, cls: 'place', reader });
-    if (!found.label || found.hold) {
-      if (found.caught.length) heldItems.push({ item: e.q, caught: found.caught });
-      drop(found.caught.length ? 'its names are held back' : 'no label in Latin letters'); continue;
-    }
+    if (found.caught.length && (!found.label || found.hold)) { heldItems.push({ item: e.q, caught: found.caught }); drop('its names are held back'); continue; }
+    if (!found.label) { chosen.push({ e, kind: c.kind, abroad: !inside, rules: kept && !rules.length ? ['keep'] : rules, found, label: '' }); continue; }
     if (!['en', 'mul', 'title'].includes(found.label.from)) labelled.push(`${e.q}: "${found.label.t}" (${found.label.from})`);
     if (!e.c.P17?.length) noCountry.push(`${e.q} "${found.label.t}"`);
     const own = relabel.get(e.q)?.[2];
     if (own) found.label = { t: own, from: 'en' };
     chosen.push({ e, kind: c.kind, abroad: !inside, rules: kept && !rules.length ? ['keep'] : rules, found, label: found.label.t });
   }
-  const inside = chosen.filter((c) => !c.abroad).length;
-  const counts: Counts = { inside, abroad: chosen.length - inside, pleiadesOnly: 0, rules: {}, kinds: {}, refused: 0, ocha: 0, withArea: 0, withoutArea: 0, twoAreas: 0, withoutPosition: 0 };
-  for (const c of chosen) if (!c.abroad) for (const r of c.rules) counts.rules[r] = (counts.rules[r] ?? 0) + 1;
-  const said = Object.entries(counts.rules).sort().map(([r, n]) => `${r} ${n}`).join(', ');
-  if (set.expect && Math.abs(inside - set.expect.records) > set.expect.records * set.expect.within) throw new Error(`${inside} places in the country pass the floor (${said || 'none'}), and ingest/places.json expects ${set.expect.records}, ${Math.round(set.expect.within * 100)} percent more or less: find out why before the number is changed`);
-  if (chosen.length > set.max_records) throw new Error(`${chosen.length} places, and "max_records" of ingest/places.json is ${set.max_records}`);
-
   // The position and the joins.
-  const has = new Map(chosen.map((c) => [c.e.q, c]));
   const [refused, listed]: [string[], string[]] = [[], []];
   const box = input.frame;
   const near = input.outline ? (lat: number, lon: number) => input.outline!.inside(lat, lon) : box?.length === 4 ? (lat: number, lon: number) => lon >= box[0]! && lat >= box[1]! && lon <= box[2]! && lat <= box[3]! : () => true;
   const outsideRows: string[] = [];
-  const work = chosen.map((c): Work => {
+  let work = chosen.map((c): Work => {
     let place = positionOf(c.e, c.kind, c.abroad ? () => true : near);
     if (place && input.outline && !c.abroad && !input.outline.inside(...place.geo) && input.outline.away(...place.geo) > 5) { outsideRows.push(`${c.e.q} "${c.label}": ${place.geo.join(', ')}`); place = undefined; }
     return { ...c, ...(place ? { place } : {}), from: 'wikidata' };
   });
-  const placed = new Map(work.map((w) => [w.e.q, w]));
 
   const claims = new Map<string, Work[]>();
   const numbersOf = (w: Work): string[] => [...new Set(best(w.e, 'P1584').map((x) => String(val(x))))];
   if (input.pleiades) {
     for (const w of work) for (const id of numbersOf(w)) claims.set(id, [...(claims.get(id) ?? []), w]);
     for (const w of work) for (const id of numbersOf(w)) {
-      const no = (why: string): void => void refused.push(`Pleiades ${id} and ${w.e.q} "${w.label}": ${why}`);
+      const no = (why: string): void => void refused.push(`Pleiades ${id} and ${w.e.q} "${w.label || 'no label'}": ${why}`);
       const p = input.pleiades.places.get(id);
       if (claims.get(id)!.length > 1) { no(`${claims.get(id)!.length} items name it`); continue; }
       if (!p) { no('the dump has no such place'); continue; }
@@ -324,27 +324,68 @@ export function buildPlaces(input: PlacesInput): PlacesBuilt {
     for (const a of answers) for (const w of a.of) times.set(w, (times.get(w) ?? 0) + 1);
     for (const { t, of } of answers) {
       if (of.length === 1 && times.get(of[0]!) === 1) of[0]!.thurayya = t;
-      else if (of.length) refused.push(`al-Thurayya ${t.id} and ${of.map((w) => `${w.e.q} "${w.label}"`).join(', ')}: ${of.length > 1 ? `${of.length} places answer` : 'the item answers to a second place of the list'}`);
+      else if (of.length) refused.push(`al-Thurayya ${t.id} and ${of.map((w) => `${w.e.q} "${w.label || 'no label'}"`).join(', ')}: ${of.length > 1 ? `${of.length} places answer` : 'the item answers to a second place of the list'}`);
     }
   }
 
   const lacking: string[] = [];
   if (input.units) {
-    const level: Record<string, number> = { governorate: 1, district: 2, subdistrict: 3 };
     const joined = new Map<string, string>();
     for (const n of [1, 2, 3]) {
       const rows = input.units.filter((u) => u.level === n);
       const under = (w: Work, parent: string | null): boolean => { if (parent === null) return true; const q = joined.get(parent); return q !== undefined && nearestUnit(w.e.q, up, (x) => x === q) !== undefined; };
-      const answers = rows.map((u) => ({ u, of: work.filter((w) => !w.abroad && level[w.kind] === n && arAgree(arabicOf(w).map(bareUnit), [bareUnit(u.ar)]) && under(w, u.parent)) }));
+      const answers = rows.map((u) => ({ u, of: work.filter((w) => !w.abroad && LEVEL[w.kind] === n && arAgree(arabicOf(w).map(bareUnit), [bareUnit(u.ar)]) && under(w, u.parent)) }));
       const times = new Map<Work, number>();
       for (const a of answers) for (const w of a.of) times.set(w, (times.get(w) ?? 0) + 1);
       for (const { u, of } of answers) {
         if (of.length === 1 && times.get(of[0]!) === 1) { of[0]!.unit = u; joined.set(u.id, of[0]!.e.q); }
-        else if (of.length) refused.push(`the unit ${u.id} "${u.en}" and ${of.map((w) => `${w.e.q} "${w.label}"`).join(', ')}: ${of.length > 1 ? `${of.length} units answer` : 'the item answers to a second unit of the list'}`);
+        else if (of.length) refused.push(`the unit ${u.id} "${u.en}" and ${of.map((w) => `${w.e.q} "${w.label || 'no label'}"`).join(', ')}: ${of.length > 1 ? `${of.length} units answer` : 'the item answers to a second unit of the list'}`);
         else lacking.push(`${u.id} "${u.en}" (level ${u.level})${u.parent && !joined.has(u.parent) ? ': its parent is not joined' : ''}`);
       }
     }
   }
+
+  // A place without a label asks the sources of the harvest for a published name (section 3.8). The rest stays out, and is listed.
+  const unnamed: { row: string; first: number }[] = [];
+  const bare = work.filter((w) => !w.label);
+  if (bare.length) {
+    const groupOf = (kind: string): Group | undefined => (SETTLED.has(kind) ? 'settlement' : LEVEL[kind] ? `unit-${LEVEL[kind] as 1 | 2 | 3}` : undefined);
+    const own = (w: Work): string[] => [...new Set([...w.found.names, ...w.found.more].map((n) => n.t).filter((t) => !latin(t)))];
+    const entries: LatinEntry[] = [
+      ...(input.thurayya?.places ?? []).flatMap((t): LatinEntry[] => (t.plain && THURAYYA_SETTLED.has(t.type ?? '') ? [{ source: 'source/al-thurayya', id: t.id, path: input.thurayya!.path, t: t.plain, names: [t.ar], geo: t.geo, group: 'settlement' }] : [])),
+      ...bare.flatMap((w): LatinEntry[] => (w.pleiades ? [{ source: 'source/pleiades', id: w.pleiades.id, path: input.pleiades!.lines[0]!, t: w.pleiades.title, numbers: { pleiades: w.pleiades.id } }] : [])),
+      ...(input.latin?.() ?? []),
+    ];
+    const asked = bare.map((w): Unlabelled => {
+      const one = w.found.aliases.filter((n) => n.lang === 'en' && !aliasFault(n.t, [n.t])), group = groupOf(w.kind), geonames = best(w.e, 'P1566').map((x) => String(val(x)))[0];
+      return { q: w.e.q, names: own(w), numbers: { ...(geonames ? { geonames } : {}), ...(w.pleiades ? { pleiades: w.pleiades.id } : {}) }, ...(group ? { group } : {}), ...(w.place ? { geo: w.place.geo } : {}), ...(one.length === 1 ? { alias: one[0]!.t } : {}), ...(w.e.la ? { latin: w.e.la } : {}),
+        ...(w.unit ? { unit: { source: `source/${UNITS_OF_IRAQ}`, id: w.unit.id, path: w.unit.file, t: w.unit.en } } : {}) };
+    });
+    const extra = new Map<string, Set<number>>();
+    const named = latinNames(asked, entries, (q, t) => { const hits = reader(t); if (hits.length) extra.set(q, new Set([...(extra.get(q) ?? []), ...hits])); return !hits.length; });
+    refused.push(...named.refused);
+    for (const w of bare) {
+      const name = named.found.get(w.e.q), caught = [...(extra.get(w.e.q) ?? [])];
+      if (caught.length) w.found = { ...w.found, caught: [...new Set([...w.found.caught, ...caught])] };
+      if (name) { w.latin = name; w.label = name.t; w.found = { ...w.found, label: { t: name.t, from: 'source' } }; continue; }
+      reasons.set(w.e.q, 'no name in Latin letters');
+      if (caught.length) heldItems.push({ item: w.e.q, caught });
+      if (w.abroad) continue;
+      inc(left, `${w.kind}: no name in Latin letters`); if (input.gazetteer?.has(w.e.q)) gazetteerLeft++;
+      const elsewhere = Object.fromEntries(Object.entries(w.e.la ?? {}).filter(([, t]) => !reader(t).length));
+      const geonames = best(w.e, 'P1566').map((x) => String(val(x)))[0], first = FIRST.indexOf(w.kind);
+      unnamed.push({ first: first < 0 ? FIRST.length : first, row: JSON.stringify({ wikidata: w.e.q, names: Object.fromEntries(w.found.names.map((n) => [n.lang, n.t])), kind: w.kind, ...(w.place ? { geo: w.place.geo } : {}), must_not_miss: must.has(w.e.q), rules: w.rules, ...(geonames ? { geonames } : {}), ...(Object.keys(elsewhere).length ? { at_wikidata: elsewhere } : {}) }) });
+    }
+    work = work.filter((w) => w.label);
+  }
+  const has = new Map(work.map((w) => [w.e.q, w]));
+  const placed = has;
+  const inside = work.filter((c) => !c.abroad).length;
+  const counts: Counts = { inside, abroad: work.length - inside, pleiadesOnly: 0, rules: {}, kinds: {}, refused: 0, ocha: 0, withArea: 0, withoutArea: 0, twoAreas: 0, withoutPosition: 0 };
+  for (const c of work) if (!c.abroad) for (const r of c.rules) counts.rules[r] = (counts.rules[r] ?? 0) + 1;
+  const said = Object.entries(counts.rules).sort().map(([r, n]) => `${r} ${n}`).join(', ');
+  if (set.expect && Math.abs(inside - set.expect.records) > set.expect.records * set.expect.within) throw new Error(`${inside} places in the country pass the floor (${said || 'none'}), and ingest/places.json expects ${set.expect.records}, ${Math.round(set.expect.within * 100)} percent more or less: find out why before the number is changed`);
+  if (work.length > set.max_records) throw new Error(`${work.length} places, and "max_records" of ingest/places.json is ${set.max_records}`);
 
   let ochaRefused = 0;
   for (const p of input.pairs ?? []) {
@@ -352,7 +393,7 @@ export function buildPlaces(input: PlacesInput): PlacesBuilt {
     if (!w || w.abroad) continue;
     if (!p.list.startsWith('ocha-') || p.match !== 'normalised name' || p.candidates !== 1 || !p.inside) { ochaRefused++; continue; }
     if (w.place) continue;
-    const no = (why: string): void => void refused.push(`OCHA ${p.code} and ${w.e.q} "${w.label}": ${why}`);
+    const no = (why: string): void => void refused.push(`OCHA ${p.code} and ${w.e.q} "${w.label || 'no label'}": ${why}`);
     const list = input.ocha?.get(p.list);
     if (!list) { no(`"ocha" of ingest/places.json names no file for ${p.list}`); continue; }
     const at = list.points.get(p.code);
@@ -377,7 +418,7 @@ export function buildPlaces(input: PlacesInput): PlacesBuilt {
   }
 
   // The records.
-  const [aliasRows, dateRows, twoRows, ownRows, countryRows]: string[][] = [[], [], [], [], []];
+  const [aliasRows, dateRows, twoRows, ownRows, countryRows, latinRows]: string[][] = [[], [], [], [], [], []];
   const none = { unit: 0, name: 0, edges: 0, population: 0, unitOfHeight: 0 };
   let [heightSourced, heightPlain] = [0, 0];
   const places = work.map((w): BuiltPlace => {
@@ -393,6 +434,14 @@ export function buildPlaces(input: PlacesInput): PlacesBuilt {
     if (w.pleiades) tie('pleiades', w.pleiades.id, 0);
     if (w.thurayya) tie('thurayya', w.thurayya.id, row({ id: 'source/al-thurayya', loc: w.thurayya.id }, [input.thurayya!.path]));
     if (w.unit) tie('iq-admin', w.unit.id, row({ id: `source/${UNITS_OF_IRAQ}`, loc: w.unit.id }, [w.unit.file]));
+    // The source that gave the label, where it is not a label of the item in a language of the museum.
+    let labelled: Record<string, string> | undefined;
+    if (w.latin) {
+      const { entry: at, lang } = w.latin;
+      if (at && !src.some((s) => s.id === at.source)) row({ id: at.source, loc: at.id }, [at.path]);
+      labelled = at ? { source: at.source, loc: at.id } : { source: 'source/wikidata', lang: lang!, note: AS_AT_WIKIDATA };
+      latinRows.push(`${e.q} "${label}": ${at ? `${at.source} ${at.id}, by ${w.latin.how === 'number' ? 'its number' : 'the name and the place'}` : `${AS_AT_WIKIDATA} (${lang})`}`);
+    }
     if (w.code) { const url = input.urlOf?.(w.code.list.path); tie('ocha', w.code.code, row({ id: w.code.list.source, loc: w.code.code, ...(url ? { url } : {}) }, [w.code.list.path])); }
 
     const names = nameRows(e, w.found);
@@ -456,7 +505,7 @@ export function buildPlaces(input: PlacesInput): PlacesBuilt {
     const category = best(e, 'P373').map((s) => val<unknown>(s)).find((v): v is string => typeof v === 'string' && v !== '');
     const many = src.length > 1;
     const s = { ...(w.place && (many || w.from !== 'wikidata') ? { geo: w.from === 'pleiades' ? pl! : w.from === 'ocha' ? from.ocha! : 0 } : {}), ...(many ? { ext: Object.values(from).every((n) => n === 0) ? 0 : from } : {}) };
-    const x = { ...(file && free(file) ? { p18: file } : {}), ...(category && free(category) ? { commonscat: category } : {}), ...(Object.keys(s).length ? { s } : {}) };
+    const x = { ...(file && free(file) ? { p18: file } : {}), ...(category && free(category) ? { commonscat: category } : {}), ...(labelled ? { label_from: labelled } : {}), ...(Object.keys(s).length ? { s } : {}) };
     const flags = [...(contested!.has(e.q) ? ['contested'] : []), ...(w.place?.rough ? ['rough-position'] : [])];
     if (!w.place) counts.withoutPosition++;
     if (!names.length) none.name++;
@@ -524,11 +573,13 @@ export function buildPlaces(input: PlacesInput): PlacesBuilt {
   say('Places abroad without the fact "country"', cut(countryRows));
   say('Places whose item names no country', cut(noCountry));
   say('Labels from another language than English', cut(labelled));
+  say('Labels from a published spelling, because the item has none in Latin letters', cut(latinRows));
+  if (unnamed.length) say('Places without a published name in Latin letters', [`${unnamed.length}: they are listed in places-without-a-label.md`]);
   say('Aliases that are left out, for a person', cut(aliasRows));
   say('Dates that are left out, for a person', cut(dateRows));
   const missed = (input.mustNotMiss ?? []).filter((q) => !has.has(q)).map((q) => { const v = known.get(q); return `${q} "${nameOf(q)}": ${reasons.get(q) ?? (v === undefined ? 'is not in the harvest' : v.startsWith('skip: ') ? v.slice(6) : v === 'place' ? 'no record' : `is a ${v}`)}`; });
   if (input.mustNotMiss) say('Must not miss: the items of the list without a place record', [`${missed.length} of ${input.mustNotMiss.length}`, ...cut(missed)]);
-  return { places, held: heldItems, counts, report };
+  return { places, held: heldItems, counts, report, unnamed: unnamed.sort((a, b) => a.first - b.first).map((u) => u.row) };
 }
 
 const impOf = (e: WdEntity): 1 | 2 | 3 => (e.nsl >= 40 ? 1 : e.nsl >= 10 ? 2 : 3);

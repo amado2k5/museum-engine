@@ -44,7 +44,7 @@ export function apiPage(store: Store, { list = '' }: { list?: string } = {}): Ap
   const { title } = config();
   const intro = h`<p>A program can read every public record of ${title} as JSON. There is no key and no account, and a page of any website may ask. The addresses and the form of the answers follow those of <a href="https://islam.museum" rel="external">islam.museum</a> and its other country museums. Some things differ from museum to museum, so a program reads the description of each one first: ${link(OPENAPI)}</p>
 <p>The museum holds what its sources have given it so far. A record or a tie that is missing is not recorded yet. It does not mean that the thing did not exist or did not happen.</p>
-<p>Where a source is not sure, the answer says so beside the fact: <code>start_precision</code> and <code>end_precision</code> for a year, <code>cert</code> and <code>note</code> for a tie. Whoever repeats the fact repeats the doubt.</p>`;
+<p>Where a source is not sure, the answer says so beside the fact: <code>start_precision</code>, <code>start_note</code> and the same for <code>end</code> for a year, <code>coordinates_precision</code> for a point, <code>cert</code> and <code>note</code> for a tie. Whoever repeats the fact repeats the doubt.</p>`;
   const sections = [
     { id: 'files', title: 'The files', body: ul([
       h`The front door, with the list of all others: ${link(`${API}index.json`)}`,

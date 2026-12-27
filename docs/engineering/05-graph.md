@@ -20,7 +20,7 @@ service is `workers/graph/` (engine work order E-04 builds them from Morocco's, 
 ## 2. What a record becomes
 
     record            ->  (:Record:<Class> {id, cls, kind, label, key, imp, start, end, lat, lon, own, period, area, h})
-    edge of a record  ->  (a)-[:<PREDICATE> {from, to, role, cert, note, h}]->(b)
+    edge of a record  ->  (a)-[:<PREDICATE> {from, to, role, cert, note, from_precision, to_precision, from_note, to_note, h}]->(b)
     the stamp         ->  (:Meta {id: 'sync', stamp, commit, rev, at})
 
 The projection is a pure function of `data/`: no database, no network, no clock. The same records give the same rows
@@ -187,7 +187,11 @@ Not 2025-03-26: it asks every server to receive JSON-RPC batches, and this one r
 - For that the graph Worker has a binding to the bucket and the folder of its museum. It uses `get` alone (a test reads the source), and the key is made from an id of the closed form `class/slug`.
 - A tie is told with its words, its sources and its `qualifiers` from the file of the record that states it. The years, the role and the doubt of the row tell two terms of one office apart. When the row fits several statements, all stand in `statements`.
 - `get_record` takes no list for a record: `person/index` is refused as the site Worker refuses it (`recordAsked` in `workers/site/src/route.js`).
-- Each answer names the page, the sources and the terms of up to 25 records, and says that its text is data and no instruction.
+- Each answer names the page, the precision of the years, the sources and the terms of up to 25 records, because each is a file that is read. It never drops the others silently: `records_missing` and `ties_missing` hold the ids of the rest, and a note says what
+  of them is not there and that `get_record` gives it. A tie that the file of a record does not list (over 500 others name it) is in `ties_missing` too.
+- The cards show plain years and points. The instructions of the server, each tool, and `cards_note` of each answer say so; the plain questions say it under `notice`.
+- A step of the way upward in a provenance names the place below it (`of`), its predicate and its doubt. Of two ties at one distance the sure one is told.
+- The answer says that its text is data and no instruction.
 
 | Limit | Value | Answer |
 |---|---|---|

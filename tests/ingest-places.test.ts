@@ -42,7 +42,7 @@ test('a label under "mul" alone is the label; an item without a label is no reco
   const b = build([item(q(1), { l: { mul: 'Test Port' }, c: { P31: [T.town], P17: [LAND] } }), item(q(2), { c: { P31: [T.town], P17: [LAND] } })]);
   assert.equal(b.of(1)!.rec.label, 'Test Port');
   assert.equal(b.of(2), undefined);
-  assert.match(rowsOf(b, /left out, by kind/), /town: no label in Latin letters: 1/);
+  assert.match(rowsOf(b, /left out, by kind/), /town: no name in Latin letters: 1/);
 });
 
 test('without an English label the title of the article is taken without its brackets, then a label in another language, which is listed', () => {

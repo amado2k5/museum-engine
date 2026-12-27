@@ -18,6 +18,7 @@ import { fixesFile } from './lib/fixes.ts';
 import { Gate, type ImportRun } from './lib/gate.ts';
 import { readCsv } from './lib/holders-read.ts';
 import { inPolygon, nearestOnLine } from './lib/geo.ts';
+import type { LatinEntry } from './lib/latin-names.ts';
 import { keepRules, typesFile, verdict } from './lib/leftout.ts';
 import { languageFaults, museumLanguages, PLACES } from './lib/names-in.ts';
 import { buildPlaces, settingFaults, UNITS_OF_IRAQ, type ListedUnit, type OchaList, type OchaPair, type Outline, type PlaceSettings, type Pleiades, type PleiadesPlace, type ThurayyaPlace } from './lib/places-build.ts';
@@ -30,6 +31,8 @@ const V = 1;
 const PLEIADES = ['places/pleiades/pleiades-places-latest.csv.gz', 'places/pleiades/pleiades-names-latest.csv.gz'] as const;
 const THURAYYA = 'places/al-thurayya/althurayya-master.tar.gz';
 const THURAYYA_FILE = '/experimental/Data/places.geojson';
+/** Towns of the world with the numbers of Wikidata and GeoNames. In the public domain. */
+const NATURAL_EARTH = 'places/natural-earth/ne_10m_populated_places.zip';
 const UNIT_FILES = ['governorate', 'district', 'subdistrict'].map((l) => `places/admin-divisions/open-admin-data/data/all-${l}.json`);
 const MUST = 'index/must-not-miss/places-top-1000.json';
 /** What the ground work was asked for: the importer never writes a line itself. */
@@ -45,7 +48,7 @@ export function readSettings(text: string): PlaceSettings {
   return s;
 }
 
-type Files = { parts: string[]; must: string; gazetteer?: string; joined?: string; pleiades: string[]; thurayya?: string; units: string[]; ocha: [string, string][] };
+type Files = { parts: string[]; must: string; gazetteer?: string; joined?: string; pleiades: string[]; thurayya?: string; units: string[]; ocha: [string, string][]; towns?: string };
 const lined = (run: ImportRun, path: string): boolean => run.harvest.find(path) !== undefined || run.harvest.isWithdrawn(path);
 /** The files that the step reads in this harvest. A gazetteer that the harvest does not have is not asked for; the lists under index/ are. */
 function filesOf(run: ImportRun, set: PlaceSettings): Files {
@@ -56,10 +59,11 @@ function filesOf(run: ImportRun, set: PlaceSettings): Files {
     parts: [...partLines(run.harvest).keys()], must: MUST,
     ...(there(gazetteer) ? { gazetteer } : {}), ...(there(joined) || set.ocha ? { joined } : {}),
     pleiades: PLEIADES.filter((p) => lined(run, p)), ...(lined(run, THURAYYA) ? { thurayya: THURAYYA } : {}),
+    ...(lined(run, NATURAL_EARTH) ? { towns: NATURAL_EARTH } : {}),
     units: set.units === UNITS_OF_IRAQ ? UNIT_FILES : [], ocha: Object.entries(set.ocha ?? {}),
   };
 }
-const all = (f: Files): string[] => [...f.parts, f.must, f.gazetteer, f.joined, ...f.pleiades, f.thurayya, ...f.units, ...f.ocha.map(([, p]) => p)].filter((p): p is string => p !== undefined);
+const all = (f: Files): string[] => [...f.parts, f.must, f.gazetteer, f.joined, ...f.pleiades, f.thurayya, f.towns, ...f.units, ...f.ocha.map(([, p]) => p)].filter((p): p is string => p !== undefined);
 
 /** Stops when the compact file is not made of the parts of today: a record would rest on a line that did not give it. */
 function freshCompact(gate: Gate, parts: readonly string[], set: PlaceSettings): void {
@@ -119,10 +123,20 @@ export function readThurayya(text: string): ThurayyaPlace[] {
   const { features } = JSON.parse(text) as { features: { properties?: { cornuData?: Record<string, string> } }[] };
   return features.flatMap(({ properties }) => {
     const c = properties?.cornuData, geo = c && point(c.coord_lat, c.coord_lon);
-    return c?.cornu_URI && c.toponym_arabic && geo ? [{ id: c.cornu_URI, ar: c.toponym_arabic, latin: c.toponym_translit ?? '', geo }] : [];
+    return c?.cornu_URI && c.toponym_arabic && geo ? [{ id: c.cornu_URI, ar: c.toponym_arabic, latin: c.toponym_translit ?? '', geo, ...(c.toponym_search ? { plain: c.toponym_search } : {}), ...(c.top_type_hom ? { type: c.top_type_hom } : {}) }] : [];
   });
 }
-type Listed = { id: string; level: number; name: { local?: string; en?: string }; parent: { id: string } | null };
+type Listed = { id: string; level: number; name: { local?: string; en?: string }; parent: { id: string } | null; geo?: { lat?: string; lon?: string } };
+/** The towns of Natural Earth that have a number of Wikidata or GeoNames, with their English names. Pure. */
+export function readTowns(tables: readonly string[][][], path: string): LatinEntry[] {
+  return tables.flatMap(([head = [], ...rows]) => {
+    const [english, name, item, geonames] = ['NAME_EN', 'NAME', 'WIKIDATAID', 'GEONAMESID'].map((k) => head.indexOf(k)) as [number, number, number, number];
+    return rows.flatMap((r) => {
+      const t = r[english] || r[name], q = /^Q[1-9]\d*$/.exec(r[item] ?? '')?.[0], g = /^[1-9]\d*(?=\.0*$|$)/.exec(r[geonames] ?? '')?.[0];
+      return t && (q || g) ? [{ source: 'source/natural-earth', id: q ?? g!, path, t, numbers: { ...(q ? { wikidata: q } : {}), ...(g ? { geonames: g } : {}) } }] : [];
+    });
+  });
+}
 
 export const importer: Importer = {
   v: V,
@@ -160,7 +174,7 @@ export const importer: Importer = {
     const packed = (p: string): string | undefined => { const b = read(p); return b && gunzipSync(b).toString('utf8'); };
     const list = (p: string): Buffer => { const b = read(p); if (!b) throw new Error(`${p}: its file is not that of its line`); return b; };
     const must = JSON.parse(list(files.must).toString('utf8')) as { id: string }[];
-    const gazetteer = files.gazetteer ? new Set(rowsOf<{ wikidata?: string }>(list(files.gazetteer)).flatMap((r) => r.wikidata ?? [])) : undefined;
+    const gazetteer = files.gazetteer ? new Set(rowsOf<{ id?: string; sources?: { wikidata?: string } }>(list(files.gazetteer)).flatMap((r) => r.sources?.wikidata ?? /^wd:(Q\d+)$/.exec(r.id ?? '')?.[1] ?? [])) : undefined;
     const pairs = files.joined ? rowsOf<Record<string, unknown>>(list(files.joined)).map((r): OchaPair => ({ item: String(r.wikidata), list: String(r.coord_source), code: String(r.coord_source_id), match: String(r.match), candidates: Number(r.candidates_in_unit), inside: r.inside_unit_polygon === true })) : undefined;
     const [p1, p2] = files.pleiades.length === 2 ? files.pleiades.map(packed) : [];
     const pleiades = p1 && p2 ? readPleiades(p1, p2, files.pleiades) : undefined;
@@ -168,7 +182,7 @@ export const importer: Importer = {
     let map: Buffer | undefined;
     if (archive) for await (const e of tarEntries(archive, (name) => name.endsWith(THURAYYA_FILE))) map ??= e.data;
     if (archive && !map) throw new Error(`${files.thurayya}: it holds no file …${THURAYYA_FILE}`);
-    const units = files.units.length ? files.units.flatMap((f) => { const b = read(f); return b ? (JSON.parse(b.toString('utf8')) as Listed[]).map((u): ListedUnit => ({ id: u.id, level: u.level, ar: u.name.local ?? '', en: u.name.en ?? '', parent: u.parent?.id ?? null, file: f })) : []; }) : undefined;
+    const units = files.units.length ? files.units.flatMap((f) => { const b = read(f); return b ? (JSON.parse(b.toString('utf8')) as Listed[]).map((u): ListedUnit => ({ id: u.id, level: u.level, ar: u.name.local ?? '', en: u.name.en ?? '', parent: u.parent?.id ?? null, file: f, ...((g) => (g ? { geo: g } : {}))(point(u.geo?.lat, u.geo?.lon)) })) : []; }) : undefined;
     const ocha = new Map<string, OchaList>();
     for (const [name, path] of files.ocha) {
       const bytes = read(path);
@@ -190,7 +204,10 @@ export const importer: Importer = {
       dayOf: (p) => gate.dayOf(p), urlOf: (p) => gate.line(p).source_url, mint: (slugs, keys) => gate.registry.mint('place', slugs, keys),
       mustNotMiss: must.map((r) => r.id), ...(gazetteer ? { gazetteer } : {}), ...(frame ? { frame } : {}), ...(outline ? { outline } : {}),
       ...(pleiades ? { pleiades } : {}), ...(map ? { thurayya: { places: readThurayya(map.toString('utf8')), path: files.thurayya! } } : {}), ...(units ? { units } : {}), ...(pairs ? { pairs } : {}), ocha,
+      ...(files.towns ? { latin: () => { const b = read(files.towns!); return b ? readTowns(tablesIn(files.towns!, b), files.towns!) : []; } } : {}),
     });
+    const unsaid = [...new Set(built.places.flatMap((p) => p.rec.src.map((s) => s.id)))].filter((id) => !run.record(id));
+    if (unsaid.length) throw new Error(`schema/sources.json has no ${unsaid.join(', ')}: a record names it as its source`);
     for (const h of built.held) run.caught(step.name, h.item, h.caught);
     for (const p of built.places) {
       if (p.caught.length) run.caught(step.name, p.item ?? p.rec.id, p.caught);
@@ -198,6 +215,7 @@ export const importer: Importer = {
     }
     const result = gate.finish();
     run.report('places.md', 'Places: what came in, and what a person must look at', 'Written by the importer of places (contracts/places.md, section 9). A name in it is as the source writes it.', built.report);
+    run.report('places-without-a-label.md', 'Places without a published name in Latin letters', 'Written by the importer of places (contracts/places.md, section 3.8). Each place passes the floor and has no record, because no source of the harvest gives it a name in Latin letters. After the first line each row is one line of JSON, for a tool. Cities come first, then units.', new Map([['', built.unnamed.length ? [`${built.unnamed.length} places`, ...built.unnamed] : []]]));
     return [result];
   },
 };

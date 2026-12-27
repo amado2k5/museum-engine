@@ -22,12 +22,13 @@
 // original comes from the probe index.
 import '../lib/raw-flag.ts';
 import { createHash } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import sharp, { type Sharp } from 'sharp';
+import sharp from 'sharp';
 import { RAW, WORK } from '../lib/paths.ts';
-import { ENCODE, FORMAT, MAX_PIXELS, VEIL } from './lib/format.ts';
+import { FORMAT, VEIL } from './lib/format.ts';
 import { ledgerOriginals, MADE_FROM, madeFrom, readOriginal, type LedgerOriginal } from './lib/ledger-originals.ts';
+import { openPicture, writePicture, writeWidth } from './lib/make.ts';
 import { SOURCES } from './lib/originals.ts';
 import { familyNamed, familyOfKey, type Family } from './lib/pack-family.ts';
 import { FAILED_FILE, loadProbe, MEDIA_WORK, usablePictures } from './lib/probe.ts';
@@ -120,14 +121,6 @@ function fail(base: string, error: string): void {
 
 const have = (file: string) => existsSync(file) && statSync(file).size > 0;
 
-async function write(pipeline: Sharp, file: string): Promise<number> {
-  const part = file + '.part';
-  const info = await pipeline.toFile(part);
-  if (!info.size) { rmSync(part, { force: true }); throw new Error('the encoder wrote an empty file'); }
-  renameSync(part, file);
-  return info.size;
-}
-
 async function derive(job: Job): Promise<void> {
   const targets = job.widths.map((w) => ({ w, file: join(MEDIA_OUT, fileKey(job.base, w, FORMAT)) }));
   const veilFile = join(MEDIA_OUT, fileKey(job.base, 'veil', FORMAT));
@@ -138,17 +131,13 @@ async function derive(job: Job): Promise<void> {
   if (!missing.length && !needVeil) { skipped++; return; }
   mkdirSync(dirname(veilFile), { recursive: true });
   const input = job.original ? readOriginal(job.original) : readFileSync(join(RAW, job.path));
-  // `rotate()` applies the EXIF orientation. With no `keepMetadata`, sharp converts to sRGB through the embedded
-  // colour profile and writes no metadata. A transparent picture is put on white: a plate must stay readable on
-  // the dark theme.
-  const open = () => sharp(input, { limitInputPixels: MAX_PIXELS }).rotate().flatten({ background: '#ffffff' });
   for (const t of missing) {
-    const size = await write(open().resize({ width: t.w, withoutEnlargement: true }).avif(ENCODE), t.file);
+    const size = await writeWidth(input, t.w, t.file);
     made++;
     madeBytes += size;
   }
   if (needVeil) {
-    await write(open().resize({ width: VEIL_WIDTH }).blur(VEIL.sigma).avif({ quality: VEIL.quality, effort: VEIL.effort }), veilFile);
+    await writePicture(openPicture(input).resize({ width: VEIL_WIDTH }).blur(VEIL.sigma).avif({ quality: VEIL.quality, effort: VEIL.effort }), veilFile);
     made++;
   }
   if (job.original) appendFileSync(MADE_FROM, JSON.stringify({ base: job.base, sha256: job.original.sha256 }) + '\n');

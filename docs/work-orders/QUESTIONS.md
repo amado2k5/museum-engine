@@ -17,6 +17,9 @@ Form of a question:
 | Date | Order | Question | Who answers | Answer |
 |---|---|---|---|---|
 | 27 December 2026 | E-15 | May a page link to a view of the moving map? | Fable | Yes, by option (b): 27 December 2026, session eight-countries |
+| 27 December 2026 | E-09 | Syria's dark map fades into a ground that is no longer the page's | Fable | |
+| 27 December 2026 | E-09 | The manifest lines of the extracts of Sudan and Algeria are missing | the ground work | |
+| 27 December 2026 | E-09 | Syria's order S-60 gives an overlay a sentence as its `name` | Fable | |
 | 27 December 2026 | E-11 | Under which licence are the `summary` texts in `data/` of islam.museum? | the founder | |
 | 2026-12-27 | E-13 | The copy of the contract on the disk of the country builds is older than the one in the repository | Fable | 27 December 2026 |
 | 2026-12-27 | E-13 | A picture record has two keys more than the example of section 9.1 | Fable | 27 December 2026 |
@@ -25,7 +28,8 @@ Form of a question:
 | 2026-12-27 | E-13 | Chicago and Wellcome files give no page of the holder | Fable | 27 December 2026 |
 | 2026-12-27 | E-13 | `Probably made in` of the Met with a country and a city | Fable | 27 December 2026 |
 | 2026-12-27 | E-13 | The graph's hand-read statements do not hold `from_place` yet | a person | 27 December 2026 |
-| 2026-12-27 | E-01 | A place whose only names are in Arabic letters: is it a record? | Fable | |
+| 2026-12-27 | E-01 | A place whose only names are in Arabic letters: is it a record? | Fable | 27 December 2026 |
+| 2026-12-27 | E-01 | Do pages that a program made say that a place is known? | Fable | 27 December 2026 |
 
 ## 27 December 2026 · E-15 · May a page link to a view of the moving map?
 
@@ -39,6 +43,43 @@ no page links to a view, and a view is shared from the address bar alone.
 **Answer.** (b). On the page with `data-fills="map"` a link may lead to `<zoom>/<lat>/<lon>`, with or without `/<group>`, when its numbers lie inside the
 bounds of the map, or to a form that the museum's own `readAddress` accepts. A wrong word is still an error, and every other page keeps the old rule.
 The rule stands in `contracts/maps.md`, section 6a. Answered by the session eight-countries, 27 December 2026.
+
+## 27 December 2026 · E-09 · Syria's dark map fades into a ground that is no longer the page's
+
+**The case.** In `/Volumes/country-build/work/design/map-styles/syria.json` the dark `background` is `#212325`. Pull request 45 made the dark ground of
+`registry/designs/syria.json` `#574A3F` (Syria's decision D14). Rule 3 of `map-styles` asks that the two are one colour, because the map fades into the page.
+The files are decided, and E-09 may change no colour. The other seven museums pass.
+**The options.** (a) The lead gives Syria's dark theme a `background` of `#574A3F` and looks at the other dark colours again: `point` must keep its contrast of 3
+against twelve colours, the new ground among them. (b) The map keeps `#212325` as a frame of its own: then rule 3 needs an exception, and the edge of the map shows on the page.
+**What the work does meanwhile.** The stricter reading. The check fails for Syria, and `inputs.ts` draws no archive for it. The trial of E-09 used Syria's design
+of before pull request 45. `tests/maps.test.ts` names this one fault; its row goes with the answer.
+**Answer.**
+
+## 27 December 2026 · E-09 · The manifest lines of the extracts of Sudan and Algeria are missing
+
+**The case.** The raw folders `sudan-museum-raw` and `algeria-museum-raw` are there, and neither has `manifests/harvest_manifest-osm.jsonl`. The six other museums have it.
+`inputs.ts` stops for these two and names the line. The ground work writes one line into each, in the form of Syria's:
+
+| | Sudan | Algeria |
+|---|---|---|
+| `source` | `openstreetmap` | `openstreetmap` |
+| `source_id` | `planet-261221/sudan` | `planet-261221/algeria` |
+| `sha256` | `85c6ca523a952e01c41b8c0cb23440eeb8a0e325f51b23b3e4f6d2f73b24c8cc` | `a916f48735bc960b87214abf940729c219d716efde12bf09dbcc9a730a232521` |
+| `file_size_bytes` | 376355477 | 869495713 |
+
+`local_path`, `source_url`, `license`, `license_class` and `timestamp_utc` are as in Syria's line, with the name of the country. Both hashes and sizes are those of the list
+of the extracts; E-09 did not read the two files again.
+**The options.** The ground work writes the two lines; or the two maps are built without `osm`, with the great rivers of Natural Earth alone.
+**What the work does meanwhile.** Nothing for these two. Everything else of them reads as open: 415 squares of heights for Sudan and 458 for Algeria.
+**Answer.**
+
+## 27 December 2026 · E-09 · Syria's order S-60 gives an overlay a sentence as its `name`
+
+**The case.** The page finds the file of an overlay by `name`: `derived/geo/overlays/<name>.json` (`site/kit/atlas.ts`, small letters, digits and dashes). S-60 writes the words
+for the visitor there.
+**The options.** (a) A key of its own for the words. (b) The tool makes the name of the file from the words: then a changed word moves the file.
+**What the work does meanwhile.** (a): the new key `label` (`contracts/maps.md`, section 9). `inputs.ts` stops at a sentence in `name` and says so. S-60 needs one more key, no other change.
+**Answer.**
 
 ## 27 December 2026 · E-11 · Under which licence are the `summary` texts in `data/` of islam.museum?
 
@@ -118,9 +159,39 @@ such a description. In both cases one line in `LICENSE-CONTENT.md` that names `s
 
 **Answer.** Answered by the session eight-countries, 27 December 2026. Accepted. The second reader of the order, an AI model, read the four texts as Cypher and found the change right and safe; `tests/graph/statements.json` is changed exactly as option (a) says. Still open: whether `from_place` belongs in `PROVENANCE_TYPES`.
 
+## 2026-12-27 · E-14 · The sidecars of Iraq have no manifest line
+
+**The case.** Iraq now has pictures of Commons: 7,594 lines, 6,641 files, 70 sets. None of their sidecars has a line. The contract stops the step then (section 4), and names the request to the ground work.
+**The options.** (a) The ground work writes the lines, as it did for Turkey, where every sidecar has one today. (b) The importer reads the sidecar without a line, which the contract forbids.
+**What the work does meanwhile.** It stops with the message. Until the lines are there, Iraq takes `wikimedia-commons` out of `sources`.
+
+## 2026-12-27 · E-14 · A reason that stands only in the templates
+
+**The case.** The contract writes the fact as `Public domain; Commons category: …`. With the field `templates` the reason often stands in no category at all, only in a template.
+**The options.** (a) `Commons category: …` all the same, which is not true. (b) `Commons template: …`, by where the name stands.
+**What the work does meanwhile.** (b). A name that stands in both is written as a category.
+
+## 2026-12-27 · E-14 · "Licence Ouverte" and the pictures of DVIDS
+
+**The case.** Both are open points of the contract (section 13, 6 and 7), and both wait for the founder.
+**What the work does meanwhile.** No picture under "Licence Ouverte" is copied; the report lists them. DVIDS is off until a museum names it in `sources`.
+
+## 2026-12-27 · E-14 · Templates that are on no list
+
+**The case.** By their templates alone, 3,328 of the 9,857 files of Turkey that say "Public domain" name only the law of one country, or a template that the list does not have; 2,681 say "old" without an age. Common ones: `PD-old` 1,357, `PD-old-auto-expired` 933, `PD-France` 1,009, `PD-Ottoman Empire` 725, `PD-1923` 410, `PD-anon-expired` 102, `PD-USGov` 34.
+**The options.** (a) They stay held. (b) The founder adds single names, for example `PD-USGov`, whose categories the group `government` already has in part.
+**What the work does meanwhile.** (a). The importer adds no word. The report counts every such name.
+
 ## 2026-12-27 · E-01 · A place whose only names are in Arabic letters: is it a record?
 
 **The case.** `contracts/places.md`, section 3: `label` comes from `en`, "mul", the English title or a kept language in Latin letters, and "without any: no record, counted". Section 4.2 counts 1,706 records for Iraq under rule A. The two do not fit. In the harvest of Iraq 1,794 places pass the floor; 1,351 of them have a label in Latin letters. Of the other 443, 433 have names in Arabic letters alone (276 in Arabic only, the rest in Kurdish or in both), and 10 have no kept name. Among the 433 are 248 mountains, 70 villages, 43 subdistricts, 31 towns and 11 cities; 335 stand on the list of what must not be missed, and 282 have a position. The order asks for 1,450 to 1,960 records. The numbers of the other museums in section 4.2 may be too high in the same way.
 **The options.** (a) No record, as section 3 says; the report counts them, and the expected number becomes 1,351. (b) The label is the Arabic or Kurdish name in its own letters. Then the pages, the slugs and the search of a museum in English need a rule for such a label. (c) A label by a stated table of transliteration, marked as made by the museum. Arabic script writes few vowels, so such a spelling is often wrong. (d) The English name of a joined source: the list of Iraq's divisions has one for each unit, which would bring back some of the 45 units, with a source.
 **What the work does meanwhile.** (a), the stricter reading. No spelling is invented. The recommendation is (d) for the units, in a later pull request, and (a) for the rest until a source names them.
-**Answer.**
+**Answer.** Answered by the session eight-countries, 27 December 2026. No spelling is invented, and no city is missing for want of a label. The label is a published name of a source in the harvest: first by a number, then by the same letters at the same spot, last the one spelling that Wikidata has under the languages whose pages a program made. Without any, the place stays out and stands in a report for a tool. Contract, section 3.8.
+
+## 2026-12-27 · E-01 · Do pages that a program made say that a place is known?
+
+**The case.** Rule d of the floor is the list of what must not be missed, and it seems ranked by the number of site links. In Iraq 275 of the 1,794 places that pass the floor pass by rules d or f alone and have pages only in the Cebuano, Swedish, Waray, Dutch or Egyptian Arabic Wikipedia, where a program made most pages about places. All 275 are mountains, from rank 653 on. Thirty were looked at, chosen by chance: each has a page in Egyptian Arabic and one in Cebuano, no picture, and no description but "mountain in Iraq" or the like.
+**The options.** (a) These five do not count. (b) They count, and hundreds of hills crowd out towns.
+**What the work does meanwhile.** The floor stays as it is.
+**Answer.** (a). Answered by the session eight-countries, 27 December 2026. Contract, section 4.2, and docs/decisions.md. The ground work is asked to rank the lists again without the five.

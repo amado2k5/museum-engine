@@ -14,11 +14,16 @@ const HOST = /^[a-z0-9.-]+$/;
 /** A qualifier as the graph keeps it (tools/graph/project.ts): a date is its year. */
 const plain = (v) => (typeof v === 'number' || typeof v === 'string' ? v : typeof v?.y === 'number' ? v.y : undefined);
 /** The years of a record with how exact each is. */
-const DATES = ['born', 'died', 'start', 'end', 'start_precision', 'end_precision'];
+const DATES = ['born', 'died', 'start', 'end', 'start_precision', 'end_precision', 'start_note', 'end_note', 'coordinates_precision'];
+/** What every answer from the graph says of its cards: the rows of the graph hold a year and a point, and not how sure they are. */
+export const PLAIN = 'The years and the points on the cards of this answer ("start", "end", "lat", "lon") are plain numbers and may be rougher than they look. How exact they are ("circa", "before", "centroid") stands in the file of each record, /api/v1/<class>/<slug>.json, under "start_precision", "start_note", "end_precision", "end_note" and "coordinates_precision".';
+const BY_ID = (origin) => `Ask get_record for each of these ids, or read ${origin}/api/v1/<class>/<slug>.json.`;
 
 export function recordsOf(env) {
   const origin = HOST.test(env.HOST ?? '') ? `https://${env.HOST}` : '';
   const known = new Map();
+  /** The records that state a tie whose words and sources this answer could not give. */
+  const untold = new Set();
   const read = async (id) => {
     // The lists and the files about the API lie in the same folders and are no records ("person/index", "meta/index").
     if (ID.test(id) && recordAsked(`/api/v1/${id}.json`) !== id) return null;
@@ -64,12 +69,16 @@ export function recordsOf(env) {
         const like = (keys) => all.filter((c) => keys.every((k) => plain(c.qualifiers?.[k]) === plain(row[k])));
         // A graph that was loaded before the last deploy may know less of a tie than the file: then the years and the role decide, and then the two records alone.
         const found = [['from', 'to', 'role', 'cert', 'note'], ['from', 'to', 'role'], []].map(like).find((list) => list.length) ?? [];
-        if (!found.length) return {};
+        // Its file is beyond the limit, or cannot be read, or does not list the tie: the answer names the record that states it (withTerms).
+        if (!found.length) { untold.add(inverse ? to : of); return {}; }
         const said = found.map((c) => ({ sources: c.sources, ...(c.qualifiers ? { qualifiers: c.qualifiers } : {}) }));
         return { says: found[0].says, ...(said.length === 1 ? said[0] : { sources: [...new Set(said.flatMap((x) => x.sources))], statements: said }) };
       };
     },
-    /** Adds to an answer, for the records that it names, the page, the file, the sources and the terms; the first 25 of them. */
+    /**
+     * Adds to an answer, for the records that it names, the page, the file, how exact the years are, the sources and the terms. It reads the first 25 of them, because each
+     * is a file; the answer names every other one and says what of it is missing and where it stands.
+     */
     async withTerms(answer, ids) {
       const all = [...new Set(ids)];
       const got = await files(all);
@@ -77,9 +86,12 @@ export function recordsOf(env) {
         id, label: Object.values(r.label ?? {})[0] ?? id, ...Object.fromEntries(DATES.filter((k) => r[k] !== undefined).map((k) => [k, r[k]])), ...(r.url ? { url: r.url } : {}), record: r.record,
         sources: (r.sources ?? []).slice(0, SOURCES_MAX).map(({ id: source, label, loc, url }) => ({ id: source, label, ...(loc ? { loc } : {}), ...(url ? { url } : {}) })), license: r.license,
       }));
+      const given = new Set(records.map((r) => r.id));
+      const missing = all.filter((id) => !given.has(id));
       return {
-        notice: NOTICE, ...answer, records,
-        ...(records.length < all.length ? { records_note: `The sources and the terms of ${records.length} of ${all.length} records stand here. Those of the others stand in ${origin}/api/v1/<class>/<slug>.json.` } : {}),
+        notice: NOTICE, cards_note: `${PLAIN} Where "records" of this answer has the record, it stands there too.`, ...answer, records,
+        ...(missing.length ? { records_note: `Of the ${all.length} records in this answer, ${missing.length} are not in "records": for those in "records_missing" the precision and the notes of the years, the doubt of the position, the sources and the terms are NOT given here. ${BY_ID(origin)}`, records_missing: missing } : {}),
+        ...(untold.size ? { ties_note: `Some ties in this answer stand without "says" and "sources". The records in "ties_missing" state them. ${BY_ID(origin)}`, ties_missing: [...untold].sort() } : {}),
         terms: `The terms differ from record to record: see "license". ${origin}/about/licences/`,
       };
     },

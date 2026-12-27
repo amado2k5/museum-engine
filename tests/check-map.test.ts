@@ -66,6 +66,9 @@ test('a script of the map on another page', () => {
   // Without this a second page with the mark would stand outside both budgets.
   assert.equal(mapPartOfPage('<div data-fills="map"></div>'), 'has data-fills="map"');
   assert.equal(mapPartOfPage('<div data-fills="search"></div>'), undefined);
+  // A museum without a land may call its own outline map "map"; a script of the moving map is out of place there too.
+  assert.equal(mapPartOfPage('<div data-fills="map"></div>', false), undefined);
+  assert.equal(mapPartOfPage('<div data-fills="map"></div><script src="/assets/atlas.js"></script>', false), 'loads /assets/atlas.js');
 });
 test('the budget: 75,000 compressed bytes pass, and one more does not', () => {
   // Bytes that no program makes smaller, so that one byte more is one byte more.

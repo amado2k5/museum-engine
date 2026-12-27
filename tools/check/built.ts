@@ -357,6 +357,9 @@ async function readBuild(): Promise<Found> {
   /** Pages that load the same scripts are reported once, by the first of them. */
   const loads = new Set<string>();
   const fills = new Map<string, string>();
+  // Whether the museum has a land under a moving map: without one, a page with data-fills="map" is an outline map of the museum's own.
+  const settings = mapSettings();
+  const land = settings.list !== undefined;
   const withMap: [page: string, does: string][] = [];
   const pages: string[] = [];
   // The links that lead to a place inside a page: the page that links, the page it leads to, and the place there.
@@ -391,7 +394,7 @@ async function readBuild(): Promise<Found> {
       if (cardless.has(address) && card.startsWith('/media/')) found.head.push({ file, message: `the record is under a caution (a flag, or an editorial frame), and its page names the picture card ${card}: it takes the card of the museum` });
     }
     for (const name of fillsOf(html)) if (!fills.has(name)) fills.set(name, address);
-    const ofMap = mapPartOfPage(html);
+    const ofMap = mapPartOfPage(html, land);
     if (ofMap) withMap.push([address, ofMap]);
     const markup = [...html.matchAll(/<script\b[^>]*\ssrc="[^"]*"/g)].join();
     if (markup && !loads.has(markup)) {
@@ -399,7 +402,7 @@ async function readBuild(): Promise<Found> {
       const { paths, foreign, missing } = scriptsOf(html, codeOf);
       const bytes = paths.reduce((n, x) => n + Buffer.byteLength(codeOf(x) ?? ''), 0);
       // The page of the moving map has a budget of its own, which counts compressed bytes: the check `map` holds it (map.ts).
-      if (typeof budget === 'number' && bytes > budget && !isMapPage(html)) found.weight.push({ file, message: `the page loads ${bytes} bytes of scripts (${paths.join(', ')}); the budget of the museum is ${budget}` });
+      if (typeof budget === 'number' && bytes > budget && !(land && isMapPage(html))) found.weight.push({ file, message: `the page loads ${bytes} bytes of scripts (${paths.join(', ')}); the budget of the museum is ${budget}` });
       for (const x of foreign) found.weight.push({ file, message: `the script ${x} is no file of the site, so nobody can measure it` });
       for (const x of missing) found.weight.push({ file, message: `the page loads the script ${x}, which the build did not make` });
     }
@@ -492,7 +495,6 @@ async function readBuild(): Promise<Found> {
     else if (!saysWhoBuilt(html)) found.method.push({ file: `dist${pathOfUrl(method)}index.html`, message: 'the page does not say who made the museum: one sentence must say that AI agents (or AI models) built or wrote the museum' });
   }
   // The page of the moving map: its promise, its index, its points and the weight of its scripts.
-  const settings = mapSettings();
   const mapPage = mapPageOf(settings.promises);
   const mapHtml = mapPage === undefined ? undefined : pageAt(mapPage);
   const places = new Set([...(store.byClass.get('place') ?? []), ...(store.byClass.get('monument') ?? [])].map((r) => r.url));

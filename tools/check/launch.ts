@@ -136,13 +136,16 @@ export function unitFaults(u: Unit, r: (Pick<R, 'label' | 'names' | 'geo' | 'x'>
   return out;
 }
 
+/** A museum that has no administrative list yet is not full. A list that is there and cannot be used is a fault, also while the museum is being filled. */
+export const noListYet = (admin: object): boolean => Object.keys(admin).length === 0;
+
 export const placesCheck: Check = {
   name: 'places-complete',
   about: 'every unit of the administrative list has a page, its names, a position and a line for every chapter',
   run() {
     const file = 'schema/admin.json';
     const admin = adminList();
-    if (!admin.unit_key || !admin.units?.length) return [{ file, message: 'the administrative list is not there: "units" must hold every unit of the country as { unit, kind, name }, and "unit_key" the key of `x` that names it on a place' }];
+    if (!admin.unit_key || !admin.units?.length) return [{ file, ...(noListYet(admin) ? { fullness: true as const } : {}), message: 'the administrative list is not there: "units" must hold every unit of the country as { unit, kind, name }, and "unit_key" the key of `x` that names it on a place' }];
     const store = load();
     const by = new Map<string, R>();
     for (const r of store.byClass.get('place') ?? []) { const u = unitOf(r, admin); if (u && (u.record !== r.id || r.x?.[admin.unit_key] === u.unit)) by.set(`${u.kind} ${u.unit}`, r); }

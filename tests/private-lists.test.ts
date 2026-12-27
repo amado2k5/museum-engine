@@ -68,14 +68,18 @@ test('the lists of the tests are made up, and a list that is missing, broken or 
   } finally { rmSync(dir, { recursive: true }); }
 });
 
-test('a list that is made up for the tests is no list for any museum but the test museum', () => {
-  const folder = join(ENGINE, 'tests/fixtures/private');
+test('a list that is made up for the tests is no list for any museum but the test museum', (t) => {
+  // A copy outside every repository: where the folder lies is asked before.
+  const folder = mkdtempSync(join(tmpdir(), 'private-'));
+  t.after(() => rmSync(folder, { recursive: true }));
+  for (const f of LIST_FILES) writeFileSync(join(folder, f), readFileSync(join(ENGINE, 'tests/fixtures/private', f)));
   assert.equal(readPrivateLists(folder, 'testland').removed.size, 1);
   for (const slug of ['turkey', 'algeria']) assert.throws(() => readPrivateLists(folder, slug), /removed-biographies\.json is made up for the tests\. Nothing is imported/);
 });
 
 test('a number is found in every form, and a record is asked by its own number and by the item that it rests on', () => {
   assert.deepEqual([...numbersIn('a/Q12.json wiki/Q13 "Q14", some-name-q15 Q16a xQ17 Q0 Q18')], ['Q12', 'Q13', 'Q14', 'Q15', 'Q18']);
+  assert.deepEqual([...numbersIn('wd%3AQ21 a%2fQ22 %5122 "wikidata": 23, wikidata="24" "wikidata":"Q25" "geonames": 26')].sort(), ['Q21', 'Q22', 'Q23', 'Q24', 'Q25']);
   const l = readPrivateLists(join(ENGINE, 'tests/fixtures/private'));
   const why = (r: Parameters<typeof privateHit>[0]) => privateHit(r, l)?.why;
   assert.equal(why({ id: 'group/a', ...wd(TIED) }), 'tied by a link');
@@ -133,6 +137,59 @@ test('no error names a record that a private list holds back: the lists are aske
   assert.match(giving(t, [person('test-free', 'Test Free', { x: { alt: 'A text.' } })]).ingest(DAY).text, /person\/test-free: x\.alt is the museum's own word/);
 });
 
+test('a name of a refused person stands in no report, and the records that lost a connection are listed outside the repository', (t) => {
+  const m = giving(t, [
+    person('test-one-tied', 'Zubar Made-Up (1900–1950)', { ...wd(TIED), names: [{ t: 'Kef the Elder', lang: 'en' }] }),
+    person('test-four-free', 'Test Four Free', { rel: [['student_of', 'person/test-one-tied']] }), person('test-five-free', 'Test Five Free'),
+  ], "gate.join('`person/test-five-free`, student_of', { name: 'Zubar Made-Up' }, ['person']); gate.hold('`person/test-five-free`', 'left out: the pupil of kef the  elder'); gate.hold('`person/test-five-free`', 'a row that stays');");
+  const got = m.ingest([...DAY, '--blocked-report', m.out]);
+  for (const [f, text] of inside(m)) assert.doesNotMatch(text, /Zubar|kef/i, f);
+  assert.doesNotMatch(got.text, /Zubar|kef/i);
+  assert.match(m.read('ingest/reports/held.md'), /a row that stays/);
+  assert.match(got.text, /1 record\(s\) lost a connection to one of them/);
+  const out = JSON.parse(readFileSync(m.out, 'utf8')) as { look: Record<string, string[]> };
+  assert.deepEqual(out.look, { people: ['person/test-four-free'] });
+});
+
+test('a published record that a private list takes out leaves a count in both files, and no row; its address leads nowhere, and the check of the addresses says nothing', (t) => {
+  const m = new TestMuseum(t);
+  m.steps({ name: 'first-objects', run: 'selected', stage: 'objects', list: 'first' },
+    m.partial('people', [{ rec: person('test-five', 'Test Five', { ...wd('Q999000000005'), aliases: ['person/test-old-five'] }) }, { rec: person('test-six', 'Test Six', wd('Q999000000006')) }, { rec: person('test-seven', 'Test Seven', wd('Q999000000007')) }], { all: true, whole: true }));
+  const first = m.ingest(DAY);
+  assert.equal(first.code, 0, first.text);
+  m.publish();
+  const people = m.json<{ give: object[] }>('ingest/people.json');
+  m.write('ingest/people.json', { ...people, give: people.give.slice(0, 2) });
+  writeFileSync(join(m.private, 'hard-block-ids.json'), '["Q999000000001", "Q999000000005"]');
+  const plan = m.ingest(['--plan']).text;
+  assert.match(plan, / {2}remove person\/test-seven\n/);
+  assert.match(plan, / {2}remove 1 record\(s\) that a private list holds back/);
+  assert.doesNotMatch(plan, /test-five|test-old-five/);
+  // (The run fails at its end: the made-up importer keeps its numbers in ingest/people.json, and private:check finds them.)
+  m.ingest(DAY);
+  const former = m.json<{ former: Record<string, string>; closed?: number }>('schema/former.json');
+  assert.deepEqual([former.closed, former.former['person/test-seven']], [2, 'person']);
+  assert.match(m.read('ingest/reports/withdrawn-2026-12-28.md'), /- 1 record\(s\) left the museum, and nothing more is said of them; at their addresses nothing stands/);
+  for (const [f, text] of inside(m)) assert.doesNotMatch(text, /test-five|test-old-five/, f);
+  // A second one on the same day: the row gives the sum.
+  writeFileSync(join(m.private, 'hard-block-ids.json'), '["Q999000000001", "Q999000000005", "Q999000000006"]');
+  m.ingest(DAY);
+  assert.equal(m.json<{ closed?: number }>('schema/former.json').closed, 3);
+  assert.match(m.read('ingest/reports/withdrawn-2026-12-28.md'), /- 2 record\(s\) left the museum/);
+  assert.doesNotMatch(m.read('ingest/reports/withdrawn-2026-12-28.md'), /- 1 record/);
+  assert.match(m.museum(['check', 'addresses']).text, /ok +addresses/);
+  // An address that is lost beside them is still found, and the message names none.
+  const file = 'schema/former.json';
+  m.write(file, { ...m.json<object>(file), closed: 2 });
+  const lost = m.museum(['check', 'addresses']).text;
+  assert.match(lost, /3 addresses of the published version lead nowhere, and the table counts 2 that were closed/);
+  assert.doesNotMatch(lost, /test-five|test-six/);
+});
+
+test('a museum takes no lists from a folder inside a repository', () => {
+  assert.throws(() => readPrivateLists(join(ENGINE, 'tests/fixtures/private'), 'yemen'), /lie outside every repository, and .* lies in one/);
+});
+
 test('a list that changes runs every step again, and takes out the record that stands in it now, also where the step gives only what is new', (t) => {
   for (const whole of [true, false]) {
     const m = new TestMuseum(t);
@@ -173,14 +230,15 @@ test('an import without a private list stops before it writes a byte, a plan too
 test('museum private:check counts and names nothing; at none it writes the mark, and the check asks for it after a change', (t) => {
   const m = new TestMuseum(t, { fresh: false });
   const check = () => m.museum(['check', 'private-lists']);
-  assert.equal(check().code, 0, check().text);
+  assert.match(check().text, /ok +private-lists .*asked on 2026-12-\d\d for content, data, derived, docs, ingest, registry, schema, site and the files of the root; this check reads the mark and no list/);
   const mark = m.read('ingest/reports/private-lists.json');
   // The files are those of the mark, so it stays as it is and no day is asked for.
   assert.match(m.museum(['private:check']).text, /the mark of 2026-12-\d\d is true/);
   assert.equal(m.read('ingest/reports/private-lists.json'), mark);
 
   // A number in a text, in a slug, and in the name of a file.
-  for (const [file, text] of [['content/en/note.md', `See ${TIED}.`], ['content/en/note.md', `See person/a-name-${REMOVED!.toLowerCase()}.`], [`schema/${OFFICE}.json`, '{}']] as const) {
+  for (const [file, text] of [['content/en/note.md', `See ${TIED}.`], ['content/en/note.md', `See person/a-name-${REMOVED!.toLowerCase()}.`], [`schema/${OFFICE}.json`, '{}'],
+    ['docs/a.md', `See ${TIED}.`], ['registry/a.json', `"${TIED}"`], ['derived/a.geojson', `{"wikidata": ${TIED.slice(1)}}`], ['notes.ndjson', `"https://a.example/?item=wd%3A${TIED}"`], ['notes.md', `https://a.example/%2F${TIED}`]] as const) {
     m.write(file, text);
     const got = m.museum(['private:check', ...DAY]);
     assert.equal(got.code, 1);
@@ -190,14 +248,17 @@ test('museum private:check counts and names nothing; at none it writes the mark,
     assert.equal(m.read('ingest/reports/private-lists.json'), mark);
     rmSync(join(m.root, file));
   }
+  // A changed word asks for nothing; another number does.
   m.write('content/en/note.md', 'A new text.');
-  assert.match(check().text, /FAIL {2}private-lists[\s\S]*changed since the mark/);
+  assert.equal(check().code, 0);
+  m.write('content/en/note.md', 'A new text on Q999000000055.');
+  assert.match(check().text, /FAIL {2}private-lists[\s\S]*other Wikidata numbers than on 2026-12-\d\d, the day of the mark/);
   assert.match(m.museum(['private:check']).text, /--on 2026-12-27/);
   assert.equal(m.museum(['private:check', ...DAY]).code, 0);
   assert.equal(check().code, 0);
   const now = m.json<Record<string, string>>('ingest/reports/private-lists.json');
   assert.equal(now.on, '2026-12-28');
-  assert.deepEqual(Object.keys(now), ['v', 'about', 'on', 'lists', 'files']);
+  assert.deepEqual(Object.keys(now), ['v', 'about', 'on', 'lists', 'numbers']);
   rmSync(join(m.root, 'ingest/reports/private-lists.json'));
   assert.match(check().text, /the mark is missing/);
 });
@@ -205,7 +266,7 @@ test('museum private:check counts and names nothing; at none it writes the mark,
 test('the check needs no list, and it is one of `museum check`', () => {
   assert.ok(CHECKS.sources.some((c) => c.name === 'private-lists'));
   const h = 'a'.repeat(64);
-  assert.deepEqual(markFaults({ v: 1, on: '2026-12-26', lists: h, files: h }, h), []);
-  assert.equal(markFaults({ v: 1, on: '2026-12-26', lists: h, files: h }, 'b'.repeat(64)).length, 1);
-  assert.equal(markFaults({ v: 1, on: '2026-12-26', files: h }, h).length, 1, 'a mark without the hash of the lists is none');
+  assert.deepEqual(markFaults({ v: 1, on: '2026-12-26', lists: h, numbers: h }, h), []);
+  assert.equal(markFaults({ v: 1, on: '2026-12-26', lists: h, numbers: h }, 'b'.repeat(64)).length, 1);
+  assert.equal(markFaults({ v: 1, on: '2026-12-26', numbers: h }, h).length, 1, 'a mark without the hash of the lists is none');
 });

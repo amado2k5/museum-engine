@@ -23,14 +23,22 @@ export const SHARE_ALIKE = 'cc-by-sa';
 /** The sources of which a record says that it takes facts alone (`x.facts_only`). Facts are free: such a source does not count for the terms. `museum check` proves it. */
 export const factsOnly = (r: Pick<R, 'x'>): string[] => (Array.isArray(r.x?.facts_only) ? r.x.facts_only.filter((x): x is string => typeof x === 'string') : []);
 
-/** The data sources of a record that count for its terms: all, but those under CC BY-SA from which it takes facts alone. */
+/** The sources from which a text of the record is copied (`x.text`, `x.texts`, and `x.ds`, the text of its description), each by the `s` beside the text. */
+export function textSources(r: Pick<R, 'x' | 'src'>): Set<string> {
+  const of = (s: unknown): string[] => (Array.isArray(s) ? s : [s ?? 0]).flatMap((n) => r.src[n as number]?.id ?? []);
+  const lists = (['text', 'texts'] as const).flatMap((k) => (Array.isArray(r.x?.[k]) ? (r.x[k] as { s?: unknown }[]) : []));
+  return new Set([...lists.flatMap((x) => of(x?.s)), ...(r.x?.ds === undefined ? [] : of(r.x.ds))]);
+}
+
+/** The sources of a record that count for its terms: every data source, but those under CC BY-SA from which it takes facts alone, and whatever its kind the source of a text that the record holds: an edition can be a book. */
 export function dataSources(store: Store, r: R): R[] {
   const out: R[] = [];
   const facts = factsOnly(r);
+  const texts = textSources(r);
   for (const s of r.src) {
     const x = store.byId.get(s.id);
     // The record that describes a source names itself; it is the museum's own text, not data of that source.
-    if (x && x !== r && DATA_KINDS.has(x.kind) && !out.includes(x) && !(x.lic === SHARE_ALIKE && facts.includes(x.id))) out.push(x);
+    if (x && x !== r && (DATA_KINDS.has(x.kind) || texts.has(x.id)) && !out.includes(x) && !(x.lic === SHARE_ALIKE && facts.includes(x.id))) out.push(x);
   }
   return out;
 }
@@ -93,8 +101,9 @@ const filesOf = new WeakMap<Store, DataFile[]>();
 const lineOf = new WeakMap<Store, string>();
 
 /**
- * The data files of the museum: for each class one file, one more for its records under CC BY-SA, and one for its records under the ODbL. A file
- * with a record that asks for credit has the licences of those sources; the credit list names each source.
+ * The data files of the museum: for each class one file, and files of their own for its records under CC BY-SA and under the ODbL. A file under such a
+ * licence has it in its name (`object.cc-by-sa-4.0.jsonl.gz`), so that who holds the file alone knows it; records under two versions stand in two files.
+ * A file with a record that asks for credit has the licences of those sources; the credit list names each source.
  */
 export function dataFiles(store: Store): DataFile[] {
   const known = filesOf.get(store);
@@ -107,24 +116,30 @@ export function dataFiles(store: Store): DataFile[] {
     // A story is a text file of content/, and not a line of data/: the data files do not hold it.
     if (cls === 'story') continue;
     const main: DataFile = { cls, name: `${cls}.jsonl.gz`, terms: 'cc0', licence: 'CC0 1.0', ids: new Set(), credit: [] };
-    const odbl: DataFile = { cls, name: `${cls}-odbl.jsonl.gz`, terms: 'odbl', licence: 'ODbL 1.0', ids: new Set(), credit: [] };
-    const shared: DataFile = { cls, name: `${cls}-by-sa.jsonl.gz`, terms: 'by-sa', licence: '', ids: new Set(), credit: [] };
-    const count = new Map<DataFile, Map<R, number>>([[main, new Map()], [shared, new Map()], [odbl, new Map()]]);
+    const named = (terms: Terms, licence: string): DataFile => ({ cls, name: `${cls}.${licence.toLowerCase().replace(/[^a-z0-9.]+/g, '-')}.jsonl.gz`, terms, licence, ids: new Set(), credit: [] });
+    const odbl = named('odbl', 'ODbL 1.0');
+    const shared = new Map<string, DataFile>();
+    const count = new Map<DataFile, Map<R, number>>([[main, new Map()], [odbl, new Map()]]);
     for (const r of store.byClass.get(cls)!) {
       if (withheld.has(r.id)) continue;
       const terms = termsOf(store, r);
-      const f = terms === 'odbl' ? odbl : terms === 'by-sa' ? shared : main;
+      const sources = dataSources(store, r);
+      let f = terms === 'odbl' ? odbl : main;
+      if (terms === 'by-sa') {
+        const licence = [...new Set(sources.filter((s) => s.lic === SHARE_ALIKE).map((s) => licenceName(store, s)))].sort().join(' and ');
+        f = shared.get(licence) ?? named('by-sa', licence);
+        if (!shared.has(licence)) { shared.set(licence, f); count.set(f, new Map()); }
+      }
       f.ids.add(r.id);
       if (terms === 'by') main.terms = 'by';
-      for (const s of dataSources(store, r)) {
+      for (const s of sources) {
         const l = s.lic ? store.schema.licences[s.lic] : undefined;
         if (l?.attribution) count.get(f)!.set(s, (count.get(f)!.get(s) ?? 0) + 1);
       }
     }
-    for (const f of [main, shared, odbl]) {
+    for (const f of [main, ...[...shared.values()].sort((a, b) => (a.name < b.name ? -1 : 1)), odbl]) {
       f.credit = [...count.get(f)!].map(([source, records]) => ({ source, records })).sort((a, b) => b.records - a.records || (a.source.id < b.source.id ? -1 : 1));
       if (f.terms === 'by') f.licence = [...new Set(f.credit.map((c) => licenceName(store, c.source)))].sort().join(' and ');
-      if (f.terms === 'by-sa') f.licence = [...new Set(f.credit.filter((c) => c.source.lic === SHARE_ALIKE).map((c) => licenceName(store, c.source)))].sort().join(' and ');
       if (f.ids.size) files.push(f);
     }
   }

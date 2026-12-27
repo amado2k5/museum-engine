@@ -67,15 +67,15 @@ test('records under the ODbL are in a file of their own, and a file names the so
   ]);
   const files = dataFiles(s);
   const of = (name: string) => files.find((f) => f.name === name)!;
-  assert.deepEqual(files.map((f) => f.name), ['person.jsonl.gz', 'place.jsonl.gz', 'place-odbl.jsonl.gz', 'source.jsonl.gz']);
+  assert.deepEqual(files.map((f) => f.name), ['person.jsonl.gz', 'place.jsonl.gz', 'place.odbl-1.0.jsonl.gz', 'source.jsonl.gz']);
   assert.equal(of('person.jsonl.gz').licence, 'CC0 1.0');
   assert.deepEqual(of('person.jsonl.gz').credit, []);
   assert.equal(of('place.jsonl.gz').licence, 'CC BY 3.0');
   assert.deepEqual([...of('place.jsonl.gz').ids], ['place/a', 'place/b']);
   assert.deepEqual(of('place.jsonl.gz').credit.map((c) => [c.source.id, c.records]), [['source/credit-list', 1]]);
-  assert.equal(of('place-odbl.jsonl.gz').licence, 'ODbL 1.0');
-  assert.deepEqual([...of('place-odbl.jsonl.gz').ids], ['place/c']);
-  assert.deepEqual(of('place-odbl.jsonl.gz').credit.map((c) => [c.source.id, c.records]), [['source/street-map', 1]]);
+  assert.equal(of('place.odbl-1.0.jsonl.gz').licence, 'ODbL 1.0');
+  assert.deepEqual([...of('place.odbl-1.0.jsonl.gz').ids], ['place/c']);
+  assert.deepEqual(of('place.odbl-1.0.jsonl.gz').credit.map((c) => [c.source.id, c.records]), [['source/street-map', 1]]);
   // Every record is in exactly one file.
   const all = files.flatMap((f) => [...f.ids]);
   assert.equal(all.length, new Set(all).size);
@@ -109,16 +109,28 @@ test('a record with a text under CC BY-SA stands in a file of its own, and never
   assert.equal(termsOf(s, s.byId.get('object/a')!), 'by-sa');
   const files = dataFiles(s).filter((f) => f.cls === 'object');
   assert.deepEqual(files.map((f) => [f.name, f.terms, f.licence, [...f.ids]]), [
-    ['object.jsonl.gz', 'cc0', 'CC0 1.0', ['object/plain']], ['object-by-sa.jsonl.gz', 'by-sa', 'CC BY-SA 3.0 and CC BY-SA 4.0', ['object/a', 'object/b']]]);
+    ['object.jsonl.gz', 'cc0', 'CC0 1.0', ['object/plain']], ['object.cc-by-sa-3.0.jsonl.gz', 'by-sa', 'CC BY-SA 3.0', ['object/b']], ['object.cc-by-sa-4.0.jsonl.gz', 'by-sa', 'CC BY-SA 4.0', ['object/a']]]);
   // Every source that asks for credit is named, with its own licence.
-  assert.deepEqual(files[1]!.credit.map((c) => c.source.id), ['source/credit-list', 'source/edition-four', 'source/edition-three']);
+  assert.deepEqual(files.slice(1).map((f) => f.credit.map((c) => c.source.id)), [['source/edition-three'], ['source/credit-list', 'source/edition-four']]);
   assert.equal(licenceOf(s, s.byId.get('source/edition-three')!)!.url, 'https://creativecommons.org/licenses/by-sa/3.0/');
+});
+
+test('the source of a text counts for the terms whatever its kind; a book that is cited for a fact does not', () => {
+  const book = (id: string, lic: string, terms: string): Partial<R> => ({ id, kind: 'book', lic, x: { terms } });
+  const s = store([...SOURCES, book('source/shared-book', 'cc-by-sa', 'CC BY-SA 4.0'), book('source/credit-book', 'cc-by', 'CC BY 4.0'),
+    stone('object/a', ['source/open-list', 'source/shared-book'], { text: [{ role: 'edition', lang: 'la', t: 'A', s: 1 }] }),
+    stone('object/b', ['source/open-list', 'source/shared-book'], { text: undefined, texts: [{ t: 'A', s: [0, 1] }] }),
+    stone('object/c', ['source/open-list', 'source/credit-book'], { text: undefined, ds: 1 }),
+    stone('object/d', ['source/open-list', 'source/shared-book'], { text: [{ role: 'edition', lang: 'la', t: 'A', s: 0 }] })]);
+  assert.deepEqual(['a', 'b', 'c', 'd'].map((x) => termsOf(s, s.byId.get(`object/${x}`)!)), ['by-sa', 'by-sa', 'by', 'cc0']);
+  const files = dataFiles(s).filter((f) => f.cls === 'object');
+  assert.deepEqual(files.map((f) => [f.name, [...f.ids], f.credit.map((c) => c.source.id)]), [['object.jsonl.gz', ['object/c', 'object/d'], ['source/credit-book']], ['object.cc-by-sa-4.0.jsonl.gz', ['object/a', 'object/b'], ['source/shared-book']]]);
 });
 
 test('a record that takes facts alone from such a source stays in the file of the museum, whose licence does not change', () => {
   const s = store([...SOURCES, ...EDITIONS, { id: 'place/a', kind: 'village', src: src('source/open-list', 'source/edition-four'), x: { facts_only: ['source/edition-four'] } },
     { id: 'place/b', kind: 'village', src: src('source/street-map', 'source/edition-four'), x: { facts_only: ['source/edition-four'] } }]);
-  assert.deepEqual(dataFiles(s).filter((f) => f.cls === 'place').map((f) => [f.name, f.licence, [...f.ids]]), [['place.jsonl.gz', 'CC0 1.0', ['place/a']], ['place-odbl.jsonl.gz', 'ODbL 1.0', ['place/b']]]);
+  assert.deepEqual(dataFiles(s).filter((f) => f.cls === 'place').map((f) => [f.name, f.licence, [...f.ids]]), [['place.jsonl.gz', 'CC0 1.0', ['place/a']], ['place.odbl-1.0.jsonl.gz', 'ODbL 1.0', ['place/b']]]);
   // The key frees no other licence: a source under the ODbL counts as before.
   const other = store([...SOURCES, { id: 'place/c', kind: 'village', src: src('source/street-map'), x: { facts_only: ['source/street-map'] } }]);
   assert.equal(termsOf(other, other.byId.get('place/c')!), 'odbl');

@@ -141,6 +141,13 @@ ${about.length ? about.join('\n') + '\n' : ''}- Source code and data: https://gi
     files: data,
     texts: { file: `/data/${TEXTS_FILE}`, texts: texts.length, bytes: textsGz.length, licence: textLicence(), about: 'The accounts, chapters and stories written for this museum by AI models: by, written, revised, the sources in cites, and the Markdown in text.' },
   }, null, 1) + '\n');
+  // The same once more in words, for who opens the folder and no JSON.
+  out.write('data/LICENCES.txt', [
+    `${title}: the licences of the files in this folder`, '',
+    ...data.flatMap((f) => [`${f.file.slice('/data/'.length)}: ${f.licence}`, ...f.credit.map((c) => `  credit: ${c.name}${c.licence ? `, ${c.licence}` : ''}${c.page ? `, ${c.page}` : ''}`)]),
+    `${TEXTS_FILE}: ${textLicence()}`, '',
+    `The museum's own work on the records is ${dataLicence()}. A file with a licence that asks to share alike has it in its name. index.json says the same for programs.`, '',
+  ].join('\n'));
 
   // The build report holds counts only. Times change from run to run and are printed, not written.
   const records: Record<string, number> = {};

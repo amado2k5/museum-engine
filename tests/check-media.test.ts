@@ -60,7 +60,7 @@ test('a record has the preview card of its first picture, and a record that is g
   // the pictures): so the guarded records of this test have pictures of their own. A contested record keeps an open picture, and has no card.
   const m = [media('media/met-1'), media('media/met-2', REMAINS), media('media/met-4')];
   const of = [picture('object/a', ['media/met-1']), picture('object/b', ['media/met-2']), picture('object/c', ['media/met-1'], ['contested']), picture('object/d', ['media/met-4'], ['image-withheld'])];
-  assert.deepEqual(bare(m, of, { packs: packs(3), lines }, licences), ['object/a: the preview card cards/object/a.jpg is not in the pack index (tools/media/share.ts)']);
+  assert.deepEqual(bare(m, of, { packs: packs(3), lines }, licences), ['object/a: the preview card cards/object/a.jpg is not in the pack index (.engine/tools/media/share.ts makes it, then pack.ts --family cards)']);
   const share = { ...packs(4)[0]!, name: 'cards-0001.tar' };
   const cards = ['a', 'b', 'c', 'd'].map((x) => line(`cards/object/${x}.jpg`, 'cards-0001.tar'));
   const got = bare(m, of, { packs: [...packs(3), share], lines: [...lines, ...cards] }, licences);

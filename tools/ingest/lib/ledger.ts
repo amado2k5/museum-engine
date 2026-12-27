@@ -214,7 +214,15 @@ export function heirOf(rec: Rec, alive: (id: string) => boolean): string {
   return PLACE.flatMap((p) => ids(p, /^(?:place|monument)\//))[0] ?? ids('held_by', /^holder\//)[0] ?? rec.id.slice(0, rec.id.indexOf('/'));
 }
 
-export type Former = { about?: string; former: Record<string, string>; gone: Record<string, string> };
+export type Former = { about?: string; former: Record<string, string>; gone: Record<string, string>; /** How many addresses are closed without a word: no row says which. */ closed?: number };
+/** The table after records went that a private list holds back: no row names one of them, and the number of their published addresses grows. */
+export function closed(table: Former, left: readonly Rec[], alive: (id: string) => boolean, published: (id: string) => boolean): Former {
+  const ids = new Set(left.flatMap((r) => [r.id, ...(r.aliases ?? [])]));
+  const mine = (from: string, to: string) => ids.has(from) || ids.has(to);
+  const rows = Object.entries(table.former).filter(([from, to]) => mine(from, to)).map(([from]) => from);
+  const shut = new Set([...rows, ...[...ids].filter((id) => published(id) && !alive(id))]);
+  return { ...table, former: Object.fromEntries(Object.entries(table.former).filter(([from, to]) => !mine(from, to))), gone: Object.fromEntries(Object.entries(table.gone).filter(([id]) => !ids.has(id))), ...(table.closed || shut.size ? { closed: (table.closed ?? 0) + shut.size } : {}) };
+}
 /**
  * The table of former addresses after some records went. Each published id of theirs, the former ones too, gets a row; a row that
  * led to one of them leads to its heir. A record that stands again (`back`) loses its row: its own page is there.

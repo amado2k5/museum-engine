@@ -4,8 +4,8 @@
 // The lists stay on the drive. Nothing made from one enters a repository: no number, no name, no hash of a single entry. So no message of this file says what stands
 // in a list, not even in part: it names the file, and nothing else. An import without the lists stops before it writes a byte.
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import type { Rec } from '../../ingest/lib/types.ts';
 import { country, ENGINE } from '../../lib/config.mjs';
 import { nameKey } from '../never-shown/names.ts';
@@ -30,6 +30,11 @@ export const privateFolder = (): string =>
 const numbered = (v: unknown): v is string => typeof v === 'string' && /^Q[1-9]\d*$/.test(v);
 const isTextList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string' && x.trim() !== '');
 
+/** True for a folder inside a git repository. */
+function inRepository(folder: string): boolean {
+  for (let d = existsSync(folder) ? realpathSync(folder) : resolve(folder); ; d = dirname(d)) { if (existsSync(join(d, '.git'))) return true; if (d === dirname(d)) return false; }
+}
+
 /** The three lists. A file that is not there, or that is no list, stops the caller. */
 export function readPrivateLists(folder: string = privateFolder(), slug: string = country().slug): PrivateLists {
   const stop = (file: string, why: string): never => {
@@ -40,6 +45,8 @@ export function readPrivateLists(folder: string = privateFolder(), slug: string 
     // The error of the parser quotes the file, so it is not passed on.
     try { return JSON.parse(readFileSync(join(folder, file), 'utf8')) as unknown; } catch { return stop(file, 'cannot be read as JSON'); }
   };
+  // The real lists are in no repository. A folder inside one holds lists of tests, or lists that somebody was about to publish.
+  if (slug !== 'testland' && inRepository(folder)) throw new Error(`the private lists of a museum lie outside every repository, and ${folder} lies in one. Nothing is imported and nothing is changed (docs/engineering/03-data-and-ingest.md, section 6a).`);
   const [tiedFile, officeFile, removedFile] = LIST_FILES;
   const ids = (file: string, v: unknown): string[] => (Array.isArray(v) && v.every(numbered) ? v : stop(file, 'is no plain list of Wikidata numbers'));
   const tied = ids(tiedFile, read(tiedFile));
@@ -61,9 +68,10 @@ export function readPrivateLists(folder: string = privateFolder(), slug: string 
   return { tied: new Set(tied), office: new Set(office), removed: new Set(removed), names: new Set(names), hash: h.digest('hex') };
 }
 
-/** Every Wikidata number in a text, once. In a slug it is written small ("some-name-q123"). */
+/** Every Wikidata number in a text, once. In a slug it is written small ("some-name-q123"), in an address it can stand behind a percent sign ("wd%3AQ123"), and under the key "wikidata" without its letter. */
 export function numbersIn(text: string): Set<string> {
-  return new Set([...text.matchAll(/(?<![\p{L}\p{N}])q([1-9]\d*)(?![\p{L}\p{N}])/giu)].map((m) => `Q${m[1]}`));
+  const plain = text.includes('%') ? text.replace(/%([0-9a-f]{2})/gi, (_, h: string) => { const c = parseInt(h, 16); return c > 32 && c < 127 ? String.fromCharCode(c) : ' '; }) : text;
+  return new Set([...plain.matchAll(/(?<![\p{L}\p{N}])q([1-9]\d*)(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])wikidata["']?\s*[:=]\s*["']?([1-9]\d*)(?![\p{L}\p{N}])/giu)].map((m) => `Q${m[1] ?? m[2]}`));
 }
 /** Whether a number stands in one of the lists. */
 export const isListed = (q: string, l: PrivateLists): boolean => l.tied.has(q) || l.office.has(q) || l.removed.has(q);

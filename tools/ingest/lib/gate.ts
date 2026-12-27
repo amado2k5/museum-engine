@@ -27,13 +27,14 @@ import { clearedBefore, onEngineList, personClosed } from '../../safety/pictures
 import { holdings, type Holdings } from '../../lib/units.ts';
 import { mustRead } from '../../safety/pictures/read.ts';
 import { engineLists, heldMessage, pictureRule } from '../../safety/pictures/rule.ts';
+import { namesIn, nameKey, wordsOfName } from '../../safety/never-shown/names.ts';
 import { isListed, numbersIn, privateHit, readPrivateLists, type PrivateLists } from '../../safety/private/lists.ts';
 import { flagsFor, isHumanRemainsCaption, type FlagText } from './flags.ts';
 import { Harvest, LEDGER, REPORTS } from './harvest.ts';
 import { identifierFits, jsonOf } from './identifiers.ts';
 import { sameSubject, type Known } from './joins.ts';
 import { recordLine, takeShardKey } from './jsonl.ts';
-import { compare, numbers, readLedger, redirects, rowKey, statementHash, takeOut, withoutRecords, writeLedger, type Compared, type Entry, type LedgerLine, type State } from './ledger.ts';
+import { closed, compare, numbers, readLedger, redirects, rowKey, statementHash, takeOut, withoutRecords, writeLedger, type Compared, type Entry, type LedgerLine, type State } from './ledger.ts';
 import { classOfLine, linkOnly, mayCopy, type Use, type Verdict } from './licence-class.ts';
 import { forbiddenTies } from './living.ts';
 import { manifestRows } from './manifest-report.ts';
@@ -69,10 +70,12 @@ type Inner = {
   refused: Map<string, Set<string>>;
   /** The shards that a step of this run has finished. */
   done: Set<string>;
-  /** The private lists, what they held back in each step, and the ids of those records: no report of the repository names one. */
   /** What a person wrote for the records, and what the museum held in its units before this run, asked once. */
   own: OwnWords; held?: Holdings;
-  lists: PrivateLists; hidden: Map<string, PrivateRow[]>; secret: Set<string>;
+  /** The private lists, what they held back in each step, and the ids and the names of those records: no report of the repository holds one. */
+  lists: PrivateLists; hidden: Map<string, PrivateRow[]>; secret: Set<string>; secretNames: Set<string>;
+  /** The records that lost a connection to one of them, by step: a person looks at their titles and texts. The list stays outside the repository. */
+  touched: Map<string, Set<string>>;
 };
 const inners = new WeakMap<ImportRun, Inner>();
 const inner = (run: ImportRun): Inner => inners.get(run)!;
@@ -93,17 +96,27 @@ export type RunOptions = {
   steps?: string[];
 };
 
-/** The rows of a report without those that speak of what a private list holds back: a row with its number, or with the id of its record. */
+/** The rows of a report without those that speak of what a private list holds back: a row with its number, with the id of its record, or with its name. */
 function openly(run: ImportRun, rows: readonly string[]): string[] {
-  const { lists, secret } = inner(run);
-  return rows.filter((r) => ![...numbersIn(r)].some((q) => isListed(q, lists)) && !(secret.size && (r.match(/[a-z]+\/[a-z0-9-]+/g) ?? []).some((id) => secret.has(id))));
+  const { lists, secret, secretNames } = inner(run);
+  const names = [...secretNames, ...lists.names];
+  const named = (r: string): boolean => { if (!names.length) return false; const words = ` ${wordsOfName(r).map((x) => x.w).join(' ')} `; return names.some((n) => words.includes(` ${n} `)); };
+  return rows.filter((r) => !named(r) && ![...numbersIn(r)].some((q) => isListed(q, lists)) && !(secret.size && (r.match(/[a-z]+\/[a-z0-9-]+/g) ?? []).some((id) => secret.has(id))));
 }
-function hide(run: ImportRun, step: string, row: PrivateRow, id?: string): void {
-  const { hidden, secret } = inner(run);
+function hide(run: ImportRun, step: string, row: PrivateRow, rec?: Pick<Rec, 'id' | 'label' | 'names'>): void {
+  const { hidden, secret, secretNames } = inner(run);
   const of = hidden.get(step) ?? [];
   hidden.set(step, of);
   if (!of.some((r) => r.item === row.item)) of.push(row);
-  if (id) secret.add(id);
+  if (!rec) return;
+  secret.add(rec.id);
+  for (const t of [rec.label, ...(rec.names ?? []).map((n) => n.t)]) for (const n of t ? namesIn(t).map(nameKey) : []) if (n.length > 2) secretNames.add(n);
+}
+/** A record that lost a connection to one that a private list holds back. */
+function touch(run: ImportRun, step: string, id: string): void {
+  const { touched } = inner(run);
+  const of = touched.get(step) ?? new Set<string>();
+  touched.set(step, of.add(id));
 }
 
 /** One run of the importer over a museum. Its steps share the records, the ledger and the reports. An importer reads here; it writes through a `Gate` alone. */
@@ -121,7 +134,7 @@ export class ImportRun {
     this.steps = opts.steps ?? [];
     // First of all: without the private lists nothing is read, planned or written.
     const lists = readPrivateLists();
-    inners.set(this, { own: readOwnWords(), lists, hidden: new Map(), secret: new Set(), shards: Shards.load(), entries: [], byImporter: new Map(), former: loadFormer(), joins: new Map(), said: new Map(), blocked: new Map(), rows: [], refused: new Map(), done: new Set() });
+    inners.set(this, { own: readOwnWords(), lists, hidden: new Map(), secret: new Set(), secretNames: new Set(), touched: new Map(), shards: Shards.load(), entries: [], byImporter: new Map(), former: loadFormer(), joins: new Map(), said: new Map(), blocked: new Map(), rows: [], refused: new Map(), done: new Set() });
     setEntries(this, readLedger(LEDGER));
     if (opts.on !== undefined && (!/^\d{4}-\d\d-\d\d$/.test(opts.on) || Number.isNaN(Date.parse(opts.on)) || new Date(opts.on).toISOString().slice(0, 10) !== opts.on)) throw new Error(`"${opts.on}" is no day: write it as 2026-12-27`);
     if (opts.blockedReport) outsideRepository(opts.blockedReport);
@@ -158,6 +171,8 @@ export class ImportRun {
   get blockedCount(): number { return new Set([...inner(this).blocked.values()].flatMap((of) => [...of.values()].flatMap((s) => [...s]))).size; }
   /** How many records the private lists held back in the steps of this run, as one number. */
   get privateCount(): number { return new Set([...inner(this).hidden.values()].flat().map((r) => r.item)).size; }
+  /** How many records lost a connection to one of them. */
+  get touchedCount(): number { return new Set([...inner(this).touched.values()].flatMap((s) => [...s])).size; }
   /** One hash over the private lists: when they change, every step runs again. */
   get privateHash(): string { return inner(this).lists.hash; }
   /** Whether the content-safety rule held something back in a step or in a report. */
@@ -213,9 +228,9 @@ export class ImportRun {
   }
   /** Keeps what the hard block held back, outside the repository. False: there is no place for it. */
   keepBlocked(): boolean {
-    const { blocked, rows, hidden } = inner(this);
+    const { blocked, rows, hidden, touched } = inner(this);
     if (this.plan || (!this.#opts.blockedReport && !rows.length && ![...blocked.values()].some((b) => b.size) && ![...hidden.values()].some((h) => h.length))) return true;
-    return keepBlocked(this.#opts.on ?? '', blocked, rows, this.#opts.blockedReport, hidden);
+    return keepBlocked(this.#opts.on ?? '', blocked, rows, this.#opts.blockedReport, hidden, touched);
   }
 }
 
@@ -229,14 +244,22 @@ function dress(run: ImportRun, rec: Rec, held = inner(run)): Rec {
 /** The ids that no new record may take: former addresses, and those that left without an heir. */
 const formerIds = (run: ImportRun): string[] => { const { former } = inner(run); return [...Object.keys(former.former), ...Object.keys(former.gone)]; };
 
-/** Records that are gone: their addresses get a row. What names them waits (shards.ts). Returns what a person reads of it. */
-function retire(run: ImportRun, removed: readonly Rec[], back: readonly string[]): string[] {
+/**
+ * Records that are gone: their addresses get a row. What names them waits (shards.ts). Returns what a person reads of it. A record that a private list holds back
+ * gets no row, because a row in one file and none in the other would say who it is: the table counts the addresses that it closes, and each leads to the page that
+ * says that nothing stands there.
+ */
+function retire(run: ImportRun, step: string, all: readonly Rec[], back: readonly string[]): string[] {
   const held = inner(run), { shards } = held;
+  const removed = all.filter((r) => !held.secret.has(r.id));
+  const left = all.filter((r) => held.secret.has(r.id));
   const ids = new Set(removed.map((r) => r.id));
-  for (const id of ids) shards.drop(id);
+  for (const r of all) shards.drop(r.id);
+  for (const r of withoutRecords(shards.recs.values(), new Set(left.map((x) => x.id)))) touch(run, step, r.id);
   const rows = withoutRecords(shards.recs.values(), ids).map((r) => `\`${r.id}\` named a removed record and does not any more`);
   const before = held.former.former;
   held.former = redirects(held.former, removed, (id) => shards.recs.has(id), (id) => run.wasPublished(id), back) as typeof held.former;
+  if (left.length) held.former = closed(held.former, left, (id) => shards.recs.has(id), (id) => run.wasPublished(id)) as typeof held.former;
   for (const r of removed) rows.push(`\`${r.id}\` is removed${held.former.former[r.id] ? `; its address leads to \`${held.former.former[r.id]}\`` : ''}`);
   for (const id of back) if (Object.hasOwn(before, id)) rows.push(`\`${id}\` stands again; its row in the redirect table is removed`);
   return rows;
@@ -253,20 +276,20 @@ function block(run: ImportRun, step: string, what: string, hits: readonly number
  * Writes what the steps so far changed. The redirect table comes before the records: a run that stops between the two loses no
  * address. The ledger, the reports and the count of what is missing are written with each step: a later step that stops leaves them true.
  */
-function writeRun(run: ImportRun, withdrawnRows: readonly string[]): void {
+function writeRun(run: ImportRun, withdrawnRows: readonly string[], left = 0): void {
   if (run.plan) return;
   const { shards, entries, former, said: saidOf, joins: joinsOf, rows, hidden } = inner(run);
   const plain = (of: ReadonlyMap<string, readonly string[]>) => new Map([...of].map(([step, r]) => [step, openly(run, r)]));
   const [said, joins] = [plain(saidOf), plain(joinsOf)];
   withdrawnRows = openly(run, withdrawnRows);
   // Everything that can stop the run is asked before the first byte is written.
-  const day = withdrawnRows.length ? run.on : '';
+  const day = withdrawnRows.length || left ? run.on : '';
   const held = (h: HeldRow) => void rows.push(h);
   mkdirSync(REPORTS, { recursive: true });
   const text = JSON.stringify(former, null, 1) + '\n';
   const file = join(ROOT, 'schema', 'former.json');
-  if (existsSync(file) ? JSON.stringify(JSON.parse(readFileSync(file, 'utf8')), null, 1) + '\n' !== text : Object.keys(former.former).length > 0) writeFileSync(file, text);
-  if (day) writeReport({ file: join(REPORTS, `withdrawn-${day}.md`), title: `Taken back on ${day}`, add: true, rows: new Map([['', withdrawnRows]]),
+  if (existsSync(file) ? JSON.stringify(JSON.parse(readFileSync(file, 'utf8')), null, 1) + '\n' !== text : Object.keys(former.former).length > 0 || former.closed) writeFileSync(file, text);
+  if (day) writeReport({ file: join(REPORTS, `withdrawn-${day}.md`), title: `Taken back on ${day}`, add: true, left, rows: new Map([['', withdrawnRows]]),
     about: 'What the import took out, for the second reader. An account, a story or a list that names a removed record needs a person; `museum check` names it.' }, held);
   shards.write(KEY);
   if (entries.length || existsSync(LEDGER)) writeLedger(LEDGER, entries);
@@ -330,7 +353,7 @@ export type AddOptions = {
   /** The descriptions that the sources of the record give: none of them may stand as the museum's own sentence. */
   raw?: readonly string[];
 };
-export type StepResult = { fresh: number; changed: number; same: number; gone: number; waiting: number; records: number; written: string[]; removed: string[] };
+export type StepResult = { fresh: number; changed: number; same: number; gone: number; waiting: number; records: number; written: string[]; removed: string[]; /** How many records went because a private list holds them back: a number, and never which. */ left: number };
 type Pending = { rec: Rec; opts: AddOptions };
 
 /** An identifier with the file of the harvest in which a tool reads it. */
@@ -485,7 +508,7 @@ export class Gate {
     const { shards, joins, lists } = inner(this.run);
     // Nobody of a private list is joined, and the report says nothing of it.
     const secret = privateHit({ label: asked.name, ...(asked.ext?.wikidata ? { ext: { wikidata: asked.ext.wikidata.id } } : {}) }, lists, classes.includes('person'));
-    if (secret) { hide(this.run, this.step, secret.item ? secret : { ...secret, item: 'a relation by a name alone' }); return undefined; }
+    if (secret) { hide(this.run, this.step, secret.item ? secret : { ...secret, item: 'a relation by a name alone' }); const id = /[a-z]+\/[a-z0-9-]+/.exec(from)?.[0]; if (id) touch(this.run, this.step, id); return undefined; }
     const row = (s: string) => { joins.get(this.step)!.push(`${from}: ${s}`); };
     for (const [list, n] of Object.entries(asked.ext ?? {})) {
       const id = this.registry.lookup([`${list}:${n.id}`]);
@@ -516,7 +539,7 @@ export class Gate {
     if (this.#ended) throw new Error(`the step "${this.step}" has ended`);
     // First of all: no error below may name a record that a private list holds back.
     const secret = privateHit(rec, inner(this.run).lists);
-    if (secret) { hide(this.run, this.step, secret, rec.id); return false; }
+    if (secret) { hide(this.run, this.step, secret, rec); return false; }
     if (this.#pending.has(rec.id)) throw new Error(`${rec.id} is given twice in the step "${this.step}"`);
     for (const k of ['alt', 'chapter_none']) if (rec.x?.[k] !== undefined) throw new Error(`${rec.id}: x.${k} is the museum's own word and comes from its files alone (ingest/${k === 'alt' ? 'alt' : 'unit-lines'}.json)`);
     const lines = opts.lines?.map((of) => (of ?? []).map(pathKey));
@@ -711,7 +734,7 @@ export class Gate {
     for (const { rec } of this.#pending.values()) {
       if (rec.rel) rec.rel = rec.rel.flatMap((e): typeof rec.rel & object => {
         const to = this.#heirs.get(e[1]) ?? shards.heirOf(e[1]) ?? e[1];
-        if (secret.has(to) || secret.has(e[1])) return [];
+        if (secret.has(to) || secret.has(e[1])) { touch(this.run, this.step, rec.id); return []; }
         if (to !== rec.id) return [e[2] ? [e[0], to, e[2]] : [e[0], to]];
         this.hold(`\`${rec.id}\``, `the edge ${e[0]} leads to the record itself and is left out`);
         return [];
@@ -741,7 +764,7 @@ export class Gate {
     this.#ended = true;
     const held = inner(this.run), { shards } = held;
     // A record of an earlier run whose item stands in a list today goes, whoever gave it and whether this run gave it again or not.
-    const listed = shards.ofShard(this.#shard).filter((r) => !this.#pending.has(r.id)).filter((r) => { const secret = held.secret.has(r.id) || privateHit(r, held.lists); if (secret && secret !== true) hide(this.run, this.step, secret, r.id); return Boolean(secret); });
+    const listed = shards.ofShard(this.#shard).filter((r) => !this.#pending.has(r.id)).filter((r) => { const secret = held.secret.has(r.id) || privateHit(r, held.lists); if (secret && secret !== true) hide(this.run, this.step, secret, r); return Boolean(secret); });
     for (const [id, p] of [...this.#pending]) if (!this.#rules(p)) this.#pending.delete(id);
     this.#twins();
     this.#flags();
@@ -790,14 +813,15 @@ export class Gate {
     shards.claim(this.#shard, this.step, this.#heirs, this.#whole);
     held.done.add(this.#shard);
     const again = [...this.#pending.keys()].filter((id) => formerly.has(id));
-    if (removed.length || again.length) taken.push(...retire(this.run, removed, again));
+    if (removed.length || again.length) taken.push(...retire(this.run, this.step, removed, again));
     // What named one of them does not wait for it: the list of what waits stands in the repository too.
-    for (const r of withoutRecords(shards.recs.values(), held.secret)) shards.put(r);
+    for (const r of withoutRecords(shards.recs.values(), held.secret)) { shards.put(r); touch(this.run, this.step, r.id); }
 
     setEntries(this.run, entries);
-    writeRun(this.run, taken);
+    const left = [...lost].filter((id) => held.secret.has(id)).length;
+    writeRun(this.run, taken, left);
     const { fresh, changed: other, same, waiting } = this.#compared;
-    return { fresh: fresh.length, changed: other.length, same: same.length, gone: gone.length, waiting: waiting.length, records: this.#pending.size, written: written.sort(), removed: [...lost].sort() };
+    return { fresh: fresh.length, changed: other.length, same: same.length, gone: gone.length, waiting: waiting.length, records: this.#pending.size, written: written.sort(), removed: [...lost].filter((id) => !held.secret.has(id)).sort(), left };
   }
 
   /** The ledger lines of this importer after the step. A line that gives nothing has none: the next run asks for it again. */

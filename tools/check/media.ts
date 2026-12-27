@@ -142,7 +142,7 @@ export function licenceProblems(
     const key = rule.card(p);
     if (!key) continue;
     wanted.add(key);
-    if (!inIndex.has(key)) add('card', { file: p.file, line: p.line, message: `${p.id}: the preview card ${key} is not in the pack index (tools/media/share.ts)` });
+    if (!inIndex.has(key)) add('card', { file: p.file, line: p.line, message: `${p.id}: the preview card ${key} is not in the pack index (.engine/tools/media/share.ts makes it, then pack.ts --family cards)` });
   }
 
   // 4. The index itself.

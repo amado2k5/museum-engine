@@ -120,8 +120,8 @@ export async function ingest({ on, plan = false, quick = false, blockedReport, o
     if (current) print(`${step.name}: nothing new`);
     else {
       for (const r of await importer.run(run, step)) {
-        print(`${step.name}: lines: ${r.fresh} new, ${r.changed} changed, ${r.same} as before, ${r.gone} taken back, ${r.waiting} not finished; records: ${r.records} given, ${r.written.length} ${plan ? 'to write' : 'written'}, ${r.removed.length} ${plan ? 'to remove' : 'removed'}`);
-        if (plan) { for (const id of r.written) print(`  write  ${id}`); for (const id of r.removed) print(`  remove ${id}`); }
+        print(`${step.name}: lines: ${r.fresh} new, ${r.changed} changed, ${r.same} as before, ${r.gone} taken back, ${r.waiting} not finished; records: ${r.records} given, ${r.written.length} ${plan ? 'to write' : 'written'}, ${r.removed.length + r.left} ${plan ? 'to remove' : 'removed'}`);
+        if (plan) { for (const id of r.written) print(`  write  ${id}`); for (const id of r.removed) print(`  remove ${id}`); if (r.left) print(`  remove ${r.left} record(s) that a private list holds back`); }
       }
       if (plan) for (const held of run.held(step.name)) print(`  held   ${held}`);
     }
@@ -141,6 +141,7 @@ export async function ingest({ on, plan = false, quick = false, blockedReport, o
   for (const row of own.says) print(`  look   ${row}`);
   if (run.blockedCount) print(`the content-safety rule held back ${run.blockedCount} line(s) or record(s)${blockedReport ? `; the numbers of the entries are in ${blockedReport}` : `; the numbers of the entries are in ${BLOCKED_FILE}`}`);
   if (run.privateCount) print(`the private lists held back ${run.privateCount} record(s), in all steps and all lists together`);
+  if (run.touchedCount) print(`${run.touchedCount} record(s) lost a connection to one of them: a person reads their titles and texts for the name${plan ? '' : ` ("look" in ${blockedReport ?? BLOCKED_FILE})`}`);
   if (plan) { for (const row of run.open()) print(`  waits  ${row}`); for (const row of own.faults) print(`  fault  ${row}`); print('This was a plan: nothing was written but ingest/reports/manifest.md.'); return 0; }
   if (!run.keepBlocked()) print('the count of what the content-safety rule held back could be kept nowhere: name a file (--blocked-report)');
   // The mark that the private lists were asked: the check `private-lists` compares it with the files that this run wrote.

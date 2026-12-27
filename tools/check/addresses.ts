@@ -35,7 +35,7 @@ export function idsOf(text: string): { ids: string[]; aliases: string[] } {
   return { ids, aliases };
 }
 
-export type Former = { former: Record<string, string>; gone: Record<string, string> };
+export type Former = { former: Record<string, string>; gone: Record<string, string>; /** How many published addresses are closed, of which no row says which (tools/ingest/lib/ledger.ts). */ closed?: number };
 
 /** The list of former addresses (schema/former.json). */
 export function loadFormer(): Former {
@@ -87,7 +87,13 @@ export function addressProblems(base = BASE): Problem[] {
   const problems: Problem[] = [];
   const got = compare(base);
   if (!got) return [{ file: 'data/', message: `the published version "${base}" is not in this clone; run: git fetch origin main:refs/remotes/origin/main` }];
-  for (const { file: f, id } of got.lost) problems.push({ file: f, message: `the address ${addressOf(id)} of the published version leads nowhere; run "node tools/ingest/former.ts", or write the reason in ${file}` });
+  // Addresses that were closed since the published version: the table says how many, and no message says which.
+  let before = 0;
+  try { before = (JSON.parse(git('show', `${base}:./${file}`)) as Former).closed ?? 0; } catch { /* The published version has no table. */ }
+  const shut = (list.closed ?? 0) - before;
+  const lost = new Set(got.lost.map((x) => x.id)).size;
+  if (shut > 0 && lost > shut) problems.push({ file, message: `${lost} addresses of the published version lead nowhere, and the table counts ${shut} that were closed; "node tools/ingest/former.ts --dry-run" names them on this machine alone` });
+  if (shut <= 0) for (const { file: f, id } of got.lost) problems.push({ file: f, message: `the address ${addressOf(id)} of the published version leads nowhere; run "node tools/ingest/former.ts", or write the reason in ${file}` });
   for (const [from, to] of Object.entries(list.former)) {
     if (got.today.has(from)) problems.push({ file, message: `${from} is a living id, and is also listed as a former one` });
     if (!got.today.has(to)) problems.push({ file, message: `${from} leads to ${to}, which is no record` });

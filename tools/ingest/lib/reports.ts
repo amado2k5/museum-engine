@@ -46,13 +46,21 @@ export type Report = {
   order?: readonly string[];
   /** Keep the rows that are there and add the new ones, instead of replacing the section. */
   add?: boolean;
+  /** With `add`: how many records went of which nothing is said. One row of the file gives the sum, whatever run and step added to it. */
+  left?: number;
   /** Keep the order of the rows. */
   asGiven?: boolean;
 };
 /** Writes one report. A section that no step wrote in this run keeps its rows. */
-export function writeReport({ file, title, about, rows, order, add, asGiven }: Report, held: (h: HeldRow) => void): void {
+const LEFT = /^(\d+) record\(s\) left the museum, and nothing more is said of them; at their addresses nothing stands$/;
+export function writeReport({ file, title, about, rows, order, add, left = 0, asGiven }: Report, held: (h: HeldRow) => void): void {
   const sections = sectionsOf(file);
   for (const [name, fresh] of rows) sections.set(name, [...(add ? sections.get(name) ?? [] : []), ...fresh]);
+  if (left) {
+    const old = sections.get('') ?? [];
+    const sum = old.reduce((n, r) => n + Number(LEFT.exec(r)?.[1] ?? 0), left);
+    sections.set('', [...old.filter((r) => !LEFT.test(r)), `${sum} record(s) left the museum, and nothing more is said of them; at their addresses nothing stands`]);
+  }
   const names = (order?.length ? order : [...sections.keys()]).filter((s) => sections.get(s)?.length);
   if (!existsSync(file) && !names.length) return;
   const body = names.map((s) => {
@@ -79,8 +87,8 @@ export function outsideRepository(file: string): void {
 export const BLOCKED_FILE = join(WORK, 'ingest', 'blocked.json');
 /** What the private lists held back in a step: the number of the item, or the id of a record that only shares a name, and why. */
 export type PrivateRow = { item: string; why: string };
-type Blocked = { steps: Record<string, Record<string, number>>; rows: HeldRow[]; private: Record<string, PrivateRow[]> };
-const readBlocked = (file: string): Blocked => { const b = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) as Partial<Blocked> : {}; return { steps: b.steps ?? {}, rows: b.rows ?? [], private: b.private ?? {} }; };
+type Blocked = { steps: Record<string, Record<string, number>>; rows: HeldRow[]; private: Record<string, PrivateRow[]>; look: Record<string, string[]> };
+const readBlocked = (file: string): Blocked => { const b = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) as Partial<Blocked> : {}; return { steps: b.steps ?? {}, rows: b.rows ?? [], private: b.private ?? {}, look: b.look ?? {} }; };
 /** How many records the private lists hold back, in all steps and lists together: what this run found, and for a step that did not run what is kept outside the repository. */
 export function privateCount(steps: ReadonlyMap<string, readonly PrivateRow[]>, all: readonly string[], asked?: string): number {
   const kept: Record<string, readonly PrivateRow[]> = Object.assign({}, ...[BLOCKED_FILE, ...(asked ? [resolve(asked)] : [])].map((f) => readBlocked(f).private));
@@ -100,7 +108,7 @@ export function keepPlaces(places: readonly object[]): boolean {
  * out. It never says a name. A run that names no file keeps them in the work folder, and the next one that names a file gives all.
  * False: they could be kept nowhere.
  */
-export function keepBlocked(on: string, steps: ReadonlyMap<string, ReadonlyMap<number, ReadonlySet<string>>>, rows: readonly HeldRow[], asked?: string, hidden: ReadonlyMap<string, readonly PrivateRow[]> = new Map()): boolean {
+export function keepBlocked(on: string, steps: ReadonlyMap<string, ReadonlyMap<number, ReadonlySet<string>>>, rows: readonly HeldRow[], asked?: string, hidden: ReadonlyMap<string, readonly PrivateRow[]> = new Map(), touched: ReadonlyMap<string, ReadonlySet<string>> = new Map()): boolean {
   let own = true;
   try { mkdirSync(dirname(BLOCKED_FILE), { recursive: true }); outsideRepository(BLOCKED_FILE); } catch { own = false; }
   const files = [...(own ? [BLOCKED_FILE] : []), ...(asked ? [resolve(asked)] : [])];
@@ -110,8 +118,10 @@ export function keepBlocked(on: string, steps: ReadonlyMap<string, ReadonlyMap<n
   for (const [step, of] of steps) counts[step] = Object.fromEntries([...of].sort((a, b) => a[0] - b[0]).map(([n, what]) => [String(n), what.size]));
   const privately = Object.assign({}, ...all.map((b) => b.private)) as Blocked['private'];
   for (const [step, of] of hidden) privately[step] = [...new Map(of.map((r) => [r.item, r])).values()].sort((a, b) => (a.item < b.item ? -1 : 1));
+  const look = Object.assign({}, ...all.map((b) => b.look)) as Blocked['look'];
+  for (const [step, of] of touched) look[step] = [...new Set([...(look[step] ?? []), ...of])].sort();
   const held = new Map([...all.flatMap((b) => b.rows), ...rows].map((r) => [JSON.stringify(r), r]));
-  const text = JSON.stringify({ v: 1, on, about: 'How many lines and records the content-safety rule held back, by step and by the number of the entry in the list, and the rows that a report left out, without the names. "private" is what the private lists held back: the number of the item, or the id of a record that shares a name.', steps: counts, private: privately, rows: [...held.values()] }, null, 1) + '\n';
+  const text = JSON.stringify({ v: 1, on, about: 'How many lines and records the content-safety rule held back, by step and by the number of the entry in the list, and the rows that a report left out, without the names. "private" is what the private lists held back: the number of the item, or the id of a record that shares a name. "look" are the records that lost a connection to one of them: a person reads their titles and texts for the name.', steps: counts, private: privately, look, rows: [...held.values()] }, null, 1) + '\n';
   for (const f of files) writeFileSync(f, text);
   return true;
 }

@@ -170,3 +170,10 @@ such a description. In both cases one line in `LICENSE-CONTENT.md` that names `s
 **The options.** (a) leave it: the places come with the museum's places, or a sentence of the museum gives the road an account. (b) a road with its stops is enough to read, and always has a page.
 **What the work does meanwhile.** (a).
 **Answer.**
+
+## 2026-12-27 · E-12 · The page of a place does not show its roads
+
+**The case.** The contract said that the build shows a road on the pages of its stops. It does not: `site/lib/store.ts` builds the ties of a record from `rel` alone. The order asks for an importer and a map tool, no new group on a place page.
+**The options.** (a) a later change of the engine: a group "Roads through this place" from `stops`. (b) the road page alone lists the places.
+**What the work does meanwhile.** (b). The road page links to each place.
+**Answer.**

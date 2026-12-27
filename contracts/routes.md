@@ -94,7 +94,7 @@ Measured with this rule, before step 7:
 | `start` | section 3.3 | counted |
 | `end` | nothing: nobody says when a road ended | – |
 | `stops[]` | section 3.4 | – |
-| `rel` | nothing. `stops` holds the places; the build shows the road on their pages. `in_period` comes from the date | – |
+| `rel` | nothing. `stops` holds the places. The page of a place does not list its roads yet: the build reads edges alone (QUESTIONS.md, E-12). `in_period` comes from the date | – |
 | `facts` | `length` (`"u": "km"`, whole kilometres of the line); `kind of road` ("main road"); `certainty`; `built under`; `ancient itinerary`; `literature` | the fact is absent |
 | `ext` | `itiner-e`: the smallest `id` of its segments | – |
 | `src` | `{ "id": "source/itiner-e", "loc": "segments 23629, 23630, 23631, 23632", "url": "https://itiner-e.org/", "at" }` | – |

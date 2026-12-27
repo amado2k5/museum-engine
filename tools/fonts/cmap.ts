@@ -1,12 +1,12 @@
-// The character map of a font file (TrueType, OpenType, WOFF2), read without a package. The font lab used fontkit, which is no
-// dependency of the engine: a check needs one table of the file, and Node opens the Brotli stream of a WOFF2 itself.
+// The character map and the names of a font file (TrueType, OpenType, WOFF2), read without a package. The font lab used fontkit, which is no
+// dependency of the engine: a check needs two tables of the file, and Node opens the Brotli stream of a WOFF2 itself.
 import { brotliDecompressSync } from 'node:zlib';
 
 /** The table tags of WOFF2 by their number (W3C WOFF2, section 4.1). */
 const TAGS = ('cmap head hhea hmtx maxp name OS/2 post cvt  fpgm glyf loca prep CFF  VORG EBDT EBLC gasp hdmx kern LTSH PCLT VDMX vhea vmtx BASE GDEF GPOS GSUB EBSC JSTF MATH CBDT CBLC COLR CPAL SVG  sbix '
   + 'acnt avar bdat bloc bsln cvar fdsc feat fmtx fvar gvar hsty just lcar mort morx opbd prop trak Zapf Silf Glat Gloc Feat Sill').match(/.{4} ?/g)!.map((t) => t.slice(0, 4));
 
-function woff2Table(file: Buffer, wanted: string): Buffer {
+function woff2Table(file: Buffer, wanted: string): Buffer | undefined {
   if (file.toString('latin1', 4, 8) === 'ttcf') throw new Error('a collection of fonts is not read');
   const count = file.readUInt16BE(12);
   let at = 48;
@@ -28,24 +28,46 @@ function woff2Table(file: Buffer, wanted: string): Buffer {
     if (tag === wanted) found = [offset, stored];
     offset += stored;
   }
-  if (!found) throw new Error(`the font has no table "${wanted}"`);
+  if (!found) return undefined;
   const data = brotliDecompressSync(file.subarray(at, at + file.readUInt32BE(20)));
   return data.subarray(found[0], found[0] + found[1]);
 }
 
-function sfntTable(file: Buffer, wanted: string): Buffer {
+function sfntTable(file: Buffer, wanted: string): Buffer | undefined {
   for (let i = 0; i < file.readUInt16BE(4); i++) {
     const at = 12 + i * 16;
     if (file.toString('latin1', at, at + 4) === wanted) { const from = file.readUInt32BE(at + 8); return file.subarray(from, from + file.readUInt32BE(at + 12)); }
   }
-  throw new Error(`the font has no table "${wanted}"`);
+  return undefined;
+}
+
+function tableOf(file: Buffer, wanted: string): Buffer | undefined {
+  const kind = file.toString('latin1', 0, 4);
+  if (kind !== 'wOF2' && kind !== 'OTTO' && kind !== 'true' && file.readUInt32BE(0) !== 0x00010000) throw new Error('the file is no TrueType, OpenType or WOFF2 font');
+  return kind === 'wOF2' ? woff2Table(file, wanted) : sfntTable(file, wanted);
+}
+
+/** The numbers of the names by which a program calls a font: family, unique name, full name, PostScript name, and the later forms of them. The copyright line (0) is none of them. */
+const CALLED = new Set([1, 3, 4, 6, 16, 18, 21, 25]);
+/** The names by which a program calls the font. None when the file has no table of names. */
+export function readNames(file: Buffer): string[] {
+  const t = tableOf(file, 'name');
+  if (!t) return [];
+  const out = new Set<string>();
+  const strings = t.readUInt16BE(4);
+  for (let i = 0; i < t.readUInt16BE(2); i++) {
+    const [platform, , , id, length, offset] = [0, 2, 4, 6, 8, 10].map((x) => t.readUInt16BE(6 + i * 12 + x)) as [number, number, number, number, number, number];
+    if (!CALLED.has(id)) continue;
+    const bytes = t.subarray(strings + offset, strings + offset + length);
+    out.add(platform === 1 ? bytes.toString('latin1') : Buffer.from(bytes.subarray(0, bytes.length & ~1)).swap16().toString('utf16le'));
+  }
+  return [...out];
 }
 
 /** The code points of a font that have a glyph. */
 export function readCmap(file: Buffer): Set<number> {
-  const kind = file.toString('latin1', 0, 4);
-  if (kind !== 'wOF2' && kind !== 'OTTO' && kind !== 'true' && file.readUInt32BE(0) !== 0x00010000) throw new Error('the file is no TrueType, OpenType or WOFF2 font');
-  const t = kind === 'wOF2' ? woff2Table(file, 'cmap') : sfntTable(file, 'cmap');
+  const t = tableOf(file, 'cmap');
+  if (!t) throw new Error('the font has no table "cmap"');
   const out = new Set<number>();
   let read = 0;
   for (let i = 0; i < t.readUInt16BE(2); i++) {

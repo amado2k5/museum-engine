@@ -48,6 +48,13 @@ jobs:
       - name: Install the dependencies
         run: npm ci --no-audit --no-fund
 
+      # The tests that cut a typeface need them, in exactly these versions; without them those tests are skipped.
+      - name: Install the Python packages that cut typefaces
+        run: |
+          python3 -m venv "$RUNNER_TEMP/fonts"
+          "$RUNNER_TEMP/fonts/bin/pip" install --disable-pip-version-check --no-deps -r tools/fonts/requirements.txt
+          echo "MUSEUM_PYTHON=$RUNNER_TEMP/fonts/bin/python" >> "$GITHUB_ENV"
+
       # The check `addresses` compares the records with the published version: no address may be lost.
       - name: Fetch the published version
         run: git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main

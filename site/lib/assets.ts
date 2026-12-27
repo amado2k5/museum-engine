@@ -9,7 +9,9 @@ import { esc } from './html.ts';
 import type { Out } from './out.ts';
 
 /** One file of a typeface: a row of site/fonts/fonts.json (tools/fonts/subset-text.py). `file` is its place below site/fonts/, `range` the code points that it holds, `scripts` the scripts that its family sets (`latn` for Latin), `source` the mark of what it was cut from. */
-export type FontFile = { family: string; weight: string; style: string; subset: string; file: string; script?: string; range?: string; scripts?: string[]; source?: string };
+export type FontFile = { family: string; weight: string; style: string; subset: string; file: string; script?: string; range?: string; scripts?: string[]; source?: string;
+  /** The face that the file was cut from, when its licence reserves the name and the file is served under another; its licence below /assets/fonts/, and its copyright lines. */
+  cutFrom?: string; licence?: string; copyright?: string };
 
 /** The typeface files of the museum; none when it uses the typefaces of the device. */
 export function fontFiles(root: string = ROOT): FontFile[] {
@@ -24,9 +26,15 @@ export function fontFiles(root: string = ROOT): FontFile[] {
 export function firstFontFiles(families: readonly string[], fonts: readonly FontFile[] = fontFiles()): string[] {
   return families.map((family) => {
     const font = fonts.find((f) => f.family === family && f.style === 'normal' && f.subset === 'latin' && f.weight.startsWith('400'));
+    const now = fonts.find((f) => f.cutFrom === family)?.family;
+    if (!font && now) throw new Error(`the licence of ${family} reserves its name, so its files are served as "${now}": name that in firstFonts of site/museum.ts and in the styles`);
     if (!font) throw new Error(`site/fonts/fonts.json has no Latin file of ${family} (weight 400, style normal), which site/museum.ts names in firstFonts`);
     return `/assets/fonts/${font.file}`;
   });
+}
+/** The faces that the museum serves, for its colophon: the name in the styles, the face it was cut from, the copyright lines and the address of the licence. The check `fonts` asks that a page names each `cutFrom`. */
+export function typefaceCredits(fonts: readonly FontFile[] = fontFiles()): { family: string; cutFrom: string; copyright: string; licence?: string }[] {
+  return [...new Map(fonts.map((f) => [f.family, { family: f.family, cutFrom: f.cutFrom ?? f.family, copyright: f.copyright ?? '', ...(f.licence ? { licence: `/assets/fonts/${f.licence}` } : {}) }])).values()];
 }
 /** The preload lines of those files. `crossorigin` is needed even for our own files. */
 export const preloads = (files: readonly string[]): string =>

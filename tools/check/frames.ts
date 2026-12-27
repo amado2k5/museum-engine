@@ -12,7 +12,7 @@
 // A word of a frame is named by its number in the list and never printed, and no text of the page is repeated: what a check prints is public.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { formOf, frameOf, hasViews, needsFrame, orderOf, painfulEvent, PERSPECTIVES_FILE, perspectives, splitViews, stepOf, tensions, TENSIONS, textFile, textOf, unframedPages, type Frame, type Matter, type Perspectives, type Tension } from '../../site/lib/frames.ts';
+import { isGap, startsAsGap, formOf, frameOf, hasViews, needsFrame, orderOf, painfulEvent, PERSPECTIVES_FILE, perspectives, splitViews, stepOf, tensions, TENSIONS, textFile, textOf, unframedPages, type Frame, type Matter, type Perspectives, type Tension } from '../../site/lib/frames.ts';
 import { kindLabel } from '../../site/lib/labels.ts';
 import { splitFront } from '../../site/lib/prose.ts';
 import { schemaWords } from '../../site/lib/store.ts';
@@ -33,8 +33,8 @@ const twice = (list: readonly string[]): string[] => [...new Set(list.filter((x,
 /** What is wrong with the frames of a museum. `base` is the file of the engine, `p` the same with what the museum adds. Pure. */
 export function perspectivesFaults(base: Perspectives, p: Perspectives): string[] {
   const out: string[] = [];
-  for (const k of ['forms', 'orders', 'kinds', 'needs_frame', 'review'] as const) if (JSON.stringify(base[k]) !== JSON.stringify(p[k])) out.push(`"${k}" belongs to the engine; a museum adds nothing to it`);
-  for (const k of Object.keys(p)) if (!['about', 'forms', 'orders', 'kinds', 'needs_frame', 'review', 'labels', 'frames'].includes(k)) out.push(`"${k}" is no key of the file`);
+  for (const k of ['forms', 'stated_gap', 'orders', 'kinds', 'needs_frame', 'review'] as const) if (JSON.stringify(base[k]) !== JSON.stringify(p[k])) out.push(`"${k}" belongs to the engine; a museum adds nothing to it`);
+  for (const k of Object.keys(p)) if (!['about', 'forms', 'stated_gap', 'orders', 'kinds', 'needs_frame', 'review', 'labels', 'frames'].includes(k)) out.push(`"${k}" is no key of the file`);
   if (out.length) return out;
   if (!texts(p.labels)) return ['"labels" must be the closed list of the labels of the museum'];
   for (const l of twice(p.labels)) out.push(`the label "${l}" stands twice in "labels"`);
@@ -90,7 +90,14 @@ export function matterFaults(m: Matter, f: Pick<Frame, 'labels'>): string[] {
   for (const l of twice(has)) out.push(`the label "${l}" stands twice`);
   const known = has.filter((l) => f.labels.includes(l));
   known.forEach((l, i) => { const next = known[i + 1]; if (next && f.labels.indexOf(next) < f.labels.indexOf(l)) out.push(`the label "${next}" must stand before "${l}": the order of the frame`); });
-  for (const v of m.views) if (!CITED.test(v.text)) out.push(`the account under "${v.label}" names no source`);
+  // One account may say that the museum found nothing to cite. It has one form, also where a source stands beside it.
+  const gap = perspectives().stated_gap;
+  for (const v of m.views) {
+    if (isGap(v.text, gap)) continue;
+    if (startsAsGap(v.text, gap)) out.push(`the account under "${v.label}" begins as a stated gap ("${gap}"), which is one sentence with a full stop at its end and nothing more`);
+    else if (!CITED.test(v.text)) out.push(`the account under "${v.label}" names no source`);
+  }
+  if (m.views.filter((v) => isGap(v.text, gap)).length > 1) out.push('two accounts of this page have no source: the page waits');
   return out;
 }
 
@@ -109,7 +116,9 @@ export function wordFaults(said: readonly Said[], f: Pick<Frame, 'left_to_others
     return res.flatMap((re, i) => (re.test(plain) ? [`${what} uses word ${i + 1} of ${name} in the museum's own voice: it belongs to those who use it, inside a labelled account`] : []));
   }));
 }
-const mattersSaid = (list: readonly Matter[]): Said[] => list.flatMap((m) => [{ what: 'the agreed core', text: m.text }, { what: 'the text after the accounts', text: m.after }]);
+const mattersSaid = (list: readonly Matter[]): Said[] => list.flatMap((m) => [{ what: 'the agreed core', text: m.text }, { what: 'the text after the accounts', text: m.after },
+  // A stated gap is a sentence of the museum, though it stands under the label of another.
+  ...m.views.filter((v) => isGap(v.text)).map((v) => ({ what: 'a stated gap', text: v.text }))]);
 /** What the museum itself says on the page of a framed record. */
 export function recordSays(rec: Rec, m: Matter | undefined): Said[] {
   const lines = Object.values((rec.x?.chapter_lines ?? {}) as Record<string, unknown>);

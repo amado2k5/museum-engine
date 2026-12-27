@@ -50,6 +50,10 @@ A label is never a judgment ("the truth", "the myth", "propaganda", "denial"). A
 is still given under its holder's label, and the academic label beside it says what scholars conclude and on what
 evidence.
 
+**A stated gap.** A group may have published nothing that the museum can cite. Then the whole account under its label is one sentence that begins exactly "The museum has found no published text of" and ends with a
+full stop (`stated_gap` of the engine's `schema/perspectives.json`). It needs no source. Any other form is refused: a second sentence, a citation beside it, another beginning. One page, or one part of a story, has at most one; with
+two the page waits. The sentence is the museum's own, so section 5 holds for it. The line of the second reader of that page answers `gap-stated` to the first question. A tension card has no such gap.
+
 ## 4. The order
 
 - **Ancient and non-Muslim history:** academic consensus first, then each community's own account.

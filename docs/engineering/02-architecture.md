@@ -215,7 +215,7 @@ preview card; a story has no such field and takes it from the list. No other fie
   `:: view <label>` starts one account. After `:: end` stands how the event is remembered.
 - **A story**: the same in each part that has accounts, as stories already have them.
 
-The core and every account name their sources with `{cite:…}`. A record without a frame may not use `:: view`.
+The core and every account name their sources with `{cite:…}`, but for one account of a page that says that the museum found no text to cite (`08-editorial-method.md`, section 3, "A stated gap"). A record without a frame may not use `:: view`.
 A massacre, an expulsion, a famine, a persecution or a record with the flag `contested` needs a frame as soon as the museum has a text of
 its own on it.
 

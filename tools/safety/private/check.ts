@@ -31,7 +31,7 @@ const readMark = (): Partial<Mark> | undefined => {
   try { return JSON.parse(readFileSync(join(ROOT, MARK), 'utf8')) as Partial<Mark>; } catch { return {}; }
 };
 
-/** Runs the command. Returns the exit code. It prints how many, and never which: where they stand is written outside every repository. */
+/** Runs the command. Returns the exit code. It prints how many, and the file and the line of each place, and never a number: the numbers are written outside every repository. */
 export function privateCheck({ on, say = console.log }: { on?: string; say?: (line: string) => void } = {}): number {
   const lists = readPrivateLists();
   const files = filesRead();
@@ -42,6 +42,15 @@ export function privateCheck({ on, say = console.log }: { on?: string; say?: (li
   for (const file of files) for (const q of numbersIn(file)) if (isListed(q, lists)) { found.add(q); places.push({ file, line: 0, item: q }); }
   if (found.size) {
     say(`${found.size} Wikidata number(s) of this museum stand in a private list. No mark is written.`);
+    // The file and the line, so that a person finds it, and never the number: not in the name of a file either.
+    const at = new Map<string, number>();
+    for (const p of places) {
+      const file = [...numbersIn(p.file)].some((q) => isListed(q, lists)) ? `a file in ${p.file.includes('/') ? `${p.file.slice(0, p.file.indexOf('/'))}/` : 'the root'} whose name holds a number` : p.file;
+      const key = p.line && file === p.file ? `${file}:${p.line}` : file;
+      at.set(key, (at.get(key) ?? 0) + 1);
+    }
+    for (const [key, n] of [...at].slice(0, 50)) say(`  ${key}  ${n}`);
+    if (at.size > 50) say(`  and ${at.size - 50} more places`);
     say(keepPlaces(places) ? `Where they stand: ${PRIVATE_PLACES} (outside every repository; copy nothing of it into one).` : 'Where they stand could be kept nowhere: name a work folder outside every repository (MUSEUM_WORK).');
     return 1;
   }

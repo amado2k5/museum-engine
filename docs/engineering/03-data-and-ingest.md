@@ -193,7 +193,7 @@ It prints four counts (files ever deleted, moved or joined, removed, rows writte
 - **The mark.** CI has no private list. So `museum private:check` runs on the machine that has them, before every pull
   request that changes `data/`. It reads every Wikidata number in the text files of `data/`, `content/`, `schema/`, `ingest/`, `site/`, `docs/`,
   `registry/`, `derived/` and the root, also one behind a percent sign (`wd%3AQ…`) and one that stands without its letter under the key `wikidata`. `manifests/` and `catalogue/` belong to the
-  ground work, which has a check of its own. It prints only how many stand in a list, and stops when that is not 0. When it is 0, it writes
+  ground work, which has a check of its own. It prints how many stand in a list, with the file and the line of each place and never the number, and stops when that is not 0. When it is 0, it writes
   `ingest/reports/private-lists.json`: the day (`--on`), one hash over the three lists joined together, and one hash over the
   numbers that it asked. The check `private-lists` in CI fails when the mark is missing or when the museum has other numbers since. CI itself reads no list.
 - `museum ingest` ends with the same question and writes the mark itself. Run `museum private:check --on <day>` after any other

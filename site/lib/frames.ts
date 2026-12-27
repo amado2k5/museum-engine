@@ -34,6 +34,8 @@ export type Frame = {
 };
 export type Perspectives = {
   forms: Record<string, string[]>;
+  /** How an account begins that has no source because the museum found none. */
+  stated_gap: string;
   orders: Record<string, { about: string; steps: string[][] }>;
   kinds: Record<string, { name: string; orders: string[] }>;
   /** The kinds of event and the flags whose record, when the museum has a text of its own on it, must stand under a frame. */
@@ -105,6 +107,18 @@ export function splitViews(body: string, file: string): Matter {
   });
   return { text: out.text.trim(), after: out.after.trim(), views: out.views.map((v) => ({ label: v.label, text: v.text.trim() })) };
 }
+
+/** True for an account that begins as a stated gap does, in the right form or in another one. */
+export const startsAsGap = (text: string, phrase = perspectives().stated_gap): boolean => text.trim().replace(/\s+/g, ' ').startsWith(phrase);
+/** True for a stated gap: the whole account is one sentence with this beginning and a full stop, and no citation, for there is nothing to cite. */
+export function isGap(text: string, phrase = perspectives().stated_gap): boolean {
+  const t = text.trim();
+  if (/\n\s*\n/.test(t)) return false;
+  const rest = startsAsGap(t, phrase) ? t.replace(/\s+/g, ' ').slice(phrase.length) : '';
+  return /^ [^.!?؟。…{}]*[\p{L}\p{N})”’"][.]$/u.test(rest);
+}
+/** The accounts of a text, of a record or of a story, that are stated gaps. */
+export const gapsOf = (text: string): number => [...text.matchAll(/^::\s*view\s.*\n([\s\S]*?)(?=^::|^#{1,6} |$(?![\s\S]))/gm)].filter((m) => isGap(m[1]!)).length;
 
 /** The file with the text of a record or a story. */
 export const textFile = (id: string): string => `content/en/${id}.md`;
@@ -287,7 +301,8 @@ const writersOf = (id: string): Authors => {
 const today = (): string => new Date(Date.now() + 14 * 3_600_000).toISOString().slice(0, 10);
 
 /** Reads the list: the sound lines, and one sentence for each mistake. A line with a mistake lets no page through. Pure, but for the texts that `authors` reads. */
-export function parsePageReviews(text: string | undefined, authors: (id: string) => Authors = writersOf, day = today(), review = perspectives().review): { entries: PageReview[]; problems: string[] } {
+export function parsePageReviews(text: string | undefined, authors: (id: string) => Authors = writersOf, day = today(), review = perspectives().review,
+  gaps: (id: string) => number = (id) => (id.startsWith('tension/') ? 0 : gapsOf(textOf(id) ?? ''))): { entries: PageReview[]; problems: string[] } {
   if (text === undefined) return { entries: [], problems: [] };
   let value: { v?: unknown; reviewed?: unknown } | null;
   try { value = JSON.parse(text); } catch { return { entries: [], problems: ['the file is not JSON'] }; }
@@ -307,6 +322,7 @@ export function parsePageReviews(text: string | undefined, authors: (id: string)
       if (typeof e.answers?.[q] !== 'string' || !may.includes(e.answers[q])) faults.push(`the answer "${q}" must be one of ${may.join(', ')}`);
     }
     for (const k of Object.keys(e.answers ?? {})) if (!(QUESTIONS as readonly string[]).includes(k)) faults.push(`"${k}" is none of the questions ${QUESTIONS.join(', ')}`);
+    if (e.answers?.left_out !== 'gap-stated' && gaps(e.id)) faults.push('an account of the page says that the museum has found no published text, so the answer "left_out" must be gap-stated');
     for (const [who, key] of [[e.reader, 'reader'], [e.second?.reader, 'second.reader']] as const) { const f = isReader(who) ? roleFault(who, key) : undefined; if (f) faults.push(f); }
     const { by, since } = authors(e.id);
     for (const [who, day_, what] of [[e.reader, e.date, 'the reader'], [e.second?.reader, e.second?.date, 'the second reader']] as const) {

@@ -227,7 +227,7 @@ test('an import without a private list stops before it writes a byte, a plan too
   assert.ok(!existsSync(join(m.dir, 'work')));
 });
 
-test('museum private:check counts and names nothing; at none it writes the mark, and the check asks for it after a change', (t) => {
+test('museum private:check counts, says the file and the line, and names nothing; at none it writes the mark, and the check asks for it after a change', (t) => {
   const m = new TestMuseum(t, { fresh: false });
   const check = () => m.museum(['check', 'private-lists']);
   assert.match(check().text, /ok +private-lists .*asked on 2026-12-\d\d for content, data, derived, docs, ingest, registry, schema, site and the files of the root; this check reads the mark and no list/);
@@ -244,10 +244,15 @@ test('museum private:check counts and names nothing; at none it writes the mark,
     assert.equal(got.code, 1);
     assert.match(got.text, /^1 Wikidata number\(s\) of this museum stand in a private list/);
     assert.doesNotMatch(got.text, /9990|a-name/);
+    assert.ok(got.text.includes(file.includes(OFFICE) ? '  a file in schema/ whose name holds a number  1\n' : `  ${file}:1  1\n`), got.text);
     assert.equal((JSON.parse(readFileSync(join(m.dir, 'work/ingest/private-places.json'), 'utf8')) as { places: { file: string }[] }).places[0]!.file, file);
     assert.equal(m.read('ingest/reports/private-lists.json'), mark);
     rmSync(join(m.root, file));
   }
+  // Two in one line, and one in another.
+  m.write('docs/work-orders/a.md', `Text.\n${TIED} and ${OFFICE}.\n\n${TIED}\n`);
+  assert.match(m.museum(['private:check', ...DAY]).text, /^2 Wikidata number[^\n]*\n {2}docs\/work-orders\/a\.md:2 {2}2\n {2}docs\/work-orders\/a\.md:4 {2}1\n/);
+  rmSync(join(m.root, 'docs/work-orders/a.md'));
   // A changed word asks for nothing; another number does.
   m.write('content/en/note.md', 'A new text.');
   assert.equal(check().code, 0);

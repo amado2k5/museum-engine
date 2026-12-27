@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 import { frameView, quietNotice, tensionView } from '../site/kit/frames.ts';
-import { around, authorsOf, cardText, formOf, leaveOutUnread, needsFrame, pageHash, pageText, parsePageReviews, PAGE_REVIEWS, perspectives, readPageReviews, splitViews, stepOf, storyFile, tensions, textOf, unframedPages, unreadPages, waitingCards, withoutUnread, type Frame, type PageReview, type Perspectives } from '../site/lib/frames.ts';
+import { around, authorsOf, cardText, formOf, gapsOf, isGap, leaveOutUnread, needsFrame, pageHash, pageText, parsePageReviews, PAGE_REVIEWS, perspectives, readPageReviews, splitViews, stepOf, storyFile, tensions, textOf, unframedPages, unreadPages, waitingCards, withoutUnread, type Frame, type PageReview, type Perspectives } from '../site/lib/frames.ts';
 import { Notes, splitFront } from '../site/lib/prose.ts';
 import { placeInTime } from '../site/lib/place-in-time.ts';
 import { storyPictures } from '../site/lib/story.ts';
@@ -90,6 +90,38 @@ test('two pages of one frame have one order', () => {
   const a = ['Official position of Testland', 'Official position of Betaland'];
   assert.equal(faults({ labels: a }, { 'event/b': { ...plain, labels: ['Academic consensus', ...a] } }), '');
   assert.match(faults({ labels: a }, { 'event/b': { ...plain, labels: [...a].reverse() } }), /event\/b: its labels stand in another order than those of event\/a/);
+});
+
+test('one account may say that the museum found nothing to cite: one sentence, one form, once', () => {
+  const f = { labels: ['Academic consensus', 'Official position of Testland', "The Gammans' own account"] };
+  const GAP = 'The museum has found no published text of the Gammans on this event.';
+  const page = (...texts: string[]) => { const m = cut(f.labels); texts.forEach((x, i) => { if (x) m.views[i]!.text = x; }); return matterFaults(m, f); };
+  assert.equal(base.stated_gap, 'The museum has found no published text of');
+  assert.deepEqual(page('', '', GAP), []);
+  assert.deepEqual(page('', '', GAP.replace(' on this', '\non this')), [], 'a line of the file may end inside the sentence');
+  assert.deepEqual(page('', GAP.replace('the Gammans', 'Testland'), GAP), ['two accounts of this page have no source: the page waits']);
+  for (const other of [`${GAP} It looked in two libraries.`, `${GAP}\n\nMore.`, GAP.slice(0, -1), GAP.replace('.', '!'), 'The museum has found no published text of', 'The museum has found no published text of.', GAP.replace('.', ' {cite:b}.'), `${GAP} {cite:b}`])
+    assert.match(page('', '', other).join(), /^the account under "The Gammans' own account" begins as a stated gap/, other);
+  for (const other of [`Sadly: ${GAP}`, GAP.toLowerCase(), 'The museum found no published text of the Gammans.', 'No text was found.']) assert.deepEqual(page('', '', other), ['the account under "The Gammans\' own account" names no source'], other);
+  // It is the museum that speaks, so the words that a frame leaves to others are not in it.
+  const m = cut(f.labels);
+  m.views[2]!.text = 'The museum has found no published text of the Gammans on the banishment.';
+  assert.match(wordFaults(recordSays({ id: 'event/a', kind: 'expulsion', label: 'A', src: [] } as unknown as Rec, m), { left_to_others: ['banishment'] }).join(), /a stated gap uses word 1/);
+  // A museum does not change the phrase, and a card has no such reading.
+  assert.match(perspectivesFaults(base, { ...base, labels: LABELS, frames: {}, stated_gap: 'Nothing found on' }).join(), /"stated_gap" belongs to the engine/);
+  const card = [...tensions().values()][0]!;
+  assert.match(tensionFaults({ ...card, readings: card.readings.map((r, i) => (i ? r : { ...r, says: GAP, sources: [] })) }, new Set(perspectives().labels), new Set(card.readings.flatMap((r) => r.sources))).join(), /names no source/);
+});
+
+test('a page with a stated gap is let in only by a line that says gap-stated, a story too', () => {
+  const GAP = 'The museum has found no published text of the Gammans on this event.';
+  const story = `---\ntitle: A\n---\n\n## One\n\nCore {cite:a}.\n\n:: view Academic consensus\n\nText {cite:a}.\n\n:: view The Gammans' own account\n\n${GAP}\n\n## Two\n\nCore {cite:a}.\n\n:: view Academic consensus\n\n${GAP}\n`;
+  assert.deepEqual([gapsOf(story), gapsOf(story.replaceAll(GAP, 'Text {cite:a}.')), isGap(GAP)], [2, 0, true]);
+  const held = readPageReviews().entries.find((e) => e.id === ID)!;
+  const said = (left_out: string, gaps: number) => parsePageReviews(JSON.stringify({ v: 1, reviewed: [{ ...held, answers: { ...held.answers, left_out } }] }), undefined, undefined, undefined, () => gaps);
+  assert.match(said('nothing-serious', 1).problems.join(), /the answer "left_out" must be gap-stated/);
+  assert.equal(said('nothing-serious', 1).entries.length, 0, 'the page waits');
+  assert.deepEqual([said('gap-stated', 1).problems, said('nothing-serious', 0).problems], [[], []]);
 });
 
 // ---- The text of a page -------------------------------------------------------------------------------------------

@@ -457,7 +457,10 @@ Another session owns all downloading and all text recognition. The engine has no
 ## When a museum takes a new version of the engine
 
 For the builder of a museum, from top to bottom. It is no part of the launch: the steps of the founder stand above. Nothing here starts a deploy, and nothing is uploaded.
-`museum <x>` is `node .engine/bin/museum.ts <x>` in the folder of the museum. `<day>` is the day of today. Set `MUSEUM_WORK`, and mount the harvest: duties 4 and 5 read it.
+`museum <x>` is `node .engine/bin/museum.ts <x>` in the folder of the museum. `<day>` is the day of today. Set `MUSEUM_WORK`, and mount the harvest: duties 4 and 5 read it. `MUSEUM_OWN_RAW` is the folder of the museum's own files (`ingest/own-manifest.jsonl` lists them): without it,
+the import says of each that "its file is not there".
+**Before duty 1**, compare the design: `diff site/design.json <engine>/registry/designs/<slug>.json`. When they differ, the check `fingerprint` fails under every version, and CI stops there: first
+run `museum design:copy` with a working copy of the engine, merge that in the engine, and take the version that holds it.
 A duty that a museum does not have says so in its first words; then go on with the next one.
 
 **No duty is met by silencing a check.** When `second-reader`, `depiction` or `private-lists` stops you, do not set a flag, take away a flag or change a list to get past it. When you think that the check is
@@ -465,20 +468,25 @@ wrong, write the case to the engineer of the engine and stop there.
 
 1. **The pin.** In the engine: `node tools/roll/roll.mjs --ref <version> --sha <commit> --countries <slug> --repos <folder of the clones> --write`. For a commit that has no version: `--ref <commit>` alone.
    - Last line: `<slug>: committed (branch engine-<version>)`. The tool leaves your clone on the branch that it had, so go on with `git switch engine-<version>`, then `npm run engine`.
+     It commits under the name that git has on your machine: when the museum's commits have another author or a closing line, amend that one commit.
      Last line: `.engine is <version> (<commit>).`
    - It differs: "left (no clone here)": the folder of the clone is called `<slug>-museum`. "left (its working folder has changes of its own)": commit your own work first. A `uses:` line that it names: point that line at the engine by a
      version or a full commit, and run it again. "museum.json: engine.ref must be a version" from `npm run engine`: you are still on the old branch, whose `tools/engine.mjs` is older.
 2. **The museum's own code.** `.engine/node_modules/.bin/tsc --noEmit -p .`
    - No line at all. A build would say less: it stops with the bare message of the first mistake.
    - A museum without a `tsconfig.json` (Turkey and Indonesia) cannot run it: tsc prints its help, or that it cannot find a project. Take the file of another museum, or look for the two calls below by
-     hand. When the build stops with `text.split is not a function`, it is the second of them: a `plain()` around a finished text.
+     hand. When the build stops with `text.split is not a function`, it is the second of them: a `plain()` around a finished text. Syria's `tsconfig.json` fits as it is.
    - It differs: each line names a file and a place. Two calls changed. `picturesOf(r)` is `picturesOf(store, r)`. The texts that `tensionView` gives (`agreed.text`, `open.text`, `says`) are finished HTML
      with their citations: print them as they are, and take a call of `plain()` around them away.
+     `tensionView` takes the `Notes` of the page, so that the citations count on; behind each `says` print `cites(...x.notes)`.
 3. **The private lists.** `ls "$MUSEUM_PRIVATE"` (without the variable: `/Volumes/LaCie/country-museums/private`).
    - `hard-block-ids.json`, `office-only-ids.json` and `removed-biographies.json`. Their forms are in `engineering/03-data-and-ingest.md`, section 6a. Do not open them, and never write one by hand.
    - One is missing, or a command says that one "is empty" or "is made up for the tests": stop, and tell the founder's session. The first two come from the ground work, the third from
      `tools/safety/private/removed.ts` (order E-02, step 3). No import runs without all three, and that is right.
 4. **The import.** Only when the museum imports from Wikidata: `schema/caution.json` is there with its three patterns (`"(?!)"` matches nothing). Then `museum ingest --on <day>`.
+   - For Turkey it took about nine minutes. `museum ingest --quick` leaves out the comparison of the files, for a second run; `museum ingest --plan` after it completes the report of the manifest.
+   - A row of `schema/closed-sites.json` whose reason is `robots.txt` alone gets the word `"programs"` (E33). A source from such a site then has `"read": "chrome"` and `"read_on": "<day>"`. Bot checks and
+     refusals never get it.
    - `0 Wikidata numbers of this museum stand in a private list. Written: ingest/reports/private-lists.json`, and as the last line `All <n> checks passed.` The checks may still name what duties 5 and 6 repair.
    - "WARNING: that list is … days old" or "does not say on which day it was made": the import is right, and somebody makes the third list again (duty 3).
    - "row(s) name what the museum does not hold": a row of the named file has lost its record. The rows stand in the file outside the repository that the line names; take them out of the museum's file or repair the id.
@@ -490,10 +498,11 @@ wrong, write the case to the engineer of the engine and stop there.
 5. **The pictures.** `museum check licences reviewed`.
    - `All 2 checks passed.` Go on with duty 6.
    - "it waits for a look": `node .engine/tools/media/derive.ts --waiting` makes copies on your own machine, and prints for each the file and its hash for `saw`. Somebody who did not write the record looks at each one and
-     writes the line into `content/reviews/media.json` (step 3 of the launch above has the form and the answers).
+     writes the line into `content/reviews/media.json` (step 3 of the launch above has the form and the answers). Do this before duty 4, or the import runs twice. A viewer that
+     cannot open AVIF needs a copy as PNG.
    - Then, or when nobody can look now: `node .engine/tools/media/derive.ts`, `node .engine/tools/media/pack.ts`. A picture without its line leaves the pack, and comes back with it.
    - "is a preview card of a record that has none": a card whose picture waits must leave the pack too. `node .engine/tools/media/share.ts <folder with the packs>`, then `node .engine/tools/media/pack.ts --family cards`.
-     The folder is `$MUSEUM_WORK/media-packs`; on another machine it holds the packs of the release `media-packs` of the museum. A tool of the museum's own that packed the cards goes (Syria: `tools/pack-cards.ts`).
+     The folder is `$MUSEUM_WORK/media-packs`; on another machine it holds the packs of the release `media-packs` of the museum; download them first. A tool of the museum's own that packed the cards goes (Syria: `tools/pack-cards.ts`).
 6. **The readers.** `museum check second-reader depiction`.
    - `All 2 checks passed.`
    - "wrote the text or a part of it": a reader is named by the model **and its role**, as in "Claude Opus 5, reader A" (`engineering/08-editorial-method.md`, section 9). When the line names the same person or
@@ -513,6 +522,7 @@ wrong, write the case to the engineer of the engine and stop there.
    - "does not name: delete …": old files that lie directly in `site/fonts/` are still served. Delete them.
    - "states no budget": `"budgets": { "fonts": <bytes> }` in `museum.json`, a little above what the heaviest page needs. A face that no page shows yet: `"used": "when a record needs it"` at that face in `site/design.json`.
    - "holds no built site": before the first build of a museum, `museum fonts:subset --whole` cuts the faces without pages. Cut again after the build. A build of some pages alone (`--only`) does not know all letters.
+   - Another open branch that cut the typefaces conflicts in `site/fonts/` and `site/styles/fonts.css`. Merge `main`, take its files, and cut again; do not mend the files by hand.
 9. **The checks.** `museum check`, `museum build`, `museum check:built`, `museum publish:plan`.
    - `All <n> checks passed.` twice, and `Plan only: nothing was written.`
    - `painted`: the page paints another ground than `site/design.json` names. Change the style or the file, so that the two agree; nobody takes the check away.
@@ -526,7 +536,7 @@ wrong, write the case to the engineer of the engine and stop there.
 - *The shared subjects.* `museum shared` prints them: the id, the home, whether the record is there, and what is missing.
 
 This list was walked from top to bottom on copies of Syria and of Pakistan on 26 December 2026. Their harvest was a copy, their private lists and the looks were made up, and duty 8 was walked only to the point where Python
-is needed: the cutting itself runs in the tests of the engine in CI.
+is needed: the cutting itself runs in the tests of the engine in CI. On 27 December 2026 Turkey walked the whole list with its real harvest, lists and looks, and its findings stand above.
 
 ## The machine
 

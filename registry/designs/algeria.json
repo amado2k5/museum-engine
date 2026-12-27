@@ -48,8 +48,15 @@
     "reading": "EB Garamond",
     "interface": "Inter",
     "arabic": [
-      "Mada"
-    ]
+      "Mada",
+      "Share Sign"
+    ],
+    "sign": {
+      "role": "The sign after the Prophet's name",
+      "face": "Share Sign",
+      "cutFrom": "Scheherazade New 400",
+      "range": "U+FDFA"
+    }
   },
   "type": {
     "base": 20,

@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 import { ENGINE, ROOT } from '../lib/paths.ts';
 import { GATE_V, ImportRun, type StepResult } from './lib/gate.ts';
 import { INGEST } from './lib/harvest.ts';
-import { ALT, LINES } from './lib/own-words.ts';
+import { ALT, FRAMES, LINES } from './lib/own-words.ts';
 import { BLOCKED_FILE } from './lib/reports.ts';
 import { privateCheck } from '../safety/private/check.ts';
 import { waysOf } from './lib/ways.ts';
@@ -87,7 +87,7 @@ function rulesOfToday(privateHash: string): string {
     for (const f of readdirSync(at).filter((x) => x.endsWith('.json') && !x.startsWith('.') && x !== 'former.json').sort()) parts.push(`${dir}/${f}`, readFileSync(join(at, f), 'utf8'));
   }
   // The museum's own words that the gate puts on the records. A museum without the files has the stamps that it had.
-  for (const f of [ALT, LINES]) if (existsSync(join(ROOT, f))) parts.push(f, fileText(f));
+  for (const f of [ALT, LINES, FRAMES]) if (existsSync(join(ROOT, f))) parts.push(f, fileText(f));
   return sha(...parts);
 }
 

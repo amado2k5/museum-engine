@@ -221,7 +221,8 @@ function citedLines(texts: readonly string[], cites: string | null, rec: Around[
 /**
  * The text of a framed page as a reader gets it: everything that the page prints of its own record, with the captions of its pictures, the titles of its sources,
  * the addresses of its citations and the names of the records that it names or that name it; then its account; for a story, its file. What the build works
- * out for every page alike (the chapter, the neighbours in time, what lies near, the books of the library) is not in it.
+ * out for every page alike (the chapter, the neighbours in time, what lies near, the books of the library) is not in it, and the flag `below-floor` neither: it goes
+ * when the readers have read, and what they read must still be the same text.
  */
 export function pageText(rec: Rec, text: string | undefined, a: Around): string {
   const out: string[] = [];
@@ -234,7 +235,7 @@ export function pageText(rec: Rec, text: string | undefined, a: Around): string 
   line('Title', rec.label); line('Kind', printedKind(rec)); line('Description', rec.desc);
   if (!story) {
     line('Line on this museum', rec.tie); line('Start', rec.start); line('End', rec.end); line('Position', rec.geo); line('Kind of position', of('geop'));
-    line('Kept by the museum', rec.own); line('Flags', rec.flags?.join(', ')); line('Identifiers', rec.ext);
+    line('Kept by the museum', rec.own); line('Flags', rec.flags?.filter((f) => f !== 'below-floor').join(', ')); line('Identifiers', rec.ext);
     line('Summary', rec.x?.summary);
   }
   out.push('');
@@ -322,6 +323,8 @@ export const readPageReviews = () => { const f = join(ROOT, PAGE_REVIEWS); retur
 let asRead = false;
 /** From here on this process takes every page and card as read. Only the count of the addresses that wait (tools/check/waiting.ts) calls it, in a process that writes no file. */
 export const takeAllAsRead = (): void => { asRead = true; };
+/** Whether this process takes them so. */
+export const allAsRead = (): boolean => asRead;
 /** Why a page is not built: it needs a frame and has none, nobody has read it, or its text is another one than the text that was read. */
 export type Unread = 'unframed' | 'unread' | 'changed';
 const stateOf = (id: string, text: () => string, read: readonly PageReview[]): Unread | undefined => {

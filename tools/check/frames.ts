@@ -162,7 +162,7 @@ export const framesCheck: Check = {
       const f = frameOf(rec.id);
       if (needsFrame(rec) || painfulEvent(rec)) need.push({ file, line, rec });
       if (f) framed.set(rec.id, { file, line, rec });
-      if (rec.x?.frame !== f?.frame) problems.push({ file, line, message: f ? `${rec.id} stands under the frame "${f.frame}", and the record does not carry it ("x.frame")` : `${rec.id} carries a frame ("x.frame"), and ${PERSPECTIVES_FILE} has none for it` });
+      if (rec.x?.frame !== f?.frame) problems.push({ file, line, message: f ? `${rec.id} stands under the frame "${f.frame}", and the record does not carry it ("x.frame"): a record of an importer gets it from ingest/frames.json, one of a list by hand from the list` : `${rec.id} carries a frame ("x.frame"), and ${PERSPECTIVES_FILE} has none for it` });
     }
     const stories = new Map(loadStories().map((s) => [`story/${s.slug}`, s]));
     for (const id of stories.keys()) seen.add(id);

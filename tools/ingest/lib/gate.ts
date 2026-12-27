@@ -43,7 +43,7 @@ import { MediaReview } from './media-review.ts';
 import { guardNames, holdsInsult } from './names-guard.ts';
 import { imMarks, imFlags, loadMarks, NO_DEPICTION } from './no-depiction.ts';
 import { oddFact, outsideLife } from './odd-facts.ts';
-import { dressed, missingFaults, openWords, readOwnWords, undressed, type OwnWords } from './own-words.ts';
+import { dressed, FRAMES, missingFaults, ofList, openWords, readOwnWords, undressed, type OwnWords } from './own-words.ts';
 import { Registry } from './registry.ts';
 import { keepBlocked, outsideRepository, privateCount, writeReport, type HeldRow, type PrivateRow } from './reports.ts';
 import { INDEXED, NameIndex } from './resolve.ts';
@@ -189,7 +189,7 @@ export class ImportRun {
     // The records that no step wrote stay as they were. The run goes on to say what it held back, and fails at its end.
     if (faults.length) return { written: [], says: [], faults };
     held.held = holdings([...shards.recs.values()].map(undressed), own.admin);
-    const next = [...shards.recs.values()].filter((r) => /^(?:media|place)\//.test(r.id)).map((r) => dress(this, r));
+    const next = [...shards.recs.values()].filter((r) => /^(?:media|place)\//.test(r.id) || r.x?.frame !== undefined || own.frames.has(r.id)).map((r) => dress(this, r));
     const written = next.filter((r) => shards.put(r)).map((r) => r.id).sort();
     if (written.length) writeRun(this, []);
     return { written, faults, says: openly(this, openWords(own, shards.recs.values(), held.held)) };
@@ -542,6 +542,7 @@ export class Gate {
     if (secret) { hide(this.run, this.step, secret, rec); return false; }
     if (this.#pending.has(rec.id)) throw new Error(`${rec.id} is given twice in the step "${this.step}"`);
     for (const k of ['alt', 'chapter_none']) if (rec.x?.[k] !== undefined) throw new Error(`${rec.id}: x.${k} is the museum's own word and comes from its files alone (ingest/${k === 'alt' ? 'alt' : 'unit-lines'}.json)`);
+    if (rec.x?.frame !== undefined && !ofList(this.by)) throw new Error(`${rec.id}: x.frame is the museum's own word and comes from its file alone (${FRAMES}), or from a list by hand`);
     const lines = opts.lines?.map((of) => (of ?? []).map(pathKey));
     const reads = opts.reads?.map(pathKey);
     for (const p of [...(lines?.flat() ?? []), ...(reads ?? [])]) this.line(p);

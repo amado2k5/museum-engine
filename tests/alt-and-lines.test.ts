@@ -1,22 +1,26 @@
 // The museum's own words that the gate puts on the records: the alt texts, the records of the units, and their lines for each age.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { sourceFaults } from '../tools/check/records.ts';
 import { recordVoice, voiceFaults, type OwnVoice } from '../tools/check/own-voice.ts';
-import { altFaults, dressed, LINE_NOTE, lineFaults, missingFaults, openWords, undressed, type Around, type OwnWords } from '../tools/ingest/lib/own-words.ts';
+import { altFaults, dressed, frameFaults, LINE_NOTE, lineFaults, missingFaults, openWords, undressed, type Around, type OwnWords } from '../tools/ingest/lib/own-words.ts';
 import type { Rec } from '../tools/ingest/lib/types.ts';
 import { schema } from '../tools/lib/schema.ts';
 import { holdings, proposals, recordFaults, type AdminList } from '../tools/lib/units.ts';
+import { applyFloor, hasPage } from '../site/lib/floor.ts';
 import { altOf } from '../site/lib/labels.ts';
+import type { R, Store } from '../site/lib/store.ts';
 import { BLOCKED, findBlocked } from '../tools/safety/blocked.ts';
-import { TestMuseum } from './lib/ingest-museum.ts';
+import { ENGINE, TestMuseum } from './lib/ingest-museum.ts';
 
 const list = schema<OwnVoice>('own-voice');
 const ONE = 'period/test-chapter-one';
 const TWO = 'period/test-chapter-two';
 const admin: AdminList = { unit_key: 'unit', units: [{ unit: 'tn', kind: 'province', name: 'North', record: 'place/north' }, { unit: 'ts', kind: 'province', name: 'South' }], levels: [{ kind: 'province', words: ['Province'] }] };
 const place = (id: string, more: Partial<Rec> = {}): Rec => ({ id: `place/${id}`, kind: 'province', label: id, src: [{ id: 'source/a', loc: '1' }], prov: { by: 'test', v: 1 }, ...more });
-const own = (more: Partial<OwnWords> = {}): OwnWords => ({ alt: new Map(), admin, lines: new Map(), ...more });
+const own = (more: Partial<OwnWords> = {}): OwnWords => ({ alt: new Map(), admin, lines: new Map(), frames: new Map(), read: new Set(), ...more });
 const around: Around = { source: () => true, held: { of: () => [] } };
 const lines = (o: Record<string, Record<string, object>>) => new Map(Object.entries(o).map(([u, of]) => [u, new Map(Object.entries(of))])) as OwnWords['lines'];
 
@@ -203,4 +207,72 @@ test('a row whose picture is gone fails the run at its end: the reports and the 
   m.write('ingest/alt.json', alt);
   assert.equal(m.ingest().code, 0);
   assert.equal(m.record('media/test-3')!.x!.alt, alt[0]![2]);
+});
+
+test('a row of frames.json: a record and the frame that schema/perspectives.json gives it', () => {
+  const known = { 'person/a': { frame: 'one' }, 'person/b': { frame: 'two' } } as unknown as Parameters<typeof frameFaults>[1];
+  assert.deepEqual(frameFaults({ 'person/a': 'one', 'person/b': 'two' }, known), []);
+  for (const [file, says] of [[[], /the file is \{/], [{ 'person/a': 'three' }, /knows no frame "three"/], [{ 'person/a': 1 }, /knows no frame 1/], [{ 'person/a': 'two' }, /under the frame "one", and not under "two"/],
+    [{ 'person/c': 'one' }, /and not for this record/], [{ A: 'one' }, /no id of a record/], [{ 'story/a': 'one' }, /is a story/]] as const) assert.match(frameFaults(file, known).join('\n'), says);
+});
+
+test('a framed record of an importer gets its frame, and the flag below-floor until two readers have read; the file decides on both', () => {
+  const a = { ...place('a', { flags: ['rough-position'] }), id: 'place/a' };
+  const waits = dressed(a, own({ frames: new Map([['place/a', 'one']]) }), around);
+  assert.deepEqual([waits.x, waits.flags], [{ frame: 'one' }, ['rough-position', 'below-floor']]);
+  const read = dressed(waits, own({ frames: new Map([['place/a', 'one']]), read: new Set(['place/a']) }), around);
+  assert.deepEqual([read.x, read.flags], [{ frame: 'one' }, ['rough-position']]);
+  assert.deepEqual(undressed(waits), a);
+  assert.deepEqual(dressed(waits, own(), around), a);
+  // A list by hand says the frame itself, and keeps it.
+  const byHand = place('a', { x: { frame: 'one' }, prov: { by: 'ingest/selected-first', v: 1 } });
+  assert.deepEqual(undressed(byHand), byHand);
+  assert.throws(() => dressed(byHand, own({ frames: new Map([['place/a', 'one']]) }), around), /comes from a list by hand/);
+  assert.match(missingFaults(own({ frames: new Map([['person/x', 'one']]) }), () => undefined).join(), /frames\.json: there is no record person\/x/);
+});
+
+test('an imported record under a frame keeps the flag until its two readers have a line, and their line holds after the flag is gone', (t) => {
+  const m = new TestMuseum(t);
+  const order = m.json<{ steps: object[] }>('ingest/order.json');
+  m.steps(...(order.steps.slice(1) as Parameters<TestMuseum['steps']>), m.partial('people', [{ rec: { id: 'person/test-framed', kind: 'ruler', label: 'Test Framed', tie: 'A made-up tie.', rel: [['related_to', 'place/test-village-gamma']], src: [{ id: 'source/test-dataset', loc: 'framed' }] } as unknown as Rec }], { all: true, whole: true }));
+  const file = 'schema/perspectives.json';
+  const p = m.json<{ frames: Record<string, object> }>(file);
+  p.frames['person/test-framed'] = { ...p.frames['event/test-expulsion']!, frame: 'test-framed' };
+  m.write(file, p);
+  const words = m.read('content/en/event/test-expulsion.md');
+  m.write('content/en/person/test-framed.md', words);
+  m.write('ingest/frames.json', { 'event/test-expulsion': 'test-expulsion', 'person/test-framed': 'test-framed' });
+  const first = m.ingest();
+  const rec = () => m.record('person/test-framed')!;
+  assert.deepEqual([rec().x, rec().flags], [{ frame: 'test-framed' }, ['below-floor']], first.text);
+  assert.equal(m.record('event/test-expulsion')!.flags, undefined);
+  assert.match(first.text, /person\/test-framed has no page before two readers have read it/);
+  const before = m.snapshot();
+  m.ingest();
+  assert.deepEqual(m.snapshot(), before);
+  const page = () => spawnSync(process.execPath, [join(ENGINE, 'tools/check/second-reader.ts'), 'person/test-framed'], { cwd: m.root, encoding: 'utf8', env: { ...process.env, MUSEUM_ROOT: m.root } }).stdout;
+  const reads = (): string => /^saw: ([0-9a-f]{64})$/m.exec(page())![1]!;
+  const saw = reads();
+  const reviews = m.json<{ reviewed: { id: string }[] }>('content/reviews/pages.json');
+  m.write('content/reviews/pages.json', { ...reviews, reviewed: [...reviews.reviewed, { ...reviews.reviewed[0]!, id: 'person/test-framed', saw }] });
+  m.ingest();
+  assert.deepEqual([rec().x, rec().flags], [{ frame: 'test-framed' }, undefined]);
+  // The flag is not in the text that they read, so their line still holds.
+  assert.equal(reads(), saw);
+  assert.match(m.museum(['check', 'second-reader']).text, /ok +second-reader/);
+});
+
+test('a record of any class with the flag below-floor gets no page, a place too', () => {
+  const r = { id: 'place/a', cls: 'place', flags: ['below-floor'] }, free = { id: 'place/b', cls: 'place' };
+  const store = { byId: new Map([[r.id, r], [free.id, free]]), byClass: new Map(), schema: { classes: { place: { page: true } } } } as unknown as Store;
+  applyFloor(store);
+  assert.deepEqual([r, free].map((x) => hasPage(store, x as unknown as R)), [false, true]);
+});
+
+test('an importer that gives a frame itself is refused', (t) => {
+  const m = new TestMuseum(t);
+  m.steps({ name: 'first-objects', run: 'selected', stage: 'objects', list: 'first' }, m.partial('people', [{ rec: { id: 'person/test-framed', kind: 'ruler', label: 'Test Framed', x: { frame: 'test-expulsion' }, src: [{ id: 'source/test-dataset', loc: 'a' }] } as unknown as Rec }], { all: true, whole: true }));
+  const got = m.ingest();
+  assert.notEqual(got.code, 0);
+  assert.match(got.text, /x\.frame is the museum's own word and comes from its file alone \(ingest\/frames\.json\)/);
 });

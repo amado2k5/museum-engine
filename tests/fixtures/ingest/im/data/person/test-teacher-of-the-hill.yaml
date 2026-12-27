@@ -9,7 +9,7 @@ born: {edtf: 1160~, hijri: "0555", calendar: julian, precision: year, status: tr
 died: {edtf: 1231-05-06, calendar: julian, precision: day, status: historical}
 roles: [scholar, teacher]
 relations:
-  - {type: born_in, target: place/test-harbour, sources: [source/test-chronicle]}
+  - {type: born_in, target: place/test-hill-of-learning, sources: [source/test-chronicle]}
   - {type: died_in, target: place/test-hill-of-learning, confidence: medium}
   - {type: buried_in, target: building/test-tomb-of-the-hill}
   - {type: traveled_to, target: place/test-far-land}

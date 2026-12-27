@@ -28,7 +28,7 @@ const strings = (v: unknown): string[] => (typeof v === 'string' ? [v] : v !== n
 /**
  * Every statement of a record that is more than a fact. A statement without the number of its source rests on the one source of the record, or on any of them.
  * The words can be of another hand than the fact: islam.museum takes a date from a book and writes the note itself. `x.s.notes` names the source of the
- * notes of dates and edges, `x.s.label` that of the label, `x.s.im` that of `x.im`. A record that does not say so is read as strictly as ever. Pure.
+ * notes of dates and edges, `x.s.im` that of `x.im`. A record that does not say so is read as strictly as ever. Pure.
  */
 export function wordsOf(rec: Pick<Rec, 'src'> & Partial<Rec>): Words[] {
   const out: Words[] = [];
@@ -57,7 +57,7 @@ export function wordsOf(rec: Pick<Rec, 'src'> & Partial<Rec>): Words[] {
   }
   for (const f of rec.facts ?? []) if (typeof f.v !== 'number' && !(FACTS.has(f.k) && few(f.v)) && !measure(f.v)) add(`the fact "${f.k}"`, f.s);
   for (const n of rec.names ?? []) if (n.type === 'title' || !few(n.t) || (n.by && !few(n.by))) add(`the name "${n.t.slice(0, 40)}"`, n.s);
-  if (rec.label && !few(rec.label)) add('the label', at.label);
+  if (rec.label && !few(rec.label)) add('the label', undefined);
   for (const e of rec.rel ?? []) for (const [k, v] of Object.entries(e[2] ?? {})) if (k !== 's' && strings(v).some((t) => k === 'note' || !few(t))) add(`"${k}" of the edge ${e[0]} to ${e[1]}`, k === 'note' && at.notes !== undefined ? at.notes : e[2]!.s);
   for (const k of ['start', 'end'] as const) if (rec[k]?.note && !calendar(rec[k].note)) add(`the note of the date "${k}"`, at.notes ?? rec[k].s);
   for (const p of rec.stops ?? []) if (strings(p).some((t) => !few(t))) add(`the stop "${p.id ?? p.t}"`, p.s);

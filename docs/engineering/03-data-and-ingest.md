@@ -418,7 +418,7 @@ Three parts of the engine changed with it:
 
 - **An edge can name a Wikidata number** (`wikidata:Q43347`) in the place of a record that no step has made yet. It waits in `ingest/state.json` like every open edge and is led to the record when there is one (`lib/shards.ts`). The report counts these edges in one line. A number of a private list never waits there.
 - **`places` gives `ext.im`** to its own place when islam.museum has published it, with a row in `src`.
-- **`x.s` can say who wrote the words**: `label`, `notes` (of dates and edges) and `im`. Words that rest on a source without a known licence close a record (`site/lib/licence.ts`). The books that islam.museum cites have no licence class, and gave the fact, not the words. A record that does not say so is read as strictly as before; the number is checked like every other.
+- **`x.s` can say who wrote the words**: `notes` (of dates and edges) and `im`. Words that rest on a source without a known licence close a record (`site/lib/licence.ts`). The books that islam.museum cites have no licence class, and gave the fact, not the words. A record that does not say so is read as strictly as before; the number is checked like every other.
 
 For the tests, `tests/lib/im-repo.ts` makes a small islam.museum from `tests/fixtures/ingest/im/`, always with the same commit. After a change there run `node tests/lib/im-repo.ts`, write the commit into `fixture/ingest/im.json`, and make the fixture again (`tests/lib/fixture.ts`) with `IM_REPO` set.
 

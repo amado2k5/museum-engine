@@ -5,7 +5,7 @@
 // files, as for the list of who is never shown (tools/safety/never-shown/build.ts).
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { country } from '../../lib/config.mjs';
 import { ENGINE, ROOT, WORK } from '../../lib/paths.ts';
 import { IM_VERSIONS } from './im-version.ts';
@@ -112,6 +112,8 @@ export type ImCommit = { commit: string; /** The records of the eight classes. *
 export function openCommit(commit: string, { repo = process.env.IM_REPO, work = WORK }: { repo?: string; work?: string } = {}): ImCommit {
   if (!repo) throw new Error('IM_REPO is not set: it names a clone of islam.museum, which is only read (contracts/im.md, section 1)');
   try { git(repo, 'cat-file', '-e', `${commit}^{commit}`); } catch { throw new Error(`${repo} has no commit ${commit}: bring that clone up to date yourself. This tool fetches nothing`); }
+  // Its one file lies outside every repository: that clone and the museum are never written.
+  for (let d = resolve(work); ; d = dirname(d)) { if (existsSync(join(d, '.git'))) throw new Error(`MUSEUM_WORK names ${work}, which lies in a repository: what is read of islam.museum is kept outside of every one`); if (d === dirname(d)) break; }
   const dir = join(work, 'im', commit);
   const file = join(dir, `records-${READ_V}.jsonl`);
   let names: Set<string> | undefined;

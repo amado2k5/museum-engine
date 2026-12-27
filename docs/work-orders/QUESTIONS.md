@@ -163,8 +163,8 @@ such a description. In both cases one line in `LICENSE-CONTENT.md` that names `s
 ## 27 December 2026 · E-02 · Who wrote the words of a copied record, when it cites books whose licence nobody read?
 
 **The case.** Since pull request 61 the check `sources` refuses a record whose words rest on a source without a known licence. A copied record cites up to twelve books and pages of islam.museum's own list, and none has a licence class. The check reads the notes of the dates, a long label and `x.im` as words of those books. On the harvest that is 586 of 958 copied records of Iraq and 279 of 436 of Turkey.
-**The options.** (a) The record says that islam.museum wrote these words (`x.s.label`, `x.s.notes`, `x.s.im`), and the check believes it as it believes every other number in `x.s`. (b) Such dates lose the number of the book and rest on islam.museum alone; then the page no longer shows where the date is from. (c) A person reads the licence of every cited source first.
-**What the work does meanwhile.** (a). A record that does not say so is read as strictly as before, and nothing is taken out of the check. The words then count as islam.museum's, so the file stands under CC BY-SA 4.0.
+**The options.** (a) The record says that islam.museum wrote these words (`x.s.notes`, `x.s.im`), and the check believes it as it believes every other number in `x.s`. (b) Such dates lose the number of the book and rest on islam.museum alone; then the page no longer shows where the date is from. (c) A person reads the licence of every cited source first.
+**What the work does meanwhile.** (a) for notes and `x.im`. A label has no number of a source, and a test of the check refuses one; so the 56 records with a label of more than 12 words name islam.museum alone. A record that does not say so is read as strictly as before, and nothing is taken out of the check. The words then count as islam.museum's, so the file stands under CC BY-SA 4.0.
 **Answer.**
 
 ## 27 December 2026 · E-02 · A copied record that ends before it begins

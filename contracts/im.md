@@ -80,7 +80,7 @@ One YAML file for each record: `data/<class>/<slug>.yaml`. Read it with a YAML r
 | `src` | row 0 is `{ "id": "source/islam-museum", "loc": "<id>", "url": "https://islam.museum/en/<id>/", "at": "<first 11 letters of the commit>" }`. Then the sources that the record cites, at most 12, as records of the class `source` with `own: "im"` |
 | `own` | `"im"` |
 | `x.im` | `{ "sensitivity", "issue", "perspectives": true }`, when the record has them. `kind`: the kind there, when ours is another word. `dates.<start, end or floruit>`: the words of the note of a date with their language, and the time of the work of a person |
-| `x.s` | besides the usual fields: `label`, `notes` and `im` are 0. islam.museum wrote these words itself; the cited book gave the fact alone. Without this the check `sources` reads the words as the book's, and the unknown licence of a book closes the record |
+| `x.s` | besides the usual fields: `notes` and `im` are 0. islam.museum wrote these words itself; the cited book gave the fact alone. Without this the check `sources` reads the words as the book's, and the unknown licence of a book closes the record. A label has no such number: a record whose label has more than 12 words (about 50 of Iraq, 6 of Turkey) names `source/islam-museum` alone |
 
 Classes: person → person, event → event, building → monument, polity → state, group → group, object → object, place → place, work → work, source → source. Kinds are mapped by Egypt's table
 `KIND` in `/Volumes/egypt-build/egypt-museum/tools/ingest/islam-museum.ts`, line 41. Take it over as it is. A kind that is in no table stops the run.

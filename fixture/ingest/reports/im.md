@@ -4,7 +4,7 @@ Written by the importer of islam.museum (contracts/im.md, section 9). A name in 
 
 ## The commit
 
-- islam.museum at b886b7019f5, 4 published records belong to the country: 3 to copy, 1 joined to a record of the museum. 4 were expected
+- islam.museum at f830d44b6d7, 4 published records belong to the country: 3 to copy, 1 joined to a record of the museum. 4 were expected
 
 ## What belongs to the country, by class
 

@@ -20,10 +20,10 @@ const rec = (id: string, more: Partial<Placed> = {}): Placed => ({ id, kind: 'x'
 
 test('the test museum: the records of every class but pictures and sources, in the order that the museum states', () => {
   const p = projectData();
-  assert.deepEqual([p.records, p.nodes.length, p.rels.length], [64, 48, 70]);
-  assert.deepEqual(p.left, { never: { media: 9, source: 7 }, no_step: 0, cut: 0, cut_by: null, relationships: 0 });
-  assert.deepEqual(p.steps.map((s) => [s.name, s.records, s.loaded]), [['first rank', 15, 15], ['people, states, events', 17, 17], ['objects with a find-spot', 5, 5], ['towns', 1, 1],
-    ['other objects', 3, 3], ['villages', 6, 6], ['roads', 1, 1]]);
+  assert.deepEqual([p.records, p.nodes.length, p.rels.length], [69, 51, 74]);
+  assert.deepEqual(p.left, { never: { media: 9, source: 9 }, no_step: 0, cut: 0, cut_by: null, relationships: 0 });
+  assert.deepEqual(p.steps.map((s) => [s.name, s.records, s.loaded]), [['first rank', 16, 16], ['people, states, events', 18, 18], ['objects with a find-spot', 5, 5], ['towns', 1, 1],
+    ['other objects', 3, 3], ['villages', 7, 7], ['roads', 1, 1]]);
   const coin = p.nodes.find((n) => n.id === 'object/test-coin')!;
   const { h, ...props } = coin.props;
   assert.match(String(h), /^[0-9a-f]{16}$/);
@@ -150,14 +150,14 @@ test('the budget is 85% of each limit; a museum may set a lower one and no highe
 
 test('the plan counts by label and by type, says what is left out, and fails above the share', () => {
   const { plan } = planData();
-  assert.deepEqual([plan.museum, plan.nodes, plan.relationships, plan.used_percent], ['testland', 48, 70, { nodes: 0.02, relationships: 0.02 }]);
-  assert.equal(Object.values(plan.labels).reduce((a, b) => a + b, 0), 48);
-  assert.equal(Object.values(plan.types).reduce((a, b) => a + b, 0), 70);
+  assert.deepEqual([plan.museum, plan.nodes, plan.relationships, plan.used_percent], ['testland', 51, 74, { nodes: 0.03, relationships: 0.02 }]);
+  assert.equal(Object.values(plan.labels).reduce((a, b) => a + b, 0), 51);
+  assert.equal(Object.values(plan.types).reduce((a, b) => a + b, 0), 74);
   assert.deepEqual(planFaults(plan), []);
   assert.match(planFaults({ ...plan, nodes: 170_001 })[0]!, /170001 nodes; at most 170000 may be loaded \(85% of 200000/);
   assert.match(planFaults({ ...plan, relationships: 340_001 })[0]!, /340001 relationships/);
   assert.match(planFaults({ ...plan, nodes: 0 })[0]!, /no node/);
-  assert.match(planText(plan), /^### The graph of testland: 48 of 64 records\n/);
+  assert.match(planText(plan), /^### The graph of testland: 51 of 69 records\n/);
   const cut = planText(planOf(project(chain, ALL, { nodes: 3, relationships: 9 }), ALL, 'x'));
   assert.match(cut, /Left out: 2 records from the end of the order, at the limit of nodes;/);
   assert.match(cut, /\| all \| 5 \| 3 \| 2 \|/);

@@ -150,9 +150,9 @@ export function numbers(rec: Rec, to: (n: number) => number | undefined = (n) =>
   if (x.s && typeof x.s === 'object') {
     const s: Record<string, Numbers> = {};
     for (const [k, v] of Object.entries(x.s as Record<string, Numbers>)) {
-      // Who wrote the label or the notes (words-of.ts): these are part of other statements and never go here. Only the number goes, and the record is read strictly again.
-      if (k === 'label' || k === 'notes') {
-        const m = one(v as number | number[]), there = k === 'label' || Boolean(out.start?.note || out.end?.note || out.rel?.some((e) => e[2]?.note));
+      // Who wrote the notes (words-of.ts): they are part of other statements and never go here. Only the number goes, and the record is read strictly again.
+      if (k === 'notes') {
+        const m = one(v as number | number[]), there = Boolean(out.start?.note || out.end?.note || out.rel?.some((e) => e[2]?.note));
         if (there && m !== undefined) s[k] = m;
         continue;
       }

@@ -5,7 +5,5 @@ label: {ar: "تل الاختبار", en: "Test Hill of Learning"}
 summary: {en: "A made-up hill above the Test Harbour, where a made-up school stood {cite:test-chronicle p. 3}. Nothing else is known of it."}
 coordinates: [6.4, 3.5]
 coordinate_precision: approx
-relations:
-  - {type: located_in, target: place/test-harbour, sources: [source/test-chronicle]}
 sources: [source/test-chronicle]
 status: {review: published}

@@ -2,6 +2,7 @@
 // of each comes over. Pure: the importer (../im.ts) reads the commit, the outline and the museum, and hands the records to the gate.
 //
 // A copy is never corrected here. What looks wrong goes into the rows for islam.museum, and the record stands as it is there.
+import { wordsOf } from './words-of.ts';
 import { slugify, isSlug } from './slug.ts';
 import { firstSentence } from './sentence.ts';
 import { languageOf, nearYear, readDate, saysDate, type KeptNote, type ReadDate } from './im-dates.ts';
@@ -238,6 +239,7 @@ export function buildIm(input: ImInput): ImResult {
   const [held, dateRows, suggestions, hijriRows, forWriter, noRole]: [ImResult['held'], string[], string[], string[], string[], Record<string, number>] = [[], [], [], [], [], {}];
   type Work = ImBuilt & { im: ImRec; rows: string[]; rel: Rel[] };
   const made = new Map<string, Work>();
+  let longLabel = 0;
   for (const r of chosen) {
     const w = build(r);
     if ('hold' in w) held.push({ id: r.id, item: w.item, caught: w.caught }); else made.set(r.id, w);
@@ -247,7 +249,11 @@ export function buildIm(input: ImInput): ImResult {
   function build(r: ImRec): Work | { hold: true; item: string; caught: number[] } {
     const cls = clsOf(r.id), ours = CLASS[cls]!, id = idOf.get(r.id)!, alive = living.has(r.id), q = numberOf(r);
     const src: Src[] = [imSource(r.id, settings.commit)];
-    for (const s of strings(r.sources).slice(0, MOST_SOURCES)) if (hasSource(s) && !src.some((x) => x.id === s)) src.push({ id: s });
+    // A label of more than a few words is a text (words-of.ts), and a label has no number of a source. So such a record names the one source that it was copied
+    // from: beside the books that islam.museum cites, whose licence nobody read, the label would count as their words.
+    const long = wordsOf({ src, label: english(r) }).length > 0;
+    if (long && strings(r.sources).length) longLabel++;
+    if (!long) for (const s of strings(r.sources).slice(0, MOST_SOURCES)) if (hasSource(s) && !src.some((x) => x.id === s)) src.push({ id: s });
     const rows = src.map((s) => s.id), many = rows.length > 1;
     const s = (from: readonly string[] = []): { s?: number } => (many ? { s: Math.max(0, rows.indexOf(from.find((x) => rows.includes(x)) ?? HOME)) } : {});
 
@@ -326,8 +332,8 @@ export function buildIm(input: ImInput): ImResult {
       ...(facts.length ? { facts } : {}), ext, x: { ...(Object.keys(x).length ? { im: x } : {}), ...(many ? { s: { ...(desc ? { desc: 0 } : {}), tie: 0, ...(geo ? { geo: 0 } : {}), ext: 0 } } : {}) },
       src, prov: { by: 'ingest/im', v: 1 }, own: 'im', imp, ...(flags.length ? { flags } : {}),
     };
-    // islam.museum wrote the label and the words of x.im itself; the sources that it cites gave it the facts.
-    if (many) Object.assign(rec.x!.s as object, { label: 0, ...(Object.keys(x).length ? { im: 0 } : {}) });
+    // islam.museum wrote the words of x.im itself; the sources that it cites gave it the facts.
+    if (many && Object.keys(x).length) Object.assign(rec.x!.s as object, { im: 0 });
     if (!Object.keys(rec.x!).length) delete rec.x;
     return { rec, im: r, caught: numbers, item, rows, rel: [] };
   }
@@ -422,7 +428,7 @@ export function buildIm(input: ImInput): ImResult {
       ['Roles that are no occupation', table(noRole)],
       ['Persons who may be living', records.filter((r) => living.has(r.im!.id)).map((r) => `\`${r.rec.id}\``)],
       ['A first sentence that a writer must write', forWriter],
-      ['The sources', [`${cites.length} source(s) of islam.museum are copied`, ...(noSource ? [`${noSource} cited source(s) have no record there`] : []), ...(caughtSource ? [`${caughtSource} cited source(s) are not named here (the content-safety rule)`] : [])]],
+      ['The sources', [`${cites.length} source(s) of islam.museum are copied`, ...(longLabel ? [`${longLabel} record(s) have a label of more than a few words and name islam.museum alone as their source`] : []), ...(noSource ? [`${noSource} cited source(s) have no record there`] : []), ...(caughtSource ? [`${caughtSource} cited source(s) are not named here (the content-safety rule)`] : [])]],
     ]);
   }
 }

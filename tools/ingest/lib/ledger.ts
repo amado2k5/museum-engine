@@ -114,6 +114,13 @@ export function withoutRows(rec: Rec, lost: ReadonlySet<number>): Rec | undefine
   if (rec.stops) list('stops', rec.stops.flatMap(keep));
   if (rec.rel) list('rel', rec.rel.flatMap((e) => (e[2] === undefined ? [e] : keep(e[2] as { s?: number }).map((q): typeof e => [e[0], e[1], q as Record<string, unknown>]))));
   for (const k of ['start', 'end'] as const) { const d = rec[k]; if (d) { const [x] = keep(d); if (x) out[k] = x; else delete out[k]; } }
+  // The texts of an inscription have a number each: a text whose edition is withdrawn goes with it.
+  for (const k of ['text', 'texts'] as const) {
+    if (!Array.isArray(rec.x?.[k])) continue;
+    const left = (rec.x![k] as { s?: number }[]).flatMap(keep);
+    out.x = { ...out.x, [k]: left };
+    if (!left.length) delete out.x[k];
+  }
   return numbers(out, (n) => to.get(n));
 }
 

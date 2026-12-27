@@ -11,6 +11,7 @@ import { schema } from '../../tools/lib/schema.ts';
 import type { Link } from '../../tools/ingest/lib/pictures.ts';
 import type { Rec } from '../../tools/ingest/lib/types.ts';
 import { lineFaults, sameReader, type Second } from '../../tools/safety/never-shown/review-line.ts';
+import { altOf } from './labels.ts';
 import { idOfAddress, ownHosts } from './address.ts';
 import { leavesOf } from './leaves.ts';
 import { partAt } from './source-parts.ts';
@@ -196,7 +197,7 @@ function pictureLines(id: string, m: Rec | undefined): string[] {
   // The hash of the picture where the record holds one: another picture under the old name is then another text.
   const hash = m.x?.sha256;
   const file: [string, unknown][] = typeof hash === 'string' && hash ? [['file, by its SHA-256', hash]] : [['file, by its name and size alone (the record holds no hash)', more.file ?? m.x?.base]];
-  const said: [string, unknown][] = [['alt text and description', m.desc ?? m.label], ['other titles', m.names?.map((n) => n.t).join('; ')], ...file, ['film, sound or model', more.play],
+  const said: [string, unknown][] = [['alt text and description', altOf(m)], ['other titles', m.names?.map((n) => n.t).join('; ')], ...file, ['film, sound or model', more.play],
     ['credit', more.credit], ['licence', [more.lic, ...(m.facts ?? []).filter((f) => f.k === 'licence').map((f) => f.v), m.x?.licence_url].filter(Boolean).join('; ')],
     ['page', more.page], ['original', m.src[0]?.url], ['flags', m.flags?.join(', ')]];
   return [`- ${named(id, m)}`, ...said.filter(([, v]) => v).map(([k, v]) => `  ${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`)];
@@ -243,6 +244,8 @@ export function pageText(rec: Rec, text: string | undefined, a: Around): string 
     part('Connections', (rec.rel ?? []).map(([p, id, more]) => `- ${relation(p)}: ${named(id, a.rec(id))}${extra(more)}`));
     part('Stops', (rec.stops ?? []).map((s) => `- ${s.id ? named(s.id, a.rec(s.id)) : s.t}${extra({ ...s, id: undefined, t: undefined })}`));
     part('Lines of the chapters', Object.entries((rec.x?.chapter_lines ?? {}) as Record<string, string>).map(([id, says]) => `- ${named(id, a.rec(id))}: ${says}`));
+    const nothing = (rec.x?.chapter_none ?? []) as string[];
+    if (nothing.length) part('Chapters for which the page says that the museum holds nothing yet', nothing.map((id) => `- ${named(id, a.rec(id))}`));
   } else part('Records that it names', [...file!.names].filter((id) => !id.startsWith('media/')).sort().map((id) => `- ${named(id, a.rec(id))}`));
   part('Named by', a.into(rec.id).map((l) => `- ${l}`));
   const pictures = story ? [...file!.names].filter((id) => id.startsWith('media/')) : [...(rec.img ?? []), ...a.links.filter((l) => l.id === rec.id).flatMap((l) => l.img)];

@@ -96,6 +96,7 @@ export function* recordVoice(rec: Rec, file: string): Generator<Said> {
     if (rec.x?.ds === undefined && cls !== 'media' && cls !== 'source') yield* say('the description', rec.desc);
     yield* say('the summary', rec.x?.summary);
   }
+  yield* say('the alt text', rec.x?.alt);
   yield* say('the line "tie"', rec.tie);
   for (const [chapter, line] of Object.entries((rec.x?.chapter_lines ?? {}) as Record<string, unknown>)) yield* say(`the line of ${chapter}`, line);
 }

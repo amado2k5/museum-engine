@@ -5,6 +5,9 @@
 // for each. A line that is stale, broken or of a page without a frame is a fault at once. A program cannot prove that somebody read.
 //
 // The text to read, with its hash: node tools/check/second-reader.ts <id of the record or the story, or tension/<slug>>
+import { fontFiles, type FontFile } from '../../site/lib/assets.ts';
+import { nameOf } from '../fonts/text.ts';
+import { statedCodes } from '../fonts/faces.ts';
 import { around, cardId, cardText, PAGE_REVIEWS, pageHash, pageText, perspectives, readPageReviews, tensions, textOf, unreadPages, waitingCards, type Unread } from '../../site/lib/frames.ts';
 import { loadStories, storyRecord } from '../../site/lib/story.ts';
 import { readLinks } from '../ingest/lib/pictures.ts';
@@ -34,6 +37,20 @@ export function lineProblems(read: ReturnType<typeof readPageReviews>, framed: R
     : waiting.get(id) === 'changed' ? [`${id}: the line is stale: the text of the page is another one than the text that was read, so the page is left out of the build until it is read again`] : []))];
 }
 
+/** The words of a page as a visitor will see them: its title, its line, its names and its text, without the citations and the addresses. */
+const wordsOf = (rec: Rec): string => [rec.label, rec.desc, rec.tie, ...(rec.names ?? []).map((n) => n.t), (textOf(rec.id) ?? '').replace(/\{cite:[^{}]*\}/g, ' ').replace(/\]\([^)]*\)/g, ' ')].filter(Boolean).join('\n');
+/** The words of every page that waits: `museum fonts:subset` cuts their letters too, though no built page shows them yet. */
+export const waitingWords = (all = allRecords()): Map<string, string> => new Map([...waitingPages(all).keys()].map((id) => [id, wordsOf(all.get(id)!)]));
+/**
+ * The letters of a waiting page that no cut typeface holds. No built page shows it, so the check `fonts` is silent today, and would fail on the day on which the
+ * second reader's line lets the page in. The citations and the links of a waiting text are read by `cites` and `textlinks` like those of every other. Pure.
+ */
+export function lettersMissing(text: string, rows: readonly FontFile[]): string[] {
+  if (!rows.length) return [];
+  const held = new Set(rows.flatMap((r) => [...statedCodes(r)]));
+  return [...new Set([...text].filter((ch) => !/[\p{Cc}\p{Cf}\p{Zs}]/u.test(ch)).map((ch) => ch.codePointAt(0)!))].filter((c) => !held.has(c)).sort((a, b) => a - b).map(nameOf);
+}
+
 export const secondReaderCheck: Check = {
   name: 'second-reader',
   about: `every line of ${PAGE_REVIEWS} is of a framed page or a tension card, names two readers, their answers and their sources, and holds the hash of the text of today`,
@@ -45,6 +62,9 @@ export const secondReaderCheck: Check = {
     const waiting = new Map([...pages, ...waitingCards()]);
     const stops = waitingStops(all.values(), pages);
     secondReaderCheck.note = framed.size || cards.length || waiting.size ? `${framed.size} framed pages and ${cards.length} tension cards${waiting.size ? `; left out of the build: ${[...waiting.keys()].join(', ')}` : ', all read'}${stops.length ? `; stops that wait: ${stops.join(', ')}` : ''}` : 'no page under a frame';
+    const rows = fontFiles();
+    const later = [...waitingWords(all)].flatMap(([id, text]) => { const lost = lettersMissing(text, rows); return lost.length ? [`${id}: ${lost.slice(0, 12).join(', ')}${lost.length > 12 ? ` and ${lost.length - 12} more` : ''}`] : []; });
+    if (later.length) secondReaderCheck.note += `. Once they are read, the check fonts will fail for letters that no cut typeface holds (run museum fonts:subset, which reads the waiting pages too): ${later.join('; ')}`;
     return lineProblems(readPageReviews(), new Set([...framed.keys(), ...cards]), waiting).map((message) => ({ file: PAGE_REVIEWS, message }));
   },
 };

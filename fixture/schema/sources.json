@@ -45,6 +45,16 @@
    "lic": "pd",
    "url": "https://book.example/",
    "publisher": "Test Publisher"
+  },
+  {
+   "id": "source/test-inscriptions",
+   "kind": "dataset",
+   "label": "Test Inscriptions",
+   "desc": "A made-up edition of inscriptions",
+   "lic": "cc-by-sa",
+   "terms": "CC BY-SA 4.0",
+   "url": "https://inscriptions.example/",
+   "publisher": "Test Publisher"
   }
  ]
 }

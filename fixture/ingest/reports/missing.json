@@ -51,12 +51,12 @@
    "no_second_source": 3
   },
   "object": {
-   "records": 7,
+   "records": 8,
    "no_date": 0,
    "no_place": 2,
-   "no_picture": 4,
+   "no_picture": 5,
    "no_licence": 0,
-   "no_second_source": 6
+   "no_second_source": 7
   },
   "period": {
    "records": 2,
@@ -80,7 +80,7 @@
    "no_place": 0,
    "no_picture": 8,
    "no_licence": 0,
-   "no_second_source": 10
+   "no_second_source": 9
   },
   "route": {
    "records": 1,
@@ -91,12 +91,12 @@
    "no_second_source": 1
   },
   "source": {
-   "records": 6,
-   "no_date": 6,
-   "no_place": 6,
-   "no_picture": 6,
+   "records": 7,
+   "no_date": 7,
+   "no_place": 7,
+   "no_picture": 7,
    "no_licence": 0,
-   "no_second_source": 6
+   "no_second_source": 7
   },
   "state": {
    "records": 2,

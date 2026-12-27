@@ -1,5 +1,6 @@
 // The terms of the open data. The museum's own work on a record is CC0. A record that is made from a dataset
-// which asks for credit keeps that duty, and a record from OpenStreetMap stays under the ODbL. So the terms of a
+// which asks for credit keeps that duty, a record from OpenStreetMap stays under the ODbL, and a record with a text
+// from a source under CC BY-SA stays under CC BY-SA (contracts/inscriptions.md, section 1a). So the terms of a
 // data file follow from the data sources that its records name: nothing here is written by hand, and a new
 // source changes the statement on the day its records arrive.
 import { config } from '../../tools/lib/config.mjs';
@@ -15,24 +16,34 @@ export const dataLicence = (): string => config().data_licence ?? 'CC0 1.0';
 /** Sources that give data (a dataset, the open data of a museum). A book or an article that a record cites is not one. */
 const DATA_KINDS = new Set(['dataset', 'museum-collection']);
 
-export type Terms = 'cc0' | 'by' | 'odbl';
+export type Terms = 'cc0' | 'by' | 'by-sa' | 'odbl';
+/** The licence class of the texts and data that are published in files of their own under CC BY-SA. */
+export const SHARE_ALIKE = 'cc-by-sa';
 
-/** The data sources of a record. */
+/** The sources of which a record says that it takes facts alone (`x.facts_only`). Facts are free: such a source does not count for the terms. `museum check` proves it. */
+export const factsOnly = (r: Pick<R, 'x'>): string[] => (Array.isArray(r.x?.facts_only) ? r.x.facts_only.filter((x): x is string => typeof x === 'string') : []);
+
+/** The data sources of a record that count for its terms: all, but those under CC BY-SA from which it takes facts alone. */
 export function dataSources(store: Store, r: R): R[] {
   const out: R[] = [];
+  const facts = factsOnly(r);
   for (const s of r.src) {
     const x = store.byId.get(s.id);
     // The record that describes a source names itself; it is the museum's own text, not data of that source.
-    if (x && x !== r && DATA_KINDS.has(x.kind) && !out.includes(x)) out.push(x);
+    if (x && x !== r && DATA_KINDS.has(x.kind) && !out.includes(x) && !(x.lic === SHARE_ALIKE && facts.includes(x.id))) out.push(x);
   }
   return out;
 }
 
 /** The page of an exact licence. A name that is not here is shown without a link. */
 const EXACT_URL: Record<string, string> = {
+  'CC BY 2.5': 'https://creativecommons.org/licenses/by/2.5/',
   'CC BY 3.0': 'https://creativecommons.org/licenses/by/3.0/',
   'CC BY 3.0 IGO': 'https://creativecommons.org/licenses/by/3.0/igo/',
   'CC BY 4.0': 'https://creativecommons.org/licenses/by/4.0/',
+  'CC BY-SA 2.0': 'https://creativecommons.org/licenses/by-sa/2.0/',
+  'CC BY-SA 3.0': 'https://creativecommons.org/licenses/by-sa/3.0/',
+  'CC BY-SA 3.0 IGO': 'https://creativecommons.org/licenses/by-sa/3.0/igo/',
   'CC BY-SA 4.0': 'https://creativecommons.org/licenses/by-sa/4.0/',
   'ODbL 1.0': 'https://opendatacommons.org/licenses/odbl/1-0/',
 };
@@ -51,14 +62,17 @@ export function licenceName(store: Store, source: R): string {
   return exact ?? (source.lic ? store.schema.licences[source.lic]?.label : undefined) ?? '';
 }
 
-/** The terms that a record carries: share-alike (ODbL) before credit (CC BY and the like) before none (CC0). */
+/** The terms that a record carries: share-alike (ODbL, CC BY-SA) before credit (CC BY and the like) before none (CC0). */
 export function termsOf(store: Store, r: R): Terms {
   const sources = dataSources(store, r);
   const lics = sources.map((s) => (s.lic ? store.schema.licences[s.lic] : undefined));
-  if (sources.some((s) => s.lic === 'odbl')) return 'odbl';
-  // The data files have a rule for one share-alike licence, the ODbL. Another one must not pass as credit only.
-  const other = sources.find((s) => s.lic && s.lic !== 'odbl' && store.schema.licences[s.lic]?.share_alike);
+  // The data files have a rule for two share-alike licences, the ODbL and CC BY-SA. Another one must not pass as credit only.
+  const other = sources.find((s) => s.lic && s.lic !== 'odbl' && s.lic !== SHARE_ALIKE && store.schema.licences[s.lic]?.share_alike);
   if (other) throw new Error(`${r.id}: the data source ${other.id} is under a share-alike licence (${other.lic}) that the data files have no rule for`);
+  const [open, shared] = [sources.find((s) => s.lic === 'odbl'), sources.find((s) => s.lic === SHARE_ALIKE)];
+  if (open && shared) throw new Error(`${r.id}: ${shared.id} is under CC BY-SA and ${open.id} under the ODbL, and one file cannot stand under both. When the record takes facts alone from ${shared.id}, its importer says so ("x.facts_only")`);
+  if (open) return 'odbl';
+  if (shared) return 'by-sa';
   if (lics.some((l) => l?.attribution)) return 'by';
   return 'cc0';
 }
@@ -68,7 +82,7 @@ export type DataFile = {
   /** The name of the file under /data/. */
   name: string;
   terms: Terms;
-  /** The licence in words: "CC0 1.0", "ODbL 1.0", or the licences of the sources to credit ("CC BY 3.0 and CC BY 4.0"). */
+  /** The licence in words: "CC0 1.0", "ODbL 1.0", or the licences of the sources to credit ("CC BY 3.0 and CC BY 4.0"), or of the sources under CC BY-SA. */
   licence: string;
   ids: Set<string>;
   /** The data sources that ask for credit, with the number of records of this file that name each. */
@@ -79,7 +93,7 @@ const filesOf = new WeakMap<Store, DataFile[]>();
 const lineOf = new WeakMap<Store, string>();
 
 /**
- * The data files of the museum: for each class one file, and a second one for its records under the ODbL. A file
+ * The data files of the museum: for each class one file, one more for its records under CC BY-SA, and one for its records under the ODbL. A file
  * with a record that asks for credit has the licences of those sources; the credit list names each source.
  */
 export function dataFiles(store: Store): DataFile[] {
@@ -94,11 +108,12 @@ export function dataFiles(store: Store): DataFile[] {
     if (cls === 'story') continue;
     const main: DataFile = { cls, name: `${cls}.jsonl.gz`, terms: 'cc0', licence: 'CC0 1.0', ids: new Set(), credit: [] };
     const odbl: DataFile = { cls, name: `${cls}-odbl.jsonl.gz`, terms: 'odbl', licence: 'ODbL 1.0', ids: new Set(), credit: [] };
-    const count = new Map<DataFile, Map<R, number>>([[main, new Map()], [odbl, new Map()]]);
+    const shared: DataFile = { cls, name: `${cls}-by-sa.jsonl.gz`, terms: 'by-sa', licence: '', ids: new Set(), credit: [] };
+    const count = new Map<DataFile, Map<R, number>>([[main, new Map()], [shared, new Map()], [odbl, new Map()]]);
     for (const r of store.byClass.get(cls)!) {
       if (withheld.has(r.id)) continue;
       const terms = termsOf(store, r);
-      const f = terms === 'odbl' ? odbl : main;
+      const f = terms === 'odbl' ? odbl : terms === 'by-sa' ? shared : main;
       f.ids.add(r.id);
       if (terms === 'by') main.terms = 'by';
       for (const s of dataSources(store, r)) {
@@ -106,9 +121,10 @@ export function dataFiles(store: Store): DataFile[] {
         if (l?.attribution) count.get(f)!.set(s, (count.get(f)!.get(s) ?? 0) + 1);
       }
     }
-    for (const f of [main, odbl]) {
+    for (const f of [main, shared, odbl]) {
       f.credit = [...count.get(f)!].map(([source, records]) => ({ source, records })).sort((a, b) => b.records - a.records || (a.source.id < b.source.id ? -1 : 1));
       if (f.terms === 'by') f.licence = [...new Set(f.credit.map((c) => licenceName(store, c.source)))].sort().join(' and ');
+      if (f.terms === 'by-sa') f.licence = [...new Set(f.credit.filter((c) => c.source.lic === SHARE_ALIKE).map((c) => licenceName(store, c.source)))].sort().join(' and ');
       if (f.ids.size) files.push(f);
     }
   }
@@ -124,9 +140,9 @@ export function dataTermsLine(store: Store): string {
   return line;
 }
 
+/** The parts of the sentence, in their order. Each says what is true of one kind of file; none stands alone for a mixture of them. */
+const PARTS = ['by', 'by-sa', 'odbl'] as const;
 function termsLine(store: Store): string {
   const files = dataFiles(store);
-  const has = (terms: Terms) => files.some((f) => f.terms === terms);
-  if (!has('by') && !has('odbl')) return t('data.terms.cc0');
-  return t(has('by') && has('odbl') ? 'data.terms.by-odbl' : has('by') ? 'data.terms.by' : 'data.terms.odbl');
+  return `${[t('data.terms.cc0'), ...PARTS.filter((p) => files.some((f) => f.terms === p)).map((p) => t(`data.terms.${p}`))].join('; ')}.`;
 }

@@ -6,12 +6,12 @@ import { honorify, newHonState, type HonState } from '../lib/honorific.ts';
 import { waitsForReview } from '../../tools/media/lib/published.ts';
 import { NEVER_FLAGS } from '../../tools/safety/pictures/closed.ts';
 import { ruleOf } from '../lib/rule.ts';
-import { guarded, hasThumb, markOf, picturesOf } from '../lib/labels.ts';
+import { altOf, guarded, hasThumb, markOf, picturesOf } from '../lib/labels.ts';
 import { scriptById } from '../lib/scripts.ts';
 import type { R, Store } from '../lib/store.ts';
 import { t } from '../lib/strings.ts';
 import type { DateV } from '../../tools/ingest/lib/types.ts';
-import { hijriOf, type SourceRow } from './views.ts';
+import { hijriOf, type RecordView, type SourceRow } from './views.ts';
 
 /**
  * A string in another script or language, marked with its language and isolated, so that a screen reader changes its
@@ -173,7 +173,8 @@ export function figureParts(store: Pick<Store, 'byId' | 'schema'>, mediaId: stri
   // A class of licence that the museum may not copy gives no picture: the check `licences` reports the record.
   if (m.lic && store.schema.licences[m.lic]?.copy === false) return undefined;
   const f = m.file;
-  const alt = o.words?.alt ?? m.desc ?? m.label;
+  // The museum's own words for who does not see the picture (ingest/alt.json) stand before those of the holder.
+  const alt = o.words?.alt ?? altOf(m);
   const licence = captionLicence(m, store.schema.licences);
   const original = originalFile(m);
   const caption: Caption = {
@@ -195,6 +196,24 @@ export function figureParts(store: Pick<Store, 'byId' | 'schema'>, mediaId: stri
   if (m.kind === 'film' && play) return { state: 'shown', player: play, ...caption };
   const image = h`<img src="${src(mid)}" srcset="${f.w.map((w) => `${src(w)} ${w}w`).join(', ')}" sizes="${o.sizes ?? '(min-width: 60em) 46rem, 100vw'}" width="${mid}" height="${high}" alt="${alt}"${raw(o.lead ? ' fetchpriority="high"' : ' loading="lazy"')} decoding="async">`;
   return { state: 'shown', image, full: src(f.w.at(-1)!), ...(play ? { player: play } : {}), ...caption };
+}
+
+/** The texts of an inscription, each with its credit and the licence of its edition beside it, as CC BY and CC BY-SA ask. */
+export function textsOfStone(texts: RecordView['texts']): Raw | '' {
+  if (!texts.length) return '';
+  return h`${texts.map((x) => h`<figure class="m-text"><p class="m-text-role">${x.title}</p><blockquote>${x.text.split('\n').map((l) => h`<p>${name(l, x.lang)}</p>`)}</blockquote><figcaption class="credit">${t('rec.text.by', x.credit)}${x.licence ? h`, ${x.licence.url ? h`<a href="${x.licence.url}" rel="external license">${x.licence.label}</a>` : x.licence.label}` : ''}${cites(x.note)}</figcaption></figure>`)}`;
+}
+
+/**
+ * What the museum says of an administrative unit in every age (`lines` of the view), as a list of terms: the age with its years, and the line with its source, or the
+ * sentence that the museum holds nothing for it yet. Every museum prints it through this part: the check `written` asks for the mark of each age.
+ */
+export function agesOfPlace(store: Pick<Store, 'byId'>, lines: RecordView['lines']): Raw | '' {
+  if (!lines.length) return '';
+  return h`<dl class="m-ages">${lines.map((l) => {
+    const page = store.byId.get(l.chapter.id);
+    return h`<div data-age="${l.chapter.id}"><dt>${page ? h`<a href="${page.url}">${l.chapter.label}</a>` : l.chapter.label} <span class="meta">${l.years}</span></dt><dd${raw(l.none ? ' class="m-derived"' : '')}>${l.text}${cites(l.note)}</dd></div>`;
+  })}</dl>`;
 }
 
 /** The parts of a figure in the plain markup of the reference theme, for a museum that has no layout of its own for them. */

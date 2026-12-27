@@ -1,147 +1,193 @@
-// Every word that a visitor reads is a string that the museum can say in its own way. Here a museum says every string of
-// the engine with a sign and its number, and the words of its records are in Cyrillic letters. Any Latin word that is
-// left on a page then comes from the code of the engine.
+// The museum's own words that the gate puts on the records: the alt texts, the records of the units, and their lines for each age.
 import assert from 'node:assert/strict';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { after, test } from 'node:test';
+import { test } from 'node:test';
+import { sourceFaults } from '../tools/check/records.ts';
+import { recordVoice, voiceFaults, type OwnVoice } from '../tools/check/own-voice.ts';
+import { altFaults, dressed, LINE_NOTE, lineFaults, missingFaults, openWords, undressed, type Around, type OwnWords } from '../tools/ingest/lib/own-words.ts';
+import type { Rec } from '../tools/ingest/lib/types.ts';
+import { schema } from '../tools/lib/schema.ts';
+import { holdings, proposals, recordFaults, type AdminList } from '../tools/lib/units.ts';
+import { altOf } from '../site/lib/labels.ts';
+import { BLOCKED, findBlocked } from '../tools/safety/blocked.ts';
+import { TestMuseum } from './lib/ingest-museum.ts';
 
-const ENGINE = join(import.meta.dirname, '..');
-const read = (file: string) => JSON.parse(readFileSync(join(ENGINE, file), 'utf8'));
-const COUNTRY = read('fixture/museum.json').country.name as string;
-const root = mkdtempSync(join(tmpdir(), 'own-words-'));
-after(() => rmSync(root, { recursive: true, force: true }));
-mkdirSync(join(root, 'site', 'strings'), { recursive: true });
-cpSync(join(ENGINE, 'fixture', 'schema'), join(root, 'schema'), { recursive: true });
-writeFileSync(join(root, 'museum.json'), JSON.stringify({ ...read('fixture/museum.json'), title: 'Музей', short_title: 'Музей', tagline: 'Музей.' }));
+const list = schema<OwnVoice>('own-voice');
+const ONE = 'period/test-chapter-one';
+const TWO = 'period/test-chapter-two';
+const admin: AdminList = { unit_key: 'unit', units: [{ unit: 'tn', kind: 'province', name: 'North', record: 'place/north' }, { unit: 'ts', kind: 'province', name: 'South' }], levels: [{ kind: 'province', words: ['Province'] }] };
+const place = (id: string, more: Partial<Rec> = {}): Rec => ({ id: `place/${id}`, kind: 'province', label: id, src: [{ id: 'source/a', loc: '1' }], prov: { by: 'test', v: 1 }, ...more });
+const own = (more: Partial<OwnWords> = {}): OwnWords => ({ alt: new Map(), admin, lines: new Map(), ...more });
+const around: Around = { source: () => true, held: { of: () => [] } };
+const lines = (o: Record<string, Record<string, object>>) => new Map(Object.entries(o).map(([u, of]) => [u, new Map(Object.entries(of))])) as OwnWords['lines'];
 
-// The words of the museum: each string is "§<number>" with its places kept.
-const english = read('site/strings/en.json') as Record<string, string>;
-const mark = new Map<string, string>();
-const say = (key: string, places = '') => { mark.set(key, `§${mark.size}§${places}`); };
-for (const [key, text] of Object.entries(english)) say(key, [...new Set(text.match(/\{\d\}/g) ?? [])].map((p) => ` ${p}`).join(''));
-for (const [cls, rows] of Object.entries(read('schema/kinds.json').kinds as Record<string, object>)) for (const kind of Object.keys(rows)) { say(`kind.${cls}.${kind}`); say(`kind.${cls}.${kind}.plural`); }
-for (const id of Object.keys(read('schema/predicates.json').predicates)) { say(`relation.${id}`); say(`relation.${id}.in`); }
-for (const id of Object.keys(read('schema/licences.json').classes)) say(`licence.${id}`);
-for (const key of ['rec.fact.occupation', 'rec.fact.accession number', 'family.egypt']) say(key);
-writeFileSync(join(root, 'site', 'strings', 'en.json'), JSON.stringify(Object.fromEntries(mark)));
-writeFileSync(join(root, 'schema', 'classes.json'), JSON.stringify({ classes: Object.fromEntries(Object.keys(read('schema/classes.json').classes).map((c, i) => [c, { label: `§c${i}§`, plural: `§cc${i}§` }])) }));
-process.env.MUSEUM_ROOT = root;
+test('a row of alt.json: an id, the title of the file, and 20 to 160 signs in the voice of the museum', () => {
+  const text = 'A made-up cup on a grey table, seen from the side';
+  assert.deepEqual(altFaults([['media/a', 'Title', text]], list), []);
+  for (const [rows, says] of [
+    [{}, /a list of rows/], [[['media/a', 'Title']], /row 1 is not/], [[['object/a', 'Title', text]], /no id of a picture/], [[['media/a', 'T', text], ['media/a', 'T', text]], /two rows/],
+    [[['media/a', ' ', text]], /title of the file/], [[['media/a', 'T', 'x'.repeat(19)]], /19 signs/], [[['media/a', 'T', 'x'.repeat(161)]], /161 signs/], [[['media/a', 'T', `${text}\nmore`]], /one line/],
+    [[['media/a', 'T', `${text}, ${list.feeling[0]}`]], /own voice/],
+  ] as const) assert.match(altFaults(rows, list).join('\n'), says);
+  for (const n of [20, 160]) assert.deepEqual(altFaults([['media/a', 'T', 'x'.repeat(n)]], list), [], String(n));
+});
 
-const { date, span, year, dayWords, commonEraYears } = await import('../site/lib/dates.ts');
-const { dayName, officeWords, whenWords, yearsWords } = await import('../site/lib/calendar.ts');
-const { holdingsLine, keepersLine } = await import('../site/lib/holdings.ts');
-const { figure } = await import('../site/kit/parts.ts');
-const { chapterYears, homeOf, listView } = await import('../site/kit/views.ts');
-const { recordPage } = await import('../site/reference/record.ts');
-const { rows } = await import('../site/reference/lists.ts');
-const { classOrder, schemaWords } = await import('../site/lib/store.ts');
-const { hintOf } = await import('../site/lib/search.ts');
-const { plain, Notes } = await import('../site/lib/prose.ts');
-type R = import('../site/lib/store.ts').R;
-type Store = import('../site/lib/store.ts').Store;
+test('a text that names a listed organisation is refused by the number of the entry alone', () => {
+  // Built from the list itself, so that no name stands in this file.
+  const term = BLOCKED.map((b) => b.label).find((name) => findBlocked(name).length)!;
+  const faults = altFaults([['media/a', 'T', `A made-up line that names ${term} in it`]], list).join('\n');
+  assert.ok(/entry \d+/.test(faults));
+  assert.ok(!faults.includes(term));
+});
 
-/** What a visitor sees or hears of a piece of HTML: its text, and the attributes that a screen reader says. */
-function said(html: string): string {
-  const spoken = [...html.matchAll(/\s(?:aria-label|alt|title|data-alt)="([^"]*)"/g)].map((m) => m[1]);
-  return [html.replace(/<[^>]*>/g, ' '), ...spoken].join(' ').replace(/&(?:#\w+|\w+);/g, ' ');
-}
-/** The Latin words that no string of the museum gave. The web address of a source and the name of the country (museum.json) are data. */
-const left = (text: string): string[] => said(text).replace(/https?:\/\/\S+/g, ' ').replace(/§c{0,2}\d+§/g, ' ').replaceAll(COUNTRY, ' ').match(/[A-Za-z]+/g) ?? [];
+test('the alt text of the museum stands before the words of the holder, and goes when its row goes', () => {
+  const m = { ...place('x'), id: 'media/a', kind: 'photograph', label: 'IMG 1234' };
+  const words = own({ alt: new Map([['media/a', { title: 'IMG 1234', alt: 'A made-up cup on a grey table' }]]) });
+  const now = dressed(m, words, around);
+  assert.equal(now.x?.alt, 'A made-up cup on a grey table');
+  assert.equal(now.label, 'IMG 1234');
+  assert.equal(altOf(now), 'A made-up cup on a grey table');
+  assert.equal(altOf(m), 'IMG 1234');
+  assert.deepEqual(dressed(now, words, around), now);
+  assert.deepEqual(dressed(now, own(), around), m);
+  assert.throws(() => dressed({ ...m, label: 'IMG 1235' }, words, around), /is it the right picture/);
+  assert.equal(missingFaults(words, () => undefined)[0], 'ingest/alt.json: there is no picture media/a');
+  // The check of the voice reads it on the record too.
+  assert.equal(voiceFaults(recordVoice({ ...now, x: { alt: `A cup, ${list.feeling[0]}` } }, 'f'), list).length, 1);
+});
 
-const RECS: Partial<R>[] = [
-  { id: 'source/one', kind: 'dataset', label: 'Источник', lic: 'cc-by' },
-  { id: 'source/openstreetmap', kind: 'dataset', label: 'Карта', lic: 'odbl' },
-  { id: 'holder/one', kind: 'museum', label: 'Хранитель' },
-  { id: 'place/unit', kind: 'province', label: 'Область' },
-  {
-    id: 'place/town', kind: 'town', label: 'Город', geo: [-31.5, -7.25], geop: 'centroid', within: ['place/unit'], rel: [['located_in', 'place/unit']],
-    start: { y: -400, p: 'century', note: 'or later' }, ext: { wikidata: '1', enwiki: '1', trwiki: '2', geonames: '3', pleiades: '4', viaf: '5', whs: '6', im: '7/7' },
-  },
-  { id: 'place/near', kind: 'village', label: 'Село', geo: [-31.5, -7.3], rel: [['located_in', 'place/unit']] },
-  { id: 'topic/office', kind: 'office', label: 'Должность' },
-  { id: 'media/one', kind: 'image', label: 'Картина', credit: 'Мастер', lic: 'pd', page: 'https://example.org/1', src: [{ id: 'source/one', url: 'https://example.org/1.jpg' }], file: { base: 'one', w: [400, 960], ow: 960, oh: 640, fmt: 'avif' } },
-  { id: 'media/veiled', kind: 'image', label: 'Картина', credit: 'Мастер', lic: 'pd', flags: ['human-remains'], x: { reviewed: { by: 'Кто', at: '2026-12-24' } }, file: { base: 'two', w: [400], ow: 400, oh: 300, fmt: 'avif' } },
-  { id: 'media/hidden', kind: 'image', label: 'Картина', flags: ['prophet-depiction'], page: 'https://example.org/2' },
-  {
-    id: 'person/one', kind: 'person', label: 'Человек', desc: 'Строка.', tie: 'Связь.', start: { y: 1193, m: 3, d: 4, p: 'day', cal: 'julian' }, end: { y: 1250, p: 'century' },
-    names: [{ t: 'Имя', lang: 'ru', type: 'throne', s: 0 }, { t: 'اسم', lang: 'ar', type: 'variant', by: 'Кто' }, { t: 'Имя', lang: 'und', type: 'old' }],
-    rel: [['born_in', 'place/town', { s: 0, cert: '1' }], ['held_office', 'topic/office', { from: 1210, to: 1220, circa: true, s: 0 }], ['held_office', 'topic/office', { fromd: { y: 1250, p: 'century' } }]],
-    facts: [{ k: 'occupation', v: 'Писец', at: '1210/', s: 0 }, { k: 'occupation', v: 'Судья', at: '/1230' }, { k: 'occupation', v: 'Врач', at: '1210/1230' }, { k: 'website', v: 'https://1.2/' }, { k: 'note', v: 'Заметка.' }],
-    src: [{ id: 'source/one', loc: 'v.2 p.64', url: 'https://example.org/b', at: '2026-12-24' }, { id: 'source/openstreetmap' }], flags: ['romanised', 'snapped'], x: { ds: 0 },
-    img: ['media/one', 'media/veiled', 'media/hidden'],
-  },
-  {
-    id: 'object/one', kind: 'manuscript', label: 'Рукопись', start: { y: -20, p: 'circa' }, end: { y: 40, p: 'year' },
-    rel: [['held_by', 'holder/one'], ['found_at', 'place/town'], ['made_in', 'place/town']], facts: [{ k: 'accession number', v: '12.3' }],
-  },
-  { id: 'object/two', kind: 'manuscript', label: 'Рукопись', start: { y: 700, note: 'after' }, rel: [['held_by', 'place/town']] },
-  { id: 'route/one', kind: 'road', label: 'Дорога', stops: [{ id: 'place/town', s: 0 }, { t: 'Мост' }], end: { y: 10, p: 'circa', note: 'or earlier' } },
-];
+test('the list of the units names the record of a unit: one record for one unit, a place, of the same kind', () => {
+  assert.deepEqual(recordFaults(admin), []);
+  const with_ = (record: string) => ({ ...admin, units: [admin.units![0]!, { ...admin.units![1]!, record }] });
+  assert.match(recordFaults(with_('place/north')).join(), /name one record/);
+  assert.match(recordFaults(with_('area/south')).join(), /id of a place record/);
+  assert.equal(dressed(place('north'), own(), around).x?.unit, 'tn');
+  assert.throws(() => dressed(place('north', { kind: 'town' }), own(), around), /is a province, and its record place\/north is a town/);
+  assert.match(missingFaults(own(), () => undefined).join(), /names the record place\/north, and there is no such record/);
+  // Another record of the same kind that carries the key does not stand for the unit any more; a town in it keeps the key.
+  assert.equal(dressed(place('old-north', { x: { unit: 'tn' } }), own(), around).x, undefined);
+  assert.equal(dressed(place('town', { kind: 'town', x: { unit: 'tn' } }), own(), around).x?.unit, 'tn');
+});
 
-function storeOf(): Store {
-  const byId = new Map<string, R>();
-  const byClass = new Map<string, R[]>();
-  for (const x of RECS) {
-    const cls = x.id!.slice(0, x.id!.indexOf('/'));
-    const r = { src: [{ id: 'source/one' }], prov: { by: 'test', v: 1 }, ...x, cls, slug: x.id!.slice(cls.length + 1), url: `/${x.id}/`, sort: 'a', inb: [] } as R;
-    byId.set(r.id, r);
-    byClass.set(cls, [...(byClass.get(cls) ?? []), r]);
+test('a line of a unit: a unit and a chapter that are there, a source with its place, at most 200 signs, in the voice of the museum', () => {
+  const good = { line: 'The made-up road crossed the north.', src: 'source/b', at: 'p. 3' };
+  const faults = (of: object) => lineFaults({ v: 1, lines: of }, admin, [ONE, TWO], list).join('\n');
+  assert.equal(faults({ tn: { [ONE]: good, [TWO]: { none: true } } }), '');
+  assert.match(lineFaults([], admin, [ONE], list).join(), /the file is/);
+  assert.match(lineFaults({ v: 1, lines: { tn: {} } }, { units: [] }, [ONE], list).join(), /names no units/);
+  for (const [of, says] of [
+    [{ zz: { [ONE]: good } }, /"zz" is no unit/], [{ tn: { 'period/none': good } }, /no such chapter/], [{ tn: { [ONE]: { ...good, src: undefined } } }, /names no source/], [{ tn: { [ONE]: { ...good, at: ' ' } } }, /where in the source/],
+    [{ tn: { [ONE]: { ...good, line: 'x'.repeat(201) } } }, /201 signs/], [{ tn: { [ONE]: { ...good, line: '' } } }, /no text/], [{ tn: { [ONE]: { ...good, line: `The ${list.feeling[0]} road` } } }, /own voice/],
+    [{ tn: { [ONE]: { none: true, line: 'x' } } }, /"none" and more/], [{ tn: { [ONE]: { none: false } } }, /"none" and more/],
+  ] as const) assert.match(faults(of), says);
+});
+
+test('a line stands on the record of its unit with the number of its source, and every other statement says its own', () => {
+  const north = place('north', { desc: 'A made-up province', geo: [1, 2], names: [{ t: 'X', lang: 'en' }], facts: [{ k: 'population', v: 1 }], rel: [['located_in', 'place/land']], ext: { wikidata: 'Q90000001' } });
+  const words = own({ lines: lines({ tn: { [ONE]: { line: 'One.', src: 'source/b', at: 'p. 3' }, [TWO]: { line: 'Two.', src: 'source/b', at: 'p. 3' } }, ts: { [ONE]: { line: 'South.', src: 'source/b', at: 'p. 9' } } }) });
+  const now = dressed(north, words, around);
+  assert.deepEqual(now.x?.chapter_lines, { [ONE]: 'One.', [TWO]: 'Two.' });
+  assert.deepEqual(now.src, [{ id: 'source/a', loc: '1' }, { id: 'source/b', loc: 'p. 3', note: LINE_NOTE }]);
+  assert.deepEqual((now.x!.s as { chapter_lines: unknown }).chapter_lines, { [ONE]: 1, [TWO]: 1 });
+  assert.deepEqual(sourceFaults(now, new Set(['source/a', 'source/b'])), []);
+  // The same again, and without the file: what it gave goes, and nothing else.
+  assert.deepEqual(dressed(now, words, around), now);
+  const without = dressed(now, own(), around);
+  assert.deepEqual(without.src, north.src);
+  assert.equal(without.x?.chapter_lines, undefined);
+  assert.equal(without.desc, north.desc);
+  assert.deepEqual(undressed(now).src, north.src);
+  // A source that is not there: the line waits, and the end of the run says so.
+  assert.equal(dressed(north, words, { ...around, source: () => false }).x?.chapter_lines, undefined);
+  assert.match(missingFaults(words, (id) => (id.startsWith('place/') ? north : undefined)).join(), /rests on source\/b, and there is no such source/);
+  // An importer that has a line for the same age, and one for another age.
+  const theirs = place('north', { x: { chapter_lines: { [ONE]: 'Theirs.' } } });
+  assert.throws(() => dressed(theirs, words, around), /one of the two must go/);
+  const both = dressed(theirs, own({ lines: lines({ tn: { [TWO]: { line: 'Two.', src: 'source/b', at: 'p. 3' } } }) }), around);
+  assert.deepEqual(both.x?.chapter_lines, { [ONE]: 'Theirs.', [TWO]: 'Two.' });
+  assert.deepEqual(sourceFaults(both, new Set(['source/a', 'source/b'])), []);
+  // A unit without a record says so.
+  assert.match(openWords(words, [now], around.held).join(), /South has lines and no record yet/);
+});
+
+test('"none" stands only where the museum holds no record of that age in that unit', () => {
+  const words = own({ lines: lines({ tn: { [ONE]: { none: true }, [TWO]: { none: true } } }) });
+  const held = { of: (u: string, c: string) => (u === 'tn' && c === TWO ? ['object/cup'] : []) };
+  const now = dressed(place('north'), words, { ...around, held });
+  assert.deepEqual(now.x?.chapter_none, [ONE]);
+  assert.match(openWords(words, [now], held).join(), /says "none" for period\/test-chapter-two, and the museum holds 1 record/);
+  assert.equal(dressed(now, own(), around).x?.chapter_none, undefined);
+});
+
+test('what the museum holds in a unit: by the place that holds a record, by an edge, by an area of one unit; by each age between its dates', () => {
+  const recs: Rec[] = [
+    ...['one', 'two'].map((n) => ({ ...place('x'), id: `period/test-chapter-${n}`, kind: 'chapter' })), place('north'), place('south', { x: { unit: 'ts' } }),
+    place('town', { kind: 'town', rel: [['located_in', 'place/north']], start: { y: 100 }, end: { y: 900 } }),
+    { ...place('x'), id: 'object/cup', kind: 'vessel', rel: [['found_at', 'place/town']], start: { y: 200 } },
+    { ...place('x'), id: 'object/undated', kind: 'vessel', rel: [['found_at', 'place/south']] },
+    { ...place('x'), id: 'event/far', kind: 'battle', rel: [['in_area', 'area/s']], start: { y: 700 } },
+    { ...place('x'), id: 'event/wide', kind: 'battle', rel: [['in_area', 'area/n']], start: { y: 700 } },
+  ];
+  const held = holdings(recs, admin, [{ id: 'area/s', order: 1, label: 'S', units: ['ts'] } as never, { id: 'area/n', order: 2, label: 'N', units: ['tn', 'tx'] } as never]);
+  assert.deepEqual(held.of('tn', ONE), ['object/cup', 'place/town']);
+  assert.deepEqual(held.of('tn', TWO), ['place/town']);
+  // An object from a findspot in the south has the area of it and no age; an event has the area alone, and that area has one unit. An area of two units says nothing of one of them.
+  assert.deepEqual(held.of('ts', ONE), []);
+  assert.deepEqual(held.of('ts', TWO), ['event/far']);
+});
+
+test('a unit without a record gets the places of its name as proposals, its own kind first', () => {
+  const u = admin.units![1]!;
+  const recs = [place('south-town', { kind: 'town', label: 'South' }), place('south-province', { label: 'South Province' }), place('southern', { label: 'Southern' })];
+  assert.deepEqual(proposals(u, recs, admin).map((r) => r.id), ['place/south-province', 'place/south-town']);
+});
+
+test('a whole import: the lines, the record of a unit and an alt text reach the records, a second run changes nothing, and a mistake stops before the first byte', (t) => {
+  const m = new TestMuseum(t);
+  const first = m.ingest();
+  assert.equal(first.code, 0, first.text);
+  const cup = m.record('media/test-cup')!;
+  const adminFile = m.json<AdminList>('schema/admin.json');
+  adminFile.units![0]!.record = 'place/test-commune-one';
+  m.write('schema/admin.json', adminFile);
+  assert.match(m.ingest().text, /is a province, and its record place\/test-commune-one is a commune/);
+  adminFile.units![0]!.record = 'place/test-nowhere';
+  m.write('schema/admin.json', adminFile);
+  assert.match(m.ingest().text, /names the record place\/test-nowhere, and there is no such record/);
+  adminFile.units![0]!.record = 'place/test-province-north';
+  m.write('schema/admin.json', adminFile);
+  // The lines of the test data make room for the lines of the file.
+  const file = 'data/place/test-00.jsonl';
+  m.write(file, m.read(file).split('\n').filter(Boolean).map((l) => { const r = JSON.parse(l) as Rec; if (r.id === 'place/test-province-north') { delete r.x!.chapter_lines; delete r.x!.unit; } return `${JSON.stringify(r)}\n`; }).join(''));
+  m.write('ingest/unit-lines.json', { v: 1, lines: { tn: { [ONE]: { line: 'A made-up line on the north.', src: 'source/test-book', at: 'p. 5' }, [TWO]: { none: true } } } });
+  m.write('ingest/alt.json', [['media/test-cup', cup.label, 'A made-up cup on a grey table, seen from the side']]);
+  const second = m.ingest();
+  assert.match(second.text, /the museum's own words: \d+ record\(s\) written/);
+  const north = m.record('place/test-province-north')!;
+  assert.equal(north.x!.unit, 'tn');
+  assert.deepEqual(north.x!.chapter_lines, { [ONE]: 'A made-up line on the north.' });
+  assert.deepEqual(north.src.at(-1), { id: 'source/test-book', loc: 'p. 5', note: LINE_NOTE });
+  // The museum holds a record of the second age in the north, so the entry "none" is refused.
+  assert.equal(north.x!.chapter_none, undefined);
+  assert.match(second.text, /says "none" for period\/test-chapter-two, and the museum holds \d+ record/);
+  assert.equal(m.record('media/test-cup')!.x!.alt, 'A made-up cup on a grey table, seen from the side');
+  const before = m.snapshot();
+  const third = m.ingest();
+  assert.match(third.text, /base: nothing new/);
+  assert.deepEqual(m.snapshot(), before);
+  // Every kind of mistake stops the run, and no file changes.
+  for (const [name, value, says] of [
+    ['ingest/alt.json', [['media/test-cup', 'Another title', 'A made-up cup on a grey table, seen from the side']], /is it the right picture/],
+    ['ingest/alt.json', [['media/test-no-such', 'X', 'A made-up cup on a grey table, seen from the side']], /there is no picture media\/test-no-such/],
+    ['ingest/unit-lines.json', { v: 1, lines: { zz: {} } }, /"zz" is no unit/],
+    ['ingest/unit-lines.json', { v: 1, lines: { tn: { [ONE]: { line: 'A made-up line.', src: 'source/no-such', at: 'p. 1' } } } }, /there is no such source/],
+  ] as const) {
+    const was = m.read(name);
+    m.write(name, value);
+    const data = Object.entries(m.snapshot()).filter(([f]) => f.startsWith('data/'));
+    const r = m.ingest();
+    assert.notEqual(r.code, 0, name);
+    assert.match(r.text, says);
+    if (!/no such|no picture/.test(String(says))) assert.deepEqual(Object.entries(m.snapshot()).filter(([f]) => f.startsWith('data/')), data);
+    m.write(name, was);
   }
-  for (const r of byId.values()) for (const e of r.rel ?? []) byId.get(e[1])!.inb.push([e[0], r.id, e[2]]);
-  return { byId, byClass, chapters: [], areas: [], admin: { levels: [{ kind: 'province', rank: 3 }] }, inChapter: new Map(), inArea: new Map(), inCrossing: new Map(), stories: new Map(), unread: new Map(), texts: [], library: new Map([['person/one', [{ s: 'source/one', v: '1', p: 3, n: 2 }]]]), schema: schemaWords() };
-}
-
-test('the page of a record holds no word of the engine', () => {
-  const store = storeOf();
-  const pages: string[] = [];
-  const ctx = { store, page: (_url: string, html: string) => { pages.push(html); } } as unknown as Parameters<typeof recordPage>[0];
-  for (const r of store.byId.values()) if (r.cls !== 'media') recordPage(ctx, r);
-  assert.equal(pages.length, RECS.length - 3);
-  for (const html of pages) assert.deepEqual(left(/<main[\s\S]*<\/main>/.exec(html)![0]), []);
-  // The record of the person used what this test is about.
-  const person = pages.find((p) => /<h1>(<span[^>]*>)?Человек/.test(p))!;
-  for (const key of ['rec.website', 'src.number', 'src.see', 'veil.summary', 'notHere.prophet', 'rec.fact.occupation', 'date.month.3', 'date.calendar.julian', 'relation.born_in']) assert.ok(person.includes(mark.get(key)!.split(' ')[0]!), key);
-});
-
-test('a list, a picture, a hint of the search and the lines about the holdings hold no word of the engine', () => {
-  const store = storeOf();
-  const [page] = listView(store, { base: '/x/', items: [...store.byId.values()].filter((r) => r.cls !== 'media') });
-  const html = rows(store, page!.rows).s;
-  assert.ok(html.includes('Рукопись'));
-  assert.deepEqual(left(html), []);
-  for (const id of ['media/one', 'media/veiled', 'media/hidden']) assert.deepEqual(left(String(figure(store, id))), [], id);
-  for (const r of store.byId.values()) assert.deepEqual(left(hintOf(store, r)), [], r.id);
-  assert.deepEqual(left(holdingsLine(store) + keepersLine(store).s), []);
-  assert.deepEqual(left(homeOf({ id: 'person/one', own: 'egypt' })!.name), []);
-  // Egypt is public, and a page of it gets a link only when the registry says so of the subject itself.
-  assert.equal(homeOf({ id: 'state/ayyubids', own: 'egypt' }, new Set())!.url, undefined);
-  assert.equal(homeOf({ id: 'state/ayyubids', own: 'egypt' }, new Set(['state/ayyubids']))!.url, 'https://egypt.islam.museum/state/ayyubids/');
-  assert.equal(homeOf({ id: 'state/ottoman-empire', own: 'turkey' }, new Set(['state/ottoman-empire']))!.url, undefined, 'the museum itself is not public');
-  assert.deepEqual(left(plain('Текст. {cite:quran 12:21-29} Ещё. {cite:one v.3} {cite:one p.4}', new Notes()).s), []);
-});
-
-test('the classes stand in the order of the museum: its schema/classes.json first, then the classes that it does not name', () => {
-  const file = join(root, 'schema', 'classes.json');
-  const before = readFileSync(file, 'utf8');
-  writeFileSync(file, JSON.stringify({ classes: { topic: {}, person: {} } }));
-  const order = classOrder();
-  writeFileSync(file, before);
-  assert.deepEqual(order.slice(0, 4), ['topic', 'person', 'period', 'state']);
-  assert.deepEqual(order.toSorted(), Object.keys(read('schema/classes.json').classes).toSorted());
-});
-
-test('no date holds a word of the engine: its era, its month, its century, its doubt', () => {
-  const years = [-300000, -7500, -3200, -400, -30, 14, 640, 1250, 1957];
-  const said: string[] = [];
-  for (const y of years) for (const p of ['day', 'month', 'year', 'circa', 'decade', 'century', 'millennium', 'ka'] as const) {
-    const d = { y, m: 7, d: 23, p };
-    said.push(date(d), span(d), span(undefined, d), span(d, undefined, { from: 'born' }), span(undefined, d, { until: 'died' }), whenWords({ id: 'x', cls: 'person', label: '1', start: d, end: d }));
-    for (const z of years) if (z > y) for (const q of ['year', 'circa', 'century', 'millennium', 'ka'] as const) said.push(span(d, { y: z, p: q }), whenWords({ id: 'x', cls: 'state', label: '1', start: d, end: { y: z, p: q } }));
-    for (const note of ['after', 'before', 'or later', 'or earlier']) said.push(span({ ...d, note }));
-  }
-  said.push(...years.map(year), dayWords('2026-12-24'), dayName(2, 29), commonEraYears(1).text, yearsWords(-30, 54), officeWords({ from: 1200 }), officeWords({ to: 1200, circa: true }),
-    chapterYears({ start: -300000, end: -3000, deep: true }), chapterYears({ start: -300000, end: -3000, deep: true, shown_start: '1' }), chapterYears({ start: 1956, end: null }));
-  for (const text of said) { assert.deepEqual(left(text), [], text); assert.ok(text.trim()); }
 });

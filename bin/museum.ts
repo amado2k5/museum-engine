@@ -24,6 +24,8 @@ const HELP = `museum <command>
       --blocked-report <file> a file outside every repository for the count of what the content-safety rule held back
   private:check    asks the private lists for every Wikidata number of the museum, prints only how many stand in one, and writes the mark that CI reads
       --on <day>              the day that a new mark names (2026-12-27)
+  unit-lines       a table of the administrative units by age: what the museum holds there, and what the page of the unit says
+      --fill                  writes { "none": true } into ingest/unit-lines.json where it holds nothing yet and no line stands
   graph:plan       counts what the graph database would hold, and writes derived/graph-plan.json (no network)
       --summary <file>        adds the plan to this file
   design:copy      copies site/design.json into registry/designs/ of a working copy of the engine (MUSEUM_ENGINE_DEV=1)
@@ -116,6 +118,13 @@ try {
       if (words.length) fail(`"private:check" takes no word: ${words.join(' ')}`);
       const { privateCheck } = await import('../tools/safety/private/check.ts');
       process.exitCode = privateCheck(values);
+      break;
+    }
+    case 'unit-lines': {
+      const { on, words } = flags(rest, [], ['fill']);
+      if (words.length) fail(`"unit-lines" takes no word: ${words.join(' ')}`);
+      const { unitLines } = await import('../tools/places/unit-lines.ts');
+      process.exitCode = unitLines({ fill: on.has('fill') });
       break;
     }
     case 'graph:plan': {

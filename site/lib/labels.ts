@@ -113,3 +113,6 @@ export function saysNothing(kind: string, desc: string, land: string = country()
   const m = /^(.+) in (?:the )?(.+?)\.?$/i.exec(desc.trim());
   return Boolean(m) && m![2]!.toLowerCase().replace(/^(?:kingdom|republic) of /, '') === land.toLowerCase() && [kind.toLowerCase(), ...BARE].includes(m![1]!.toLowerCase());
 }
+
+/** The alternative text of a picture: the museum's own words (ingest/alt.json), else those of the holder: the description, or the title of the file. */
+export const altOf = (m: Pick<R, 'x' | 'desc' | 'label'>): string => (typeof m.x?.alt === 'string' && m.x.alt ? m.x.alt : m.desc ?? m.label);

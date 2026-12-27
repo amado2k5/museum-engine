@@ -12,6 +12,7 @@ import { ENGINE, ROOT } from '../lib/paths.ts';
 import { GATE_V, ImportRun, type StepResult } from './lib/gate.ts';
 import { INGEST } from './lib/harvest.ts';
 import { manifestRows } from './lib/manifest-report.ts';
+import { ALT, LINES } from './lib/own-words.ts';
 import { BLOCKED_FILE } from './lib/reports.ts';
 import { privateCheck } from '../safety/private/check.ts';
 import { waysOf } from './lib/ways.ts';
@@ -86,6 +87,8 @@ function rulesOfToday(privateHash: string): string {
     if (!existsSync(at)) continue;
     for (const f of readdirSync(at).filter((x) => x.endsWith('.json') && !x.startsWith('.') && x !== 'former.json').sort()) parts.push(`${dir}/${f}`, readFileSync(join(at, f), 'utf8'));
   }
+  // The museum's own words that the gate puts on the records. A museum without the files has the stamps that it had.
+  for (const f of [ALT, LINES]) if (existsSync(join(ROOT, f))) parts.push(f, fileText(f));
   return sha(...parts);
 }
 
@@ -132,6 +135,11 @@ export async function ingest({ on, plan = false, quick = false, blockedReport, o
     after = sha(after, step.name, inputs, ...refused);
     if (!plan && !current) writeStamps([...stamps, ...steps.slice(steps.indexOf(step) + 1).flatMap((s) => old.get(s.name) ?? [])]);
   }
+  // After the steps: the alt texts, the records of the units and their lines, on whichever record they belong to.
+  const own = run.settle(stamps.length === steps.length);
+  if (own.written.length) print(`the museum's own words: ${own.written.length} record(s) ${plan ? 'to write' : 'written'}`);
+  if (plan) for (const id of own.written) print(`  write  ${id}`);
+  for (const row of own.says) print(`  look   ${row}`);
   if (run.blockedCount) print(`the content-safety rule held back ${run.blockedCount} line(s) or record(s)${blockedReport ? `; the numbers of the entries are in ${blockedReport}` : `; the numbers of the entries are in ${BLOCKED_FILE}`}`);
   if (run.privateCount) print(`the private lists held back ${run.privateCount} record(s), in all steps and all lists together`);
   if (plan) { for (const row of run.open()) print(`  waits  ${row}`); print('This was a plan: nothing was written but ingest/reports/manifest.md.'); return 0; }

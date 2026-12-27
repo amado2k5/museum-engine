@@ -92,6 +92,8 @@ export type RecordView = {
   near: { rec: R; km: number }[];
   /** For a place: how much the museum holds for its area in every chapter. */
   through: { chapter: Chapter; years: string; count: number }[];
+  /** For the place of an administrative unit: what the museum says of it in every age, each line with the number of its source. Without words (`none`) the museum holds nothing for that age yet, and the page says so. */
+  lines: { chapter: Chapter; years: string; text: string; none: boolean; note?: number }[];
   /** The places of the administrative tree that hold this record, the widest first. */
   within: R[];
   earlier?: R; later?: R;
@@ -102,6 +104,8 @@ export type RecordView = {
   ids: { label: string; text: string; href: string; lang?: string }[];
   /** The museum of the family that owns the record, when it is not this one. */
   home?: { name: string; url?: string; parent: boolean };
+  /** The texts of an inscription (`x.text`), in the order of the stone, each with its credit and the licence of its edition. The credit stands beside the text. */
+  texts: { role: string; title: string; lang: string; text: string; credit: string; licence?: { label: string; url?: string }; note?: number }[];
   /** Credit lines that a source asks for: the text of a description, the data of OpenStreetMap. */
   credits: { text: string; source?: { label: string; url: string }; licence?: { label: string; url?: string } }[];
   /** What the page says of itself in plain words: a romanised name, a moved point. */
@@ -466,6 +470,18 @@ export function recordView(store: Store, r: R, o: RecordOpts = {}): RecordView {
   const pictures = picturesOf(store, r);
   const card = cardOf(store, r);
 
+  // The lines of the ages (ingest/unit-lines.json), in the order of the chapters.
+  const said = (r.x?.chapter_lines ?? {}) as Record<string, string>;
+  const nothing = (r.x?.chapter_none ?? []) as string[];
+  const lineFrom = (r.x?.s as { chapter_lines?: number | number[] | Record<string, number | number[]> } | undefined)?.chapter_lines ?? 0;
+  const lines = r.cls !== 'place' ? [] : store.chapters.flatMap((c) => {
+    const text = said[c.id]?.trim() ?? '';
+    if (!text && !nothing.includes(c.id)) return [];
+    const from = [typeof lineFrom === 'object' && !Array.isArray(lineFrom) ? lineFrom[c.id] : lineFrom].flat()[0];
+    const note = text ? noteOf(from) : undefined;
+    return [{ chapter: c, years: chapterYears(c), text: text || t('rec.lines.none'), none: !text, ...(note ? { note } : {}) }];
+  });
+
   let position: RecordView['position'];
   if (r.geo) {
     const [lat, lon] = r.geo;
@@ -475,6 +491,14 @@ export function recordView(store: Store, r: R, o: RecordOpts = {}): RecordView {
     const note = noteOf(typeof from === 'number' ? from : undefined);
     position = { lat, lon, text: t('geo.position', t(lat >= 0 ? 'geo.north' : 'geo.south', degrees(lat)), t(lon >= 0 ? 'geo.east' : 'geo.west', degrees(lon))), ...(doubt ? { doubt } : {}), ...(note ? { note } : {}) };
   }
+  const texts = ((Array.isArray(r.x?.text) ? r.x.text : []) as { role?: string; lang?: string; t?: string; by?: string; s?: number }[]).flatMap((x): RecordView['texts'] => {
+    if (!x.t) return [];
+    const from = r.src[x.s ?? 0] && store.byId.get(r.src[x.s ?? 0]!.id);
+    const licence = from && licenceOf(store, from);
+    const note = noteOf(x.s ?? 0);
+    const role = x.role && hasString(`rec.text.${x.role}`) ? x.role : 'edition';
+    return [{ role, title: t(`rec.text.${role}`), lang: x.lang ?? 'und', text: x.t, credit: [x.by, from?.label].filter(Boolean).join(', '), ...(licence ? { licence } : {}), ...(note ? { note } : {}) }];
+  });
   // A description that is the text of a source (`x.ds` is its index) is credited under the licence of the source.
   const credits: RecordView['credits'] = [];
   const at = typeof r.x?.ds === 'number' ? r.src[r.x.ds] : undefined;
@@ -505,7 +529,7 @@ export function recordView(store: Store, r: R, o: RecordOpts = {}): RecordView {
     pictures: { ...(pictures[0] ? { lead: pictures[0] } : {}), more: pictures.slice(1, 1 + (o.galleryCap ?? GALLERY_CAP)) }, ...(card ? { card } : {}),
     groups: connections(store, r, { ...(o.groupCap === undefined ? {} : { cap: o.groupCap }), ...(o.groupOrder ? { order: o.groupOrder } : {}) }), stops, near: o.near ? nearOf(store, r, o.near) : [],
     through: r.cls === 'place' && area ? store.chapters.map((c) => ({ chapter: c, years: chapterYears(c), count: store.inCrossing.get(`${area.id}|${c.id}`)?.length ?? 0 })) : [],
-    within, ...(earlier ? { earlier } : {}), ...(later ? { later } : {}), ...(!earlier && !later && index ? { way: listWay(store, r, index) } : {}),
+    lines, texts, within, ...(earlier ? { earlier } : {}), ...(later ? { later } : {}), ...(!earlier && !later && index ? { way: listWay(store, r, index) } : {}),
     books: booksOf(store, r), ids: identifiers(r), ...(home ? { home } : {}), credits,
     remarks: [...(r.flags?.includes('romanised') ? [t('rec.flag.romanised')] : []), ...(r.flags?.includes('snapped') ? [t('rec.flag.snapped')] : [])],
     sources: sourceRows(store, notes), jsonLd: jsonLdOf(store, r, desc, card, within),

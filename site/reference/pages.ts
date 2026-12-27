@@ -13,7 +13,7 @@ import { date } from '../lib/dates.ts';
 import { hasPage } from '../lib/floor.ts';
 import { h, num, raw, type Raw } from '../lib/html.ts';
 import { capital, kindLabel } from '../lib/labels.ts';
-import { dataTermsLine, licenceName, textLicence } from '../lib/licence.ts';
+import { dataFiles, dataTermsLine, licenceName, textLicence } from '../lib/licence.ts';
 import { openTensions } from '../lib/frames.ts';
 import { leavesOf, Notes, prose } from '../lib/prose.ts';
 import type { R, Store } from '../lib/store.ts';
@@ -105,7 +105,8 @@ export function aboutPages(ctx: Ctx): void {
   page('', h`<p class="lede">${tagline}</p><p>${title} is a museum of the family of <a href="${parent.url}" rel="external">${parent.name}</a>. It holds <span data-claim="records">${num(total)}</span> records.</p><ul>${['method', 'sources', 'licences', 'privacy'].map((k) => h`<li><a href="/about/${k}/">${t(`about.${k}.title`)}</a></li>`)}</ul>`);
   page('method', h`<p>Every record names its sources, and every statement points to one of them by a number. AI agents built this museum: they wrote its programs, which collect the records from open data and books, and they wrote its texts. Each text names who wrote it and on which day. A person can read every record and every program in the open repository of the museum.</p>`, 'method');
   page('sources', h`<p>The museum takes data from <span data-claim="data-sources">${num(sources.length)}</span> open collections of data.</p><ul>${sources.map((s) => h`<li><a href="${s.url}">${s.label}</a>${licenceName(store, s) ? `: ${licenceName(store, s)}` : ''}</li>`)}</ul>`);
-  page('licences', h`<p>The texts are under ${textLicence()}. ${dataTermsLine(store)}</p><p>Each picture keeps the licence that stands beside it, with the name of its maker or holder.</p>`);
+  const shared = dataFiles(store).filter((f) => f.terms === 'by-sa');
+  page('licences', h`<p>The texts are under ${textLicence()}. ${dataTermsLine(store)}</p><p>Each picture keeps the licence that stands beside it, with the name of its maker or holder.</p>${shared.length ? h`<p>${t('about.licences.by-sa')}</p><ul>${shared.map((f) => h`<li><a href="/data/${f.name}">${f.name}</a>: ${f.licence}. ${f.credit.map((c) => c.source.label).join(', ')}</li>`)}</ul>` : ''}`);
   page('privacy', h`<p>The museum sets no cookies and has no accounts. The search runs in the browser: what is typed is sent neither to the museum nor to its host. In the address of a search the words stand behind the sign #, and a browser keeps that part to itself. The page asks the host for small files of names, and each file is named after the first letters of a word or after a number. The browser stores the choice of the theme on the device alone.</p><p>The host of the site, Cloudflare, adds one script to each page (<code>/.webmcp/bridge.js</code>), which lets a program that a visitor uses ask for the tools of the page.</p>`);
 }
 

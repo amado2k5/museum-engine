@@ -10,6 +10,7 @@
 //   the museum's own sentence       a raw description of Wikidata is no `desc`
 //   the flags                       human remains, depictions, people who are never shown, what islam.museum withholds
 //   pictures of a holy subject      only with a review line in content/reviews/media.json
+//   the museum's own words          the alt texts, the records of the units and their lines for each age, from the files of ingest/ (own-words.ts)
 //   the ledger                      what a line gave is known, and is taken back with the line (ledger.ts)
 //
 // What the gate leaves out it says, in reports/held.md, for a person. No report and no message says a blocked name.
@@ -23,6 +24,7 @@ import { entriesOf } from '../../check/hard-block.ts';
 import { RAW, ROOT } from '../../lib/paths.ts';
 import { schema } from '../../lib/schema.ts';
 import { clearedBefore, onEngineList, personClosed } from '../../safety/pictures/closed.ts';
+import { holdings, type Holdings } from '../../lib/units.ts';
 import { mustRead } from '../../safety/pictures/read.ts';
 import { engineLists, heldMessage, pictureRule } from '../../safety/pictures/rule.ts';
 import { isListed, numbersIn, privateHit, readPrivateLists, type PrivateLists } from '../../safety/private/lists.ts';
@@ -39,6 +41,7 @@ import { MediaReview } from './media-review.ts';
 import { guardNames, holdsInsult } from './names-guard.ts';
 import { imMarks, imFlags, loadMarks, NO_DEPICTION } from './no-depiction.ts';
 import { oddFact, outsideLife } from './odd-facts.ts';
+import { dressed, missingFaults, openWords, readOwnWords, undressed, type OwnWords } from './own-words.ts';
 import { Registry } from './registry.ts';
 import { keepBlocked, outsideRepository, privateCount, writeReport, type HeldRow, type PrivateRow } from './reports.ts';
 import { INDEXED, NameIndex } from './resolve.ts';
@@ -66,6 +69,8 @@ type Inner = {
   /** The shards that a step of this run has finished. */
   done: Set<string>;
   /** The private lists, what they held back in each step, and the ids of those records: no report of the repository names one. */
+  /** What a person wrote for the records, and what the museum held in its units before this run, asked once. */
+  own: OwnWords; held?: Holdings;
   lists: PrivateLists; hidden: Map<string, PrivateRow[]>; secret: Set<string>;
 };
 const inners = new WeakMap<ImportRun, Inner>();
@@ -117,7 +122,7 @@ export class ImportRun {
     this.steps = opts.steps ?? [];
     // First of all: without the private lists nothing is read, planned or written.
     const lists = readPrivateLists();
-    inners.set(this, { lists, hidden: new Map(), secret: new Set(), shards: Shards.load(), entries: [], byImporter: new Map(), former: loadFormer(), joins: new Map(), said: new Map(), blocked: new Map(), rows: [], refused: new Map(), done: new Set() });
+    inners.set(this, { own: readOwnWords(), lists, hidden: new Map(), secret: new Set(), shards: Shards.load(), entries: [], byImporter: new Map(), former: loadFormer(), joins: new Map(), said: new Map(), blocked: new Map(), rows: [], refused: new Map(), done: new Set() });
     setEntries(this, readLedger(LEDGER));
     if (opts.on !== undefined && (!/^\d{4}-\d\d-\d\d$/.test(opts.on) || Number.isNaN(Date.parse(opts.on)) || new Date(opts.on).toISOString().slice(0, 10) !== opts.on)) throw new Error(`"${opts.on}" is no day: write it as 2026-12-27`);
     if (opts.blockedReport) outsideRepository(opts.blockedReport);
@@ -159,6 +164,22 @@ export class ImportRun {
   /** Whether the content-safety rule held something back in a step or in a report. */
   blockedIn(step: string): boolean { return Boolean(inner(this).blocked.get(step)?.size); }
 
+  /**
+   * The end of a run: every record gets what the files of the museum say of it today (own-words.ts), whichever step made it. `whole`: every step has run, so a
+   * row whose record is not there stops. `written` are the records that changed; `says` is what a person reads.
+   */
+  settle(whole: boolean): { written: string[]; says: string[] } {
+    const held = inner(this);
+    const { own, shards } = held;
+    const faults = whole ? missingFaults(own, (id) => shards.recs.get(id)) : [];
+    if (faults.length) throw new Error(`the museum's own words do not fit its records:\n  ${faults.join('\n  ')}`);
+    held.held = holdings([...shards.recs.values()].map(undressed), own.admin);
+    const next = [...shards.recs.values()].filter((r) => /^(?:media|place)\//.test(r.id)).map((r) => dress(this, r));
+    const written = next.filter((r) => shards.put(r)).map((r) => r.id).sort();
+    if (written.length) writeRun(this, []);
+    return { written, says: openly(this, openWords(own, shards.recs.values(), held.held)) };
+  }
+
   /** Whether an address was in the last published version. Where git does not know that version, every address counts as published. */
   wasPublished(id: string): boolean {
     this.#published ??= (() => {
@@ -188,6 +209,13 @@ export class ImportRun {
     if (this.plan || (!this.#opts.blockedReport && !rows.length && ![...blocked.values()].some((b) => b.size) && ![...hidden.values()].some((h) => h.length))) return true;
     return keepBlocked(this.#opts.on ?? '', blocked, rows, this.#opts.blockedReport, hidden);
   }
+}
+
+/** A record with what the files of the museum say of it (own-words.ts). */
+function dress(run: ImportRun, rec: Rec, held = inner(run)): Rec {
+  const { own, shards } = held;
+  held.held ??= [...own.lines.values()].some((of) => [...of.values()].some((l) => 'none' in l)) ? holdings(shards.recs.values(), own.admin) : { of: () => [] };
+  return dressed(rec, own, { source: (id) => shards.recs.has(id), held: held.held });
 }
 
 /** The ids that no new record may take: former addresses, and those that left without an heir. */
@@ -479,6 +507,7 @@ export class Gate {
   add(rec: Rec, opts: AddOptions = {}): boolean {
     if (this.#ended) throw new Error(`the step "${this.step}" has ended`);
     if (this.#pending.has(rec.id)) throw new Error(`${rec.id} is given twice in the step "${this.step}"`);
+    for (const k of ['alt', 'chapter_none']) if (rec.x?.[k] !== undefined) throw new Error(`${rec.id}: x.${k} is the museum's own word and comes from its files alone (ingest/${k === 'alt' ? 'alt' : 'unit-lines'}.json)`);
     const secret = privateHit(rec, inner(this.run).lists);
     if (secret) { hide(this.run, this.step, secret, rec.id); return false; }
     const lines = opts.lines?.map((of) => (of ?? []).map(pathKey));
@@ -729,9 +758,11 @@ export class Gate {
     const mine = this.#ledgerNow(gave, goneOf, changed);
     const others = held.entries.filter((e) => e.line.by !== this.by);
     const back = [...gone.map((g) => g.line), ...undone];
-    const out = takeOut(shards.recs, back, [...others, ...mine].map((e) => e.line), false);
+    // What the files of the museum put on a record is no reason for it to stay.
+    const bare = back.length ? new Map([...shards.recs].map(([id, r]) => [id, undressed(r)])) : shards.recs;
+    const out = takeOut(bare, back, [...others, ...mine].map((e) => e.line), false);
     const touched = new Set(back.flatMap((l) => l.made));
-    for (const [id, next] of out.changed) if (touched.has(id)) taken.push(`\`${id}\` lost what only that file said (${lostWords(shards.recs.get(id)!, next)})`);
+    for (const [id, next] of out.changed) if (touched.has(id)) taken.push(`\`${id}\` lost what only that file said (${lostWords(bare.get(id)!, next)})`);
 
     const removed = this.#whole ? shards.ofShard(this.#shard).filter((r) => !this.#pending.has(r.id)) : [...new Set([...out.removed, ...listed.map((r) => r.id)])].filter((id) => !this.#pending.has(id)).map((id) => shards.recs.get(id)!);
     const lost = new Set(removed.map((r) => r.id));
@@ -743,10 +774,10 @@ export class Gate {
     // The day is asked for before anything is written.
     if (taken.length || removed.length) void this.run.on;
 
-    if (!this.#whole) for (const [id, r] of out.changed) if (!this.#pending.has(id) && !out.removed.has(id)) shards.put(r);
+    if (!this.#whole) for (const [id, r] of out.changed) if (!this.#pending.has(id) && !out.removed.has(id)) shards.put(dress(this.run, r));
     const written: string[] = [];
     const formerly = new Set(formerIds(this.run));
-    for (const { rec } of this.#pending.values()) if (shards.put(numbers(rec), this.#shard)) written.push(rec.id);
+    for (const { rec } of this.#pending.values()) if (shards.put(dress(this.run, numbers(rec)), this.#shard)) written.push(rec.id);
     shards.claim(this.#shard, this.step, this.#heirs, this.#whole);
     held.done.add(this.#shard);
     const again = [...this.#pending.keys()].filter((id) => formerly.has(id));

@@ -1,9 +1,9 @@
 // `museum fonts:subset`: cuts the typefaces of site/fonts/src/ to the characters that the museum shows.
 //
 // It reads the built pages, not the records: only a page says what is really shown, in which language, with the words of the
-// interface and the signs that a template prints, and the check `fonts` reads the same pages by the same reader (text.ts). Three things are
-// added, because they may stand on a page later without a new cut: all of ASCII, the interface strings (a script prints some of them), and the letters of
-// the names in other scripts in the records (the check `scripts` asks for them).
+// interface and the signs that a template prints, and the check `fonts` reads the same pages by the same reader (text.ts). Four things are
+// added, because they may stand on a page later without a new cut: all of ASCII, the interface strings (a script prints some of them), the letters of
+// the names in other scripts in the records (the check `scripts` asks for them), and the texts that wait for their second reader.
 //
 // The cutting itself is done by subset-text.py with fonttools. This file finds the characters, sorts them into the cuts of ranges.ts
 // and hands them over. The same pages and the same sources give the same bytes.
@@ -14,6 +14,7 @@ import { fontFiles } from '../../site/lib/assets.ts';
 import { scriptOfCode } from '../../site/lib/scripts.ts';
 import { strings } from '../../site/lib/strings.ts';
 import { DIST, records, ROOT } from '../check/lib.ts';
+import { waitingWords } from '../check/second-reader.ts';
 import { config } from '../lib/config.mjs';
 import { ENGINE } from '../lib/paths.ts';
 import { readCheckPages, SERVICES } from '../check/check-pages.ts';
@@ -101,6 +102,8 @@ export async function subsetFonts({ whole = false }: { whole?: boolean } = {}, s
       const script = scriptOfCode(ch.codePointAt(0)!)?.id;
       if (script) addTo(wanted, new Map([[script, new Set([ch.codePointAt(0)!])]]));
     } }
+    // A page that waits for its second reader is in no build, and its letters must be there on the day on which it is read.
+    for (const text of waitingWords().values()) { addText(wanted, text, 'latn'); addMarks(marks, text); }
     // The joiners shape the letters around them.
     for (const [script, set] of wanted) if (script !== 'latn') for (let c = 0x200c; c <= 0x200f; c++) set.add(c);
   }

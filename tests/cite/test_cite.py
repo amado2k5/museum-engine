@@ -4,12 +4,15 @@ The index of the library is not needed: the tests build a small index of their o
 """
 from __future__ import annotations
 
+import contextlib
 import importlib
+import io
 import json
 import sqlite3
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -348,6 +351,41 @@ class WithIndex(unittest.TestCase):
         self.assertEqual([(e['s'], e['loc']) for e in parsed['cites']], [
             ('source/petrie-history', 'p.3'), ('source/petrie-history', 'p.4'), ('source/wikidata', 'Q129234')])
         self.assertEqual(text.count('\n'), len(parsed['cites']) + 2)
+
+    def test_a_file_with_the_same_results_is_left_alone(self):
+        prose = 'The statue is in New York. {cite:wikidata Q129234}\n\nThe other is in Cairo. {cite:wikidata Q2}\n'
+        entries = [verify.verify_marker(m, self.sources, self.books, self.variants)[0] for m in citelib.find_markers(prose)]
+        other_form = json.dumps({'v': 1, 'cites': sorted(entries, key=lambda e: e['loc'])}, indent=1) + '\n'
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / 'a.md'
+            stored = verify.cites_file(file)
+            file.write_text(prose, encoding='utf-8')
+
+            def run(*words: str) -> int:
+                with mock.patch.object(sys, 'argv', ['verify.py', *words, str(file)]), mock.patch.object(citelib, 'load_sources', lambda: self.sources), \
+                        mock.patch.object(citelib, 'load_variants', lambda: self.variants), contextlib.redirect_stdout(io.StringIO()):
+                    return verify.main()
+            for text in (other_form, json.dumps({'v': 1, 'cites': list(reversed(json.loads(verify.render(entries))['cites']))})):
+                stored.write_text(text, encoding='utf-8')
+                run()
+                self.assertEqual(stored.read_text(encoding='utf-8'), text)
+                self.assertEqual(run('--check'), run())
+            # One changed sentence: the file is written, sorted.
+            file.write_text(prose.replace('Cairo', 'Luxor'), encoding='utf-8')
+            self.assertEqual(run('--check'), 1)
+            run()
+            now = stored.read_text(encoding='utf-8')
+            self.assertEqual(now, verify.render([verify.verify_marker(m, self.sources, self.books, self.variants)[0]
+                                                 for m in citelib.find_markers(file.read_text(encoding='utf-8'))]))
+            # A result that is another one, one that is missing, one that stands there twice, and a file that is no list.
+            good = json.loads(now)['cites']
+            for bad in ([{**good[0], 'status': 'verified'}, good[1]], good[:1], [*good, good[0]]):
+                self.assertFalse(verify.same_results(json.dumps({'v': 1, 'cites': bad}), good))
+            self.assertFalse(verify.same_results('no list', good))
+            # No marker is left: the file goes.
+            file.write_text('No marker.\n', encoding='utf-8')
+            run()
+            self.assertFalse(stored.exists())
 
     def test_the_index_must_be_there(self):
         with self.assertRaises(FileNotFoundError):

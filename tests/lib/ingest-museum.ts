@@ -17,11 +17,14 @@ export class TestMuseum {
   readonly root = join(this.dir, 'museum');
   readonly raw = join(this.dir, 'raw');
   readonly out = join(this.dir, 'blocked.json');
+  /** The private lists of the test: made-up numbers, as in tests/fixtures/private/. No test ever reads the real folder. */
+  readonly private = join(this.dir, 'private');
 
   /** `fresh`: as before the first import. The lines of the museum's own manifest become a harvest, whose files a test can change. */
   constructor(t: { after(f: () => void): void }, { fresh = true } = {}) {
     t.after(() => rmSync(this.dir, { recursive: true, force: true }));
     cpSync(join(ENGINE, 'fixture'), this.root, { recursive: true, filter: (f) => !f.startsWith(join(ENGINE, 'fixture', 'dist')) });
+    cpSync(join(ENGINE, 'tests', 'fixtures', 'private'), this.private, { recursive: true });
     // The test museum shows the reference theme, which its site/museum.ts names beside its own folder.
     symlinkSync(join(ENGINE, 'site'), join(this.dir, 'site'));
     if (fresh) {
@@ -66,10 +69,16 @@ export class TestMuseum {
     return { ...this.lineOf('objects/cup.json'), local_path: path, sha256: createHash('sha256').update(content).digest('hex'), file_size_bytes: Buffer.byteLength(content), ...more };
   }
 
+  /** Runs a command of the museum. */
+  museum(args: string[], env: Record<string, string> = {}): { code: number; text: string } {
+    const r = spawnSync(process.execPath, [join(ENGINE, 'bin', 'museum.ts'), ...args], { cwd: this.root, encoding: 'utf8',
+      env: { ...process.env, MUSEUM_ROOT: this.root, MUSEUM_RAW: this.raw, MUSEUM_OWN_RAW: OWN, MUSEUM_PRIVATE: this.private, MUSEUM_WORK: join(this.dir, 'work'), MUSEUM_BASE_REF: 'published', ...env } });
+    return { code: r.status ?? -1, text: `${r.stdout}${r.stderr}` };
+  }
   /** Runs `museum ingest`. `check` is the text of the result without the lines of the checks that passed. */
   ingest(args: string[] = ['--on', '2026-12-27'], env: Record<string, string> = {}): { code: number; text: string } {
     const r = spawnSync(process.execPath, [join(ENGINE, 'bin', 'museum.ts'), 'ingest', ...args], { cwd: this.root, encoding: 'utf8',
-      env: { ...process.env, MUSEUM_ROOT: this.root, MUSEUM_RAW: this.raw, MUSEUM_OWN_RAW: OWN, MUSEUM_WORK: join(this.dir, 'work'), MUSEUM_BASE_REF: 'published', ...env } });
+      env: { ...process.env, MUSEUM_ROOT: this.root, MUSEUM_RAW: this.raw, MUSEUM_OWN_RAW: OWN, MUSEUM_PRIVATE: this.private, MUSEUM_WORK: join(this.dir, 'work'), MUSEUM_BASE_REF: 'published', ...env } });
     return { code: r.status ?? -1, text: `${r.stdout}${r.stderr}`.split('\n').filter((l) => !l.startsWith('ok ')).join('\n') };
   }
   /** The steps of the museum after "base". */

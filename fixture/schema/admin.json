@@ -22,7 +22,8 @@
   {
    "unit": "tn",
    "kind": "province",
-   "name": "Test Province North"
+   "name": "Test Province North",
+   "record": "place/test-province-north"
   },
   {
    "unit": "ts",

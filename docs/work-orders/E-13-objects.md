@@ -93,6 +93,7 @@ Must not be touched: `tools/ingest/lib/gate.ts` and every check; every museum re
 
 ## Rules of this order
 
+- The importer never writes `x.alt`: a text of a person for a picture stands in `ingest/alt.json`, and the gate puts it on the record (`docs/engineering/03-data-and-ingest.md`, section 7a). The gate refuses the key from an importer.
 - Nothing is invented. A missing value stays missing and is counted.
 - The words "gift", "purchase", "found" and "excavated" are never written by the code. Search for them in your files before you hand back: they may stand only in the adapters, as values that are compared with a field.
 - No place is joined by its name. No object is joined by its title.

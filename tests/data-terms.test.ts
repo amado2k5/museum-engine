@@ -1,7 +1,10 @@
 // The terms of the open data follow from the data sources of the records (site/lib/licence.ts).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dataFiles, dataSources, dataTermsLine, termsOf } from '../site/lib/licence.ts';
+import { dataFiles, dataSources, dataTermsLine, licenceOf, termsOf } from '../site/lib/licence.ts';
+import { factsOnlyFaults, sourceFaults } from '../tools/check/records.ts';
+import { withoutRows } from '../tools/ingest/lib/ledger.ts';
+import type { Rec } from '../tools/ingest/lib/types.ts';
 import type { R, Store } from '../site/lib/store.ts';
 
 const licences = {
@@ -9,6 +12,8 @@ const licences = {
   'cc-by': { label: 'CC BY', copy: true, attribution: true },
   odbl: { label: 'ODbL 1.0', copy: true, attribution: true, share_alike: true },
   'cc-by-sa': { label: 'CC BY-SA', copy: true, attribution: true, share_alike: true },
+  // A share-alike licence for which the data files have no rule.
+  'other-share-alike': { label: 'Other share-alike', copy: true, attribution: true, share_alike: true },
   'link-only': { label: 'Link only', copy: false },
 };
 
@@ -84,10 +89,69 @@ test('with open sources only, the line says CC0 and nothing more', () => {
   assert.deepEqual(dataFiles(s).map((f) => [f.name, f.licence]), [['place.jsonl.gz', 'CC0 1.0'], ['source.jsonl.gz', 'CC0 1.0']]);
 });
 
-test('a data source under a share-alike licence other than the ODbL stops the build', () => {
+test('a data source under a share-alike licence other than the ODbL and CC BY-SA stops the build', () => {
   const s = store([...SOURCES,
-    { id: 'source/share-list', kind: 'dataset', lic: 'cc-by-sa' },
+    { id: 'source/share-list', kind: 'dataset', lic: 'other-share-alike' },
     { id: 'place/f', kind: 'village', src: src('source/share-list') },
   ]);
   assert.throws(() => termsOf(s, s.byId.get('place/f')!), /share-alike licence/);
+});
+
+const EDITIONS: Partial<R>[] = [
+  { id: 'source/edition-four', kind: 'dataset', lic: 'cc-by-sa', x: { terms: 'CC BY-SA 4.0' } },
+  { id: 'source/edition-three', kind: 'dataset', lic: 'cc-by-sa', x: { terms: 'CC BY-SA 3.0' } },
+];
+const stone = (id: string, sources: string[], x: object = {}): Partial<R> => ({ id, kind: 'inscription', src: src(...sources), x: { text: [{ role: 'edition', lang: 'la', t: 'A', s: 0 }], ...x } });
+
+test('a record with a text under CC BY-SA stands in a file of its own, and never in the file of the museum', () => {
+  const s = store([...SOURCES, ...EDITIONS, { id: 'object/plain', kind: 'coin', src: src('source/open-list') },
+    stone('object/a', ['source/edition-four', 'source/credit-list']), stone('object/b', ['source/edition-three'])]);
+  assert.equal(termsOf(s, s.byId.get('object/a')!), 'by-sa');
+  const files = dataFiles(s).filter((f) => f.cls === 'object');
+  assert.deepEqual(files.map((f) => [f.name, f.terms, f.licence, [...f.ids]]), [
+    ['object.jsonl.gz', 'cc0', 'CC0 1.0', ['object/plain']], ['object-by-sa.jsonl.gz', 'by-sa', 'CC BY-SA 3.0 and CC BY-SA 4.0', ['object/a', 'object/b']]]);
+  // Every source that asks for credit is named, with its own licence.
+  assert.deepEqual(files[1]!.credit.map((c) => c.source.id), ['source/credit-list', 'source/edition-four', 'source/edition-three']);
+  assert.equal(licenceOf(s, s.byId.get('source/edition-three')!)!.url, 'https://creativecommons.org/licenses/by-sa/3.0/');
+});
+
+test('a record that takes facts alone from such a source stays in the file of the museum, whose licence does not change', () => {
+  const s = store([...SOURCES, ...EDITIONS, { id: 'place/a', kind: 'village', src: src('source/open-list', 'source/edition-four'), x: { facts_only: ['source/edition-four'] } },
+    { id: 'place/b', kind: 'village', src: src('source/street-map', 'source/edition-four'), x: { facts_only: ['source/edition-four'] } }]);
+  assert.deepEqual(dataFiles(s).filter((f) => f.cls === 'place').map((f) => [f.name, f.licence, [...f.ids]]), [['place.jsonl.gz', 'CC0 1.0', ['place/a']], ['place-odbl.jsonl.gz', 'ODbL 1.0', ['place/b']]]);
+  // The key frees no other licence: a source under the ODbL counts as before.
+  const other = store([...SOURCES, { id: 'place/c', kind: 'village', src: src('source/street-map'), x: { facts_only: ['source/street-map'] } }]);
+  assert.equal(termsOf(other, other.byId.get('place/c')!), 'odbl');
+});
+
+test('a text under CC BY-SA and data under the ODbL in one record stop the build, and both sources are named', () => {
+  const s = store([...SOURCES, ...EDITIONS, stone('object/a', ['source/edition-four', 'source/street-map'])]);
+  assert.throws(() => termsOf(s, s.byId.get('object/a')!), /source\/edition-four is under CC BY-SA and source\/street-map under the ODbL/);
+});
+
+test('x.facts_only is false when a text of the record rests on that source', () => {
+  const lic = (id: string) => ({ 'source/e': 'cc-by-sa', 'source/o': 'cc0' })[id];
+  const rec = (x: object, more: object = {}) => ({ id: 'object/a', kind: 'inscription', label: 'A', src: [{ id: 'source/o' }, { id: 'source/e' }], prov: { by: 't', v: 1 }, x, ...more }) as Rec;
+  const only = { facts_only: ['source/e'] };
+  assert.deepEqual(factsOnlyFaults(rec({}), lic), []);
+  assert.deepEqual(factsOnlyFaults(rec({ ...only, text: [{ t: 'A', s: 0 }], s: { desc: 0 } }, { desc: 'A' }), lic), []);
+  for (const [r, says] of [
+    [rec({ ...only, text: [{ t: 'A', s: 0 }, { t: 'B', s: 1 }] }), /x\.text\[1\] rests on source\/e/], [rec({ ...only, texts: [{ t: 'B', s: 1 }] }), /x\.texts\[0\]/],
+    [rec({ ...only, ds: 1 }, { desc: 'A' }), /x\.ds/], [rec({ ...only, s: { desc: [0, 1] } }, { desc: 'A' }), /the description rests on/],
+    [rec({ facts_only: ['source/o'] }), /not under CC BY-SA/], [rec({ facts_only: ['source/x'] }), /no source of the record/], [rec({ facts_only: 'source/e' }), /a list of ids/],
+  ] as const) assert.match(factsOnlyFaults(r, lic).join('\n'), says);
+  // Every text of a stone says its own source, and goes with it.
+  const two = rec({ text: [{ t: 'A', s: 0 }, { t: 'B' }] });
+  assert.match(sourceFaults(two, new Set(['source/o', 'source/e'])).join(), /the text x\.text\[1\] names no source/);
+  assert.deepEqual(withoutRows(rec({ text: [{ t: 'A', s: 0 }, { t: 'B', s: 1 }] }), new Set([0]))!.x, { text: [{ t: 'B', s: 0 }] });
+});
+
+test('the line of the terms is true for every combination, and is built from parts', () => {
+  const kinds = { by: { id: 'place/by', kind: 'village', src: src('source/credit-list') }, 'by-sa': stone('object/sa', ['source/edition-four']), odbl: { id: 'place/od', kind: 'village', src: src('source/street-map') } } as Record<string, Partial<R>>;
+  const says = { by: 'records from sources that ask for credit are CC BY', 'by-sa': 'records with texts from sources under CC BY-SA are CC BY-SA', odbl: 'records from OpenStreetMap are ODbL' } as Record<string, string>;
+  const all = Object.keys(kinds);
+  for (let n = 0; n < 8; n++) {
+    const on = all.filter((_, i) => n & (1 << i));
+    assert.equal(dataTermsLine(store([...SOURCES, ...EDITIONS, ...on.map((k) => kinds[k]!)])), `${['Data: CC0', ...on.map((k) => says[k])].join('; ')}.`);
+  }
 });

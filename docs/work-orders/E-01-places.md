@@ -68,7 +68,8 @@ importer points to places, so this one comes first. A visitor needs it to find a
    ```
 14. Compare with the contract. Look up Samarra (Q170047) in `out/records/place.jsonl`: the record must be the one of section 7.2, but for `in_area`. Explain every other difference in the pull request.
 15. Give the 60 records and the refused joins to the second reader. Repair what they find.
-16. Copy `contracts/places.md` into the repository's `contracts/`, with what the build taught. Update the table in `contracts/README.md`.
+16. **The units.** The trial's `schema/admin.json` names the record of each of its units under `record` (contract, section 3.6): `museum unit-lines` proposes, and you compare each proposal with the label, the kind and the position before you write it. The gate then puts the unit's key on the record. The importer itself does not write that key and has no table of units of its own.
+17. Copy `contracts/places.md` into the repository's `contracts/`, with what the build taught. Update the table in `contracts/README.md`.
 
 ## Rules of this order
 

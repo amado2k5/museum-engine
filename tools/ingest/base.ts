@@ -59,7 +59,7 @@ const areas: Rec[] = museumSchema<{ areas: AreaRow[] }>('areas').areas.map((a) =
   id: a.id, kind: 'area', label: a.label, ...(a.note ? { desc: a.note } : {}),
   x: { order: a.order, units: a.units },
   ...(a.flags ? { flags: a.flags } : {}),
-  src: [{ id: OWN, note: 'The areas and their edges are a choice of the museum. An area is a natural and historical region, not an administrative one.' }],
+  src: [{ id: OWN, note: 'The areas and their edges are a choice of the museum.' }],
   prov: PROV, imp: 1,
 }) satisfies Rec);
 

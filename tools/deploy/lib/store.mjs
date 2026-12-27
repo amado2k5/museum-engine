@@ -112,3 +112,17 @@ export function createStore(s3, { slug, multipartBytes = MULTIPART_BYTES, partBy
   };
   return store;
 }
+
+/**
+ * The store of an offline plan: an empty folder that nobody can write to. It holds no client, no address and no key, so nothing that is given to it later
+ * can turn it into a real one. Every read answers "nothing is there"; every write, upload and delete throws.
+ */
+export function createOfflineStore({ slug, bucket }) {
+  assertBucket(bucket);
+  const no = async () => { throw new Error('refusing: an offline plan has no bucket behind it, so nothing can be written, uploaded or deleted'); };
+  return Object.freeze({
+    slug, bucket, offline: true, at: layout(hosting(slug ?? '').prefix), classA: 0,
+    async readJson(key) { assertOwn(key, slug); return null; },
+    writeJson: no, uploadFile: no, remove: no,
+  });
+}

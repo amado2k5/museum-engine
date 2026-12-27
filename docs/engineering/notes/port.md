@@ -737,8 +737,8 @@ number in `tools/safety/blocked.ts`.
 - **`fonts:subset` reads the built pages**, not the records: only a page shows the language of a text and the words of the templates.
   The first cut has no pages, so `--whole` cuts the whole ranges once.
 - **`subset-text.py`** was run by hand and cut whole ranges. It now takes its characters from the command, and it refuses other versions of
-  fonttools and brotli than `tools/fonts/requirements.txt` names, because they may write other bytes. CI installs neither: the test that really cuts a
-  font is skipped there and runs where `MUSEUM_PYTHON` has them.
+  fonttools and brotli than `tools/fonts/requirements.txt` names, because they may write other bytes. The CI of the engine installs both, with their
+  hashes (`tools/fonts/ci-requirements.txt`), and names them in `MUSEUM_PYTHON`; where that is not set, the tests that really cut a font are skipped.
 - **No fontkit.** `tools/fonts/cmap.ts` reads the character map of TrueType, OpenType and WOFF2 with Node alone.
 - **`budgets.fonts` is new.** Typefaces counted in no budget before. The number is the most that a page can load: every weight and style.
 - **`site/fonts/src/` is not served any more**: a source that is a WOFF2 file was copied into the build.

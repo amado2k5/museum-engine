@@ -413,3 +413,37 @@ the commission.
 
 **To reverse.** One entry of `orders` or `kinds` in `schema/perspectives.json`, and the rows of the eight documents. The
 founder's report names the three points. This decision was made by Claude Opus 5.6.
+
+## E29. What the first slices and the readers of the orders asked of the engine (26 December 2026)
+
+**Decided.** The engine gets the points of this table. They come from the builders of the first slices and from readers who knew nothing of the
+work; where the specification does not say which of the two asked, the table says so. Each point that is code has a test; C, F and R are documents.
+
+| Point | What | Why | Who asked |
+|---|---|---|---|
+| A | The gate asks three private lists of every record and stops without them; `museum private:check` writes the mark that CI reads | E27 was decided and not built | not recorded |
+| B | `schema/caution.json` must have its three patterns; whoever stands on the side of an organisation alone is left out too | a missing pattern matched every person; a link can stand on the other item only | not recorded |
+| C | `contested` in `ingest/wikidata.json`: contract and order E-03 | places had the key, persons and events had none | not recorded |
+| D | `ingest/alt.json`: the museum's own text for a picture | the title of a file is no text for people who do not see it | not recorded |
+| E | A chapter without `end` is the open one; the note of the areas says whose choice they are | a list without the key meant the same and was read otherwise; the note spoke of an administrative division, which not every museum follows | not recorded |
+| F | "Files that several orders write" in the orders' README | several orders change the same files, and no rule said how | not recorded |
+| G | The founder's sentence on armed groups passes `own-voice`, whole and unchanged, and nothing else does | the founder approved it word for word (E25) | not recorded |
+| H, I, P | The cutting of the typefaces: the characters that a file really holds, one fallback for each weight, large tables, licences in subfolders, a face that waits for its first record | `fonts` called right files stale, and `--whole` failed on Harmattan's table | not recorded |
+| J | `museum publish:plan`: a first publish against an empty folder, without a key and without a network | a slice must show its plan, and only the founder starts a workflow | not recorded |
+| K | `pack.ts --family cards` plans the cards of the records | it looked for them among the pictures and planned 0 | the builder of Syria's slice, who worked round it |
+| L | `aria-current="true"` in the header, for a page below a header page | `shell` allowed `"page"` alone | not recorded |
+| M | Data files of their own for records with texts under CC BY-SA; `x.facts_only` | the build stops on a data source under that licence, for example Heidelberg's inscriptions | not recorded |
+| N | A face whose licence reserves its name is served under the name of its role | condition 3 of the SIL Open Font License | not recorded |
+| O | `ingest/unit-lines.json`, `record` of a unit, `museum unit-lines`; the runbook says what writes what `check:launch` reads | nothing wrote what `places-complete` reads | a cold reader, and the writer of Pakistan's orders |
+| Q | The check `written` names a text whose record gets no page | such a text passed every check in silence | a cold reader |
+| R | The runbook says that a museum's numbers come from its own order of the first publish | the table was read as if it had them | a cold reader |
+| S | `second-reader` says of each page and card that waits what will fail once it is read: letters that no cut typeface holds, and links to addresses that the site does not have; `fonts:subset` cuts the letters | `fonts` and `links` see built pages alone, and would fail on the day on which the page is read | not recorded |
+| T | When `gap-stated` and `nothing-serious` are both true, the line of a second reader says `gap-stated` | two readers of Iraq gave one each | not recorded |
+| – | `tools/cite/verify.py` leaves a file alone that holds the same results in another order or form | one changed sentence rewrote 21 files of Algeria | the coordinator, from Algeria's slice |
+
+**Set aside.** `museum proof <order>`: Pakistan's `docs/work-orders/proof.py` has 506 lines and 14 commands, and most of them read files that only that museum has (its table of accounts, its list of stories, its
+base lists, the form of its orders). What is general in it (words and citations of a text, distances of a road, names that must have a page) is not small, and is worth an order of its own. An
+automatic flag `contested` from Wikidata: a tool does not decide what is contested. A sentence for each combination of licences: the line of the terms is built from parts.
+
+**To reverse.** Each point is one module or one key, named in the documents of its part. Point N cannot be reversed without the permission of the holders of the names. This decision was made by Claude Opus 5.6
+after the coordinator's specification; the founder has not looked at it.

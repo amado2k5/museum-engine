@@ -24,7 +24,7 @@ const outFile = arg('--out');
 const find = arg('--find')?.toLowerCase();
 
 const labels = wdLabels();
-const rules = keepRules(labels);
+const rules = keepRules(labels, wdEntities());
 const blocked = (text: string): boolean => findBlocked(text).length > 0;
 const recordOf = new Map<string, string>();
 for (const rec of allRecords()) if (rec.ext?.wikidata && !recordOf.has(rec.ext.wikidata)) recordOf.set(rec.ext.wikidata, rec.id);

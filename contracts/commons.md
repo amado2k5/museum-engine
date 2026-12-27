@@ -568,6 +568,9 @@ When the example 10.1 was made, the line was not there, and the sidecar was read
 | `depicts` | `[]` | the hand rows of section 6, for the sources that are not Commons |
 | `labels` | `[]` | `{ "path", "label", "credit" }`: a label, and a credit where the line and the file give none. A picture of `awm`, and of `gertrude-bell` in Turkey, without a row here is held |
 
+**A better text for people who do not see the picture** is not a setting of this importer. It stands in `ingest/alt.json` of the museum, for the pictures of every importer, and the gate puts it on the
+record (`docs/engineering/03-data-and-ingest.md`, section 7a). The importer writes `desc` as section 3 says and never `x.alt`: the gate refuses it.
+
 ## 12. How it runs, and its report
 
 One gate for each source: `new Gate(run, { by: 'ingest/commons-<source>', v, step: step.name, shard: 'commons-<source>', whole: true })`. Each needs its own `by`. `inputs` gives the settings, the reviews and the lines, as `tools/ingest/selected.ts` does.

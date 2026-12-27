@@ -49,7 +49,7 @@ Node runs TypeScript directly by stripping the types, and it refuses to do so fo
 
 - `museum.json` names the version: `"engine": { "ref": "v0.1.0", "sha": "<commit>" }`. A version is a git tag of
   this repository; a tag is never moved.
-- `tools/engine.mjs` of the museum (40 lines, the same file in every museum) fetches that tag into `.engine/`,
+- `tools/engine.mjs` of the museum (40 lines, the same file in every museum) fetches that tag, or the commit that `ref` names, into `.engine/`,
   compares the commit with `sha`, and runs `npm ci` there. `.engine/` is in the museum's `.gitignore`.
 - In the build image, `.engine` may be a symbolic link to the working clone of the engine
   (`ln -s ../museum-engine .engine`), for work on both at once. `MUSEUM_ENGINE_DEV=1` tells the pin check that
@@ -147,7 +147,7 @@ The record is Egypt's and Morocco's, unchanged, so their ingest library reads an
 | `own` | `"im"` when islam.museum owns the record; `"<slug>"` when a sister museum is its home (section 5d). Such a record is never edited here |
 | `imp` | Importance: 1 cornerstone, 2 major, 3 the rest |
 | `flags[]` | Handling flags from `schema/flags.json` |
-| `x` | Values of the ingest that only tools read (the administrative unit key of a place, for example), and two texts that pages print: `summary` and `chapter_lines`. `x.s` holds the source index of the fields without a place for one: `desc`, `tie`, `geo`, `ext`, `summary`, `chapter_lines` |
+| `x` | Values of the ingest that only tools read (the administrative unit key of a place, for example), and texts that pages print: `summary`; `chapter_lines`, with `chapter_none` for the ages of which the page says that the museum holds nothing yet; `alt`, the museum's own text for a picture (`03-data-and-ingest.md`, section 7a); `text`, the texts of an inscription, each with its source `s`. `facts_only` lists the sources under CC BY-SA from which a record takes facts alone (`contracts/inscriptions.md`, section 1a). `x.s` holds the source index of the fields without a place for one: `desc`, `tie`, `geo`, `ext`, `summary`, `chapter_lines` |
 
 **JSON Lines in shards**: `data/<class>/<source>-<nn>.jsonl`, about 8 MB at most, sorted by id; a record's shard
 is fixed by a hash of its id.
@@ -180,7 +180,8 @@ question: "a new class of record").
 
 ### 5c. Time and place
 
-- **Chapters**: `schema/periods.json` of the museum; each a `period` record. A record's chapter is the one it
+- **Chapters**: `schema/periods.json` of the museum; each a `period` record. The open chapter has `end: null`, or no
+  `end` at all: both mean the same. A record's chapter is the one it
   names (`in_period`), else the one of its dates, else the one of its kin (the state of a ruler, the findspot of
   an object).
 - **Deep time** is stored in thousands of years ago (`p: "ka"`), not on one line with the centuries.
@@ -189,7 +190,8 @@ question: "a new class of record").
   as the source gives them in `note`, with the computed year beside (`site/lib/calendar.ts`).
 - **Areas**: `schema/areas.json` lists the areas and, for each, the administrative units it holds. A place's
   area is the one it names (`in_area`), else the one of its unit, else the one of the place that holds it.
-- **The administrative tree** of a country is data: `schema/admin.json` names the levels and their rank. The
+- **The administrative tree** of a country is data: `schema/admin.json` names the levels and their rank, and in
+  `units` every unit with the place record that stands for it (`record`; `contracts/places.md`, section 3.6). The
   unit that a source states comes before point-in-polygon.
 - **Positions**: `geo` is `[latitude, longitude]`; GeoJSON is longitude, latitude. `map.known` in `museum.json`
   names two pairs of places; a test asks them in each direction.
@@ -380,7 +382,9 @@ templates read.
 3. **Assets**: the museum's styles, scripts, typefaces and static files, with stable names.
 4. **Pages**: the museum's `pages(ctx)` writes every page.
 5. **Emit**, the same for every museum: the search indexes, the text index, the redirect table of former ids,
-   the sitemaps, `robots.txt`, `llms.txt`, the bulk downloads of the open data, `_meta/build.json`.
+   the sitemaps, `robots.txt`, `llms.txt`, the bulk downloads of the open data, `_meta/build.json`. Records under the
+   ODbL and records with texts under CC BY-SA have files of their own (`<class>-odbl.jsonl.gz`, `<class>-by-sa.jsonl.gz`);
+   `data/index.json` gives the licence and the credit of each file.
 6. **Manifest**: the SHA-256 and the size of every file.
 
 A build is a function of the commit: no clock, no random number, sorted output. Nothing that changes often stands
@@ -451,10 +455,25 @@ each script is given (`und-Arab` when the museum does not say). From the table:
 
 - `h` (the HTML builder) puts every run of another script into `<bdi lang dir="rtl">` or `<span lang>`; a
   parenthesis that touches a right-to-left run is isolated with U+2066 and U+2069.
-- `museum fonts:subset` (`tools/fonts/`) lists every character that the built pages show, per script, and cuts the
+- `museum fonts:subset` (`tools/fonts/`) lists every character that the built pages show, per script, with those of the texts that wait for their second reader, and cuts the
   museum's typeface for that script to them, one file for each range of `tools/fonts/ranges.ts`; a combining mark goes into every file that holds a letter it follows. The engine downloads nothing at build time: a museum's typefaces are files in its
-  repository, each with its licence beside it. The check `scripts` fails if a character has no typeface, or a string has no `lang`.
+  repository, each with its licence beside it. A face whose licence reserves its name is served under another name (section 8a). The check `scripts` fails if a character has no typeface, or a string has no `lang`.
 - The search folds each script to its plain form (section 9).
+
+### 8a. Reserved font names
+
+The SIL Open Font License 1.1 calls a cut file a "Modified Version". Its **condition 3** lets no Modified Version use a reserved font name
+without the written permission of the copyright holder; the rule is about the primary font name as the users see it. Condition 2 asks that the
+copyright notice and the licence go with every copy. The packages under `node_modules` hold no copy of the licence text, so the rule was read from the licence
+files that stand beside the typefaces of the museums. The engine acts by it so:
+
+- `tools/fonts/licence.ts` reads the reserved names from the head of each licence file. A statement that it cannot read stops the cut.
+- A face whose family name holds a reserved name is cut under the name of its role: `<Museum word> Text`, `<Museum word> Interface`,
+  `<Museum word> Arabic`, `<Museum word> <Script>` or `<Museum word> Sign`. The name stands in the name table of the file, in `site/styles/fonts.css` and in the manifest,
+  which also keeps the first name (`cutFrom`), the licence and the copyright lines. The museum's styles and `firstFonts` use the served name.
+- `site/design.json`, `07-eight-designs.md` and the colophon go on naming the face, with its licence and copyright: `typefaceCredits()` gives the lines.
+- The check `fonts` refuses a reserved name in the name table of a cut file and in the styles.
+- A sign or a script in `faces` of `design.json` with `"used": "when a record needs it"` may be on no page yet; any other face that no page uses is still a fault.
 
 Every script is text, never a picture of text. A script that Unicode does not encode (the Indus signs) is shown
 as a described figure with its source, never as invented characters.
@@ -491,18 +510,18 @@ read the records and need no package: the workflow `neo4j-sync` waits for it bef
 
 Records and sources: `hygiene`, `encoding`, `engine-pin`, `own-design`, `safety`, `honorifics`, `quran`, `ids`,
 `addresses`, `gaps`, `closed`, `schema`, `sources`, `values`, `rawtext`, `lives`, `licences`, `originals`, `depiction`,
-`flags` (no protective flag has left a record without a line of two readers, and the lock is up to date), `reviewed`, `cites`, `accounts`, `textlinks`, `doclinks`, `contrast`, `fingerprint` (the design shares no value with
+`flags` (no protective flag has left a record without a line of two readers, and the lock is up to date), `reviewed`, `cites`, `accounts`, `written` (a text whose record gets no page is named, with what the record lacks; a text that waits for its second reader is no fault), `textlinks`, `doclinks`, `contrast`, `fingerprint` (the design shares no value with
 another museum's copy in `registry/designs/`, Egypt and Morocco included, except by a ruling; on a release of the engine the museum's own copy must be
 its design), `scripts`, `positions`, `floor`, `ledes`,
 `claims`, `class-paths`, `registry` (a shared subject is written only by its home museum), `own-voice` (no word that
 carries a judgment and no adjective of feeling in any text of the museum itself), `frames` (a framed page
-has its core and its labels, in order and with sources), `second-reader` (the reading of a framed page is of its text of today), `graph` (the records fit
+has its core and its labels, in order and with sources), `second-reader` (the reading of a framed page is of its text of today; its note names the letters of each waiting page that no cut typeface holds, because the check `fonts` sees only built pages. `cites` and `textlinks` read a waiting text like every other), `graph` (the records fit
 into the graph database, and its fixed questions name only what the sync writes).
 
 Built site: `html`, `head` (the elements of the kit's head in their order, and preview cards of the right size),
 `links`, `empty`, `images`, `weight`, `shell`, `sitemaps`, `manifest`, `fills` (every part that a script fills is tested in
 its three states), `method` (one page says that AI agents built the museum), `addresses` (every locked address is a page
-or a redirect), `class-paths` (every record answers at `/<class>/<slug>/`), `claims`, `painted` (the colours of the
+or a redirect), `class-paths` (every record answers at `/<class>/<slug>/`), `claims`, `written` (the page of a unit prints a line for every age that its record has), `painted` (the colours of the
 design are the custom properties and the paint of the built styles), `fonts` (every character is in the face of the museum that sets it,
 the first family of the stack that reaches it, by the character maps of the files, and the manifest is true), `search`, `texts`.
 

@@ -15,7 +15,9 @@
 // - italics on their own: the text of `<i>`, `<em>` and their kind and of the elements that a rule slants must be in the italic files, if the family has any;
 // - a letter and the combining mark on it: one file must hold both, or the browser takes the mark from elsewhere;
 // - the manifest site/fonts/fonts.json: it is not believed, the character map of each served file is compared with it (tools/fonts/cmap.ts). The
-//   sources and their licences must lie in the repository.
+//   sources and their licences must lie in the repository;
+// - the names: a cut file is a changed file, and the SIL Open Font License lets no changed file bear a name that it reserves. Neither the names inside a
+//   file nor the styles may call it so, and a page must say from which face it was cut (tools/fonts/licence.ts).
 //
 // What a static check cannot see:
 // - which words a rule with a class or a place (`.card h2`) sets. Text in another script that such a rule reaches without its language is judged by the root stack;
@@ -27,8 +29,9 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { FontFile } from '../../site/lib/assets.ts';
 import { scriptById } from '../../site/lib/scripts.ts';
-import { readCmap } from '../fonts/cmap.ts';
-import { codesOf, heldBy, joins, readSources, scriptsOf, sourceFaults, sourceMark, statedCodes, type Roles } from '../fonts/faces.ts';
+import { readCmap, readNames } from '../fonts/cmap.ts';
+import { holdsReserved } from '../fonts/licence.ts';
+import { codesOf, heldBy, joins, readDesign, readSources, readyFaces, scriptsOf, servedNames, sourceFaults, sourceMark, statedCodes } from '../fonts/faces.ts';
 import { byScript, isRoot, matches, rightmost, type Setting } from '../fonts/selectors.ts';
 import { addStyled, builtPages, insertedText, langsOf, needOfPage, sheetsOf } from '../fonts/subset.ts';
 import { kitSetting, nameOf, pairIn, readStyles, type Run, type Stack, type StyleFacts, type Text } from '../fonts/text.ts';
@@ -47,7 +50,7 @@ export type FontInput = { root: string; dist: string; config: Pick<MuseumConfig,
 export type FontFindings = { fonts: Problem[]; weight: Problem[]; note?: string };
 
 /** What is wrong with the manifest: a file that is gone, that holds other characters than stated, or that was cut from other sources or for other roles. */
-function manifestFaults(rows: readonly FontFile[], { root, dist, config: c }: FontInput, faceRules: StyleFacts['faces']): string[] {
+function manifestFaults(rows: readonly FontFile[], { root, dist, config: c }: FontInput, { faces: faceRules, stacks }: Pick<StyleFacts, 'faces' | 'stacks'>): string[] {
   const out: string[] = [];
   const fonts = join(root, 'site', 'fonts');
   for (const r of rows) {
@@ -67,21 +70,41 @@ function manifestFaults(rows: readonly FontFile[], { root, dist, config: c }: Fo
   for (const f of existsSync(served) ? (readdirSync(served, { recursive: true }) as string[]).filter((x) => x.endsWith('.woff2')).sort() : []) if (!listed.has(f)) out.push(`the build serves ${f}, which the manifest does not name`);
 
   const faces = readSources(fonts);
-  const design = join(root, 'site', 'design.json');
-  const roles = existsSync(design) ? (JSON.parse(readFileSync(design, 'utf8')) as { faces?: Roles }).faces : undefined;
+  const design = readDesign(root);
+  const roles = design.faces;
   if (!roles) return [...out, 'site/design.json names no typefaces ("faces")'];
   if (!faces) return [...out, 'site/fonts/sources.json is missing, so nobody can say what the files were cut from'];
-  out.push(...sourceFaults(roles, faces, fonts, c.scripts));
+  const wrong = sourceFaults(roles, faces, fonts, c.scripts);
+  out.push(...wrong);
+  if (!Array.isArray(roles.arabic) || !Array.isArray(faces)) return out;
+  const { names, faults } = servedNames(design, faces, fonts, c.scripts);
+  out.push(...faults);
+  const ready = readyFaces(roles);
+  for (const [family, { served, reserved }] of names) {
+    const why = `the licence of ${family} reserves ${reserved.map((x) => `"${x}"`).join(' and ')}, and a cut file is a changed file`;
+    for (const r of rows.filter((x) => (x.cutFrom ?? x.family) === family)) {
+      if (holdsReserved(r.family, reserved)) out.push(`the manifest calls ${r.file} "${r.family}": ${why}; ${AGAIN}, which calls it "${served}"`);
+      let called: string[] = [];
+      try { called = readNames(readFileSync(join(dist, 'assets', 'fonts', r.file))); } catch { /* A file that is gone or broken is named above. */ }
+      const bad = called.find((x) => holdsReserved(x, reserved));
+      if (bad) out.push(`${r.file} calls itself "${bad}": ${why}; ${AGAIN}`);
+    }
+    if (served === family) continue;
+    for (const s of stacks) if (s.families.includes(family)) out.push(`the rule "${s.selector}" names ${family}: ${why}. Its files are served as "${served}": name that`);
+    for (const x of faceRules) if (x.family === family) out.push(`an @font-face rule of the built styles is called ${family}: ${why}; ${AGAIN}, which calls it "${served}"`);
+  }
   const marks = new Set<string>();
   for (const face of faces) {
     const source = join(fonts, 'src', face.file);
     if (!face.file || !existsSync(source)) continue;
-    const mark = sourceMark(face, readFileSync(source), scriptsOf(face.family, roles, faces, c.scripts));
+    const mark = sourceMark(face, readFileSync(source), scriptsOf(face.family, roles, faces, c.scripts), names.get(face.family)!.served);
     marks.add(mark);
+    // A face that waits for a sign or a script which no page shows yet has nothing to cut.
+    if (ready.has(face.family) && !rows.some((r) => (r.cutFrom ?? r.family) === face.family)) continue;
     if (!rows.some((r) => r.source === mark)) out.push(`the manifest is stale: ${face.family} (${face.file}) has no file that was cut from this source with these settings; ${AGAIN}`);
   }
   for (const r of rows) if (!r.source || !marks.has(r.source)) out.push(`the manifest is stale: ${r.file} was cut from a source that site/fonts/sources.json no longer names in this form; ${AGAIN}`);
-  for (const family of new Set([roles.reading, roles.interface, ...roles.arabic])) if (!rows.some((r) => r.family === family)) out.push(`site/design.json names ${family}, and the manifest has no file of it; ${AGAIN}`);
+  for (const family of new Set([roles.reading, roles.interface, ...roles.arabic])) if (!ready.has(family) && !rows.some((r) => (r.cutFrom ?? r.family) === family)) out.push(`site/design.json names ${family}, and the manifest has no file of it; ${AGAIN}`);
   return out;
 }
 
@@ -186,7 +209,7 @@ export function findFontFaults(input: FontInput): FontFindings {
   if (!rows.length && !bare) found.fonts.push({ file: MANIFEST, message: `the museum has no typefaces of its own, so the device draws every word: ${AGAIN}` });
   const sheets = sheetsOf(dist);
   const styles = readStyles(sheets);
-  if (rows.length) found.fonts.push(...manifestFaults(rows, input, styles.faces).map((message) => ({ file: MANIFEST, message })));
+  if (rows.length) found.fonts.push(...manifestFaults(rows, input, styles).map((message) => ({ file: MANIFEST, message })));
   const held = heldBy(rows);
   const familiesOf = (script: string) => [...held.keys()].filter((f) => rows.some((r) => r.family === f && r.scripts?.includes(script)));
   if (rows.length) for (const { id } of c.scripts) if (!familiesOf(id).length) found.fonts.push({ file: MANIFEST, message: `museum.json declares the script "${id}" (${titled(id)}), and no face sets it: name one in "subsets" of site/fonts/sources.json` });
@@ -213,7 +236,10 @@ export function findFontFaults(input: FontInput): FontFindings {
   };
   let heavy: { file: string; bytes: number; files: string[]; pages: number } | undefined;
   let most = 0;
+  // The faces that are served under another name: a page (the colophon) says from which face each was cut.
+  const unsaid = new Map(rows.flatMap((r) => (r.cutFrom ? [[r.cutFrom, r.family] as const] : [])));
   for (const { file, html } of builtPages(dist)) {
+    for (const from of unsaid.keys()) if (html.includes(from)) unsaid.delete(from);
     const text = needOfPage(html, langs, styles);
     for (const message of text.faults) found.fonts.push({ file: `dist/${file}`, message });
     for (const css of text.css) pageCss.add(css);
@@ -245,8 +271,11 @@ export function findFontFaults(input: FontInput): FontFindings {
         : `no face of the manifest sets the ${titled(script)} script`}${pages > 1 ? ` (on ${pages} pages)` : ''}` });
     }
   }
+  for (const [from, family] of unsaid) found.fonts.push({ file: 'dist/', message: `no page says that "${family}" was cut from ${from}: the colophon names the face, its copyright line and its licence (\`typefaceCredits\` of site/lib/assets.ts gives them)` });
   const named = new Set(every.stacks.flatMap((s) => s.families));
-  for (const family of held.keys()) if (!named.has(family)) found.fonts.push({ file: 'dist/assets/', message: `no rule of the styles names ${family}, so nothing is set in it` });
+  const roles = readDesign(root).faces;
+  const ready = roles ? readyFaces(roles) : new Set<string>();
+  for (const family of held.keys()) if (!named.has(family) && !ready.has(rows.find((r) => r.family === family)?.cutFrom ?? family)) found.fonts.push({ file: 'dist/assets/', message: `no rule of the styles names ${family}, so nothing is set in it` });
   found.fonts.push(...stackFaults(every, told.values(), shown, rows, c).map((message) => ({ file: 'dist/assets/', message })));
   found.note = `${rows.length} files, ${[...shown.values()].reduce((n, x) => n + x.size, 0)} characters; the heaviest page can load ${most} bytes of them`;
   return found;

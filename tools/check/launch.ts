@@ -26,9 +26,10 @@ import { load, type R, type Store } from '../../site/lib/store.ts';
 import { projectData } from '../graph/project.ts';
 import { config } from '../lib/config.mjs';
 import { floorNumber } from '../lib/floors.ts';
+import { adminList, holdings, unitOf, type Unit } from '../lib/units.ts';
 import { museumSchema } from '../lib/schema.ts';
 import { protectedFolderCheck } from '../deploy/protected-folder.mjs';
-import { DIST, ROOT, trackedFiles, type Check, type Problem } from './lib.ts';
+import { DIST, records, ROOT, trackedFiles, type Check, type Problem } from './lib.ts';
 import { registryLaunchCheck } from './museum.ts';
 import { ownVoiceLaunchCheck } from './own-voice.ts';
 import { secondReaderLaunchCheck } from './second-reader.ts';
@@ -112,10 +113,12 @@ export const coverageCheck: Check = {
   },
 };
 
-/** One unit of the administrative list: its key (the value of `unit_key`), its rank and its name in English. */
-export type Unit = { unit: string; kind: string; name: string };
-/** What a unit of the list still needs. `chapters` are the ids of all chapters; a place holds its lines in `x.chapter_lines`. */
-export function unitFaults(u: Unit, r: (Pick<R, 'label' | 'names' | 'geo' | 'x'> & { page: boolean }) | undefined, chapters: readonly string[]): string[] {
+export type { Unit } from '../lib/units.ts';
+/**
+ * What a unit of the list still needs. `chapters` are the ids of all chapters; a place holds its lines in `x.chapter_lines`, and in `x.chapter_none` the ages for
+ * which the page says that the museum holds nothing yet. That counts as a line, and is a fault where the museum does hold a record (`held`).
+ */
+export function unitFaults(u: Unit, r: (Pick<R, 'label' | 'names' | 'geo' | 'x'> & { page: boolean }) | undefined, chapters: readonly string[], held: (chapter: string) => number = () => 0): string[] {
   if (!r) return [`${u.name} (${u.kind} ${u.unit}) has no record`];
   const out: string[] = [];
   if (!r.page) out.push(`${u.name} has no page`);
@@ -123,8 +126,10 @@ export function unitFaults(u: Unit, r: (Pick<R, 'label' | 'names' | 'geo' | 'x'>
   if (!r.names?.some((n) => scriptsIn(n.t).length)) out.push(`${u.name} has no name in a script of the country`);
   if (!r.geo) out.push(`${u.name} has no position`);
   const lines = (r.x?.chapter_lines ?? {}) as Record<string, string>;
-  const without = chapters.filter((c) => !lines[c]?.trim());
+  const none = (r.x?.chapter_none ?? []) as string[];
+  const without = chapters.filter((c) => !lines[c]?.trim() && !none.includes(c));
   if (without.length) out.push(`${u.name} has no line for ${without.length} of ${chapters.length} chapters (${without.slice(0, 3).join(', ')}${without.length > 3 ? ', …' : ''})`);
+  for (const c of none) if (held(c)) out.push(`${u.name} says that the museum holds nothing for ${c}, and it holds ${held(c)} record(s) there: write a line (ingest/unit-lines.json)`);
   return out;
 }
 
@@ -133,13 +138,18 @@ export const placesCheck: Check = {
   about: 'every unit of the administrative list has a page, its names, a position and a line for every chapter',
   run() {
     const file = 'schema/admin.json';
-    const admin = museumSchema<{ unit_key?: string; units?: Unit[] }>('admin', {});
+    const admin = adminList();
     if (!admin.unit_key || !admin.units?.length) return [{ file, message: 'the administrative list is not there: "units" must hold every unit of the country as { unit, kind, name }, and "unit_key" the key of `x` that names it on a place' }];
     const store = load();
     const by = new Map<string, R>();
-    for (const r of store.byClass.get('place') ?? []) { const u = r.x?.[admin.unit_key]; if (typeof u === 'string') by.set(`${r.kind} ${u}`, r); }
-    placesCheck.note = `${admin.units.length} units`;
-    return admin.units.flatMap((u) => { const r = by.get(`${u.kind} ${u.unit}`); return unitFaults(u, r && { ...r, page: hasPage(store, r) }, store.chapters.map((c) => c.id)); }).map((message) => ({ file, message }));
+    for (const r of store.byClass.get('place') ?? []) { const u = unitOf(r, admin); if (u && (u.record !== r.id || r.x?.[admin.unit_key] === u.unit)) by.set(`${u.kind} ${u.unit}`, r); }
+    const chapters = store.chapters.map((c) => c.id);
+    const none = [...by.values()].reduce((n, r) => n + ((r.x?.chapter_none ?? []) as string[]).filter((c) => chapters.includes(c)).length, 0);
+    placesCheck.note = `${admin.units.length} units${none ? `; ${none} of ${admin.units.length * chapters.length} lines say that the museum holds nothing for the age yet` : ''}`;
+    const lost = admin.units.filter((u) => !by.has(`${u.kind} ${u.unit}`)).length;
+    if (lost) placesCheck.note += `; ${lost} have no record: name it in ${file} ("record"), museum unit-lines proposes`;
+    const held = none ? holdings([...records()].map(({ rec }) => rec), admin) : undefined;
+    return admin.units.flatMap((u) => { const r = by.get(`${u.kind} ${u.unit}`); return unitFaults(u, r && { ...r, page: hasPage(store, r) }, chapters, (c) => held?.of(u.unit, c).length ?? 0); }).map((message) => ({ file, message }));
   },
 };
 

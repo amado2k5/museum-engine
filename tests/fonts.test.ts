@@ -2,13 +2,15 @@
 // command that cuts them. The fonts are made here (tests/lib/tiny-font.ts).
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { findFontFaults, fontBudget, type FontInput } from '../tools/check/fonts.ts';
-import { readCmap } from '../tools/fonts/cmap.ts';
-import { scriptsOf, sourceMark, type SourceFace } from '../tools/fonts/faces.ts';
+import { readCmap, readNames } from '../tools/fonts/cmap.ts';
+import { copyrightOf, holdsReserved, reservedNames } from '../tools/fonts/licence.ts';
+import { firstFontFiles, typefaceCredits } from '../site/lib/assets.ts';
+import { readSources, scriptsOf, servedNames, sourceMark, standIns, type SourceFace } from '../tools/fonts/faces.ts';
 import { CUTS, sortIntoCuts } from '../tools/fonts/ranges.ts';
 import { rightmost } from '../tools/fonts/selectors.ts';
 import { readStyles, scriptOfLang, textOf } from '../tools/fonts/text.ts';
@@ -22,9 +24,9 @@ const SCRIPTS = [{ id: 'arab', lang: 'ar' }];
 const CSS = 'body{font:400 1rem/1.5 "Tiny Serif",serif}nav{font-family:var(--ui)}:root{--ui:Tiny Sans,"Tiny Serif",sans-serif}:lang(ar){font-family:"Tiny Arabic","Tiny Serif",serif}';
 const page = (body: string) => `<!doctype html><html lang="en" dir="ltr"><head><title>𒀀</title></head><body>${body}</body></html>`;
 
-type Case = { body?: string; css?: string; held?: Record<string, string>; scripts?: FontInput['config']['scripts']; budgets?: unknown; slug?: string; change?: (root: string) => void };
+type Case = { body?: string; css?: string; held?: Record<string, string>; scripts?: FontInput['config']['scripts']; budgets?: unknown; slug?: string; licence?: string; design?: object; change?: (root: string) => void };
 /** A museum with three tiny faces and one page, and what the check says of it. */
-function look(t: TestContext, { body = '<p>Tale</p>', css = CSS, held = {}, scripts = SCRIPTS, budgets = { fonts: 100_000 }, slug = 'turkey', change }: Case) {
+function look(t: TestContext, { body = '<p>Tale</p>', css = CSS, held = {}, scripts = SCRIPTS, budgets = { fonts: 100_000 }, slug = 'turkey', licence = 'A licence of a test.\n', design = {}, change }: Case) {
   const root = mkdtempSync(join(tmpdir(), 'fonts-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const put = (f: string, data: string | Buffer) => { mkdirSync(dirname(join(root, f)), { recursive: true }); writeFileSync(join(root, f), data); };
@@ -38,8 +40,8 @@ function look(t: TestContext, { body = '<p>Tale</p>', css = CSS, held = {}, scri
     const of = scriptsOf(face.family, ROLES, faces, scripts);
     return { family: face.family, weight: '400', style: 'normal', subset: 'latin', file, range: range(text[face.family]!), scripts: of, source: sourceMark(face, src, of) };
   });
-  put('site/design.json', JSON.stringify({ faces: ROLES }));
-  put('site/fonts/src/OFL.txt', 'A licence of a test.\n');
+  put('site/design.json', JSON.stringify({ name: 'The Test', faces: ROLES, ...design }));
+  put('site/fonts/src/OFL.txt', licence);
   put('site/fonts/sources.json', JSON.stringify({ faces }));
   put('site/fonts/fonts.json', JSON.stringify(rows));
   put('dist/index.html', page(body));
@@ -295,6 +297,106 @@ function museum(t: TestContext): { root: string; run: (words: string[], env?: Re
   return { root, run: (words, env = {}) => { const r = spawnSync(process.execPath, [join(ENGINE, 'bin/museum.ts'), ...words], { env: { ...process.env, MUSEUM_ROOT: root, ...env }, encoding: 'utf8' }); return { status: r.status, out: r.stdout + r.stderr }; } };
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Reserved font names. The licence is made up, in the form of the real ones.
+
+const RESERVING = (line: string) => `Copyright (c) 2001 The Makers of Nothing (https://type.example)\n${line}\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1.\n\n-----\nSIL OPEN FONT LICENSE Version 1.1 - 26 February 2007\n-----\n\nPREAMBLE\n"Reserved Font Name" refers to any names specified as such.\n3) No Modified Version may use the Reserved Font\nName(s) unless permission is granted.\n`;
+
+test('licence: the reserved names are read in every form, and a statement that cannot be read stops', () => {
+  for (const [line, names] of [
+    ['with Reserved Font Name "Tiny".', ['Tiny']], ['with\nReserved Font Names "Tiny" and "Small Works".', ['Tiny', 'Small Works']], ["with the Reserved Font Names 'A', 'B' and 'C'.", ['A', 'B', 'C']],
+    ['with Reserved Font Name EURO10.', ['EURO10']], ['with Reserved Font Name “Tiny”. Tiny is a mark.', ['Tiny']], ['with Reserved Font Name Tiny Serif, a mark of nobody', ['Tiny Serif']],
+    ['with no Reserved Font Name.', []], ['', []],
+  ] as const) assert.deepEqual(reservedNames(RESERVING(line)), { names }, line);
+  // Two makers, each with a statement of their own.
+  assert.deepEqual(reservedNames(`Copyright A\nwith the Reserved Font Name "Old".\n\n${RESERVING("with Reserved Font Names 'New' and 'X'.")}`).names, ['Old', 'New', 'X']);
+  assert.match(reservedNames(RESERVING('with Reserved Font Name (see below)')).unread!, /^Reserved Font Name \(see below\)/);
+  assert.equal(copyrightOf(RESERVING('with Reserved Font Name "Tiny".')), 'Copyright (c) 2001 The Makers of Nothing (https://type.example) with Reserved Font Name "Tiny".');
+  // Word by word, also in the form without spaces.
+  for (const name of ['Tiny Serif', 'BigTinySerif-Regular', 'TINY', 'Big tiny']) assert.equal(holdsReserved(name, ['No', 'Tiny']), 'Tiny', name);
+  for (const name of ['Destiny Serif', 'Tinycraft', 'Test Text']) assert.equal(holdsReserved(name, ['Tiny']), undefined, name);
+});
+
+test('fonts: a reserved name is refused in a cut file, in the manifest and in the styles', (t) => {
+  const licence = RESERVING('with Reserved Font Name "Serif".');
+  const old = look(t, { licence }).fonts.join('\n');
+  assert.match(old, /the manifest calls text\/Tiny-Serif\.woff2 "Tiny Serif": the licence of Tiny Serif reserves "Serif", and a cut file is a changed file; run `museum fonts:subset`, which calls it "Test Text"/);
+  assert.match(old, /the rule "body" names Tiny Serif: .*Its files are served as "Test Text": name that/);
+  assert.match(old, /an @font-face rule of the built styles is called Tiny Serif/);
+  assert.match(old, /the manifest is stale: Tiny Serif \(Tiny Serif\.ttf\) has no file/);
+  assert.doesNotMatch(old, /Tiny Sans: |Tiny Arabic: /);
+
+  // What the command makes of it: another name in the manifest and in the styles, and the old one on a page.
+  const design = { name: 'The Test', faces: ROLES };
+  const cutAgain = (inner = 'Test Text', id = 1) => (root: string) => {
+    const fonts = join(root, 'site/fonts');
+    const faces = readSources(fonts)!;
+    const { names, faults } = servedNames(design, faces, fonts, SCRIPTS);
+    assert.deepEqual(faults, []);
+    const at = join(fonts, 'fonts.json');
+    const rows = JSON.parse(readFileSync(at, 'utf8')) as { family: string; file: string; source: string; scripts: string[]; cutFrom?: string }[];
+    for (const r of rows) { const face = faces.find((f) => f.family === r.family)!; const { served } = names.get(face.family)!; r.source = sourceMark(face, readFileSync(join(fonts, 'src', face.file)), r.scripts, served); if (served !== r.family) { r.cutFrom = r.family; r.family = served; } }
+    writeFileSync(at, JSON.stringify(rows));
+    const css = join(root, 'dist/assets/site.css');
+    writeFileSync(css, readFileSync(css, 'utf8').replaceAll('"Tiny Serif"', '"Test Text"'));
+    writeFileSync(join(root, 'dist/assets/fonts/text/Tiny-Serif.woff2'), tinyWoff2(`${ASCII}ṣʿ`, 12, inner, id));
+  };
+  const body = '<p>The letters are cut from Tiny Serif.</p>';
+  assert.deepEqual(look(t, { licence, body, change: cutAgain() }).fonts, []);
+  assert.match(look(t, { licence, body, change: cutAgain('TinySerif-Regular', 6) }).fonts.join('\n'), /Tiny-Serif\.woff2 calls itself "TinySerif-Regular": the licence of Tiny Serif reserves "Serif"/);
+  // The copyright line inside the file may and must name it.
+  assert.deepEqual(look(t, { licence, body, change: cutAgain('Copyright, with Reserved Font Name "Serif"', 0) }).fonts, []);
+  assert.match(look(t, { licence, change: cutAgain() }).fonts.join('\n'), /no page says that "Test Text" was cut from Tiny Serif: the colophon names the face/);
+  // A name that nobody can read, and a museum without a name of its own.
+  assert.match(look(t, { licence: RESERVING('with Reserved Font Name (see below)') }).fonts.join('\n'), /the licence of Tiny Serif speaks of a reserved font name, and the engine cannot read which/);
+  assert.match(look(t, { licence, design: { name: '' } }).fonts.join('\n'), /site\/design\.json states no "name"/);
+  assert.match(look(t, { licence, design: { name: 'Serif House' } }).fonts.join('\n'), /reserves a name that also stands in "Serif House Text"/);
+});
+
+test('fonts: the served name comes from the role, and two faces never share one', (t) => {
+  const fonts = mkdtempSync(join(tmpdir(), 'served-'));
+  t.after(() => rmSync(fonts, { recursive: true, force: true }));
+  mkdirSync(join(fonts, 'src'));
+  writeFileSync(join(fonts, 'src/OFL.txt'), RESERVING('with Reserved Font Name "Tiny".'));
+  const faces = ['Tiny Serif', 'Tiny Sans', 'Tiny Arabic', 'Tiny Kufi', 'Tiny Hebrew', 'Free Serif'].map((family) => ({ family, file: 'x', weight: '400', licence: 'OFL.txt', ...(family === 'Tiny Hebrew' ? { subsets: ['hebr'] } : {}) }));
+  const { names, faults } = servedNames({ name: 'The Two Stones', faces: { ...ROLES, arabic: ['Tiny Arabic', 'Tiny Kufi'] } }, faces, fonts, SCRIPTS);
+  assert.deepEqual(faults, []);
+  assert.deepEqual([...names].map(([k, v]) => [k, v.served]), [['Tiny Serif', 'Two Stones Text'], ['Tiny Sans', 'Two Stones Interface'], ['Tiny Arabic', 'Two Stones Arabic'], ['Tiny Kufi', 'Two Stones Arabic 2'], ['Tiny Hebrew', 'Two Stones Hebrew'], ['Free Serif', 'Free Serif']]);
+  assert.match(names.get('Tiny Serif')!.copyright, /^Copyright \(c\) 2001 The Makers of Nothing/);
+  // The first files of a page are asked for under the served name.
+  const row = { family: 'Two Stones Text', cutFrom: 'Tiny Serif', weight: '400', style: 'normal', subset: 'latin', file: 'text/a.woff2', licence: 'text/OFL.txt', copyright: 'Copyright X' };
+  assert.deepEqual(firstFontFiles(['Two Stones Text'], [row]), ['/assets/fonts/text/a.woff2']);
+  assert.throws(() => firstFontFiles(['Tiny Serif'], [row]), /reserves its name, so its files are served as "Two Stones Text"/);
+  assert.deepEqual(typefaceCredits([row, { ...row, subset: 'latin-ext' }]), [{ family: 'Two Stones Text', cutFrom: 'Tiny Serif', copyright: 'Copyright X', licence: '/assets/fonts/text/OFL.txt' }]);
+});
+
+test('fonts: a face marked "used when a record needs it" may lie ready; without the mark it may not', (t) => {
+  // The face has a file and no rule names it; and it has no file at all, because no page shows its script.
+  const unnamed = { css: CSS, held: { 'Tiny Hebrew': 'א' } };
+  const uncut = (root: string) => { const f = join(root, 'site/fonts/fonts.json'); writeFileSync(f, JSON.stringify((JSON.parse(readFileSync(f, 'utf8')) as { family: string }[]).filter((r) => r.family !== 'Tiny Hebrew'))); rmSync(join(root, 'dist/assets/fonts/text/Tiny-Hebrew.woff2')); const c = join(root, 'dist/assets/site.css'); writeFileSync(c, readFileSync(c, 'utf8').replace(/@font-face\{font-family:"Tiny Hebrew".*\n/, '')); };
+  const row = (used?: string) => ({ design: { faces: { ...ROLES, scripts: [{ face: 'Tiny Hebrew', role: 'Hebrew names', ...(used ? { used } : {}) }] } } });
+  assert.match(look(t, { ...unnamed, ...row() }).fonts.join('\n'), /no rule of the styles names Tiny Hebrew, so nothing is set in it/);
+  assert.match(look(t, { ...unnamed, ...row(), change: uncut }).fonts.join('\n'), /Tiny Hebrew \(Tiny Hebrew\.ttf\) has no file that was cut from this source/);
+  for (const change of [undefined, uncut]) assert.deepEqual(look(t, { ...unnamed, ...row('when a record needs it'), ...(change ? { change } : {}) }).fonts, []);
+  assert.deepEqual(look(t, { ...unnamed, design: { faces: { ...ROLES, sign: { face: 'Tiny Hebrew', used: 'when a record needs it' } } } }).fonts, []);
+  // The mark excuses no letter: a page that shows the script needs the face.
+  assert.match(look(t, { ...unnamed, ...row('when a record needs it'), change: uncut, body: '<bdi lang="he">א</bdi>' }).fonts.join('\n'), /"א" \(U\+05D0\)/);
+});
+
+test('stand-ins: one for each weight and style that the design has, each measured on its own', () => {
+  const pair: [string, string] = ['Georgia', '/f/Georgia.ttf'];
+  const there = new Set(['/f/Georgia.ttf', '/f/Georgia Bold.ttf', '/f/Georgia Italic.ttf']);
+  const of = (faces: SourceFace[], heading?: number) => standIns(faces, heading, (p) => there.has(p)).map((x) => [x.weight, x.style, x.local, x.file, x.axes?.wght]);
+  const face = (weight: string, file: string, more = {}) => ({ family: 'A', file, weight, ...more });
+  assert.deepEqual(of([face('400', 'a', { fallback: pair }), face('700', 'b'), face('400', 'c', { style: 'italic' }), { family: 'B', file: 'd', weight: '400' }]), [[400, 'normal', 'Georgia', 'a', undefined], [700, 'normal', 'Georgia Bold', 'b', undefined], [400, 'italic', 'Georgia Italic', 'c', undefined]]);
+  // A variable font: the weights of the design inside its range.
+  assert.deepEqual(of([face('300 800', 'v', { fallback: pair })], 600), [[400, 'normal', 'Georgia', 'v', 400], [600, 'normal', 'Georgia Bold', 'v', 600]]);
+  assert.deepEqual(of([face('300 500', 'v', { fallback: pair })], 600), [[400, 'normal', 'Georgia', 'v', 400]]);
+  // The device has no slanted bold: no row, and the browser makes one from the plain stand-in. A pair of the row itself is taken as it stands.
+  assert.deepEqual(of([face('400', 'a', { fallback: pair }), face('700', 'b', { style: 'italic' })]), [[400, 'normal', 'Georgia', 'a', undefined]]);
+  assert.deepEqual(of([face('700', 'b', { fallback: ['Times New Roman Bold', '/f/T.ttf'] })]), [[700, 'normal', 'Times New Roman Bold', 'b', undefined]]);
+});
+
 test('fonts:subset: without the Python packages or a build it stops with the way to go on', (t) => {
   const { root, run } = museum(t);
   // Python without its site packages, whatever this machine has.
@@ -364,4 +466,61 @@ test('fonts:subset: the same pages give the same files, and the check passes on 
   const whole = run(['fonts:subset', '--whole'], { MUSEUM_PYTHON: python });
   assert.equal(whole.status, 0, whole.out);
   assert.match(readFileSync(join(root, 'site/fonts/fonts.json'), 'utf8'), /U\+062A/);
+});
+
+test('fonts:subset: the letters of a page that waits for its second reader are cut, though no built page shows them', { skip: ready ? false : `${wants.join(' and ')} are not installed for ${python}` }, (t) => {
+  const { root, run } = museum(t);
+  const cut = () => { const got = run(['fonts:subset'], { MUSEUM_PYTHON: python }); assert.equal(got.status, 0, got.out); return readFileSync(join(root, 'site/fonts/fonts.json'), 'utf8'); };
+  const Z = /U\+017D/;
+  assert.doesNotMatch(cut(), Z);
+  // A frame of the test museum names this event, and no line says that anybody read it.
+  mkdirSync(join(root, 'data/event'), { recursive: true });
+  writeFileSync(join(root, 'data/event/test-00.jsonl'), `${JSON.stringify({ id: 'event/test-expulsion', kind: 'event', label: 'Test Expulsion', src: [{ id: 'source/test-book' }], prov: { by: 'test', v: 1 } })}\n`);
+  assert.doesNotMatch(cut(), Z);
+  mkdirSync(join(root, 'content/en/event'), { recursive: true });
+  writeFileSync(join(root, 'content/en/event/test-expulsion.md'), 'A word with \u017d.\n');
+  assert.match(cut(), Z);
+});
+
+test('fonts:subset: reserved names, mirrored signs, a licence in a folder and the stand-ins', { skip: ready ? false : `${wants.join(' and ')} are not installed for ${python}` }, (t) => {
+  const { root, run } = museum(t);
+  const put = (f: string, data: string | Buffer) => { mkdirSync(dirname(join(root, f)), { recursive: true }); writeFileSync(join(root, f), data); };
+  put('site/design.json', JSON.stringify({ name: 'The Test', type: { headingWeight: 700 }, faces: ROLES }));
+  put('site/fonts/src/serif/LICENSE', RESERVING('with Reserved Font Name "Serif".'));
+  put('site/fonts/src/serif.ttf', tinyTtf(`${ASCII}‹›«»ṣ`, 'Tiny Serif'));
+  put('site/fonts/src/serif-bold.ttf', tinyTtf(`${ASCII}‹›«»ṣ`, 'Tiny Serif'));
+  for (const f of ['Stand In.ttf', 'Stand In Bold.ttf']) put(`device/${f}`, tinyTtf(ASCII, 'Stand In'));
+  const at = join(root, 'site/fonts/sources.json');
+  const { faces } = JSON.parse(readFileSync(at, 'utf8')) as { faces: SourceFace[] };
+  const [serif, ...others] = faces as [SourceFace, ...SourceFace[]];
+  writeFileSync(at, JSON.stringify({ faces: [{ ...serif, licence: 'serif/LICENSE', fallback: ['Stand In', join(root, 'device/Stand In.ttf')] }, { ...serif, licence: 'serif/LICENSE', file: 'serif-bold.ttf', weight: '700' }, ...others] }));
+  // The page shows one half of the pair alone; the file holds both, and the manifest says so.
+  put('dist/index.html', page('<p>Qaṣr › Tiny Serif</p>'));
+  put('dist/a/index.html', page('<p><bdi lang="ar">باب</bdi></p>'));
+  const got = run(['fonts:subset'], { MUSEUM_PYTHON: python });
+  assert.equal(got.status, 0, got.out);
+  assert.match(got.out, /Tiny Serif: its licence reserves "Serif", so the cut files are called "Test Text"/);
+  const rows = JSON.parse(readFileSync(join(root, 'site/fonts/fonts.json'), 'utf8')) as { family: string; cutFrom?: string; weight: string; subset: string; file: string; range: string; copyright: string; licence: string }[];
+  const latin = rows.find((r) => r.family === 'Test Text' && r.subset === 'latin' && r.weight === '400')!;
+  assert.equal(latin.cutFrom, 'Tiny Serif');
+  assert.match(latin.range, /U\+2039-203A/);
+  assert.match(latin.copyright, /^Copyright \(c\) 2001/);
+  assert.match(latin.file, /^text\/test-text-regular-latin-/);
+  assert.deepEqual(readNames(readFileSync(join(root, 'site/fonts', latin.file))).sort(), ['Test Text', 'Test Text Regular', 'TestText-Regular']);
+  assert.ok(existsSync(join(root, 'site/fonts', latin.licence)) && latin.licence === 'text/serif/LICENSE');
+  const css = readFileSync(join(root, 'site/styles/fonts.css'), 'utf8');
+  assert.doesNotMatch(css, /Tiny Serif/);
+  assert.match(css, /font-family: "Test Text Fallback"; font-style: normal; font-weight: 400; src: local\("Stand In"\)/);
+  assert.match(css, /font-family: "Test Text Fallback"; font-style: normal; font-weight: 700; src: local\("Stand In Bold"\)/);
+  cpSync(join(root, 'site/fonts/text'), join(root, 'dist/assets/fonts/text'), { recursive: true });
+  writeFileSync(join(root, 'dist/assets/site.css'), css + CSS.replaceAll('Tiny Serif', 'Test Text'));
+  const good = run(['check:built', 'fonts']);
+  assert.equal(good.status, 0, good.out);
+});
+
+test('fonts:subset: a table of places that cannot be written again is kept whole', { skip: ready ? false : `${wants.join(' and ')} are not installed for ${python}` }, (t) => {
+  const { root } = museum(t);
+  const r = spawnSync(python, [join(ENGINE, 'tests/lib/subset_overflow.py'), ENGINE, join(root, 'site/fonts/src/sans.ttf')], { env: { ...process.env, MUSEUM_ROOT: root, PYTHONDONTWRITEBYTECODE: '1' }, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /cannot be written again; it is kept whole[\s\S]*whole/);
 });

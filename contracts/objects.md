@@ -379,7 +379,8 @@ The shared code goes into `tools/ingest/lib/picture.ts`, because the family `com
 4. `credit`: the `credit` of the manifest line, word for word, when it has one (409 of the 436 Wellcome lines). Otherwise `<label of the holder>, <credit line>, <accession number>`,
    without the part that is missing. Berlin adds `, photograph: <photographer>`.
 5. `desc` is the text for people who do not see the picture. The importer writes `<label>, <place in the holder's words>, <date in the holder's words>`. It names what
-   the thing is, and says nothing of what the picture shows. A better sentence is written by a person.
+   the thing is, and says nothing of what the picture shows. A better sentence is written by a person, in `ingest/alt.json` of the museum: the gate puts it on the record as `x.alt`, and
+   the page says it in the place of `desc` (`docs/engineering/03-data-and-ingest.md`, section 7a). The importer never writes `x.alt`.
 6. `facts`: `licence`, for example `CC0 1.0`. `page`: the page at the holder. `x`: `{ "set": "objects-<source>", "original": <manifest path> }`.
 7. `rel`: `[["depicts", <id of the object>, { "s": 0 }]]`.
 8. `opts.lines[0][0]` is the manifest path of the picture file.

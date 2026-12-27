@@ -11,8 +11,7 @@ All counts were measured on 26 December 2026 from the manifest lines (the latest
 EDH is the Epigraphic Database Heidelberg. IAph is "Inscriptions of Aphrodisias" (King's College London, 2007). DHARMA is a project on the inscriptions of South and Southeast Asia.
 Oracc is a collection of cuneiform texts. eBL is the electronic Babylonian Library. PAT, IGLS, CIS and RES are printed collections of inscriptions; a number in one of them names one inscription.
 
-**The most important fact.** EDH, DHARMA and the Urartian texts are under CC BY-SA. Today the build of a museum **stops** on a record that rests on a data source with that licence
-(`termsOf` in `site/lib/licence.ts`). The first step of E-11 gives the engine the rule of section 1a. After it these inscriptions are written like the others.
+**The most important fact.** EDH, DHARMA and the Urartian texts are under CC BY-SA. The engine has the rule of section 1a for them (`termsOf` and `dataFiles` in `site/lib/licence.ts`), so these inscriptions are written like the others.
 
 The lead's rulings of 26 December 2026 are in the sections. Section 11 holds only what waits for somebody else.
 
@@ -40,7 +39,9 @@ The lead's rulings of 26 December 2026 are in the sections. Section 11 holds onl
 
 ## 1a. The rule for CC BY-SA (one rule for all families)
 
-Built in E-11, step 1. E-09 and E-10 use it.
+**Built** on 26 December 2026 (decision E29, point M), but for the files of texts and shapes in the last row but one, which the orders that make them write. E-09 and E-10 use it.
+
+The licence of a data file stands in `data/index.json`, beside its name, its sources and their credit, as for the ODbL: a line of the file is a record, and nothing else stands in it. Wikipedia stays a source that is cited: its text is not copied, so it is no data source and has no part in this rule.
 
 1. **Content** from a CC BY-SA source is published with its licence and its credit, marked on the page, in a data file of its own under CC BY-SA. It is never merged into the file under the museum's own licence. The engine already does this for ODbL.
 2. **Facts** taken from such a source (a find-spot, a date, a measure, an identifier) are facts. They go into any record, with the source in `src`.

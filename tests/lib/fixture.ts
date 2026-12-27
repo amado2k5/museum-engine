@@ -35,12 +35,12 @@ const picture = (n: string, label: string, lic: string, more: Partial<Rec> = {})
   src: [{ id: 'source/test-collection', loc: n, url: `https://collection.example/${n}` }], ...more,
 });
 
-/** A line of a unit for every chapter, as the check `places-complete` asks for it. */
+/** A line of a unit for every chapter, as the check `places-complete` asks for it. Those of the north, and its key, come from files of the museum: ingest/unit-lines.json and schema/admin.json. */
 const lines = (where: string) => ({ 'period/test-chapter-one': `A made-up line on the ${where} in the first chapter.`, 'period/test-chapter-two': `A made-up line on the ${where} in the second chapter.` });
 
 // The places: one country, two provinces, two communes, and what lies in them.
 add('place/test-country', 'country', 'Testland', { imp: 1, geo: [5, 5], geop: 'centroid' });
-add('place/test-province-north', 'province', 'Test Province North', { imp: 1, geo: [7.5, 5], geop: 'centroid', names: [{ t: 'شمال الاختبار', lang: 'ar', s: 0 }], x: { unit: 'tn', chapter_lines: lines('north') }, rel: [['located_in', 'place/test-country']] });
+add('place/test-province-north', 'province', 'Test Province North', { imp: 1, geo: [7.5, 5], geop: 'centroid', names: [{ t: 'شمال الاختبار', lang: 'ar', s: 0 }], rel: [['located_in', 'place/test-country']] });
 add('place/test-province-south', 'province', 'Test Province South', { imp: 1, geo: [2.5, 5], geop: 'centroid', names: [{ t: 'جنوب الاختبار', lang: 'ar', s: 0 }], x: { unit: 'ts', chapter_lines: lines('south') }, rel: [['located_in', 'place/test-country']] });
 add('place/test-commune-one', 'commune', 'Test Commune One', { geo: [7, 4], x: { unit: 'tn' }, rel: [['located_in', 'place/test-province-north']] });
 add('place/test-commune-two', 'commune', 'Test Commune Two', { geo: [3, 6], x: { unit: 'ts' }, rel: [['located_in', 'place/test-province-south']] });
@@ -81,6 +81,9 @@ add('monument/test-mosque', 'mosque', 'Test Mosque', { geo: [7.15, 4.2], start: 
 add('monument/test-church', 'church', 'Test Church', { geo: [3.05, 6.05], start: { y: 560 }, names: [{ t: 'ܥܕܬܐ', lang: 'syc', s: 0 }], rel: [['located_in', 'place/test-town-beta'], ['near', 'monument/test-temple']] });
 add('object/test-tool', 'stone-tool', 'Test Tool', { start: { y: -300000, p: 'ka' }, rel: [['found_at', 'place/test-ruin-delta'], ['held_by', 'holder/test-holder-one']], facts: [{ k: 'accession number', v: 'T.1', s: 0 }] });
 add('object/test-tablet', 'inscription', 'Test Tablet', { start: { y: -800, p: 'century' }, names: [{ t: '𒁾', lang: 'akk', s: 0 }], rel: [['found_at', 'place/test-ruin-delta'], ['held_by', 'holder/test-holder-one']], facts: [{ k: 'accession number', v: 'T.2', s: 0 }], img: ['media/test-1'] });
+// An inscription with its text from an edition under CC BY-SA: it stands in a data file of its own (contracts/inscriptions.md, section 1a).
+add('object/test-stone', 'inscription', 'Test Stone', { start: { y: 230 }, rel: [['found_at', 'place/test-town-beta'], ['held_by', 'holder/test-holder-one']], facts: [{ k: 'accession number', v: 'T.7', s: 0 }],
+  src: [{ id: 'source/test-inscriptions', loc: 'TI 1', url: 'https://inscriptions.example/1' }], x: { text: [{ role: 'edition', lang: 'ar', t: 'هذا حجر\nللاختبار', by: 'Test Editor', s: 0 }, { role: 'translation', lang: 'en', t: 'This is a stone\nfor the test', by: 'Test Editor', s: 0 }] } });
 add('object/test-coin', 'coin', 'Test Coin', { start: { y: 210 }, end: { y: 220 }, rel: [['in_reign_of', 'person/test-ruler-one'], ['held_by', 'holder/test-holder-one']], facts: [{ k: 'accession number', v: 'T.3', s: 0 }] });
 add('object/test-remains', 'human-remains', 'Test Human Remains', { start: { y: 300, p: 'century' }, flags: ['human-remains'], rel: [['found_at', 'place/test-ruin-delta'], ['held_by', 'holder/test-holder-one']], img: ['media/test-4', 'media/test-6'], facts: [{ k: 'accession number', v: 'T.4', s: 0 }] });
 add('object/test-manuscript', 'manuscript', 'Test Manuscript', { start: { y: 1400 }, flags: ['prophet-depiction'], rel: [['made_in', 'place/test-town-alpha'], ['held_by', 'holder/test-holder-one']], facts: [{ k: 'accession number', v: 'T.5', s: 0 }] });

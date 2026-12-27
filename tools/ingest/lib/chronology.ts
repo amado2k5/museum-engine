@@ -29,7 +29,8 @@ type Periods = {
 };
 const PERIODS = museumSchema<Periods>('periods', { chapters: [] });
 
-export const CHAPTERS: Chapter[] = PERIODS.chapters;
+/** A chapter without an end is the open one, like a chapter whose end is null: it goes on today. */
+export const CHAPTERS: Chapter[] = PERIODS.chapters.map((c) => ({ ...c, end: c.end ?? null }));
 
 /** A number that only the museum can state. A tool that needs it and does not find it stops: no country's year is a default. */
 function stated(key: 'first_sure_year' | 'first_dated_year'): number {

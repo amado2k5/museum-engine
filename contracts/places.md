@@ -77,7 +77,7 @@ It is a port of Egypt's `/Volumes/egypt-build/egypt-museum/tools/ingest/wikidata
 rules as they are: statements of rank "deprecated" are dropped; a normal statement beside a preferred one is marked `n: 1`; a
 position off the Earth is dropped; positions have five decimals. Add:
 
-1. Properties: P300 (the ISO code of a unit) and P2561 (name).
+1. Properties: P300 (the ISO code of a unit), P2561 (name), and those by which an organisation is tied to people and people to it: P945, P1416, P488, P3975, P169, P1037, P35, P6 (`contracts/wikidata.md`, section 3.1).
 2. Qualifiers kept: P580 P582 P585 P1545 P1365 P1366 P642 P1326 P1319 P518 P2241 P1480 P5102 P1039 P1001, and the unit. They are written into `compact.meta.json` as `quals`, for `needQualifiers`.
 3. Two new keys: `l` (labels by language) and `al` (aliases by language), **only** for the languages of section 3.2. `en`, `ar`, `aen` and `aar` stay, because the shared library reads them. P18 and P373 stay too: the importer writes them as identifiers in `x` (section 3).
 4. A new key `f`: the path of the part file. It becomes the manifest line of the record.
@@ -298,6 +298,37 @@ A relation to a place that has no record is not written, and is counted.
 There are none. Every date in these files is a Wikidata time (`+1956-12-07T00:00:00Z`, precision 11 = day, 10 = month, 9 = year, 8 =
 decade, 7 = century, 6 or less = millennium) and is read by `dateFromWikidata` in `lib/chronology.ts`. A year before
 `first_dated_year` becomes "circa" in the writer.
+
+### 3.6 The units: which record stands for one, and a line for every age
+
+`museum check:launch places-complete` asks of every unit of `schema/admin.json`: a page, its names, a position, and a line for every chapter. The importer
+writes none of this from the harvest. A person writes two files, and the gate puts them on the records.
+
+**The record of a unit.** A row of `units` in `schema/admin.json` may name it:
+
+```json
+{ "unit_key": "unit", "levels": [ … ], "units": [ { "unit": "tn", "kind": "province", "name": "Test Province North", "record": "place/test-province-north" } ] }
+```
+
+The gate writes `x[<unit_key>] = <unit>` on that record. It stops when the record is not there after all steps, when its class is not `place`, when its `kind` is not the
+kind of the row, and when two rows name one record. `museum unit-lines` lists the rows without a `record`, with the places of the same name as proposals. A person or an order picks: a name is not a place.
+The key of the unit is not a line of the ledger: when the row goes, the key goes with the next import.
+
+**The lines.** `ingest/unit-lines.json`, for the value of `unit_key` and the id of the chapter:
+
+```json
+{ "v": 1, "lines": { "tn": {
+  "period/test-chapter-one": { "line": "One sentence, at most 200 signs.", "src": "source/test-book", "at": "p. 5" },
+  "period/test-chapter-two": { "none": true } } } }
+```
+
+- The gate writes a line as `x.chapter_lines[<chapter>]` and its source as a row of `src`, which `x.s.chapter_lines[<chapter>]` names. The page prints the line with that number.
+- It stops on an unknown unit, an unknown chapter, a source without a record, a line without a source or without its place in it, more than 200 signs, a word that `own-voice` refuses, and an entry of the hard block (by its number alone).
+- `{ "none": true }` stands where the museum holds no record of that age in that unit. The page prints the engine's sentence "This museum holds nothing for this age here yet." The check counts it as a line and
+  prints how many there are. The gate and the check refuse it where the museum does hold a record there.
+
+**`museum unit-lines`** prints the units by age: how many records the museum holds there (by the tie to a place, by the area when it has one unit alone, and by the dates), and whether a line stands.
+`museum unit-lines --fill` writes the entry `none` where the museum holds nothing and no line stands, and takes it away where the museum holds something now. It never touches a line that a person wrote.
 
 ## 4. Which places become records
 

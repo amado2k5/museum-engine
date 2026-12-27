@@ -14,7 +14,7 @@ The museum names its faces in site/fonts/sources.json, under "faces":
                                                             with --whole, the cuts to make (optional for a face with a role)
       "axes": { "opsz": 20, "wght": [400, 700] },           the limits of a variable font (optional)
       "regular": { "opsz": 20, "wght": 400 },               the cut that the fallback face is measured against
-      "fallback": ["Georgia", "/System/Library/Fonts/Supplemental/Georgia.ttf"],
+      "fallback": ["Georgia", "/System/Library/Fonts/Supplemental/Georgia.ttf"],   the plain face; the bold and the italic beside it are found
       "covers": "āīū…",                                     letters that the source must carry (optional)
       "licence": "OFL-Some.txt" }
 
@@ -22,9 +22,10 @@ What it does:
 1. Checks the coverage: every letter of "covers" must be in the file. A missing letter stops the run.
 2. Cuts each face into one file for each cut (`unicode-range`), so a page downloads only the ranges it shows.
 3. Names each file by the hash of its content, so it can be cached for a year.
-4. Writes the @font-face rules, and for a face with "fallback" a face of the device with adjusted metrics, so the swap
-   does not move the lines. Writes the manifest: for each file the code points that it holds, the scripts that its family
-   sets and the mark of its source. The pages (preloads) and the checks `scripts` and `fonts` read it.
+4. Gives a cut file another name where the licence of its face reserves the name (tools/fonts/licence.ts says which and why).
+5. Writes the @font-face rules, and for a family with "fallback" a face of the device with adjusted metrics for each weight and
+   style, so the swap does not move the lines. Writes the manifest: for each file the code points that it holds, the scripts
+   that its family sets and the mark of its source. The pages (preloads) and the checks `scripts` and `fonts` read it.
 
 The output is committed. CI does not run this tool; it uses the committed files.
 """
@@ -54,13 +55,13 @@ for line in (Path(__file__).parent / "requirements.txt").read_text(encoding="utf
 
 from fontTools import subset  # noqa: E402
 from fontTools.ttLib import TTFont  # noqa: E402
+from fontTools.ttLib.tables.DefaultTable import DefaultTable  # noqa: E402
+from fontTools.ttLib.tables.otBase import OTLOffsetOverflowError  # noqa: E402
 from fontTools.varLib import instancer  # noqa: E402
 
 SRC = ROOT / "site" / "fonts" / "src"
 OUT = ROOT / "site" / "fonts" / "text"
 CSS = ROOT / "site" / "styles" / "fonts.css"
-PLAN = json.loads(sys.stdin.read())
-FACES = [p["face"] for p in PLAN]
 
 # Letter frequencies of English text, for the average width of a line of text.
 FREQ = {" ": 18.0, "e": 10.2, "t": 7.5, "a": 6.5, "o": 6.2, "i": 5.7, "n": 5.7, "s": 5.3, "r": 5.0, "h": 5.0,
@@ -76,9 +77,9 @@ def avg_width(font: TTFont) -> float:
     return sum(hmtx[cmap[ord(ch)]][0] * w for ch, w in FREQ.items()) / total / upm
 
 
-def check_coverage() -> None:
+def check_coverage(faces: list[dict]) -> None:
     missing: list[str] = []
-    for face in FACES:
+    for face in faces:
         cmap = TTFont(SRC / face["file"]).getBestCmap()
         gone = sorted({ch for ch in face.get("covers", "") if ord(ch) not in cmap})
         if gone:
@@ -88,34 +89,87 @@ def check_coverage() -> None:
         sys.exit(1)
 
 
-def cut(path: Path, codepoints: list[int], limits: dict | None, keep_all: bool = False) -> tuple[bytes, list[int]]:
-    # recalcTimestamp=False: the same input gives the same bytes, so a file name changes only with its content.
-    font = TTFont(path, recalcTimestamp=False)
-    if not set(codepoints) & set(font.getBestCmap()):
-        return b"", []
-    if limits:
-        # Save and read the narrowed font again: the subsetter needs the variation data in its final form.
-        narrowed = io.BytesIO()
-        instancer.instantiateVariableFont(font, limits).save(narrowed)
-        narrowed.seek(0)
-        font = TTFont(narrowed, recalcTimestamp=False)
-    have = sorted(set(codepoints) & set(font.getBestCmap()))
+def codes_of(font: TTFont) -> list[int]:
+    """The code points that a font has a glyph for, in every map of Unicode."""
+    return sorted({c for t in font["cmap"].tables if t.format != 14 and (t.platformID == 0 or (t.platformID == 3 and t.platEncID in (1, 10))) for c in t.cmap})
+
+
+# The names by which a program calls a font. The copyright line (0) and the licence (13, 14) are none of them, and stay as they are.
+CALLED = (1, 3, 4, 6, 16, 18, 21, 25)
+
+
+def rename(font: TTFont, served: str, style: str) -> None:
+    """Puts another name in the place of every name by which a program calls the font."""
+    names = font["name"]
+    names.names = [n for n in names.names if n.nameID not in CALLED]
+    post = "".join(c for c in f"{served}-{style}" if c.isascii() and (c.isalnum() or c == "-"))
+    for number, text in ((1, served), (3, f"{served} {style}"), (4, f"{served} {style}"), (6, post)):
+        names.setName(text, number, 3, 1, 0x409)
+    if "CFF " in font:
+        cff = font["CFF "].cff
+        cff.fontNames[0] = post
+        for key, text in (("FullName", f"{served} {style}"), ("FamilyName", served)):
+            if hasattr(cff.topDictIndex[0], key):
+                setattr(cff.topDictIndex[0], key, text)
+
+
+def subset_to(font: TTFont, codepoints: list[int], keep_all: bool, keep_places: bool) -> bytes:
     options = subset.Options()
     options.flavor = "woff2"
     # Latin keeps the features that text needs. Every other script keeps all of them: Arabic needs them to join, Hebrew to
     # place its points, Javanese to form its clusters.
     options.layout_features = ["*"] if keep_all else ["ccmp", "locl", "mark", "mkmk", "kern", "liga", "clig", "calt", "rlig", "smcp", "c2sc", "frac", "sups"]
-    options.name_IDs = [1, 2, 3, 4, 5, 6, 13, 14]
+    # The copyright line (0) goes with every copy: condition 2 of the SIL Open Font License.
+    options.name_IDs = [0, 1, 2, 3, 4, 5, 6, 13, 14]
     options.notdef_outline = True
     options.desubroutinize = True
     options.drop_tables += ["DSIG", "FFTM"]
+    kept: dict[str, bytes] = {}
+    glyphs: list[str] = []
+    if keep_places:
+        # The two tables that place the marks go in as they are. They name each glyph by its number, so every glyph keeps its number, up to the last one.
+        kept = {tag: font.getTableData(tag) for tag in ("GPOS", "GDEF") if tag in font}
+        options.retain_gids = True
+        glyphs = [font.getGlyphOrder()[-1]]
+        options.drop_tables += list(kept)
     sub = subset.Subsetter(options)
-    sub.populate(unicodes=have)
+    sub.populate(unicodes=codepoints, glyphs=glyphs)
     sub.subset(font)
+    for tag, data in kept.items():
+        table = DefaultTable(tag)
+        table.data = data
+        font[tag] = table
     buf = io.BytesIO()
     font.flavor = "woff2"
     font.save(buf)
-    return buf.getvalue(), have
+    return buf.getvalue()
+
+
+def cut(path: Path, codepoints: list[int], limits: dict | None, keep_all: bool = False, name: tuple[str, str] | None = None) -> tuple[bytes, list[int]]:
+    def opened() -> TTFont:
+        # recalcTimestamp=False: the same input gives the same bytes, so a file name changes only with its content.
+        font = TTFont(path, recalcTimestamp=False)
+        if limits:
+            # Save and read the narrowed font again: the subsetter needs the variation data in its final form.
+            narrowed = io.BytesIO()
+            instancer.instantiateVariableFont(font, limits).save(narrowed)
+            narrowed.seek(0)
+            font = TTFont(narrowed, recalcTimestamp=False)
+        if name:
+            rename(font, *name)
+        return font
+
+    have = sorted(set(codepoints) & set(TTFont(path).getBestCmap()))
+    if not have:
+        return b"", []
+    try:
+        data = subset_to(opened(), have, keep_all, False)
+    except OTLOffsetOverflowError:
+        # A large table of places (GPOS) can be too long for its own offsets when it is written again (Harmattan, with whole ranges). It is then kept as the source has it.
+        print(f"{path.name}: the table that places the marks cannot be written again; it is kept whole, and the file is larger.")
+        data = subset_to(opened(), have, keep_all, True)
+    # What the file really holds: fontTools keeps the mirror of a bracket or a quotation mark with it, because text from right to left shows it.
+    return data, codes_of(TTFont(io.BytesIO(data)))
 
 
 def css_range(have: list[int]) -> str:
@@ -133,58 +187,62 @@ def css_range(have: list[int]) -> str:
 
 
 def main() -> int:
-    check_coverage()
+    given = json.loads(sys.stdin.read())
+    plan = given["faces"]
+    faces = [p["face"] for p in plan]
+    check_coverage(faces)
     OUT.mkdir(parents=True, exist_ok=True)
     for old in OUT.glob("*.woff2"):
         old.unlink()
     rules: list[str] = []
     report: list[dict] = []
-    for part in PLAN:
+    for part in plan:
         face = part["face"]
-        family, source, weight, style = face["family"], face["file"], face["weight"], face.get("style", "normal")
+        family, source, weight, style = part["served"], face["file"], face["weight"], face.get("style", "normal")
+        renamed = family != face["family"]
         limits = {k: tuple(v) if isinstance(v, list) else v for k, v in face["axes"].items()} if face.get("axes") else None
+        slug = family.lower().replace(" ", "-")
+        tag = {"400": "regular", "700": "bold"}.get(weight, "var" if " " in weight else weight)
+        if style == "italic":
+            tag = "italic" if tag == "regular" else f"{tag}-italic"
         for one in part["cuts"]:
             name = one["name"]
-            data, have = cut(SRC / source, one["codes"], limits, keep_all=one["script"] is not None)
+            data, have = cut(SRC / source, one["codes"], limits, one["script"] is not None, (family, tag.title()) if renamed else None)
             if not have:
                 continue
             digest = hashlib.sha256(data).hexdigest()[:10]
-            slug = family.lower().replace(" ", "-")
-            tag = {"400": "regular", "700": "bold"}.get(weight, "var" if " " in weight else weight)
-            if style == "italic":
-                tag = "italic" if tag == "regular" else f"{tag}-italic"
             file = f"{slug}-{tag}-{name}-{digest}.woff2"
             (OUT / file).write_bytes(data)
             report.append({"family": family, "weight": weight, "style": style, "subset": name, "file": f"text/{file}",
                            "bytes": len(data), "range": css_range(have), **({"script": one["script"]} if one["script"] else {}),
-                           "scripts": part["scripts"], "source": part["source"]})
+                           "scripts": part["scripts"], "source": part["source"], **({"cutFrom": face["family"]} if renamed else {}),
+                           "licence": f'text/{face["licence"]}', "copyright": part["copyright"]})
             rules.append(
                 f'@font-face {{ font-family: "{family}"; font-style: {style}; font-weight: {weight}; font-display: swap; '
                 f'src: url("/assets/fonts/text/{file}") format("woff2"); unicode-range: {css_range(have)}; }}')
-    # Fallback faces: the device typeface, scaled so that a line of text is as wide and as tall as in the museum's.
-    for face in FACES:
-        if not face.get("fallback"):
-            continue
-        family, (local, path) = face["family"], face["fallback"]
-        ours = TTFont(SRC / face["file"])
-        if face.get("regular"):
-            ours = instancer.instantiateVariableFont(ours, face["regular"])
-        if not Path(path).exists():
-            print(f"The device typeface {local} is not on this machine; run this tool on a Mac.", file=sys.stderr)
+    # Fallback faces: the device typeface, scaled so that a line of text is as wide and as tall as in the museum's. Each weight
+    # and each style has its own: a bold line is wider than a plain one.
+    for one in given["fallbacks"]:
+        ours = TTFont(SRC / one["file"])
+        if one.get("axes") and "fvar" in ours:
+            ours = instancer.instantiateVariableFont(ours, one["axes"])
+        if not Path(one["path"]).exists():
+            print(f"The device typeface {one['local']} is not on this machine; run this tool on a Mac.", file=sys.stderr)
             return 1
-        theirs = TTFont(path)
-        adjust = avg_width(ours) / avg_width(theirs)
+        adjust = avg_width(ours) / avg_width(TTFont(one["path"]))
         upm = ours["head"].unitsPerEm
         hhea = ours["hhea"]
         rules.append(
-            f'@font-face {{ font-family: "{family} Fallback"; src: local("{local}"); '
+            f'@font-face {{ font-family: "{one["served"]} Fallback"; font-style: {one["style"]}; font-weight: {one["weight"]}; src: local("{one["local"]}"); '
             f'size-adjust: {adjust * 100:.2f}%; ascent-override: {hhea.ascent / upm / adjust * 100:.2f}%; '
             f'descent-override: {-hhea.descent / upm / adjust * 100:.2f}%; line-gap-override: {hhea.lineGap / upm / adjust * 100:.2f}%; }}')
     CSS.write_text(
         "/* Made by `museum fonts:subset`. Do not edit by hand. */\n"
         + "\n".join(rules) + "\n", encoding="utf-8")
-    (OUT.parent / "fonts.json").write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8")
-    for name in sorted({f["licence"] for f in FACES if f.get("licence")}):
+    (OUT.parent / "fonts.json").write_text(json.dumps(report, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    for name in sorted({f["licence"] for f in faces if f.get("licence")}):
+        # A licence may lie in a folder of its own ("inter/LICENSE").
+        (OUT / name).parent.mkdir(parents=True, exist_ok=True)
         # Unix line ends: one of the licence files comes with Windows line ends.
         (OUT / name).write_bytes((SRC / name).read_bytes().replace(b"\r\n", b"\n"))
     total = sum(r["bytes"] for r in report)

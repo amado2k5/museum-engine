@@ -1,9 +1,9 @@
 // `museum fonts:subset`: cuts the typefaces of site/fonts/src/ to the characters that the museum shows.
 //
 // It reads the built pages, not the records: only a page says what is really shown, in which language, with the words of the
-// interface and the signs that a template prints, and the check `fonts` reads the same pages by the same reader (text.ts). Three things are
-// added, because they may stand on a page later without a new cut: all of ASCII, the interface strings (a script prints some of them), and the letters of
-// the names in other scripts in the records (the check `scripts` asks for them).
+// interface and the signs that a template prints, and the check `fonts` reads the same pages by the same reader (text.ts). Four things are
+// added, because they may stand on a page later without a new cut: all of ASCII, the interface strings (a script prints some of them), the letters of
+// the names in other scripts in the records (the check `scripts` asks for them), and the texts that wait for their second reader.
 //
 // The cutting itself is done by subset-text.py with fonttools. This file finds the characters, sorts them into the cuts of ranges.ts
 // and hands them over. The same pages and the same sources give the same bytes.
@@ -14,10 +14,11 @@ import { fontFiles } from '../../site/lib/assets.ts';
 import { scriptOfCode } from '../../site/lib/scripts.ts';
 import { strings } from '../../site/lib/strings.ts';
 import { DIST, records, ROOT } from '../check/lib.ts';
+import { waitingWords } from '../check/second-reader.ts';
 import { config } from '../lib/config.mjs';
 import { ENGINE } from '../lib/paths.ts';
 import { readCheckPages, SERVICES } from '../check/check-pages.ts';
-import { heldBy, readSources, scriptsOf, sourceFaults, sourceMark, type Roles } from './faces.ts';
+import { heldBy, readDesign, readSources, scriptsOf, servedNames, sourceFaults, sourceMark, standIns, type Served } from './faces.ts';
 import { cutNamed, LATIN_CUTS, sortIntoCuts, wholeCut } from './ranges.ts';
 import { addInserted, addMarks, addText, nameOf, readStyles, textOf, withCapitals, type Langs, type Marks, type Need, type StyleFacts, type Text } from './text.ts';
 
@@ -69,11 +70,13 @@ const INSTALL = 'In the museum: `uv venv .venv && uv pip install --python .venv 
 
 export async function subsetFonts({ whole = false }: { whole?: boolean } = {}, say: (line: string) => void = console.log): Promise<number> {
   const fonts = join(ROOT, 'site', 'fonts');
-  const design = join(ROOT, 'site', 'design.json');
-  const roles = existsSync(design) ? (JSON.parse(readFileSync(design, 'utf8')) as { faces?: Roles }).faces : undefined;
+  const design = readDesign(ROOT);
+  const roles = design.faces;
   const faces = readSources(fonts);
   const declared = config().scripts;
   const wrong = sourceFaults(roles, faces, fonts, declared);
+  const { names: served, faults: unnamed } = wrong.length ? { names: new Map<string, Served>(), faults: [] } : servedNames(design, faces!, fonts, declared);
+  wrong.push(...unnamed);
   if (wrong.length) { for (const m of wrong) say(m); return 1; }
 
   // What the pages show must be held; the rest is wanted, and a face that lacks it is no fault.
@@ -99,6 +102,8 @@ export async function subsetFonts({ whole = false }: { whole?: boolean } = {}, s
       const script = scriptOfCode(ch.codePointAt(0)!)?.id;
       if (script) addTo(wanted, new Map([[script, new Set([ch.codePointAt(0)!])]]));
     } }
+    // A page that waits for its second reader is in no build, and its letters must be there on the day on which it is read.
+    for (const text of waitingWords().values()) { addText(wanted, text, 'latn'); addMarks(marks, text); }
     // The joiners shape the letters around them.
     for (const [script, set] of wanted) if (script !== 'latn') for (let c = 0x200c; c <= 0x200f; c++) set.add(c);
   }
@@ -107,12 +112,15 @@ export async function subsetFonts({ whole = false }: { whole?: boolean } = {}, s
     const scripts = scriptsOf(face.family, roles!, faces!, declared);
     const names = face.subsets ?? [...(scripts.includes('latn') ? LATIN_CUTS.map((c) => c.name) : []), ...scripts.filter((s) => s !== 'latn')];
     const cuts = whole ? new Map(names.map((n) => [n, wholeCut(cutNamed(n)!)])) : sortIntoCuts(scripts.flatMap((s) => [...wanted.get(s) ?? []]), scripts, marks);
-    return { face, scripts, source: sourceMark(face, readFileSync(join(fonts, 'src', face.file)), scripts), cuts: [...cuts].map(([name, codes]) => ({ name, script: cutNamed(name)!.script ?? null, codes })) };
+    const name = served.get(face.family)!;
+    return { face, scripts, ...name, source: sourceMark(face, readFileSync(join(fonts, 'src', face.file)), scripts, name.served), cuts: [...cuts].map(([name, codes]) => ({ name, script: cutNamed(name)!.script ?? null, codes })) };
   });
+
+  for (const [family, name] of served) if (name.served !== family) say(`${family}: its licence reserves ${name.reserved.map((r) => `"${r}"`).join(' and ')}, so the cut files are called "${name.served}". Name that in the styles; the design document and the colophon go on naming ${family}.`);
 
   const own = join(ROOT, '.venv', 'bin', 'python');
   const python = process.env.MUSEUM_PYTHON || (existsSync(own) ? own : 'python3');
-  const run = spawnSync(python, [join(ENGINE, 'tools', 'fonts', 'subset-text.py')], { cwd: ROOT, env: { ...process.env, MUSEUM_ROOT: ROOT }, input: JSON.stringify(plan), encoding: 'utf8', maxBuffer: 1 << 26 });
+  const run = spawnSync(python, [join(ENGINE, 'tools', 'fonts', 'subset-text.py')], { cwd: ROOT, env: { ...process.env, MUSEUM_ROOT: ROOT }, input: JSON.stringify({ faces: plan, fallbacks: standIns(faces!, design.type?.headingWeight).map((f) => ({ ...f, served: served.get(f.family)!.served })) }), encoding: 'utf8', maxBuffer: 1 << 26 });
   if (run.error) { say(`${python} does not run: ${run.error.message}. ${INSTALL}`); return 1; }
   if (run.stdout) say(run.stdout.trimEnd());
   if (run.stderr) say(run.stderr.trimEnd());

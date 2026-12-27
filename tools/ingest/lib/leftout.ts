@@ -4,7 +4,7 @@
 import { join } from 'node:path';
 import { findBlocked } from '../../safety/blocked.ts';
 import { country } from '../../lib/config.mjs';
-import { classify, ids, isSite, moreEntities, type WdEntity, type WdLabel } from './wd.ts';
+import { classify, ids, isSite, moreEntities, val, type WdEntity, type WdLabel } from './wd.ts';
 import { museumSchema, schema } from '../../lib/schema.ts';
 
 /** The reasons, in the words of the brief of the report. */
@@ -31,6 +31,8 @@ export type KeepRules = {
   /** The hard block: the properties that are read, and the referenced entities whose label names a listed organisation. */
   sensitive: string[];
   blockedRefs: Set<string>;
+  /** The heads of the listed organisations, read from the organisations themselves: the item of a head often says nothing of it. */
+  blockedHeads: Set<string>;
 };
 
 export const THIN = ['mosque', 'church', 'cemetery', 'street', 'building', 'coin', 'artefact', 'house', 'park', 'square',
@@ -38,7 +40,20 @@ export const THIN = ['mosque', 'church', 'cemetery', 'street', 'building', 'coin
   'government-body', 'institute', 'football-club', 'sports-club', 'bridge', 'cabinet'];
 
 export const SENSITIVE_PROPS = ['P463', 'P102', 'P108', 'P106', 'P1344', 'P607', 'P793', 'P710', 'P39', 'P361', 'P138',
-  'P921', 'P180', 'P54', 'P737', 'P1066', 'P112', 'P127'];
+  'P921', 'P180', 'P54', 'P737', 'P1066', 'P112', 'P127',
+  // P945 allegiance, P1416 affiliation.
+  'P945', 'P1416'];
+
+/** The properties by which an organisation names who leads it. The item of the head may not name the organisation back, so these are read on the side of the organisation. */
+export const HEAD_PROPS: Readonly<Record<string, string>> = {
+  P488: 'chairperson', P3975: 'general secretary', P169: 'chief executive officer', P1037: 'director / manager', P35: 'head of state', P6: 'head of government',
+};
+/** Everybody whom a listed organisation names as its head, today or before. */
+export function headsOf(entities: Iterable<WdEntity>, blocked: ReadonlySet<string>): Set<string> {
+  const out = new Set<string>();
+  for (const e of entities) if (blocked.has(e.q)) for (const p of Object.keys(HEAD_PROPS)) for (const v of e.c[p] ?? []) { const q = val<unknown>(v); if (typeof q === 'string' && /^Q\d+$/.test(q)) out.add(q); }
+  return out;
+}
 
 /** One more sign that an entity of a thin kind is more than a name and a point. */
 export function substance(e: WdEntity): boolean {
@@ -71,6 +86,7 @@ export function verdict(e: WdEntity, r: KeepRules): Verdict {
   }
   if (cls === 'event' && !r.keep.has(e.q) && r.eventDesc.test(e.den ?? '')) return out('another reason', 'skip: caution (the description of an event)');
   if (r.sensitive.some((p) => ids(e, p).some((q) => r.blockedRefs.has(q)))) return out('the content-safety block', 'skip: content-safety (linked to a listed organisation)');
+  if (r.blockedHeads.has(e.q)) return out('the content-safety block', 'skip: content-safety (the head of a listed organisation)');
   return { keep: true, cls, kind };
 }
 
@@ -86,9 +102,23 @@ export type TypesFile = {
 };
 export const typesFile = (): TypesFile => schema('wikidata-types');
 
-/** The rules as the Wikidata tool applies them: the tables of `schema/` and the labels of the harvest. */
-export function keepRules(labels: Map<string, WdLabel>): KeepRules {
-  const caution = museumSchema<{ keep: { wikidata: string }[]; person_desc: string; person_occupation: string; event_desc: string }>('caution');
+type Caution = { keep: { wikidata: string }[]; person_desc: string; person_occupation: string; event_desc: string };
+/**
+ * A pattern of schema/caution.json. A pattern that is missing or empty matches every item, so every person and every event would be left out in
+ * silence: the run stops. A museum that wants no such caution writes "(?!)", which matches nothing.
+ */
+export function cautionPattern(caution: Partial<Caution> | undefined, key: 'person_desc' | 'person_occupation' | 'event_desc'): RegExp {
+  const text: unknown = caution?.[key];
+  const stop = (why: string): never => { throw new Error(`schema/caution.json: "${key}" ${why}. It is the pattern of the words that leave an item out; a museum that wants none writes "(?!)"`); };
+  if (typeof text !== 'string' || !text.trim()) return stop(text === undefined ? 'is missing' : 'is empty or no text');
+  let pattern: RegExp;
+  try { pattern = new RegExp(text, 'i'); } catch { return stop('is no regular expression'); }
+  return pattern.test('') ? stop('matches an empty text, so it would leave out every item') : pattern;
+}
+
+/** The rules as the Wikidata tool applies them: the tables of `schema/`, the labels of the harvest, and its entities for the heads of the listed organisations. */
+export function keepRules(labels: Map<string, WdLabel>, entities: Iterable<WdEntity>): KeepRules {
+  const caution = museumSchema<Caution>('caution');
   // Referenced entities whose label names a listed organisation. An entity that points to one is left out.
   const blockedRefs = new Set<string>();
   for (const [q, l] of labels) {
@@ -99,13 +129,14 @@ export function keepRules(labels: Map<string, WdLabel>): KeepRules {
     out: new Map((typesFile().out ?? []).map((row) => [row[0]!, row[2] ?? ''])),
     thin: new Set(THIN),
     asked: new Set((moreEntities() as string[][]).map((row) => row[0]!)),
-    keep: new Set<string>(caution.keep.map((k: { wikidata: string }) => k.wikidata)),
-    personDesc: new RegExp(caution.person_desc, 'i'),
-    personOccupation: new RegExp(caution.person_occupation, 'i'),
-    eventDesc: new RegExp(caution.event_desc, 'i'),
+    keep: new Set<string>((caution.keep ?? []).map((k: { wikidata: string }) => k.wikidata)),
+    personDesc: cautionPattern(caution, 'person_desc'),
+    personOccupation: cautionPattern(caution, 'person_occupation'),
+    eventDesc: cautionPattern(caution, 'event_desc'),
     labelOf: (q) => labels.get(q)?.en,
     sensitive: SENSITIVE_PROPS,
     blockedRefs,
+    blockedHeads: headsOf(entities, blockedRefs),
   };
 }
 

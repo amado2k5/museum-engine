@@ -22,6 +22,10 @@ const HELP = `museum <command>
       --quick                 does not compare every line of the manifests with its file (minutes on a slow disk)
       --raw <folder>          the harvest of the country, in the place of "raw" in museum.json
       --blocked-report <file> a file outside every repository for the count of what the content-safety rule held back
+  private:check    asks the private lists for every Wikidata number of the museum, prints only how many stand in one, and writes the mark that CI reads
+      --on <day>              the day that a new mark names (2026-12-27)
+  unit-lines       a table of the administrative units by age: what the museum holds there, and what the page of the unit says
+      --fill                  writes { "none": true } into ingest/unit-lines.json where it holds nothing yet and no line stands
   graph:plan       counts what the graph database would hold, and writes derived/graph-plan.json (no network)
       --summary <file>        adds the plan to this file
   design:copy      copies site/design.json into registry/designs/ of a working copy of the engine (MUSEUM_ENGINE_DEV=1)
@@ -30,6 +34,10 @@ const HELP = `museum <command>
       --dist <folder>         the built pages, when they are not in dist/
   addresses:lock   writes site/addresses.lock from the build: the addresses of all pages that are not of a record
   flags:lock       writes schema/flags.lock.json: every record with each protective flag that it carries (the file only grows)
+  publish:plan     says what a first publish of dist/ would send and what would stop it (no key, no network, nothing is uploaded)
+      --dist <folder>         another build
+      --environment <name>    uat (without the option) or production
+      --max-writes <n>, --min-pages <n>   in the place of "floors" in museum.json
   serve            shows the built site on this machine (--port, --media, --tiles; see tools/dev/serve.mjs)
 
 Work on the engine and a museum at once: MUSEUM_ENGINE_DEV=1. Install the browser of check:browser with
@@ -105,6 +113,20 @@ try {
       process.exitCode = await ingest({ plan: on.has('plan'), quick: on.has('quick'), only: words, ...(values.on ? { on: values.on } : {}), ...(values['blocked-report'] ? { blockedReport: values['blocked-report'] } : {}) });
       break;
     }
+    case 'private:check': {
+      const { values, words } = flags(rest, ['on']);
+      if (words.length) fail(`"private:check" takes no word: ${words.join(' ')}`);
+      const { privateCheck } = await import('../tools/safety/private/check.ts');
+      process.exitCode = privateCheck(values);
+      break;
+    }
+    case 'unit-lines': {
+      const { on, words } = flags(rest, [], ['fill']);
+      if (words.length) fail(`"unit-lines" takes no word: ${words.join(' ')}`);
+      const { unitLines } = await import('../tools/places/unit-lines.ts');
+      process.exitCode = unitLines({ fill: on.has('fill') });
+      break;
+    }
     case 'graph:plan': {
       const { values, words } = flags(rest, ['summary']);
       if (words.length) fail(`"graph:plan" takes no word: ${words.join(' ')}`);
@@ -136,6 +158,18 @@ try {
       if (rest.length) fail(`"flags:lock" takes no word: ${rest.join(' ')}`);
       const { writeFlagsLock } = await import('../tools/safety/pictures/flags-lock.ts');
       process.exitCode = writeFlagsLock();
+      break;
+    }
+    case 'publish:plan': {
+      const { values, words } = flags(rest, ['dist', 'environment', 'max-writes', 'min-pages']);
+      if (words.length) fail(`"publish:plan" takes no word: ${words.join(' ')}`);
+      const { join } = await import('node:path');
+      const { ROOT } = await import('../tools/lib/paths.ts');
+      // @ts-expect-error The tools of the deploy are plain JavaScript and have no types.
+      const { main } = await import('../tools/deploy/publish.mjs');
+      const { dist = join(ROOT, 'dist'), ...more } = values;
+      const got = await main(['--offline', '--plan-only', '--dist', dist, ...Object.entries(more).flatMap(([k, v]) => [`--${k}`, v])]);
+      process.exitCode = got.refused.length ? 1 : 0;
       break;
     }
     case 'serve': {

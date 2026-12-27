@@ -74,6 +74,8 @@ were 8 to 206 of the first and 25 to 58 of the second. They are counted, and nev
 | `x.commonscat` | P373: the name of the Commons category, without `Category:` (section 3.7) | no key |
 | `img` | nothing. The importer `commons` attaches pictures, with their licences | – |
 
+A record whose item stands under `contested` in `ingest/wikidata.json` (section 8) gets the flag `contested`. No other sign gives it: the importer does not guess what is contested.
+
 ### 3.1 Names, languages and the hard block
 
 The hard block is the content-safety list of the family. Its reader is `findBlocked` in `tools/safety/blocked.ts`. A name of the list
@@ -93,7 +95,10 @@ museum does not show met a pattern of the list.
 Measured: Iraq 42 items caught by a name in any language, 33 in the kept languages; of the 33, 1 ended before 1900. Syria 45, 31
 and 1. So with this contract about 32 and 30 records stay out, and 9 and 14 are no longer looked at for a language nobody sees.
 
-An item that has a statement about a member of the list (`SENSITIVE_PROPS` in `lib/leftout.ts`) is left out as well: `verdict` does this. E-03 adds two properties to it: P945 (allegiance) and P1416 (affiliation).
+An item that has a statement about a member of the list (`SENSITIVE_PROPS` in `lib/leftout.ts`) is left out as well: `verdict` does this. P945 (allegiance) and P1416 (affiliation) are among them.
+The link can also stand on the other side alone: the organisation names its head, and the item of the head says nothing. So `keepRules(labels, entities)` reads
+`HEAD_PROPS` on every item whose label names an entry of the list: P488 chairperson, P3975 general secretary, P169 chief executive officer, P1037 director or
+manager, P35 head of state, P6 head of government. Whoever stands there, today or before, is left out. `wikidata-compact.ts` keeps these six properties.
 
 **A tie that no name shows.** A person can be tied to a listed organisation although no label and no description says so. The ground work reads the links, the descriptions and the openings of the Wikipedia articles, and keeps the numbers of such items in a private list. The gate refuses them (`docs/engineering/03-data-and-ingest.md`, section 6a). The list finds only what its sources state, so a second reader still reads every modern person, group and event before it is published.
 
@@ -348,7 +353,7 @@ An article or an office alone is not enough. Measured with `born_from` 1916, amo
 
 - **Persons on the private lists** (`docs/engineering/03-data-and-ingest.md`, section 6a): people tied to a listed organisation by a link that no name shows, and biographies that islam.museum removed. The gate refuses them. Without the lists the import stops.
 - Items that the hard block catches (section 3.1), and items tied to an entry of the list.
-- Persons whose words match `schema/caution.json` of the museum, unless it keeps them by name.
+- Persons whose words match `schema/caution.json` of the museum, unless it keeps them by name. The file must give all three patterns: `person_desc`, `person_occupation`, `event_desc`. A pattern that is missing or empty would match every item, so the run stops and names the key. A museum that wants no such caution writes `"(?!)"`, which matches nothing.
 - Lines of the class `withdrawn`: the gate gives none. What rested on them alone is taken back.
 - Every picture. P18 and P373 are kept as identifiers alone (section 3.7). When the importer `commons` brings pictures: a figurative picture of a religious subject is flagged; human remains are flagged; a picture of a person from 1900 or later is not taken without a review.
 - Words about how a thing came to a museum (P1028 donated by, P127 owned by, P793 with a sale or a find). Never "gift", "purchase" or "find" unless the holder's own record says so.
@@ -415,10 +420,13 @@ Q1061057 "Aceh Sultanate": P571 is 1496, and one type, "historical country", beg
 ```json
 { "v": 1, "max_records": 80000, "aliases": { "en": 8, "other": 4 }, "imp": [40, 10],
   "person_needs": ["enwiki", "arwiki", "office"], "living_needs": ["must-not-miss", "imp-1", "imp-2"],
-  "patterns": true, "keep": [], "leave_out": [] }
+  "patterns": true, "contested": [], "keep": [], "leave_out": [] }
 ```
 
-`keep` and `leave_out` hold rows `["Q…", "label as it stands in the data", "reason"]`; a row whose label is not the item's label stops the run.
+`contested`, `keep` and `leave_out` hold rows `["Q…", "label as it stands in the data", "reason"]`; a row whose label is not the item's label stops the run.
+`contested` names persons, events, states and other items whose record gets the flag `contested`: whoever is told in accounts that differ (`docs/engineering/08-editorial-method.md`). It is the same
+key, with the same rows, as in `ingest/places.json`; places stand there and everything else here. An item of the list that gives no record is listed in the report. The flag is a protective one:
+`museum flags:lock` keeps it.
 The museum's schema files that it needs: `rulers`, `states`, `periods`, `living`, `caution`, `names-guard`, and the rows for `wikidata-types` and `values`. A missing file stops the run with its name.
 `name_languages` and `hold_types` are read from `ingest/places.json`.
 

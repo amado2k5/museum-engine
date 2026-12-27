@@ -160,15 +160,19 @@ environment variable `MUSEUM_PRIVATE` (without it: `/Volumes/LaCie/country-museu
   with a salt or without. A Wikidata number is short: every number can be hashed and compared.
 - The gate asks the lists for every record of every step, in `gate.add`. A relation to a refused record is dropped,
   as for every record that is not there.
-- **It fails closed.** When a file is not there, or is no list, the import stops before it writes anything. The test
-  museum and the tests set `MUSEUM_PRIVATE` to a folder of made-up numbers.
+- **It fails closed.** When a file is not there, or is no list, the import stops before it writes anything. An empty list
+  is a list: whoever keeps the lists writes `[]` when there is nobody to name. No tool of the engine makes a missing file.
+  The test museum and the tests set `MUSEUM_PRIVATE` to a folder of made-up numbers.
+- A new list, or a changed one, makes every step run again: its hash is part of the stamp of a step.
 - The report in the repository gives one number for all lists and all steps together. The report outside gives the
   step and the number of the item.
 - **The mark.** CI has no private list. So `museum private:check` runs on the machine that has them, before every pull
   request that changes `data/`. It reads every Wikidata number in `data/`, `content/`, `schema/`, `ingest/` and `site/`,
   prints only how many stand in a list, and stops when that is not 0. When it is 0, it writes
-  `ingest/reports/private-lists.json`: the day, one hash over the three lists joined together, and one hash over the
+  `ingest/reports/private-lists.json`: the day (`--on`), one hash over the three lists joined together, and one hash over the
   files that it read. The check `private-lists` in CI fails when the mark is missing or when the files have changed since.
+- `museum ingest` ends with the same question and writes the mark itself. Run `museum private:check --on <day>` after any other
+  change of those files.
 - When the ground work says that a list has changed, `museum private:check` runs again in every museum.
 
 ## 7. Rules that every importer keeps
@@ -259,6 +263,24 @@ Each rule names the engine module that holds it. An importer that does not call 
   (the check `flags`).
 - **Permanent addresses.** Before a pull request with an import is merged, the address check compares every
   address of the last published build with the new one. An address that would change needs a redirect row.
+
+## 7a. The museum's own words on a record
+
+An importer writes what a source says. Three things on a record are the words or the choice of a person, and stand in files of the
+museum. The gate puts them on the records at the end of every run, whichever step wrote the record (`tools/ingest/lib/own-words.ts`):
+
+| File | Holds | On the record |
+|---|---|---|
+| `ingest/alt.json` | rows `["media/<id>", "<title of the file>", "<text, 20 to 160 signs>"]`: what the picture shows, for people who do not see it | `x.alt`; the page says it in the place of the holder's title |
+| `ingest/unit-lines.json` | a line for each age of an administrative unit, with its source, or `{"none": true}` | `x.chapter_lines`, `x.chapter_none`, and rows of `src` (`contracts/places.md`, section 3.6) |
+| `schema/admin.json`, `record` of a unit | the place record that stands for the unit | `x[<unit_key>]` |
+
+- **The title in a row of `alt.json` is the label of the media record.** When they differ, the run stops: the id may have gone to another file.
+- **The files decide.** A row that is taken out goes from the record with the next import. An importer that writes `x.alt` or `x.chapter_none` itself is refused.
+- `own-voice` and the hard block read every text; a text that they refuse stops the run before anything is written, and an entry of the block is named by its number alone.
+- A row whose record is not there after the last step makes the run fail at its end, when it has said what it held back. Repair the file and run again.
+  So when the content-safety rule or a withdrawal takes a picture away, its row in `alt.json` goes too.
+- The hashes of the first two files are part of the stamps, so a changed row makes the import run.
 
 ## 8. Contracts for each family of source
 

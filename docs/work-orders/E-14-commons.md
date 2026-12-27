@@ -132,6 +132,7 @@ Must not be touched: every other line of `gate.ts` and `licence-class.ts`; `sche
 
 ## Rules of this order
 
+- The importer never writes `x.alt`: a text of a person for a picture stands in `ingest/alt.json`, and the gate puts it on the record (`docs/engineering/03-data-and-ingest.md`, section 7a). The row holds the label that this importer gives, so a label does not change without need: a changed one stops the run until a person has looked at the row.
 - **No tool decides a doubt about a licence.** Not "No restrictions" outside the two conditions of rule 4 (the founder, 26 December 2026), not "more than 70 years ago" alone, not "PD-Art" alone, not the law of one country. The lists of reasons and of institutions are closed: add no word to them.
 - The "Public domain" files without an accepted reason stay held (the founder, 26 December 2026). Their templates come from `ground-work`, never from a fetch of the importer.
 - Never change a statement, a class or a line, and never give the gate other words than those of the manifest and of the sidecar.

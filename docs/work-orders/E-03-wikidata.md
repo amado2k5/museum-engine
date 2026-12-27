@@ -34,11 +34,12 @@
    Add `"former-division": ["former division", "former divisions"]` to `place` in `schema/kinds.json` (contract, section 4.1).
 3. In `lib/leftout.ts`, add to `verdict`: a person who may be living is kept only when a must-not-miss list names them or their importance is 1 or 2 (the test stands in section 5 of the contract, word for word); an office needs a holder. The holder is found in a first pass over the compact file. `places` uses the same function, so run its tests again.
 4. Write `tools/ingest/wikidata.ts` in this order, with a commit after each part:
-   a. settings, the schema files that must be there, `needQualifiers`; b. the first pass: which items, which class and kind, in the order of slugs; c. numbers that a record has already (`places`, `im`, the lists): no new record; d. names, through `lib/names-in.ts`; e. dates; f. relations; g. offices and reigns; h. facts; i. the living; j. former divisions; k. `x.p18` and `x.commonscat` (section 3.7: names only, nothing is downloaded or shown); l. the pattern sentences; m. the report, with this importer's part of `ingest/reports/im-suggestions.md`.
+   a. settings (`contested` among them: contract, section 8; use the reader of the rows of `keep`), the schema files that must be there, `needQualifiers`; b. the first pass: which items, which class and kind, in the order of slugs; c. numbers that a record has already (`places`, `im`, the lists): no new record; d. names, through `lib/names-in.ts`; e. dates; f. relations; g. offices and reigns; h. facts; i. the living; j. former divisions; k. `x.p18` and `x.commonscat` (section 3.7: names only, nothing is downloaded or shown); l. the pattern sentences; m. the report, with this importer's part of `ingest/reports/im-suggestions.md`.
    It exports `importer: { v: 1, inputs, run }`. The step is `whole: true`, `prov.by` is `ingest/wikidata`. Every record hands `lines: [[f]]` and `raw: [den, dar]` to `gate.add`.
 5. A value of an occupation, an office or a title that `schema/values.json` does not know: `--plan` collects all of them into the report and goes on. A real run stops with the list. Nothing unknown is ever written.
 6. Register `wikidata: 'wikidata.ts'` in `ENGINE_IMPORTERS`.
 7. Tests in `tests/ingest-wikidata.test.ts`, on made-up items in `tests/fixtures/wikidata/`. Cover at least:
+   - `contested`: a person and an event of the list get the flag, others do not; a row whose label is not the item's label stops the run;
    - each class once; a type under `skip`; no English label; a thin kind with and without a sign;
    - precisions 11, 10, 9, 8, 7 and 6; "about" (P1480); two dates of one rank; a date of lower rank; end before start; "unknown" and "none";
    - a preferred and a normal place of death: only the preferred one;

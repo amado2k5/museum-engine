@@ -12,6 +12,7 @@ Prose carries markers at the end of a sentence:
 For a book whose full text is in the library index the tool reads the page and the page before and after it,
 and looks for the distinctive terms of the sentence (proper names and numbers). The page number is the number
 that the index uses: the scan leaf, counted from 1. The result goes to <file>.cites.json beside the prose file.
+A file is written sorted by source, place and hash; one that holds the same results already is left alone.
 
 Run (Python standard library only):
 
@@ -210,6 +211,18 @@ def render(entries: list[dict]) -> str:
     return '{"v":1,"cites":[\n' + ',\n'.join(lines) + '\n]}\n'
 
 
+def same_results(stored: str | None, entries: list[dict]) -> bool:
+    """True when a stored file holds this very set of results, in whatever order or form: such a file is left as it is."""
+    if stored is None:
+        return not entries
+    try:
+        old = json.loads(stored)['cites']
+        have = {(e['s'], e['loc'], e['hash']): e for e in old}
+    except (ValueError, KeyError, TypeError):
+        return False
+    return bool(entries) and len(have) == len(old) and have == {(e['s'], e['loc'], e['hash']): e for e in entries}
+
+
 def cites_file(prose: Path) -> Path:
     return prose.with_name(prose.stem + '.cites.json')
 
@@ -262,7 +275,7 @@ def main() -> int:
                             print(f'    {key}: {value}')
         text = render(entries) if entries else None
         old = target.read_text(encoding='utf-8') if target.exists() else None
-        if text != old:
+        if not same_results(old, entries):
             if args.check:
                 stale += 1
                 print(f'{shown}: the stored results are out of date; run tools/cite/verify.py')

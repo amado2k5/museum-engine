@@ -75,6 +75,7 @@ const RECS: Partial<R>[] = [
   {
     id: 'object/one', kind: 'manuscript', label: 'Рукопись', start: { y: -20, p: 'circa' }, end: { y: 40, p: 'year' },
     rel: [['held_by', 'holder/one'], ['found_at', 'place/town'], ['made_in', 'place/town']], facts: [{ k: 'accession number', v: '12.3' }],
+    x: { text: [{ role: 'edition', lang: 'ru', t: 'Текст', by: 'Мастер', s: 0 }] },
   },
   { id: 'object/two', kind: 'manuscript', label: 'Рукопись', start: { y: 700, note: 'after' }, rel: [['held_by', 'place/town']] },
   { id: 'route/one', kind: 'road', label: 'Дорога', stops: [{ id: 'place/town', s: 0 }, { t: 'Мост' }], end: { y: 10, p: 'circa', note: 'or earlier' } },

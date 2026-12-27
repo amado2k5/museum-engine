@@ -253,6 +253,8 @@ export function sourceFaults(rec: Rec, known: ReadonlySet<string>): string[] {
   for (const x of rec.facts ?? []) look(x.s, `the fact "${x.k}"`);
   for (const x of rec.rel ?? []) look(x[2]?.s, `the edge ${x[0]} to ${x[1]}`);
   for (const x of rec.stops ?? []) look(x.s, `the stop "${x.id ?? x.t}"`);
+  // The texts of an inscription: the credit beside each is that of its own source.
+  for (const k of ['text', 'texts'] as const) if (Array.isArray(rec.x?.[k])) (rec.x![k] as { s?: unknown }[]).forEach((x, i) => look(x?.s, `the text x.${k}[${i}]`));
   if (rec.start) look(rec.start.s, 'the date "start"');
   if (rec.end) look(rec.end.s, 'the date "end"');
 
@@ -282,15 +284,36 @@ export function sourceFaults(rec: Rec, known: ReadonlySet<string>): string[] {
   return out;
 }
 
+/**
+ * `x.facts_only` lists the sources under CC BY-SA from which a record takes facts alone, so that they do not count for the terms of its data file
+ * (contracts/inscriptions.md, section 1a). A text of such a source in the record makes the list false. `licence` gives the class of a source. Pure.
+ */
+export function factsOnlyFaults(rec: Rec, licence: (id: string) => string | undefined): string[] {
+  const only = rec.x?.facts_only;
+  if (only === undefined) return [];
+  if (!Array.isArray(only) || !only.length || only.some((x) => typeof x !== 'string')) return [`${rec.id}: x.facts_only is a list of ids of sources`];
+  const out: string[] = [];
+  for (const id of only as string[]) {
+    if (!rec.src.some((s) => s.id === id)) out.push(`${rec.id}: x.facts_only names ${id}, which is no source of the record`);
+    else if (licence(id) !== 'cc-by-sa') out.push(`${rec.id}: x.facts_only names ${id}, which is not under CC BY-SA: the key is for such sources alone`);
+  }
+  const from = (what: string, s: unknown) => { for (const n of Array.isArray(s) ? s : [s ?? 0]) { const id = rec.src[n as number]?.id; if (id && only.includes(id)) out.push(`${rec.id}: ${what} rests on ${id}, and x.facts_only says that the record takes facts alone from it`); } };
+  for (const k of ['text', 'texts'] as const) if (Array.isArray(rec.x![k])) (rec.x![k] as { s?: unknown }[]).forEach((x, i) => from(`x.${k}[${i}]`, x?.s));
+  if (rec.x!.ds !== undefined) from('the text of the description (x.ds)', rec.x!.ds);
+  else if (rec.desc) from('the description', (rec.x!.s as { desc?: unknown } | undefined)?.desc);
+  return out;
+}
+
 export const sourcesCheck: Check = {
   name: 'sources',
-  about: 'every record has a source that exists; with two sources or more, every name, fact, edge, stop, date, description, position and identifier says which one it comes from; a source record has a title and a way to find the source',
+  about: 'every record has a source that exists; with two sources or more, every name, fact, edge, stop, date, description, position and identifier says which one it comes from; a source record has a title and a way to find the source; a record that takes facts alone from a source holds no text of it',
   run() {
     const problems: Problem[] = [];
-    const sources = new Set<string>();
-    eachLine((_f, _n, _t, rec, cls) => { if (cls === 'source' && rec?.id) sources.add(rec.id); });
+    const licences = new Map<string, string | undefined>();
+    eachLine((_f, _n, _t, rec, cls) => { if (cls === 'source' && rec?.id) licences.set(rec.id, rec.lic); });
+    const sources = new Set(licences.keys());
     eachLine((file, line, _t, rec, cls) => {
-      if (rec?.id) for (const message of [...sourceFaults(rec, sources), ...(cls === 'source' ? sourceRecordFaults(rec) : [])]) problems.push({ file, line, message });
+      if (rec?.id) for (const message of [...sourceFaults(rec, sources), ...factsOnlyFaults(rec, (id) => licences.get(id)), ...(cls === 'source' ? sourceRecordFaults(rec) : [])]) problems.push({ file, line, message });
     });
     return problems;
   },

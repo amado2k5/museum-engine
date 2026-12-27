@@ -4,6 +4,7 @@
 import { accounts, textlinks } from './accounts.ts';
 import { addressesCheck } from './addresses.ts';
 import { flagsCheck } from '../safety/pictures/flags-lock.ts';
+import { privateListsCheck } from '../safety/private/check.ts';
 import { BUILT } from './built.ts';
 import { cites } from './cites.ts';
 import { claimsCheck } from './claims.ts';
@@ -36,16 +37,17 @@ import { scriptsCheck } from './scripts.ts';
 import { secondReaderCheck } from './second-reader.ts';
 import { searchCheck, textCheck } from './search.ts';
 import { rawCheck, valuesCheck } from './words.ts';
+import { writtenBuiltCheck, writtenCheck } from './written.ts';
 import { redacted, runList } from './runner.ts';
 
 export type CheckSet = 'sources' | 'built' | 'launch';
 /** Fast checks first, so that a defect is reported in seconds. */
 export const CHECKS: Record<CheckSet, Check[]> = {
-  sources: [hygiene, encoding, enginePinCheck, ownDesignCheck, safetyCheck, honorificsCheck, quranCheck, idsCheck, addressesCheck, gapsCheck, closedCheck,
-    schemaCheck, sourcesCheck, valuesCheck, rawCheck, livesCheck, licences, originalsCheck, depictionCheck, flagsCheck, reviewed, cites, accounts, textlinks, doclinks,
+  sources: [hygiene, encoding, enginePinCheck, ownDesignCheck, safetyCheck, privateListsCheck, honorificsCheck, quranCheck, idsCheck, addressesCheck, gapsCheck, closedCheck,
+    schemaCheck, sourcesCheck, valuesCheck, rawCheck, livesCheck, licences, originalsCheck, depictionCheck, flagsCheck, reviewed, cites, accounts, writtenCheck, textlinks, doclinks,
     contrastCheck, fingerprintCheck, scriptsCheck, positionsCheck, floorCheck, ledesCheck, claimsCheck, classPathsCheck, registryCheck, ownVoiceCheck,
     framesCheck, secondReaderCheck, graphCheck],
-  built: [...BUILT, paintedCheck, fontsCheck, searchCheck, textCheck],
+  built: [...BUILT, writtenBuiltCheck, paintedCheck, fontsCheck, searchCheck, textCheck],
   launch: LAUNCH,
 };
 

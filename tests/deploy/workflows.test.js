@@ -234,10 +234,17 @@ test('cloudflare-check.yml: only a museum of the registry, with its own secret, 
 
 test('a Python package is installed with an exact version and its hash, from the file in the engine', () => {
   const installs = Object.entries({ ...EVERY, ...CALLERS }).flatMap(([file, text]) => bare(text).split('\n').filter((line) => /\bpip3?"? install\b|\bpipx\b|\buv\b/.test(line)).map((line) => [file, line.trim()]));
-  assert.deepEqual(installs, [['neo4j-check.yml', '"$RUNNER_TEMP/venv/bin/pip" install --quiet --require-hashes --only-binary :all: -r .engine/tools/deploy/neo4j-requirements.txt']]);
+  assert.deepEqual(installs, [
+    ['engine-ci.yml', '"$RUNNER_TEMP/fonts/bin/pip" install --quiet --require-hashes --only-binary :all: -r tools/fonts/ci-requirements.txt'],
+    ['neo4j-check.yml', '"$RUNNER_TEMP/venv/bin/pip" install --quiet --require-hashes --only-binary :all: -r .engine/tools/deploy/neo4j-requirements.txt'],
+  ]);
   const lines = readFileSync(new URL('../../tools/deploy/neo4j-requirements.txt', import.meta.url), 'utf8').split('\n').filter((line) => line && !line.startsWith('#'));
   assert.deepEqual(lines.map((line) => line.split('==')[0]), ['neo4j', 'pytz']);
   for (const line of lines) assert.match(line, /^[a-z0-9]+==\d+(\.\d+)+ --hash=sha256:[0-9a-f]{64}$/);
+  // The packages that cut typefaces: the versions of the tool itself, with the hashes of the wheels of more than one Python.
+  const rows = (file) => readFileSync(new URL(`../../tools/fonts/${file}`, import.meta.url), 'utf8').split('\n').filter((line) => line && !line.startsWith('#'));
+  assert.deepEqual(rows('ci-requirements.txt').map((line) => line.split(' ')[0]), rows('requirements.txt'));
+  for (const line of rows('ci-requirements.txt')) assert.match(line, /^[a-z0-9]+==\d+(\.\d+)+( --hash=sha256:[0-9a-f]{64})+$/);
 });
 
 test('the first step lets only the owner or an admin go on, with the same script everywhere', () => {

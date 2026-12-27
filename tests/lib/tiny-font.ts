@@ -14,11 +14,13 @@ function cmap(codes: readonly number[], format: 4 | 12): Buffer {
 }
 
 const base128 = (n: number): Buffer => { const out = [n & 127]; for (let x = n >> 7; x; x >>= 7) out.unshift((x & 127) | 128); return Buffer.from(out); };
-/** A WOFF2 file with a character map and nothing else: enough for a check that reads the map. */
-export function tinyWoff2(text: string, format: 4 | 12 = 12): Buffer {
+/** A table of names with one name. */
+const nameTable = (text: string, id = 1): Buffer => { const b = Buffer.from(text, 'utf16le').swap16(); return Buffer.concat([u16(0, 1, 18, 3, 1, 0x409, id, b.length, 0), b]); };
+/** A WOFF2 file with a character map, and with a name when one is given: enough for a check that reads the two. */
+export function tinyWoff2(text: string, format: 4 | 12 = 12, name?: string, id?: number): Buffer {
   // Another table stands first, so that the reader must find the place of the map.
-  const [other, map] = [Buffer.alloc(7, 1), cmap(sorted(text), format)];
-  const directory = Buffer.concat([Buffer.from([6]), base128(other.length), Buffer.from([0]), base128(map.length)]);
+  const [other, map] = [name === undefined ? Buffer.alloc(7, 1) : nameTable(name, id), cmap(sorted(text), format)];
+  const directory = Buffer.concat([Buffer.from([name === undefined ? 6 : 5]), base128(other.length), Buffer.from([0]), base128(map.length)]);
   const data = brotliCompressSync(Buffer.concat([other, map]));
   return Buffer.concat([Buffer.from('wOF2'), u32(0x00010000, 48 + directory.length + data.length), u16(2, 0), u32(0, data.length), u16(1, 0), u32(0, 0, 0, 0, 0), directory, data]);
 }
@@ -28,7 +30,6 @@ export function tinyTtf(text: string, family = 'Tiny'): Buffer {
   const codes = sorted(text);
   const glyphs = codes.length + 1;
   const square = Buffer.concat([u16(1, 0, 0, 500, 500, 3, 0), Buffer.from([1, 1, 1, 1]), u16(0, 0, 500, 0), u16(0, 500, 0, -500), Buffer.alloc(2)]);
-  const name = Buffer.from(family, 'utf16le').swap16();
   const tables: Record<string, Buffer> = {
     'OS/2': Buffer.concat([u16(4, 500, 400, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), Buffer.alloc(10), u32(0, 0, 0, 0), Buffer.from('NONE'), u16(0x40, codes[0]!, Math.min(codes.at(-1)!, 0xffff), 800, -200, 0, 800, 200), u32(0, 0), u16(500, 700, 0, 32, 0)]),
     cmap: cmap(codes, 12),
@@ -38,7 +39,7 @@ export function tinyTtf(text: string, family = 'Tiny'): Buffer {
     hmtx: Buffer.concat(Array.from({ length: glyphs }, () => u16(600, 0))),
     loca: u32(...Array.from({ length: glyphs + 1 }, (_, i) => i * square.length)),
     maxp: Buffer.concat([u32(0x00010000), u16(glyphs, 4, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0)]),
-    name: Buffer.concat([u16(0, 1, 18, 3, 1, 0x409, 1, name.length, 0), name]),
+    name: nameTable(family),
     post: u32(0x00030000, 0, 0, 0, 0, 0, 0, 0),
   };
   const names = Object.keys(tables).sort();

@@ -13,14 +13,18 @@ async function warm(part: HarvestPart): Promise<void> {
   await Promise.all(Array.from({ length: 32 }, async () => { while (at < paths.length) await lstat(join(part.raw, paths[at++]!)).catch(() => undefined); }));
 }
 
-/** The sections of the report. `files`: compare every line with its file; on a slow disk that takes minutes. */
-export async function manifestRows(harvest: Harvest, files = true): Promise<Map<string, string[]>> {
+/** The sections of the report. `files`: compare every line with its file; on a slow disk that takes minutes. `shown`: whether a path may stand as an example; one that may not is counted, and the next one takes its place. */
+export async function manifestRows(harvest: Harvest, files = true, shown: (path: string) => boolean = () => true): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>();
   for (const part of harvest.parts) {
     const { counts, lines, examples } = part.read;
     if (files) await warm(part);
     const at = (s: string) => (part.name === 'harvest' ? s : `${s} (${part.name})`);
-    const eg = (paths: readonly string[]) => (paths.length ? `, such as ${paths.slice(0, EXAMPLES).map((p) => `\`${p}\``).join(', ')}` : '');
+    const eg = (paths: readonly string[]) => {
+      const some: string[] = [];
+      for (const p of paths) { if (some.length === EXAMPLES) break; if (shown(p)) some.push(`\`${p}\``); }
+      return some.length ? `, such as ${some.join(', ')}` : '';
+    };
     const waiting = new Map<string, string[]>();
     const closed = new Map<string, string[]>();
     const doubt = new Map<Doubt, string[]>();

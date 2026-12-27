@@ -11,8 +11,9 @@ import { pathToFileURL } from 'node:url';
 import { ENGINE, ROOT } from '../lib/paths.ts';
 import { GATE_V, ImportRun, type StepResult } from './lib/gate.ts';
 import { INGEST } from './lib/harvest.ts';
-import { manifestRows } from './lib/manifest-report.ts';
+import { ALT, LINES } from './lib/own-words.ts';
 import { BLOCKED_FILE } from './lib/reports.ts';
+import { privateCheck } from '../safety/private/check.ts';
 import { waysOf } from './lib/ways.ts';
 
 /** The order of section 6. The flags and the odd facts are no steps: the gate applies them to every record that it writes. */
@@ -77,14 +78,16 @@ type Stamp = { name: string; inputs: string; after: string };
 const sha = (...parts: string[]): string => { const h = createHash('sha256'); for (const p of parts) h.update(`${Buffer.byteLength(p)}:`).update(p); return h.digest('hex'); };
 const fileText = (file: string): string => { const f = join(ROOT, file); return existsSync(f) ? readFileSync(f, 'utf8') : ''; };
 
-/** What the gate itself reads: the schema of the engine and of the museum, and the lists of the reviews. The redirect table is written by a run and is no input. */
-function rulesOfToday(): string {
-  const parts: string[] = [String(GATE_V)];
+/** What the gate itself reads: the schema of the engine and of the museum, and the lists of the reviews. The redirect table is written by a run and is no input. The private lists count as one hash, so a changed list runs every step again. */
+function rulesOfToday(privateHash: string): string {
+  const parts: string[] = [String(GATE_V), privateHash];
   for (const [root, dir] of [[ENGINE, 'schema'], [ROOT, 'schema'], [ROOT, 'schema/media-review'], [ROOT, 'content/reviews']] as const) {
     const at = join(root, dir);
     if (!existsSync(at)) continue;
     for (const f of readdirSync(at).filter((x) => x.endsWith('.json') && !x.startsWith('.') && x !== 'former.json').sort()) parts.push(`${dir}/${f}`, readFileSync(join(at, f), 'utf8'));
   }
+  // The museum's own words that the gate puts on the records. A museum without the files has the stamps that it had.
+  for (const f of [ALT, LINES]) if (existsSync(join(ROOT, f))) parts.push(f, fileText(f));
   return sha(...parts);
 }
 
@@ -100,9 +103,9 @@ export async function ingest({ on, plan = false, quick = false, blockedReport, o
   const run = new ImportRun({ ...(on ? { on } : {}), plan, ...(blockedReport ? { blockedReport } : {}), steps: steps.map((s) => s.name) });
   const old = new Map((existsSync(STAMPS) ? (JSON.parse(readFileSync(STAMPS, 'utf8')) as { steps: Stamp[] }).steps : []).map((s) => [s.name, s]));
   // What the manifests say is about the harvest, so a plan writes it too.
-  run.report('manifest.md', 'What the manifests of the harvest say', 'Written by every `museum ingest`. A line that cannot be read stops nothing; a line for a person to decide is not copied until somebody decides.', await manifestRows(run.harvest, !quick));
+  await run.reportManifests(!quick);
   const stamps: Stamp[] = [];
-  const rules = rulesOfToday();
+  const rules = rulesOfToday(run.privateHash);
   let after = '';
   for (const step of steps) {
     const importer = await importerOf(step);
@@ -131,10 +134,20 @@ export async function ingest({ on, plan = false, quick = false, blockedReport, o
     after = sha(after, step.name, inputs, ...refused);
     if (!plan && !current) writeStamps([...stamps, ...steps.slice(steps.indexOf(step) + 1).flatMap((s) => old.get(s.name) ?? [])]);
   }
+  // After the steps: the alt texts, the records of the units and their lines, on whichever record they belong to.
+  const own = run.settle(stamps.length === steps.length);
+  if (own.written.length) print(`the museum's own words: ${own.written.length} record(s) ${plan ? 'to write' : 'written'}`);
+  if (plan) for (const id of own.written) print(`  write  ${id}`);
+  for (const row of own.says) print(`  look   ${row}`);
   if (run.blockedCount) print(`the content-safety rule held back ${run.blockedCount} line(s) or record(s)${blockedReport ? `; the numbers of the entries are in ${blockedReport}` : `; the numbers of the entries are in ${BLOCKED_FILE}`}`);
-  if (plan) { for (const row of run.open()) print(`  waits  ${row}`); print('This was a plan: nothing was written but ingest/reports/manifest.md.'); return 0; }
+  if (run.privateCount) print(`the private lists held back ${run.privateCount} record(s), in all steps and all lists together`);
+  if (plan) { for (const row of run.open()) print(`  waits  ${row}`); for (const row of own.faults) print(`  fault  ${row}`); print('This was a plan: nothing was written but ingest/reports/manifest.md.'); return 0; }
   if (!run.keepBlocked()) print('the count of what the content-safety rule held back could be kept nowhere: name a file (--blocked-report)');
-  return check ? check() : (await import('../check/run.ts')).runChecks('sources', [], print);
+  // The mark that the private lists were asked: the check `private-lists` compares it with the files that this run wrote.
+  const listed = privateCheck({ on: run.on, say: print });
+  const code = check ? await check() : await (await import('../check/run.ts')).runChecks('sources', [], print);
+  if (own.faults.length) print(`the museum's own words do not fit its records; repair the file and run again:\n  ${own.faults.join('\n  ')}`);
+  return code || listed || (own.faults.length ? 1 : 0);
 }
 
 function writeStamps(steps: Stamp[]): void {

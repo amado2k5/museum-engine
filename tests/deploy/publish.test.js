@@ -5,6 +5,7 @@ import { mkdtemp, readFile, rm, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { createOfflineStore } from '../../tools/deploy/lib/store.mjs';
 import { writeManifest } from '../../tools/deploy/manifest.mjs';
 import * as tool from '../../tools/deploy/publish.mjs';
 import { CHECKPOINT_WRITES, DELETE_SHARE, IN_DOUBT, ORDER, deployId, groupOf, loadBuild, main, pageAddress, stepOf, usableProgress } from '../../tools/deploy/publish.mjs';
@@ -789,4 +790,56 @@ test('nothing is uploaded when the marks cannot be saved', async (t) => {
   s3.failWhen = (op) => (op.op === 'put' && op.key === PROGRESS_KEY ? 403 : null);
   await assert.rejects(publish({ store: testStore(s3), dir: fx.dist, ...quiet }), /HTTP 403 AccessDenied\. The run stopped while uploading: 0 of 15 files were written/);
   assert.equal(s3.objects.size, 0);
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// The offline plan
+
+/** An environment in which every look at a key fails the test. */
+const noKeys = new Proxy({}, { get(_, name) { if (/R2|CLOUDFLARE|SECRET|KEY|TOKEN/.test(String(name))) throw new Error(`the offline plan looked at ${String(name)}`); return undefined; } });
+/** No request may leave while `run` works. */
+async function withoutNetwork(run) {
+  const was = globalThis.fetch;
+  let asked = 0;
+  globalThis.fetch = async () => { asked += 1; throw new Error('the network was asked'); };
+  try { return await run(); } finally { globalThis.fetch = was; assert.equal(asked, 0); }
+}
+
+test('offline: the plan of a first publish needs no key and no network, and says what a real run would refuse', async (t) => {
+  const fx = await fixture(t);
+  const lines = [];
+  const plan = (more = []) => withoutNetwork(() => main(['--offline', '--plan-only', '--dist', fx.dist, ...more], { env: noKeys, log: (l) => lines.push(l), makeStore: () => assert.fail('no store of a bucket is made') }));
+  const got = await plan();
+  assert.equal(got.published, false);
+  assert.equal(got.plan.first, true);
+  assert.equal(got.plan.writes.length, FILES);
+  assert.deepEqual(got.refused, []);
+  const text = lines.join('\n');
+  for (const group of ORDER) assert.match(text, new RegExp(`^  ${group} +\\d+ +[\\d.]+ MB$`, 'm'));
+  assert.match(text, /made offline: no bucket was asked/);
+  assert.match(text, /A real run would pass every guard/);
+  // The numbers of the museum are asked for as in a real run.
+  assert.match((await plan(['--max-writes', '3'])).refused.join(), /more than max_writes \(3\)/);
+  assert.match((await plan(['--min-pages', '50'])).refused.join(), /fewer than min_pages \(50\)/);
+  // And so are the files themselves.
+  await unlink(join(fx.dist, 'robots.txt'));
+  assert.match((await plan()).refused.join(), /1 file\(s\) of the build are not those of its manifest \(robots\.txt is missing/);
+});
+
+test('offline: nothing turns the plan into a publish', async (t) => {
+  const fx = await fixture(t);
+  const s3 = fakeS3();
+  const run = (args) => withoutNetwork(() => main(args, { env: noKeys, log: () => {}, makeStore: () => testStore(s3) }));
+  // Without --plan-only it stops, whatever else is asked for.
+  for (const more of [[], ['--environment', 'uat'], ['--environment', 'production', '--max-writes', '9999', '--min-pages', '1'], ['--allow-deletes']]) await assert.rejects(run(['--offline', '--dist', fx.dist, ...more]), /needs --plan-only/);
+  for (const more of [['--allow-deletes'], ['--announce-all'], ['--changed-out', join(fx.root, 'changed.txt')], ['--run', '1']]) await assert.rejects(run(['--offline', '--plan-only', '--dist', fx.dist, ...more]), /not to --offline/);
+  // The library refuses it too, and the store itself has no way out.
+  const store = createOfflineStore({ slug: SLUG, bucket: B });
+  for (const planOnly of [false, undefined, 'yes', 1]) await assert.rejects(tool.publish({ store, dir: fx.dist, planOnly, maxWrites: 9999, minPages: 1, ...quiet }), /an offline run makes a plan and never publishes/);
+  for (const call of [() => store.writeJson(MANIFEST_KEY, {}), () => store.uploadFile(MANIFEST_KEY, {}, {}), () => store.remove(MANIFEST_KEY)]) await assert.rejects(call(), /no bucket behind it/);
+  assert.equal(await store.readJson(MANIFEST_KEY), null);
+  await assert.rejects(store.readJson('morocco/_meta/manifest.json'));
+  assert.throws(() => { store.offline = false; }, TypeError);
+  assert.throws(() => { store.uploadFile = async () => {}; }, TypeError);
+  assert.equal(s3.ops.length, 0);
 });

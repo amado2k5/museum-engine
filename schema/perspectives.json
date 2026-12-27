@@ -27,7 +27,7 @@
   "review": {
     "left_out": {"question": "Is anything serious left out?", "answers": {
       "nothing-serious": "The sources that the reader opened hold nothing serious that the page leaves out.",
-      "gap-stated": "Something is missing, and the page itself says what and why."}},
+      "gap-stated": "Something is missing, and the page itself says what and why. When this and nothing-serious are both true, the line says gap-stated."}},
     "labels": {"question": "Does each perspective stand under the right label, in the frame's order?", "answers": {
       "right-and-in-order": "Each account is told from the sources of its holder, under its label, in the order of the frame."}},
     "own_voice": {"question": "Does the museum's own voice use a word of section 5?", "answers": {

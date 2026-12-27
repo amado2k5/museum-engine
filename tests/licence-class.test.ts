@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { CLASS_TABLE, classOfLine, closes, linkOnly, mayCopy } from '../tools/ingest/lib/licence-class.ts';
+import { noteFaults, sheetBox, type MapRules } from '../tools/ingest/lib/map-notes.ts';
 import type { Licence } from '../tools/ingest/lib/licence.ts';
 import { ENGINE } from '../tools/lib/paths.ts';
 import { schema } from '../tools/lib/schema.ts';
@@ -155,7 +156,7 @@ test('a licence for intergovernmental organisations that is named in full is ope
 });
 
 // The notice that Copernicus asks for has the words "all rights reserved" (contracts/maps.md, section 3.0).
-const COPERNICUS = (notice: string, after = '') => `Copernicus DEM GLO-30 licence (free of charge, worldwide, any use incl. commercial and derivatives; required credit: '${notice}'); copy on a test bucket${after}`;
+const COPERNICUS = (notice: string, after = '') => `Copernicus DEM GLO-30 licence (free of charge, worldwide, any use incl. commercial and derivatives; required credit: '${notice}'); copy on the AWS Open Data Registry bucket copernicus-dem-30m${after}`;
 
 test('the exact notice of Copernicus passes, as data and never as a picture', () => {
   assert.equal(NOTICE, '© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved');
@@ -203,7 +204,7 @@ const AMS = 'Producer: U.S. Army Map Service, Series T1, Test 1:100,000, 1950 (U
 test('a scan whose maker is an agency of the United States is accepted, for each of the ten', () => {
   const { agencies } = JSON.parse(readFileSync(join(ENGINE, 'schema', 'pcl-maps.json'), 'utf8')) as { agencies: string[] };
   assert.equal(agencies.length, 10);
-  for (const a of agencies) assert.deepEqual(scan(`Producer: ${a}, Test 1:100,000 (U.S. government work).`), { cls: 'us-gov', copied: 'yes' }, a);
+  for (const a of agencies) assert.deepEqual(scan(`Producer: ${a}, Test 1:100,000, 1950 (U.S. government work).`), { cls: 'us-gov', copied: 'yes' }, a);
   assert.ok(mayCopy(scan(AMS), 'picture'));
 });
 
@@ -233,4 +234,83 @@ test('the guard is for the source pcl-maps alone, and leaves the class read-only
   assert.equal(of('us-gov', `${LIBRARY}. ${AMS}`).copied, 'no', 'a line without a source');
   const v = classOfLine({ source: 'pcl-maps', local_path: 'maps/pcl/historical/a.jpg', license_class: 'read-only', license: "read-only (producer's copyright status unclear, kept to read and cite). Producer: Test Office, 1970." });
   assert.deepEqual([v.cls, v.copied, v.look], ['link-only', 'no', undefined]);
+});
+
+// ---- The findings of the second reader of E-09 (27 December 2026) ---------------------------------------------
+test('a scan passes only when its whole line is the statement of the library, the agency, a title and "U.S. government work"', () => {
+  for (const maker of [
+    'Producer: U.S. Army Map Service, Test 1:100,000, 1950 (U.S. government work), CC BY-NC 4.0.',
+    'Producer: U.S. Army Map Service, Test, CC BY-SA, 1950 (U.S. government work).',
+    'Producer: U.S. Army Map Service, Test, 1950, licence unknown (U.S. government work).',
+    'Producer: U.S. Army Map Service, Test, © Test House, 1950 (U.S. government work).',
+    'Producer: U.S. Army Map Service, Test, 1950 (U.S. government work). Copyright Test House, London.',
+    'Producer: Test House, London; distributed by the U.S. Army Map Service, 1950 (U.S. government work).',
+    'Producer: Test Survey for the U.S. Army Map Service, 1950 (U.S. government work).',
+    'Producer: U.S. Army Map Service, from a map of the Test Survey, 1950 (U.S. government work).',
+    'Producer: U.S. Army Map Service, Test, 1950 (no U.S. government work).',
+    'Producer: U.S. Army Map Service, Test, 1950.',
+    'Test 1950. Producer: U.S. Army Map Service, Test, 1950 (U.S. government work).',
+  ]) {
+    const v = scan(maker);
+    assert.equal(v.copied, 'no', maker);
+    assert.ok(v.look, maker);
+  }
+  const other = classOfLine({ source: 'pcl-maps', local_path: 'maps/pcl/test-100k/a.jpg', license_class: 'us-gov', license: `Licence unknown (University of Texas Libraries; credit 'University of Texas Libraries'). ${AMS}` });
+  assert.match(other.look ?? '', /statement of the library is not the one/);
+  for (const good of [
+    'Producer: U.S. Army Map Service / Defense Mapping Agency, Test 1:50,000, 1942- (U.S. government work). Sheet H-10 I.',
+    'Producer: CIA (U.S. government work), 1990.'.replace(' (U.S. government work), 1990', ', Test, 1990 (U.S. government work)'),
+  ]) assert.ok(mayCopy(scan(good), 'picture'), good);
+});
+
+test('"any use" of Copernicus counts as the whole statement on use, and never inside another sentence', () => {
+  const line = (use: string, set = 'GLO-30'): string => `Copernicus DEM ${set} licence (${use}; required credit: '${NOTICE}')`;
+  const all = 'free of charge, worldwide, any use incl. commercial and derivatives';
+  assert.equal(of('copernicus', line(all)).copied, 'data');
+  assert.equal(of('copernicus', `${line(all)}; copy on the AWS Open Data Registry bucket copernicus-dem-30m`).copied, 'data');
+  for (const use of ['any use incl. commercial and derivatives is prohibited', 'not any use incl. commercial and derivatives', 'it is not true that any use incl. commercial and derivatives is allowed', 'free of charge, many use incl. commercial and derivatives', `${all}, except in Testland`, 'any use is prohibited', 'free of charge, any use but the sale', 'free, with attribution, not in Testland']) assert.equal(of('copernicus', line(use)).copied, 'no', use);
+  assert.equal(of('copernicus', line(all, 'EEA-10')).copied, 'no', 'another set has another licence');
+});
+
+// ---- The notes on printed maps (contracts/maps.md, section 7b) ------------------------------------------------
+const RULES = { country: 'testland', lands: [{ id: 'east-test', name: 'East Test', words: ['east test'], box: [36, 32, 36.6, 33.5], states: ['testland'] }], notes: [] } as MapRules;
+const seen = (path: string, maker: string, rules: Partial<MapRules> = {}) => classOfLine({ source: 'pcl-maps', local_path: `maps/pcl/${path}`, license_class: 'us-gov', license: `${LIBRARY}. Producer: ${maker} (U.S. government work).` }, undefined, undefined, () => ({ ...RULES, ...rules }));
+
+test('a scan that shows a disputed border waits for the note of the museum, and then carries it', () => {
+  const shows: [string, string][] = [
+    ['test-100k/east_test_1950.jpg', 'CIA, Test, 1950'], ['test-100k/a.jpg', 'CIA, East Test, 1950'], ['country/testland_1990.jpg', 'CIA, Testland, 1990'], ['test-100k/index_map.jpg', 'CIA, Test 1:100,000, 1950'],
+    ['test-jog/txu-oclc-1-ni37-9.jpg', 'Defense Mapping Agency, Joint Operations Graphic 1:250,000, 1980'], ['test-onc/a.jpg', 'Defense Mapping Agency, Test 1:1,000,000, 1980'],
+  ];
+  for (const [path, maker] of shows) {
+    const v = seen(path, maker);
+    assert.equal(v.copied, 'no', path);
+    assert.match(v.look ?? '', /shows East Test, where a border is disputed: it waits for the note/, path);
+    const noted = seen(path, maker, { notes: [{ land: 'east-test', note: 'A made-up note on the line.' }] });
+    assert.deepEqual([noted.copied, noted.note], ['yes', 'A made-up note on the line.'], path);
+  }
+  for (const [path, maker] of [['test-100k/b_1950.jpg', 'CIA, Test 1:100,000, 1950'], ['test-jog/ni36-1.jpg', 'Defense Mapping Agency, Joint Operations Graphic 1:250,000, 1980']] as const) assert.deepEqual([seen(path, maker).copied, seen(path, maker).note], ['yes', undefined], path);
+  assert.equal(seen('country/testland_1990.jpg', 'CIA, Testland, 1990', { country: 'otherland' }).copied, 'yes', 'the land of another museum');
+});
+
+test('a scan with a doubtful date waits for a note on that map alone', () => {
+  const doubtful: [string, string][] = [['test-100k/a.jpg', 'CIA, Test'], ['test-100k/a.jpg', 'CIA, Test, undated, 1950'], ['test-100k/a.jpg', 'CIA, Test, circa 1950'], ['test-100k/a.jpg', 'CIA, Test, 1950?'], ['test-100k/a_1991.jpg', 'CIA, Test, 1992']];
+  for (const [path, maker] of doubtful) {
+    assert.match(seen(path, maker).look ?? '', /its date is doubtful/, maker);
+    assert.match(seen(path, maker, { notes: [{ land: 'east-test', note: 'A made-up note on the line.' }] }).look ?? '', /its date is doubtful/, maker);
+    assert.equal(seen(path, maker, { notes: [{ map: `maps/pcl/${path}`, note: 'The date of this made-up map is not known.' }] }).note, 'The date of this made-up map is not known.');
+  }
+  for (const [path, maker] of [['test-100k/a_1954.jpg', 'CIA, Test 1:50,000, 1942-'], ['test-100k/a_1954.jpg', 'CIA, Test, 1950-1960'], ['test-100k/a_1954.jpg', 'CIA, Test']] as const) assert.equal(seen(path, maker).copied, 'yes', maker);
+});
+
+test('the rows of the notes and of the lands are read strictly, and the list of the engine is whole', () => {
+  const { lands } = JSON.parse(readFileSync(join(ENGINE, 'schema', 'disputed-borders.json'), 'utf8')) as Pick<MapRules, 'lands'>;
+  assert.deepEqual(noteFaults({ lands, notes: [] }), []);
+  for (const id of ['golan', 'western-sahara', 'kashmir', 'halaib', 'abyei', 'hatay', 'papua']) assert.ok(lands.some((l) => l.id === id), id);
+  const note = 'A made-up note on the line.';
+  for (const [notes, why] of [[[{ land: 'nowhere', note }], /is no land of the table/], [[{ note }], /for a "land" or for a "map"/], [[{ land: 'golan', map: 'maps/pcl/a.jpg', note }], /for one of them/], [[{ land: 'golan', note: 'short' }], /is no sentence/], [[{ land: 'golan', note }, { land: 'golan', note }], /has two notes/]] as const) {
+    const f = noteFaults({ lands, notes: [...notes] as MapRules['notes'] });
+    assert.equal(f.length, 1, f.join('; '));
+    assert.match(f[0]!, why);
+  }
+  assert.deepEqual([sheetBox('NI 37-9'), sheetBox('SA 54-1'), sheetBox('NI 37-17')], [[36, 33, 37.5, 34], [138, -1, 139.5, 0], undefined]);
 });

@@ -2,14 +2,15 @@
 
 Tools: `tools/maps/build-basemap.py`, `tools/maps/build-geo.py`, `tools/maps/build-locator.py` and their shared library. They are **no importer** and no step of `ingest/order.json`: they make files and no records.
 
-They make four things for a museum:
+They make the first four things of this list for a museum. The fifth is the reader, which order E-15 builds (section 6a):
 
 1. the land under the atlas: one archive of map tiles for each of the two themes;
 2. the locator: one small drawing of the country, for the page of every record with a position;
 3. the shapes of the units: for the point-in-polygon tests of the importers and for the lists of the atlas;
-4. the overlays: borders with a date, routes. All of them are **off at first**.
+4. the overlays: borders with a date, routes. All of them are **off at first**;
+5. the moving map in the browser: its element, its index, its points.
 
-All counts were measured on 26 December 2026. The harvest was still growing.
+All counts were measured on 26 December 2026, on the four museums that the tables name. The harvest was still growing. For Pakistan, Yemen, Sudan and Algeria nobody has counted the lines of the harvest: `tools/maps/inputs.ts` prints them.
 
 **Words.** A *tile* is one square picture of a map. *Zoom* 4 shows a continent, zoom 12 a town. *PMTiles* is one file that holds all tiles. *DEM* is a grid of heights. *OSM* is OpenStreetMap. *ODbL* is
 its licence for data. A *Class A operation* is one write to the storage of the museums (R2).
@@ -17,8 +18,10 @@ its licence for data. A *Class A operation* is one write to the storage of the m
 **The most important facts.**
 
 - The notice that Copernicus **requires** has the words "all rights reserved", and the engine closes every file whose statement has them. E-09 gives the licence reader a rule for this one notice (section 3.0).
-- There is no extract of OpenStreetMap yet for any country (section 12).
-- So today no museum can build its map. The tools can be written and tested.
+- The extracts of OpenStreetMap are whole for all eight countries (section 2.5). Sudan and Algeria still wait for a manifest line (section 12); the other six have theirs.
+- The colours of the eight maps are decided (decision E30, section 4.1). No tool and no builder chooses a colour.
+- OpenStreetMap draws a border by who controls the ground. **It is no source for a border line in any museum** (section 5).
+- So a museum can build its map as soon as E-09 is merged, and show it as soon as E-15 is.
 
 The lead's rulings and the founder's decisions of 26 December 2026 are in the sections. Section 12 holds only what waits for somebody else.
 
@@ -32,7 +35,7 @@ The lead's rulings and the founder's decisions of 26 December 2026 are in the se
 | `natural-earth` | 6 | 6 | 6 | 9 | `pd` | passes in all four | sea, coast, land abroad |
 | `geoboundaries` | 2 | 3 | 4 | 3 | `cc-by`, `cc-by-sa`, `odbl`, `pd`, `cc0` | passes in all four. Turkey's 2 are `cc-by-sa` 2.0 and `odbl` | shapes of the units |
 | `iraq-admin-divisions` | 0 | 488 | 0 | 0 | `cc-by` | passes | names of units, not shapes |
-| OpenStreetMap | – | – | – | – | – | **no manifest line, no extract** | rivers, canals, lakes, coast |
+| `openstreetmap` | 1 | 1 | 1 | 1 | `odbl` | passes as data. One line also for Pakistan and Yemen; none yet for Sudan and Algeria | rivers, canals, lakes, coast |
 | `awmc` | 1 | 1 | 1 | 0 | `odbl` | passes as data | not read by default |
 | routes of the museum | – | – | – | – | – | – | `derived/geo/routes.geojson`, `contracts/routes.md` |
 
@@ -107,11 +110,32 @@ Two files of one country can disagree on the outline of the country. Syria's do.
 
 ### 2.5 OpenStreetMap: `/Volumes/LaCie/country-museums/osm/`
 
-`planet-261221.osm.pbf.part` was still being downloaded (46.5 GB at 12:46). When it is whole, the ground work cuts `extracts/<country>.osm.pbf` and writes `SHA256SUMS`. The box of each cut, west, south, east, north:
+The ground work cut the ten extracts from the planet file of 21 December 2026 (`planet-261221.osm.pbf`). They are under ODbL 1.0. Each is `extracts/<country>.osm.pbf`; the hashes are in `extracts/SHA256SUMS`, the boxes in `extracts.json`.
+West, south, east, north:
 
-| Turkey | Iraq | Syria | Indonesia |
+| Country | Box of the cut | Bytes | Manifest line |
 |---|---|---|---|
-| 25.5, 35.7, 45.0, 42.3 | 38.6, 28.9, 48.8, 37.5 | 35.5, 32.2, 42.5, 37.4 | 94.7, -11.3, 141.3, 6.4 |
+| Turkey | 25.5, 35.7, 45.0, 42.3 | 989,096,956 | yes |
+| Iraq | 38.6, 28.9, 48.8, 37.5 | 216,533,776 | yes |
+| Syria | 35.5, 32.2, 42.5, 37.4 | 233,893,940 | yes |
+| Indonesia | 94.7, -11.3, 141.3, 6.4 | 2,367,359,975 | yes |
+| Pakistan | 60.7, 23.4, 77.9, 37.2 | 604,572,370 | yes |
+| Yemen | 41.6, 11.8, 54.8, 19.1 | 71,268,971 | yes |
+| Sudan | 21.7, 8.5, 38.8, 22.4 | 376,355,477 | not yet |
+| Algeria | -8.8, 18.8, 12.1, 37.3 | 869,495,713 | not yet |
+
+The line stands in `manifests/harvest_manifest-osm.jsonl` of the country's raw folder: `source` "openstreetmap", `source_id` "planet-261221/<country>", `license_class` "odbl", `kind` "map-extract", the absolute path and the hash.
+Where the planet file came from is `source_url` of that line, and no document of a museum says it otherwise: the text on the sources copies the address from the line, and names no other host. The credit stays "© OpenStreetMap contributors" (section 3.2). **No builder fetches a planet file or an extract.**
+
+**The first step of every build of a map: copy the extract to the Mac's own disk and check its hash there.** The drive is shared, and a build reads the extract many times. For Syria:
+
+```sh
+mkdir -p /Volumes/country-build/work/maps/osm
+cp /Volumes/LaCie/country-museums/osm/extracts/syria.osm.pbf /Volumes/country-build/work/maps/osm/
+cd /Volumes/country-build/work/maps/osm && grep ' syria.osm.pbf$' /Volumes/LaCie/country-museums/osm/extracts/SHA256SUMS | shasum -a 256 -c -
+```
+
+Right result: `syria.osm.pbf: OK`. The key `osm` of `ingest/maps.json` names the copy. `inputs.ts` compares its hash with the manifest line, whose path is that of the drive; another path is no fault, another hash is. The copy is deleted when the archives are accepted.
 
 A box holds parts of the neighbours. The tools read these things only: `waterway` = river, canal; `natural` = water, coastline; relations of the type `waterway`. **They read no names, no roads, no buildings, no military or security object, and no border.**
 
@@ -172,12 +196,12 @@ The full line for the land:
 
 > Relief: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30. Land cover: © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium, CC BY 4.0. Rivers and coast: © OpenStreetMap contributors, ODbL 1.0. Seas and land abroad: made with Natural Earth.
 
-**Where it stands.** In the metadata of each archive. On the page of the licences. On **every** map: the atlas, a map in a story, a still map. The locator has only Natural Earth, geoBoundaries and rivers: its credit names only what it holds.
+**Where it stands.** In the metadata of each archive. On the page of the licences. On **every** map: the atlas, a map in a story, a still map. The locator has only Natural Earth and rivers: its credit names only what it holds.
 A layer that is not in the map is not in its credit; the builder makes the line from the layers that it drew. **The whole line stands on every map. There is no short form**, on a narrow screen either: it may fold under the map, but its words are in the page and need no script.
 
 **ODbL.** A file of shapes or lines that was made from OpenStreetMap is a database made from it. It stands in a file of its own, with the licence and the credit in its head, and is offered under ODbL. A **picture** with these lines in it needs the credit alone. No ODbL file is mixed with one of another licence.
 
-**CC BY-SA.** Turkey's provinces (TUR ADM1) are under CC BY-SA 2.0. The rule is that of `contracts/inscriptions.md`, section 1a: the file `schema/geo/units-1.json` stands by itself under CC BY-SA 2.0, with that licence and the credit at its head, and is marked on the map that shows it. It is never joined with the districts (TUR ADM2, ODbL) in one file. That a place lies in a province is a fact and goes into its record.
+**CC BY-SA.** Turkey's provinces (TUR ADM1) are under CC BY-SA 2.0. The rule is that of `contracts/inscriptions.md`, section 1a: the file `schema/geo/units-1.json` stands by itself under CC BY-SA 2.0, with that licence and the credit at its head. It says in which province a point lies; it is never drawn, because its lines come from OpenStreetMap (section 5). It is never joined with the districts (TUR ADM2, ODbL) in one file. That a place lies in a province is a fact and goes into its record.
 
 ## 4. The land
 
@@ -188,7 +212,52 @@ Egypt's map, which is live. Its tools are the pattern: `/Volumes/country-build/r
 - Web Mercator; tiles of 512 × 512 pixels; WebP, quality 80; PMTiles version 3. Two archives, one for each theme.
 - Layers from below: relief; scrub; cultivated land; wetland; built land; rivers and canals; water; shore. **No name, no border, no road, no point.** Egypt's step 7, the border, is left out for the eight museums: their law says that borders are overlays, off at first.
 - The land abroad is drawn as flat land without relief, from Natural Earth. The map fades to the background of the page at the edge of its frame.
-- The colours are the museum's own: `site/map-styles.json`, with a `background` that is the page's `--bg`. The engine has no colours of its own. The concepts of Turkey, Iraq and Syria name no map colours yet.
+- The colours are the museum's own, and they are decided (E30).
+
+**`site/map-styles.json`.** The file of each museum is `/Volumes/country-build/work/design/map-styles/<country>.json`, copied letter by letter. Nobody changes a value in a map order. It has three keys: `about` (a sentence), `light` and `dark`. Each theme has these keys, all of them and no other:
+
+| Key | Form | What it colours |
+|---|---|---|
+| `background` | colour | the page's own ground, into which the map fades |
+| `land` | `{ "shadow", "flat", "light" }`, three colours | bare land: the slope away from the light, level ground, the slope to the light |
+| `cultivated` | the same | crops |
+| `scrub`, `scrub_strength` | colour; number | trees, shrubs and grass, laid over the land with this strength |
+| `built`, `built_strength` | colour; number | towns, the same way |
+| `wetland` | colour | wetland and mangroves |
+| `water_shallow`, `water_deep` | colours | water at the shore and in lakes; water far from the shore |
+| `river_line`, `canal_line` | colours | the lines of rivers and canals |
+| `coast_line`, `coast_strength` | colour; number | the line of the shore |
+| `relief_on_cultivated` | number | how much of the shading shows on crops |
+| `point` | colour | a place on the moving map. It is not in the picture: the reader draws it |
+
+A colour is `#` and six hexadecimal digits. A strength is a number from 0 to 1. **There is no key for a border**, and a tool that finds one stops.
+
+**The check `map-styles`** (`tools/check/map-styles.ts`, order E-09, in the set `sources` of `museum check`). `mapStyleFaults(styles, design)` is pure, and `inputs.ts` calls it too, so that no archive is drawn in wrong colours. Without `site/map-styles.json` the check passes with the note "the museum has no map yet". It fails when, in one of the two themes:
+
+1. a key is missing, or a key is there that the table does not have. A key with "border" or "boundary" in its name gets a sentence of its own: "no border is drawn (E30)";
+2. a colour or a strength does not have its form;
+3. `background` is not the `ground` of the surface named `ground` in `site/design.json` (capitals do not count);
+4. `point` is no colour of the museum: it must be in `text` or `ui` of the surface `ground`, or be the `ground` of the third surface;
+5. the contrast of `point` (WCAG 2.2, `ratio()` and `hex()` of `tools/check/contrast.ts`) is below 3 against one of these twelve: the three colours of `land`, the three of `cultivated`, `scrub`, `built`, `wetland`, `water_shallow`, `water_deep`, `background`. The lines are not in the list: a point has a ring of 2 px in the ground, which parts it from a line under it;
+6. two colours are too near to each other (CIE76, `cie76()` of `tools/lib/colour.ts`):
+
+| Pair | At least |
+|---|---|
+| `river_line` and `land.flat`; `river_line` and `cultivated.flat` | 8 |
+| `water_deep` and `land.flat`; `water_shallow` and `cultivated.flat`; `water_deep` and `background` | 8 |
+| `built` and `land.flat` | 8 |
+| `cultivated.flat` and `land.flat` | 6 |
+
+`land.flat` and `background` have no least distance. The arithmetic is that of `/Volumes/country-build/work/design/map-styles-check.py`. The eight files pass: the weakest point has 3.06 (Syria by day, on `water_shallow`), the nearest pair 7.3 (`cultivated.flat` and `land.flat`).
+Every message names the theme, the key, the two values and the number.
+
+**The test museum** has made-up colours. `fixture/site/map-styles.json` is this, letter by letter; of E-09 and E-15 the first one to come writes it:
+
+```json
+{ "about": "The colours of the made-up land of Testland, in both themes.",
+  "light": { "background": "#ffffff", "land": {"shadow": "#c8c8c8", "flat": "#e6e6e6", "light": "#fafafa"}, "cultivated": {"shadow": "#b4cdb4", "flat": "#cde1cd", "light": "#e1f0e1"}, "scrub": "#d7dcc8", "scrub_strength": 0.4, "built": "#c8aa96", "built_strength": 0.8, "wetland": "#afd2cd", "water_shallow": "#91b4dc", "water_deep": "#b9cdeb", "river_line": "#6e96c8", "canal_line": "#91b4dc", "coast_line": "#555555", "coast_strength": 0.5, "relief_on_cultivated": 0.5, "point": "#1a1a1a" },
+  "dark": { "background": "#16181c", "land": {"shadow": "#101216", "flat": "#2a2d33", "light": "#444850"}, "cultivated": {"shadow": "#1c2e1e", "flat": "#263f29", "light": "#345538"}, "scrub": "#30342a", "scrub_strength": 0.4, "built": "#54402f", "built_strength": 0.8, "wetland": "#1e4642", "water_shallow": "#234b82", "water_deep": "#162f5a", "river_line": "#3764aa", "canal_line": "#234b82", "coast_line": "#8c8c8c", "coast_strength": 0.5, "relief_on_cultivated": 0.5, "point": "#ececec" } }
+```
 
 ### 4.2 Zooms
 
@@ -198,7 +267,7 @@ Egypt's map, which is live. Its tools are the pattern: `/Volumes/country-build/r
 
 ### 4.3 How many tiles, and what they cost
 
-Computed from the boxes of section 2.5. Zooms 4 to 10 are exact for that box. Zooms 11 and 12 are an **estimate** with Egypt's shares (10.4% and 6.9% of the tiles of its frame). The sizes are an estimate from Egypt's bytes per tile (30.4 and 55.2 million bytes for 5,711 tiles).
+Computed from the boxes of section 2.5. The first three rows are exact for that box: they are counted, not estimated; how many tiles of zooms 11 and 12 are **drawn** is an **estimate** with Egypt's shares (10.4% and 6.9% of the tiles of its frame). The sizes are an estimate from Egypt's bytes per tile (30.4 and 55.2 million bytes for 5,711 tiles).
 
 | | Turkey | Iraq | Syria | Indonesia |
 |---|---|---|---|---|
@@ -209,23 +278,31 @@ Computed from the boxes of section 2.5. Zooms 4 to 10 are exact for that box. Zo
 | size of the two archives, million bytes | 22 and 40 | 14 and 25 | 6 and 11 | 105 and 191 |
 | **Class A operations to upload both** | 2 | 2 | 2 | 14 |
 
-A file up to 64 MiB is one Class A operation; a larger one is `ceil(size / 32 MiB) + 2`. **The number of tiles does not cost writes; the size of the archive does.** UAT and production are two uploads: 40 operations for all four museums, of about one million a month for the whole family.
+A file up to 64 MiB is one Class A operation; a larger one is `ceil(size / 32 MiB) + 2`. **The number of tiles does not cost writes; the size of the archive does.** UAT and production are two uploads: 40 operations for all four museums, of about one million a month for the whole family. The build prints the number for each of the other four.
 A PUT that fails its condition still counts as an operation. So the upload is asked for once, by the founder, after the list was checked.
+
+The other four, counted the same way; their sizes were not estimated:
+
+| | Pakistan | Yemen | Sudan | Algeria |
+|---|---|---|---|---|
+| tiles, zooms 4–10 | 3,177 | 1,190 | 2,860 | 5,057 |
+| the same, with an edge of 2° and 1.5° | 4,783 | 2,109 | 4,322 | 6,914 |
+| all tiles of zooms 11 and 12 | 45,455 | 16,481 | 40,474 | 72,119 |
 
 **Never upload tiles as single files.** Indonesia's would cost about 39,000 operations for each bucket.
 
-An archive never changes under its name. A new build has a new name: `<theme>-<yyyymmdd>.pmtiles`. The old one stays in the bucket until a person deletes it.
+An archive never changes under its name. A new build has a new name: `light-<yyyymmdd>.pmtiles` and `dark-<yyyymmdd>.pmtiles`, with the day of the build. The first word is always `light` or `dark`, never the museum's own name of a theme: the reader finds the theme by it. The old one stays in the bucket until a person deletes it.
 
 Time: Egypt's build took about 29 minutes with four processes. For Indonesia nothing was measured.
 
 ## 5. Borders and disputed land
 
-1. **The land and the locator have no border line.** The locator shows the coast and the rivers. When a museum wants the shape of the country in the locator, it names the file and the note in its settings; the engine has no default.
-2. **A border is an overlay**, off at first, with its source and its date in its name: "Governorates of Syria, 2017, United Nations". The page is whole without it. **The year of the shapes stands on the map**, beside the name of the overlay and in the legend: Indonesia's has 34 provinces (2017), Iraq's has Halabja inside Al-Sulaimaniyah (2022).
-3. **Only a border that the museum's frames allow.** `ingest/maps.json` has one row for each overlay, and each row names the section of `docs/engineering/05-editorial-frames.md` that allows it. Without that, the build stops.
+1. **The land and the locator have no border line.** The locator shows the coast and the rivers, and never the shape of the country (E30). No setting changes that.
+2. **A border is an overlay**, off at first, with its source and its date in its name: "Governorates of Syria, 2017, United Nations". The page is whole without it. **The year of the shapes stands on the map**, beside the name of the overlay and in the legend: Iraq's of 2022 has Halabja inside Al-Sulaimaniyah.
+3. **Only a border that the museum's frames allow, from a source that may draw one.** OpenStreetMap may not: it draws who controls the ground. So the tools stop at an overlay whose shapes come from OpenStreetMap; in section 2.4 these are TUR ADM1 and ADM2, SYR ADM0, IDN ADM0 and ADM1. Such a file serves one purpose alone, the test whether a point lies in a unit, and its lines are never drawn. `ingest/maps.json` has one row for each overlay, and each row names the section of `docs/engineering/05-editorial-frames.md` that allows it. Without that, the build stops.
 4. The note stands beside the map as text, not in the picture, and is the same as on the pages.
 
-**Overlays: none by default.** Each museum's map order takes its layers from its `03-information-architecture.md`. What the four documents ask for (read on 26 December 2026):
+**Overlays: none by default.** Each museum's map order takes its layers from its `03-information-architecture.md`. What the documents of four museums ask for (read on 26 December 2026). For Pakistan, Yemen, Sudan and Algeria the museum's own map order says it; where their documents speak of a drawn line of control or of contested land, the sentence stands and no line is drawn (E30):
 
 | Museum | Section | The map shows | Lines that a visitor may turn on | Note |
 |---|---|---|---|---|
@@ -255,18 +332,136 @@ The sentences below come from `05-editorial-frames.md` and `03-information-archi
 
 | File | In git | Holds |
 |---|---|---|
-| `<out>/<theme>-<yyyymmdd>.pmtiles` | no; an asset of the release `media-packs` | the land; the credit in its metadata |
-| `derived/tiles/tiles.json` | yes | name, size and hash of each archive (`tools/maps/tile-list.mjs`, which exists) |
+| `<out>/light-<yyyymmdd>.pmtiles`, `<out>/dark-<yyyymmdd>.pmtiles` | no; files of the release `media-packs` (section 6b) | the land; the credit in its metadata |
+| `derived/tiles/tiles.json` | yes. **This path and no other**, in every museum, every tool and every order | the list of the archives, below |
 | `site/static/map-<country>.svg` | yes, at most 40,000 bytes | the locator: coast, rivers, the frame. A page draws only its own point |
 | `schema/geo/units-<level>.json` | yes, below 900 KB | the shapes of the units, made simpler by about 120 m, neighbours with one common line; `source`, `licence`, `credit`, `year` at the head |
 | `schema/geo/water.json` | yes | the large rivers and lakes; ODbL when they come from OSM |
-| `derived/geo/overlays/<name>.json` | yes | one overlay, with `source`, `licence`, `credit`, `date`, `note`, `frame` |
+| `derived/geo/overlays/<name>.json` | yes | one overlay, with `source`, `licence`, `credit`, `date`, `note`, `frame`, and `lines`: GeoJSON of the type MultiLineString, longitude first, four decimals, at most 500,000 bytes for the file |
+
+**The list of the archives.** `node tools/maps/tile-list.mjs --from <folder>` writes it (the tool exists; E-09 adds `credit`):
+
+```json
+{ "v": 1, "credit": "Relief: produced using … Seas and land abroad: made with Natural Earth.",
+  "archives": [ { "name": "dark-20261227.pmtiles", "sha256": "<64 hex digits>", "bytes": 11000000 },
+                { "name": "light-20261227.pmtiles", "sha256": "<64 hex digits>", "bytes": 6000000 } ] }
+```
+
+`credit` is the full line of section 3.2. The tool reads it from the key `attribution` in the metadata of each archive. It stops when one has none, or when two archives have two lines. The publisher reads `archives` alone. There is exactly one archive that begins with `light-` and one that begins with `dark-`.
 
 They write **no records**. The sources (`source/copernicus-dem`, `source/esa-worldcover`, `source/openstreetmap`, `source/natural-earth`, `source/geoboundaries`) stand in the museum's `schema/sources.json`, written by hand with the credits of section 3.
 
 Joins: a shape is joined to a place record by an identifier only. geoBoundaries has none that the museums use, so `ingest/maps.json` holds the pairs `{ "shape": "Al-Sulaimaniyah", "place": "place/…" }`, made by a person or proposed by a tool and read by a person. The test: the point of the place lies in the shape. The name of a shape is never printed; the label of the place is.
 
 A date on a map: the year of the data, as the file gives it. A file without a year is not used for an overlay.
+
+## 6a. The moving map: the element, the index, the points
+
+Decision E30; order E-15 builds it. The engine gives the behaviour. The museum gives the page, the still map, the lists, the words, the shapes and the colours.
+
+**What the museum calls.** Its template of the page `/map/` calls one function of the kit, `site/kit/atlas.ts`:
+
+```ts
+export type MapCut = { file: string; group: string; step: 1 | 2 | 3; rank: number };
+export type MapOptions = {
+  still: Raw;                                             // the still map: a picture or a drawing with its own text for people who do not see it
+  lists: Raw;                                             // the museum's lists of its places, whole, as links
+  groups: readonly { id: string; label: string }[];       // in the order of the switches
+  cut: (r: R) => MapCut | null;                           // null: no point, the place stands in the lists alone
+  address?: string;                                       // a file of site/scripts/ that reads the museum's own form of an address
+};
+export type MapParts = { part: Raw; scripts: Raw; styles: readonly string[]; moving: boolean };
+export function mapPart(ctx: Ctx, o: MapOptions): MapParts;
+```
+
+`part` goes into `<main>`, `scripts` to the end of `<body>`, `styles` into the `styles` of `head()`. The kit writes the index, the points, the lines of the overlays and the scripts itself, through `ctx.out`.
+
+**A museum without `derived/tiles/tiles.json` is whole and green.** Then `part` holds the still map, the lists and the notes, `scripts` and `styles` are empty, `moving` is false, and no file of the moving map is in the build. The template needs no second way.
+
+**The index**, `/map/index.json`:
+
+```json
+{ "v": 1, "frame": [35.5, 32.2, 42.5, 37.4],
+  "tiles": { "light": "/tiles/light-20261227.pmtiles", "dark": "/tiles/dark-20261227.pmtiles" },
+  "first": "/map/first.json",
+  "files": [ { "file": "/map/coast.json", "box": [35.7, 34.6, 36.4, 35.9], "group": "coast" } ],
+  "groups": [ { "id": "coast", "label": "The coast" } ],
+  "notes": [ "…" ], "credits": "…" }
+```
+
+| Key | Where it comes from |
+|---|---|
+| `frame` | `map.frame` of `museum.json`: west, south, east, north. The first view shows it whole |
+| `tiles` | `derived/tiles/tiles.json`: the archive that begins with `light-`, and the one with `dark-` |
+| `first` | the points of step 1, of all groups. It is loaded at once |
+| `files` | the points of steps 2 and 3. `box` holds all points of the file. All points of one file have one group |
+| `groups` | the option `groups`. A group without a point is left out |
+| `notes` | `notes` of `ingest/maps.json`. The first is the museum's sentence on borders |
+| `credits` | `credit` of `derived/tiles/tiles.json`, and the credit of each overlay of the page |
+
+**A point** is one row of a file: `[lat, lon, id, name, group, step, rank, own, lang]`.
+
+| Place | Value |
+|---|---|
+| `lat`, `lon` | four decimals |
+| `id` | the address of the record's page without its first and its last slash: `place/konya`. For a class that the museum shows at another address (`standsFor`) it is that address |
+| `name` | the label of the record |
+| `group` | an id of `groups` |
+| `step` | 1: seen at every zoom. 2: from zoom 8. 3: from zoom 11 |
+| `rank` | 0 to 99: whose name is written first |
+| `own`, `lang` | the name in its own script and its language, both from one row of `names`; or `null` and `null` |
+
+- **Which records.** Places and monuments that have a page in this build (`ctx.records`). The position must be sure: `geop` is `exact`, and the record has none of the flags `rough-position`, `doubtful-position` and `snapped`. A record without `geop` is no point.
+- Nothing of `no_points` of `ingest/maps.json` becomes a point. A row is `kind:<kind>` or `flag:<flag>`.
+- What is left out is counted by its reason in the report of the build, as a number, never as a list of places.
+- **The museum cuts.** `cut` names the file, the group, the step and the rank of each record: Turkey by level and region, Syria by land. The name of a file has small letters, digits and dashes; `index` and `first` are taken.
+- **No file is above 100,000 bytes.** The kit stops, names the file and its size, and the museum cuts finer. For `first`: give fewer places step 1. A row has about 90 bytes, so a file holds about 1,000 places.
+- Two builds give the same bytes: files by name, rows by rank and then by `id`.
+
+**The address of a view:** `#<zoom>/<lat>/<lon>`, for example `#8/34.5522/38.2695`. The zoom is that of Leaflet, so one address shows the same ground on every screen. The script writes it only after the visitor has moved the map, and it writes no entry into the history. The museum's own form is read by the file that `address` names. It exports one pure function that asks no network:
+
+```js
+/** `hash` without "#". null: this is no form of mine. */
+export function readAddress(hash, index) { return { group: 'coast' }; }   // or { view: [8, 34.5522, 38.2695] }, or both
+```
+
+`group` switches the other groups off. While one group alone is on, its files are loaded and its steps 1 and 2 are seen at every zoom. A form behind `?` is not possible: it would reach the server.
+
+**The words** are strings of the engine that a museum says in its own way in `site/strings/en.json`: `map.label`, `map.wait`, `map.off`, `map.part-off`, `map.count`, `map.count-most`, `map.none`, `map.groups`, `map.lines`, `map.list`, `map.to-list`, `map.close`, `map.credit`, `map.in`, `map.out`, `map.north`, `map.south`, `map.west`, `map.east`, `map.whole`.
+
+**The three states** (`data-fills="map"`, service `map` in `site/check-pages.json`): the places are there; this view holds none (`map.none`); the map did not load, and the still map stays (`map.off`).
+
+**Look.** The museum's sheet gives four custom properties to `.map-part`: `--map-text` (names and lines of the overlays), `--map-face` (the interface face), `--map-size` (the size of the names, at least 12 px) and `--map-room` (the height of the map). The colours of the points and of the ring come from `site/map-styles.json`, so they cannot differ from the land.
+
+**What the museum promises.** `site/promises.json` says what the smoke test of a deploy asks for (`tools/deploy/smoke-parts.mjs` reads it for `smoke.mjs`). When the moving map stands, the key `atlas` has exactly this form, with these two keys:
+
+```json
+"atlas": { "page": "/map/", "index": "/map/index.json" }
+```
+
+- The archives are not named there: the test takes them from `derived/tiles/tiles.json`. It asks for the page, the index, `first` and the first of `files`, and by a range request for the first 16,384 and the last 1,024 bytes of **every** archive of the list.
+- **`"atlas": false` means that nobody asks.** With it, a deploy is green although the map does not load. So the pull request that brings `derived/tiles/tiles.json` sets `atlas` too, and the check `map` fails when only one of the two is there.
+- **`/search/map.json` goes out of `search`** in the pull request with which the museum stops writing that file. Else the smoke test asks for a file that is not there, and the deploy is red after it was published. A museum that still writes the file for something else keeps the line.
+- `about` of the file is a sentence for people. Where it says that the museum has no atlas, it is corrected in the same pull request.
+- A museum without a land keeps `"atlas": false`.
+
+## 6b. How the archives reach the visitor
+
+The archives are not in git. They travel as the packs of the pictures do: as files of the release `media-packs` of the museum's own repository, from there into the bucket.
+
+| Step | Who | What |
+|---|---|---|
+| 1 | the builder | builds into the folder that the order names, `/Volumes/country-build/work/maps/<country>/tiles/`; writes `derived/tiles/tiles.json` from that folder; its pull request is merged |
+| 2 | the builder | runs `node .engine/tools/maps/release-tiles.mjs --from <folder>`. The tool compares the files with the list, and prints the commands of step 3 with the names filled in. It uploads nothing. The output goes into the hand-back |
+| 3 | **the founder** | attaches the two files to the release, and publishes the release when it is still a draft (`docs/runbook.md`, step 4) |
+| 4 | anybody | `node .engine/tools/maps/release-tiles.mjs --check`: the public release holds both files, with the bytes and the hash of the list. It reads only |
+| 5 | **the founder** | starts the workflow Media, four runs (`docs/runbook.md`, step 5). `publish-tiles.mjs` takes each file from the release, checks its hash and uploads it to `<slug>/tiles/<name>` |
+| 6 | the founder | starts the deploy. It stops when an archive of the list is not in the bucket |
+
+- **A file that is attached to a public release is public at once.** So step 3 is an upload and a publication, and nobody but the founder does it.
+- A name never means other bytes. A changed land gets a new day in its name. Nobody replaces a file of the release.
+- `tile-list.mjs` and `publish-tiles.mjs` exist. `release-tiles.mjs` does not: before E-15 no tool stood between the folder and the release. E-15 builds it.
+- **A museum without a land** has no `tiles.json` and says `"atlas": false` in `site/promises.json`. Until E-15 is merged, the step for the tiles stops Media and both deploys for such a museum, because the list is missing. E-15, step 2, repairs that.
 
 ## 7. What is left out, and why
 
@@ -341,28 +536,27 @@ Palmyra lies in the squares `N34 E038` (heights) and `N33 E036` (land cover, 33 
 
 ```
 held: 79 files of the Copernicus heights: the class is "copernicus", and the statement closes the work
-missing: extracts/syria.osm.pbf
 nothing was written
 ```
 
-With the rule of section 3.0 the first line goes. When the extract is there (section 12), the plan for Syria is:
+With the rule of section 3.0 this line goes, and the plan for Syria is:
 
 ```json
 {"v":1,"country":"syria","frame":[33.5,30.7,44.5,38.9],"zooms":[4,12],
  "tiles":{"z4_10":1352,"z11_12":"by the land cover, at most detail_tiles"},
- "archives":["<dark theme>-20261227.pmtiles","<light theme>-20261227.pmtiles"],
+ "archives":["dark-20261227.pmtiles","light-20261227.pmtiles"],
  "class_a_operations":2,
  "note":"The Golan, which Israel has held since June 1967. The UN's term is “the occupied Syrian Golan”."}
 ```
 
-One overlay, `derived/geo/overlays/governorates-2017.json` (its shapes are left out here):
+One overlay, `derived/geo/overlays/governorates-2017.json` (two points stand here for its lines):
 
 ```json
 {"v":1,"name":"Governorates of Syria, 2017","date":2017,"on":false,
  "source":"geoBoundaries SYR ADM1: United Nations Cartographic Section and OCHA","licence":"CC BY 3.0 IGO",
  "credit":"geoBoundaries; United Nations Cartographic Section and OCHA; CC BY 3.0 IGO","frame":"05-editorial-frames.md, the Golan",
  "note":"The Golan, which Israel has held since June 1967. The UN's term is “the occupied Syrian Golan”.",
- "shapes":14}
+ "shapes":14,"lines":{"type":"MultiLineString","coordinates":[[[36.1234,33.1234],[36.2345,33.2345]]]}}
 ```
 
 ## 9. Settings: `ingest/maps.json`
@@ -372,14 +566,14 @@ One overlay, `derived/geo/overlays/governorates-2017.json` (its shapes are left 
 | `frame` | `map.frame` of `museum.json` with an edge of 2° and 1.5° | west, south, east, north |
 | `zooms` | `[4, 12]` | first and last |
 | `detail_tiles` | 6,000 | the most tiles of zooms 11 and 12 |
-| `osm` | none | the path of the extract, with its hash and the date of the planet |
+| `osm` | none | `{ "path", "sha256", "planet" }`: the copy of the extract on the Mac's own disk (section 2.5), its hash, and the day of the planet file, `"2026-12-21"` |
 | `units` | `[]` | the files of shapes that become `schema/geo/units-…` |
 | `pairs` | `{}` | shape and place |
 | `overlays` | `[]` | `{ "name", "from", "date", "frame", "asked_in", "note" }`; `asked_in` is the section of the museum's `03-information-architecture.md` |
-| `notes` | `[]` | sentences for every map |
-| `no_points` | `[]` | kinds and flags of records whose point is never given to a map |
+| `notes` | `[]` | sentences for every map, plain text. The first is the museum's sentence on borders. The build of a museum with archives stops without one |
+| `no_points` | `[]` | kinds and flags of records whose point is never given to a map: `["kind:cemetery", "flag:human-remains"]` |
 
-An unknown key stops the tools.
+An unknown key stops the tools. The build of the site reads three of these keys, `notes`, `no_points` and `overlays`, and none of the others.
 
 ## 10. The report
 
@@ -404,4 +598,6 @@ Do not build a land for Egypt or Morocco: they have their own.
 
 Only what waits for somebody else. Everything else is decided above.
 
-1. **Waits for the ground work: the extracts of OpenStreetMap**, and a manifest line for each (class `odbl`). They run. Without a line the ledger cannot say which planet a map rests on.
+1. **Waits for the ground work: the manifest line of the extract for Sudan and for Algeria.** The extracts are there (section 2.5). The lines come when the raw folders of the two countries exist. Without a line the ledger cannot say which planet a map rests on, so `inputs.ts` stops for these two, and names the line that is missing.
+
+Closed on 27 December 2026: the ten extracts are whole, and six of the eight museums have their line.

@@ -291,6 +291,16 @@ export function withoutBuildings(text: string): string {
 }
 
 /**
+ * The names of the house of the Rasulids of Yemen, whose forefather bore the given name Rasul, and of its first two sultans, the only ones who are written with him.
+ * A closed list of whole names and no pattern: "ابن رسول" with any other word is a member of the household of the Prophet, and a longer text is read by a person.
+ */
+const RASULIDS: ReadonlySet<string> = new Set([
+  'بنو رسول', 'بني رسول',
+  ...['', 'المنصور ', 'الملك المنصور '].flatMap((title) => ['', 'نور الدين '].map((by) => `${title}${by}عمر بن علي بن رسول`)),
+  ...['', 'المظفر ', 'الملك المظفر '].flatMap((title) => ['', 'شمس الدين '].map((by) => `${title}${by}يوسف بن عمر بن علي بن رسول`)),
+].map(fold));
+
+/**
  * The first words of a text that say "a prophet, a Companion or the household", or nothing.
  *
  * The names of the prophets are among the commonest given names there are, so a name alone is read by what the text is:
@@ -304,6 +314,8 @@ export function holyWords(source: string, reading: Reading, known: Known = {}): 
   // Both readings of an apostrophe: "Shu'ayb" is one word, "l'épouse" is two.
   for (const whole of [normalise(source, { join: true }), normalise(source)]) {
     let n = blank(whole, BEFORE_CHRIST);
+    // The name of the forefather is taken out, and the rest is read like every other text.
+    if (RASULIDS.has(whole.text.trim())) n = blank(n, /رسول$/g);
     if (reading === 'text') n = blank(n, NOT_HIMSELF);
     if (reading === 'picture' && known.building) n = blank(n, NAMED_BUILDING);
     const text = n.text.trim();

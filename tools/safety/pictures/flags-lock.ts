@@ -16,6 +16,10 @@
 //                                Where the published lock cannot be read, the check says so, and in CI it fails. A repository that never had a
 //                                published lock (no remote, or a published version without the file) has nothing to compare with.
 //
+// One loss is no fault: a record that a private list holds back leaves the lock too, because its id would say who it is (docs/engineering/03-data-and-ingest.md, section 6a).
+// `closed` counts such pairs by their flag, as `closed` of schema/former.json counts the addresses, and `museum ingest` alone writes it. The check wants it to have grown by
+// exactly the pairs of the published lock that are gone and whose record is gone. A flag that left a record of the museum is never covered by it.
+//
 // A pull request shows every line that the lock gains, and every line of content/reviews/flags.json.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -26,10 +30,10 @@ import { flagLineFaults, isAuthor, isTool, oneReader, type FlagLine } from './li
 
 export const FLAGS_LOCK = 'schema/flags.lock.json';
 export const FLAG_REVIEWS = 'content/reviews/flags.json';
-export type FlagsLock = { v: 1; about: string; flags: Record<string, string[]> };
+export type FlagsLock = { v: 1; about: string; flags: Record<string, string[]>; /** How many pairs of each flag left with a record that a private list holds back. */ closed?: Record<string, number> };
 type Flagged = { id: string; flags?: string[]; prov?: { by?: string } };
 
-const ABOUT = 'Written by "museum flags:lock": every record with each protective flag that it carries. The file only grows. A flag of this file leaves a record only with a line of two readers in content/reviews/flags.json.';
+const ABOUT = 'Written by "museum flags:lock": every record with each protective flag that it carries. The file only grows. A flag of this file leaves a record only with a line of two readers in content/reviews/flags.json. "closed" counts what left without a word; "museum ingest" writes it.';
 
 /** The pairs of flag and record that the records carry today. Pure. */
 export function flagsNow(recs: Iterable<Flagged>): Map<string, Set<string>> {
@@ -43,8 +47,42 @@ export function lockOf(recs: Iterable<Flagged>, before?: FlagsLock): FlagsLock {
   const now = flagsNow(recs);
   const flags: Record<string, string[]> = {};
   for (const f of [...PROTECTIVE_FLAGS].sort()) flags[f] = [...new Set([...(before?.flags[f] ?? []), ...now.get(f)!])].sort();
-  return { v: 1, about: ABOUT, flags };
+  return { v: 1, about: ABOUT, flags, ...(before?.closed ? { closed: before.closed } : {}) };
 }
+/** The pairs of the published lock that this lock does not hold and whose record is gone: `known` says of an id whether the museum has it, or says where it went. Pure. */
+export function lostPairs(published: FlagsLock | undefined, lock: FlagsLock | undefined, known: (id: string) => boolean): Map<string, string[]> {
+  return new Map(Object.entries(published?.flags ?? {}).map(([f, ids]): [string, string[]] => [f, ids.filter((id) => !known(id) && !lock?.flags[f]?.includes(id))]).filter(([, ids]) => ids.length));
+}
+const grown = (published: FlagsLock | undefined, lock: FlagsLock | undefined, flag: string): number => (lock?.closed?.[flag] ?? 0) - (published?.closed?.[flag] ?? 0);
+const counted = (lock: FlagsLock, flags: Record<string, string[]>, closed: Record<string, number>): FlagsLock => {
+  const { closed: _, ...rest } = lock;
+  const left = Object.fromEntries(Object.entries(closed).filter(([, n]) => n > 0).sort(([a], [b]) => (a < b ? -1 : 1)));
+  return { ...rest, flags, ...(Object.keys(left).length ? { closed: left } : {}) };
+};
+/** The lock without the records that a private list holds back: a pair that was published is counted, and any other leaves nothing. Pure. */
+export function closePairs(lock: FlagsLock, published: FlagsLock | undefined, ids: ReadonlySet<string>): FlagsLock {
+  const closed = { ...lock.closed };
+  const flags = Object.fromEntries(Object.entries(lock.flags).map(([f, all]) => {
+    const out = all.filter((id) => ids.has(id) && published?.flags[f]?.includes(id)).length;
+    if (out) closed[f] = (closed[f] ?? 0) + out;
+    return [f, all.filter((id) => !ids.has(id))];
+  }));
+  return counted(lock, flags, closed);
+}
+/** The lock after some of these records came back: their pairs stand in it again. `lost` are the pairs that were closed as the run began (`lostPairs`), and only where their number is the count: else nobody knows which they are. Pure. */
+export function openPairs(lock: FlagsLock, published: FlagsLock | undefined, lost: ReadonlyMap<string, readonly string[]>, alive: (id: string) => boolean): FlagsLock {
+  const closed = { ...lock.closed }, flags = { ...lock.flags };
+  for (const [f, ids] of lost) {
+    const back = ids.filter((id) => alive(id) && !flags[f]?.includes(id));
+    if (!back.length) continue;
+    closed[f] = Math.max(published?.closed?.[f] ?? 0, (closed[f] ?? 0) - back.length);
+    flags[f] = [...(flags[f] ?? []), ...back].sort();
+  }
+  return counted(lock, flags, closed);
+}
+/** The pairs that are closed as a run begins, by the flag, where their number is exactly the count. Pure. */
+export const closedPairs = (published: FlagsLock | undefined, lock: FlagsLock | undefined, known: (id: string) => boolean): Map<string, string[]> =>
+  new Map([...lostPairs(published, lock, known)].filter(([f, ids]) => ids.length === grown(published, lock, f)));
 export const lockText = (lock: FlagsLock): string => `${JSON.stringify(lock, null, 1)}\n`;
 
 /** Reads a lock, or says what is wrong with the file. Pure. */
@@ -54,6 +92,8 @@ export function parseLock(text: string | undefined): { lock?: FlagsLock; problem
   try { value = JSON.parse(text) as Partial<FlagsLock>; } catch { return { problems: ['the file is not JSON; run "museum flags:lock"'] }; }
   const flags = value?.flags;
   if (value?.v !== 1 || !flags || typeof flags !== 'object' || !Object.values(flags).every((ids) => Array.isArray(ids) && ids.every((id) => typeof id === 'string'))) return { problems: ['the file is not { "v": 1, "about", "flags": { "<flag>": ["<record id>", …] } }; run "museum flags:lock"'] };
+  const { closed } = value;
+  if (closed !== undefined && (!closed || typeof closed !== 'object' || Array.isArray(closed) || !Object.entries(closed).every(([f, n]) => PROTECTIVE_FLAGS.includes(f) && Number.isInteger(n) && n > 0))) return { problems: ['"closed" is not { "<flag>": <how many> }; bring in the published version of the file and run "museum ingest" again'] };
   const unknown = Object.keys(flags).filter((f) => !PROTECTIVE_FLAGS.includes(f));
   return { lock: value as FlagsLock, problems: unknown.map((f) => `"${f}" is no protective flag (${PROTECTIVE_FLAGS.join(', ')})`) };
 }
@@ -117,17 +157,32 @@ export function lockFaults(lock: FlagsLock | undefined, recs: Iterable<Flagged>,
 
 /**
  * What the lock of today has lost against the lock of the published version: the lock only grows, and a line taken out by hand is a fault like a flag
- * taken out by hand. Pure.
+ * taken out by hand. Only the pairs that `closed` counts may be gone, and only where their record is gone too (`known`). Pure.
  */
-export function shrunk(published: FlagsLock | undefined, lock: FlagsLock | undefined): Problem[] {
+export function shrunk(published: FlagsLock | undefined, lock: FlagsLock | undefined, known: (id: string) => boolean = () => true): Problem[] {
   const out: Problem[] = [];
+  const lost = lostPairs(published, lock, known);
+  const covered = new Set<string>();
+  for (const flag of new Set([...Object.keys(published?.closed ?? {}), ...Object.keys(lock?.closed ?? {}), ...lost.keys()])) {
+    const n = grown(published, lock, flag), gone = lost.get(flag)?.length ?? 0;
+    if (n === gone) covered.add(flag);
+    else if (n) out.push({ file: FLAGS_LOCK, message: `the lock counts ${n} more closed pairs of the flag ${flag} than the published one, and ${gone} are gone with their records: bring in the published version of data/ and of the file, and run "museum ingest" again, which counts anew` });
+  }
   for (const [flag, ids] of Object.entries(published?.flags ?? {})) for (const id of ids) {
+    if (covered.has(flag) && lost.get(flag)?.includes(id)) continue;
     if (!lock?.flags[flag]?.includes(id)) out.push({ file: FLAGS_LOCK, message: `${id} with the flag ${flag} stands in the lock of the published version and not in this one: the lock only grows. Run "museum flags:lock", which puts it back` });
   }
   return out;
 }
 
-const readText = (file: string): string | undefined => (existsSync(join(ROOT, file)) ? readFileSync(join(ROOT, file), 'utf8') : undefined);
+export const readText = (file: string): string | undefined => (existsSync(join(ROOT, file)) ? readFileSync(join(ROOT, file), 'utf8') : undefined);
+/** Whether the museum has an id today, as a record or as a former id of one, or says in schema/former.json where it went. */
+function knownIds(): (id: string) => boolean {
+  const ids = new Set<string>();
+  for (const { rec } of records()) { ids.add(rec.id); for (const a of rec.aliases ?? []) ids.add(a); }
+  const { former = {}, gone = {} } = JSON.parse(readText('schema/former.json') ?? '{}') as { former?: Record<string, string>; gone?: Record<string, string> };
+  return (id) => ids.has(id) || Object.hasOwn(former, id) || Object.hasOwn(gone, id);
+}
 /** The published version: the main branch as GitHub has it. A workflow names another commit here (as tools/check/addresses.ts does). */
 const BASE = process.env.MUSEUM_BASE_REF || 'origin/main';
 /** What is known of the published lock: the lock; or, where it cannot be read, a note that says so, which is a problem in CI; or nothing, where none was ever published. */
@@ -163,7 +218,7 @@ export const flagsCheck: Check = {
     const { lock, problems } = parseLock(readText(FLAGS_LOCK));
     const lines = parseFlagLines(readText(FLAG_REVIEWS));
     const published = publishedLock();
-    const lost = shrunk(published.lock, lock);
+    const lost = shrunk(published.lock, lock, knownIds());
     const count = lock && `${Object.values(lock.flags).reduce((n, ids) => n + ids.length, 0)} flags in the lock${published.lock && !lost.length ? `, none lost against ${BASE}` : ''}`;
     flagsCheck.note = [count, published.note].filter(Boolean).join('; ') || undefined;
     return [...(published.problem ? [{ file: FLAGS_LOCK, message: published.problem }] : []), ...problems.map((message) => ({ file: FLAGS_LOCK, message })), ...lines.problems.map((message) => ({ file: FLAG_REVIEWS, message })), ...lost,
@@ -184,7 +239,11 @@ export function writeFlagsLock(say: (line: string) => void = console.log): numbe
   // What the published lock holds comes back, also where a hand took it out of the file.
   const { lock: published, note } = publishedLock();
   if (note) say(`${FLAGS_LOCK}: ${note}`);
-  const held: FlagsLock | undefined = before || published ? { v: 1, about: '', flags: Object.fromEntries(PROTECTIVE_FLAGS.map((f) => [f, [...(before?.flags[f] ?? []), ...(published?.flags[f] ?? [])]])) } : undefined;
+  // But for a pair whose record is gone while something was closed: its id could say who was left out. The check counts such pairs.
+  const known = knownIds();
+  const back = (f: string) => (published?.flags[f] ?? []).filter((id) => known(id) || !grown(published, before, f));
+  const closed = Object.fromEntries(PROTECTIVE_FLAGS.map((f): [string, number] => [f, Math.max(before?.closed?.[f] ?? 0, published?.closed?.[f] ?? 0)]).filter(([, n]) => n));
+  const held: FlagsLock | undefined = before || published ? { v: 1, about: '', flags: Object.fromEntries(PROTECTIVE_FLAGS.map((f) => [f, [...(before?.flags[f] ?? []), ...back(f)]])), ...(Object.keys(closed).length ? { closed } : {}) } : undefined;
   const lock = lockOf(flagged(), held);
   writeFileSync(join(ROOT, FLAGS_LOCK), lockText(lock));
   const count = (l?: FlagsLock) => Object.values(l?.flags ?? {}).reduce((n, ids) => n + ids.length, 0);

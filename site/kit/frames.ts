@@ -4,7 +4,7 @@
 import { frameOf, perspectives, formOf, openTensions, tensions, type Matter } from '../lib/frames.ts';
 import { hasPage } from '../lib/floor.ts';
 import type { Raw } from '../lib/html.ts';
-import { anchorHeadings, type Leaves, type Notes, prose } from '../lib/prose.ts';
+import { anchorHeadings, type Leaves, line, type Notes, prose, stripCites } from '../lib/prose.ts';
 import { raw } from '../lib/html.ts';
 import type { Store } from '../lib/store.ts';
 import { t } from '../lib/strings.ts';
@@ -52,17 +52,24 @@ export function quietNotice(store: Pick<Store, 'byId' | 'schema'>, id: string): 
 /** A tension card: the question, what is agreed, what is open, and the readings side by side, each with its label and the numbers of its sources. */
 export type TensionView = {
   slug: string; question: string;
-  agreed: { title: string; text: string }; open: { title: string; text: string };
-  readings: { title: string; list: { label: string; form: string; says: string; notes: number[] }[] };
+  agreed: { title: string; text: Raw }; open: { title: string; text: Raw };
+  /** `notes` are the numbers of the sources of a reading that its text does not cite itself. */
+  readings: { title: string; list: { label: string; form: string; says: Raw; notes: number[] }[] };
   verdict: string;
 };
 /** The card of a slug, or nothing while it waits for its second reader: the page then has no trace of it. */
 export function tensionView(slug: string, notes: Notes, card = openTensions().get(slug)): TensionView | undefined {
   if (!card) { if (tensions().has(slug)) return undefined; throw new Error(`the museum has no card content/tensions/${slug}.json`); }
   const { forms } = perspectives();
+  // The markers of the texts become numbers in the order in which the card is read; the question is a heading and shows none.
+  const [agreed, open] = [line(card.agreed, notes), line(card.open, notes)];
   return {
-    slug, question: card.question, agreed: { title: t('tension.agreed'), text: card.agreed }, open: { title: t('tension.open'), text: card.open },
-    readings: { title: t('tension.readings'), list: card.readings.map((r) => ({ label: r.label, form: formOf(r.label, forms)?.form ?? '', says: r.says, notes: r.sources.map((id) => notes.add({ id })) })) },
+    slug, question: stripCites(card.question), agreed: { title: t('tension.agreed'), text: agreed }, open: { title: t('tension.open'), text: open },
+    readings: { title: t('tension.readings'), list: card.readings.map((r) => {
+      const says = line(r.says, notes);
+      const cited = new Set(notesIn(says).map((n) => notes.list[n - 1]!.id));
+      return { label: r.label, form: formOf(r.label, forms)?.form ?? '', says, notes: r.sources.filter((id) => !cited.has(id)).map((id) => notes.add({ id })) };
+    }) },
     verdict: t('story.views.note'),
   };
 }

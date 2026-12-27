@@ -8,9 +8,10 @@ import type { Rec } from '../tools/ingest/lib/types.ts';
 import { uploadRule } from '../tools/media/lib/withheld.ts';
 import { withoutWithheld } from '../site/lib/writings.ts';
 import { PROTECTIVE_FLAGS } from '../tools/safety/pictures/closed.ts';
-import { lookFaults, lookOf, oneReader, type Look } from '../tools/safety/pictures/lines.ts';
+import { isAuthor, isTool, lookFaults, lookOf, oneReader, type Look } from '../tools/safety/pictures/lines.ts';
 import { clearedPeople, parseLooks, recordHash } from '../tools/safety/pictures/read.ts';
 import { engineLists, isPhotograph, pictureRule, type Context, type One } from '../tools/safety/pictures/rule.ts';
+import { roleFault } from '../tools/safety/never-shown/review-line.ts';
 import { ENGINE, TestMuseum } from './lib/ingest-museum.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -21,8 +22,8 @@ const prov = { by: 'tools/ingest/commons.ts', v: 1 };
 // A picture is a drawing here unless a test says otherwise: a picture of an unknown kind without a year waits like a photograph (tests/picture-rulings.test.ts).
 const rec = (id: string, more: Partial<Rec> = {}): One => ({ id, kind: id.startsWith('media/') ? 'drawing' : id.slice(0, id.indexOf('/')), label: `The ${id}`, prov, ...more }) as One;
 const pic = (slug: string, more: Partial<Rec> = {}): One => rec(`media/${slug}`, { label: `Leaf ${slug}`, file: { base: `test/${slug}`, w: [400], fmt: 'avif' }, lic: 'cc0', ...more } as Partial<Rec>);
-const look = (id: string, answer: Look['answer'][number], more: Partial<Look> = {}): Look => ({ id, reader: 'First Test Reader', date: DAY, answer: [answer], saw: [SHA], ...more });
-const two = { reason: 'Made up: the leaf shows a garden with a pavilion and no person at all.', second: { reader: 'Second Test Reader', date: DAY } };
+const look = (id: string, answer: Look['answer'][number], more: Partial<Look> = {}): Look => ({ id, reader: 'First Test Reader, reader A', date: DAY, answer: [answer], saw: [SHA], ...more });
+const two = { reason: 'Made up: the leaf shows a garden with a pavilion and no person at all.', second: { reader: 'Second Test Reader, reader B', date: DAY } };
 const state = (recs: One[], id: string, ctx: Context = {}) => pictureRule(recs, ctx).of(id).state;
 
 test('the head of the rule names the five points of the founder, and the tools ask this one function', () => {
@@ -99,7 +100,7 @@ test('finding 5: who may clear a person: nobody of the engine\'s lists, only a r
   const listed = [...loadMarks().entities, ...loadMarks().records].find((x) => x.wikidata)!.wikidata!;
   const free = rec('person/free', { label: 'Test Brother of the Order', facts: [{ k: 'occupation', v: 'companions of the Prophet', s: 0 }] } as Partial<Rec>);
   const recs = [free, rec('person/listed', { label: 'Test Listed Person', ext: { wikidata: listed } } as Partial<Rec>), pic('a')];
-  const line = (id: string, more: object = {}) => ({ id, reader: 'First Test Reader', date: DAY, reason: 'Made up: the record is of a brother of a modern order of that name.', saw: recordHash(free), second: { reader: 'Second Test Reader', date: DAY }, ...more });
+  const line = (id: string, more: object = {}) => ({ id, reader: 'First Test Reader, reader A', date: DAY, reason: 'Made up: the record is of a brother of a modern order of that name.', saw: recordHash(free), second: { reader: 'Second Test Reader, reader B', date: DAY }, ...more });
   const faults = (l: object) => clearedPeople([l as never], recs, lists).faults.map((f) => f.message).join(' | ');
   assert.deepEqual([...clearedPeople([line('person/free')], recs, lists).sound], ['person/free']);
   assert.match(faults(line('person/listed')), /nobody of a list of the engine is cleared by a museum/);
@@ -118,9 +119,29 @@ test('finding 5: who may clear a person: nobody of the engine\'s lists, only a r
   assert.deepEqual([rule.of('media/free').state, rule.of('media/listed').state], ['shown', 'never']);
 });
 
+test('the model that wrote a record is its writer; the same model in the role of a reader is somebody else; a tool stays a tool', () => {
+  const by = (name: string) => ({ prov: { by: name } });
+  for (const [reader, author] of [['Claude Opus 5.6', 'Claude Opus 5.6'], ['Claude Opus 5.6, writer', 'Claude Opus 5.6'], ['Claude Opus 5.6, reader A', 'Claude Opus 5.6, reader A'], ['ingest/commons, reader A', 'ingest/commons'], ['ingest/commons', 'ingest/commons']]) assert.equal(isAuthor(reader!, by(author!)), true, `${reader} / ${author}`);
+  assert.ok(isTool('ingest/commons, reader A') && isTool('ingest/commons') && !isTool('Claude Opus 5.6, reader A'), 'a role makes no reader of a tool');
+  for (const [reader, author] of [['Claude Opus 5.6, reader A', 'Claude Opus 5.6'], ['Claude Sonnet 5.6, reader A', 'Claude Opus 5.6']]) assert.equal(isAuthor(reader!, by(author!)), false, `${reader} / ${author}`);
+});
+
 test('two readers are two only when neither name holds the other, after folding case, spaces and punctuation', () => {
   for (const [a, b] of [['Test Agent', 'Test Agent, second pass'], ['Test Agent', 'TEST AGENT'], ['Test Agent', 'test-agent'], ['A. Reader', 'a reader (again)'], ['Claude Fable 5.2', 'claude fable 5.2, second run']]) assert.equal(oneReader(a!, b!), true, `${a} / ${b}`);
   for (const [a, b] of [['First Test Reader', 'Second Test Reader'], ['Claude Fable 5.2', 'Claude Opus 5.6']]) assert.equal(oneReader(a!, b!), false, `${a} / ${b}`);
+});
+
+test('a role parts two readers only behind the name of a model: a person is one reader under every role', () => {
+  const [OPUS, SONNET] = ['Claude Opus 5.6', 'Claude Sonnet 5.6'];
+  for (const [a, b] of [['Jane Doe', 'J. Doe, reader A'], ['Jane Doe', 'Jane M. Doe, reader A'], ['Jane Doe', 'Doe Jane, reader A'], ['Jane Doe', 'Jane Doe, reader A'], ['Jane Doe, writer', 'Jane Doe, reader A'], ['Jane Doe, editor', 'Jane Doe, checker'], ['Jane Doe (historian)', 'Jane Doe, reader A'], ['Jane Doe – editor', 'jane  DOE, reader B'],
+    [`${OPUS} and Jane Doe, writer`, 'Jane Doe, reader A'], [`Jane Doe & ${OPUS}`, 'Jane Doe, reader A'], [`${OPUS}, Jane Doe`, 'Jane Doe, reader A'], [`${OPUS} and Jane Doe, reader A`, `${OPUS}, reader A`], [`${OPUS}, reader`, `${OPUS}, reader B`],
+    ['Claude, reader A', 'Claude, reader B'], ['Claude Dupont, reader A', 'Claude Dupont, reader B'], ['Jane Doe 5.6, reader A', 'Jane Doe 5.6, reader B'], ['José Doe, reader A', 'Jose Doe, reader B'], [`${OPUS}, reader A`, `${OPUS}, reader \u0410`]] as const)
+    assert.deepEqual([oneReader(a, b), oneReader(b, a)], [true, true], `${a} / ${b}`);
+  for (const [a, b] of [[`${SONNET}, reader A`, `${OPUS}, reader B`], [`${OPUS}, reader A`, `${OPUS}, reader B`], [`${OPUS}, writer`, `${OPUS}, reader A`], [`${OPUS} and Jane Doe, writer`, `${OPUS}, reader A`], ['claude-opus-5-6, reader A', 'claude-opus-5-6, reader B'], ['Jane Doe, reader A', 'John Doe, reader B'], ['Jane Doe, reader A', `${OPUS}, reader A`]] as const)
+    assert.deepEqual([oneReader(a, b), oneReader(b, a)], [false, false], `${a} / ${b}`);
+  for (const role of ['writer', 'author', 'co-author', 'reviser']) assert.match(roleFault(`${OPUS}, ${role}`, 'reader')!, /no roles of a reader/, role);
+  assert.equal(roleFault(`${OPUS}, reader A`, 'reader'), undefined);
+  for (const author of ['Jane Doe', `${OPUS} and Jane Doe`]) assert.equal(isAuthor('Jane Doe, reader A', { prov: { by: author } }), true, author);
 });
 
 test('point 2: human remains wait for the mark of two readers, then stand behind the veil; a museum may show none at all', () => {
@@ -177,24 +198,24 @@ test('point 3, finding 6: a photograph of 1900 or later, or without a date, wait
   // The reader refuses: never, and the record owes the flag.
   const refused = pictureRule([photo({ start: { y: 1960 } })], { hashes, looks: [look('media/p', 'refuse')] });
   assert.deepEqual([refused.of('media/p').state, refused.of('media/p').owes], ['never', 'modern-dead']);
-  assert.match(refused.faults[0]!.message, /media\/p should carry the flag modern-dead: the reader First Test Reader refused it/);
+  assert.match(refused.faults[0]!.message, /media\/p should carry the flag modern-dead: the reader First Test Reader, reader A refused it/);
   // A picture that waits is no fault of the data: nothing is reported, and the count says how many wait.
   const waits = pictureRule([photo()]);
   assert.deepEqual([waits.faults.length, waits.unflagged, waits.waiting], [0, 0, 1]);
 });
 
 test('the lines of content/reviews/media.json: the answers, the hash, one reader or two', () => {
-  const line = (more: object = {}) => ({ id: 'media/a', reader: 'First Test Reader', date: DAY, answer: 'no-people', saw: SHA, ...more });
+  const line = (more: object = {}) => ({ id: 'media/a', reader: 'First Test Reader, reader A', date: DAY, answer: 'no-people', saw: SHA, ...more });
   assert.deepEqual(lookFaults(line()), []);
   assert.deepEqual(lookOf(line({ answer: ['no-figure', 'no-people'] })).answer, ['no-figure', 'no-people']);
   assert.match(lookFaults(line({ answer: 'fine' })).join(), /"answer" must be one of no-figure, no-people, people-alive-and-free, remains-before-1900, refuse/);
   assert.match(lookFaults(line({ answer: ['refuse', 'no-people'] })).join(), /"refuse" stands alone/);
   assert.match(lookFaults(line({ saw: 'abc' })).join(), /"saw" must be the SHA-256/);
   assert.match(lookFaults(line({ saw: undefined })).join(), /"saw" must be the SHA-256/);
-  assert.match(lookFaults(line({ second: { reader: 'first test reader (again)', date: DAY } })).join(), /"second" must be another reader than the first/);
+  assert.match(lookFaults(line({ second: { reader: 'first test reader, READER A (again)', date: DAY } })).join(), /"second" must be another reader than the first/);
   // The older form, without an answer: two readers and a reason, as before; it says "no figure".
-  assert.notDeepEqual(lookFaults({ id: 'media/a', reader: 'First Test Reader', date: DAY, saw: SHA }), []);
-  const old = { id: 'media/a', reader: 'First Test Reader', date: DAY, saw: SHA, ...two };
+  assert.notDeepEqual(lookFaults({ id: 'media/a', reader: 'First Test Reader, reader A', date: DAY, saw: SHA }), []);
+  const old = { id: 'media/a', reader: 'First Test Reader, reader A', date: DAY, saw: SHA, ...two };
   assert.deepEqual(lookFaults(old), []);
   assert.deepEqual(lookOf(old).answer, ['no-figure']);
   const parsed = parseLooks(JSON.stringify({ v: 1, reviewed: [line(), line(), { id: 'person/a' }, line({ id: 'media/b', answer: 'fine' })] }));

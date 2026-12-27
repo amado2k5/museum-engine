@@ -23,7 +23,7 @@ export function accountsWithoutRecord(files: string[], ids: Set<string>, heir: M
     if (ids.has(id)) continue;
     const to = heir.get(id);
     problems.push({ file, message: to
-      ? `the record is ${to} now; run tools/ingest/content-ids.ts, which renames the account`
+      ? `the record is ${to} now; run .engine/tools/ingest/content-ids.ts, which renames the account`
       : `there is no record ${id}, so no page prints this account` });
   }
   return problems;

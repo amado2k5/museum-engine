@@ -324,6 +324,7 @@ async function readBuild(): Promise<Found> {
     if (path.endsWith('/')) return have.has(`${rel}index.html`) || path in redirects;
     return have.has(rel);
   };
+  const locked = new Set(lockLines(readLock() ?? ''));
   const rules = pictureRules();
   // The pages of the records that no preview card shows: at the address of the class, or where its redirect leads.
   const cardless = new Set([...rules.keys()].filter((k) => k.startsWith('card:')).map((k) => classAddress(k.slice(5))).map((url) => (have.has(`${url.slice(1)}index.html`) ? url : redirects[url] ?? url)));
@@ -411,7 +412,8 @@ async function readBuild(): Promise<Found> {
     for (const m of html.matchAll(/\s(?:href|src)="(\/[^"#?]*)[^"]*"/g)) {
       if (seen.has(m[1])) continue;
       seen.add(m[1]);
-      if (!exists(m[1])) found.links.push({ file, message: `a link to ${m[1]}, which the build did not make` });
+      // An address that the museum gave a record itself has no class in it: the list of its own addresses knows it.
+      if (!exists(m[1])) found.links.push({ file, message: `a link to ${m[1]}, which the build did not make`, ...(locked.has(m[1]!) ? { lost: true } : {}) });
     }
     for (const m of html.matchAll(/\ssrcset="([^"]*)"/g)) {
       for (const part of m[1].split(',')) {
@@ -436,7 +438,7 @@ async function readBuild(): Promise<Found> {
   }));
   for (const f of Object.keys(manifest ?? {})) if (!have.has(f)) found.manifest.push({ file: `dist/${f}`, message: 'the manifest names a file that is not there' });
   for (const [from, to] of Object.entries(redirects)) {
-    if (!exists(to)) found.links.push({ file: 'dist/_meta/redirects.json', message: `${from} redirects to ${to}, which the build did not make` });
+    if (!exists(to)) found.links.push({ file: 'dist/_meta/redirects.json', message: `${from} redirects to ${to}, which the build did not make`, ...(locked.has(to) ? { lost: true } : {}) });
     if (have.has(`${from.slice(1)}index.html`)) found.links.push({ file: 'dist/_meta/redirects.json', message: `${from} is both a page and a redirect` });
   }
 
@@ -491,9 +493,8 @@ async function readBuild(): Promise<Found> {
   for (const message of classAddressFaults(ids, pageSet, redirects)) found.classPaths.push({ file: 'dist/_meta/redirects.json', message });
   const atClass = new Set(ids.map(classAddress));
   const own = ownAddresses(pages, (url) => atClass.has(url), (url) => /\srel="prev"/.test(pageAt(url) ?? ''));
-  const locked = lockLines(readLock() ?? '');
-  const waits = waitingAddresses(missingOf(locked, pageSet, redirects));
-  for (const message of lockFaults(locked, own.addresses, pageSet, redirects, waits)) found.addresses.push({ file: LOCK, message });
+  const waits = waitingAddresses(missingOf([...locked], pageSet, redirects));
+  for (const message of lockFaults([...locked], own.addresses, pageSet, redirects, waits)) found.addresses.push({ file: LOCK, message, ...(message.startsWith('the address ') ? { lost: true } : {}) });
   found.notes.addresses = `${own.addresses.length} addresses${own.later ? `; ${own.later} later pages of lists are not locked` : ''}${waits.size ? `; without a page while theirs wait for a second reader: ${[...waits].join(', ')}` : ''}`;
   return found;
 }

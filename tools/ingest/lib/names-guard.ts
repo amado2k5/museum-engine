@@ -84,7 +84,9 @@ export function guardNames(rec: Record<string, unknown>, lists: Pick<Guard, 'rev
   if (wikidata) names = names.map((n) => (typeof n?.t === 'string' ? { ...n, t: withoutNotes(n.t) } : n));
   if (modern) {
     const first = names.find((n) => ARABIC.test(n.t));
-    names = names.filter((n) => n === first || !ARABIC.test(n.t) || reviewed.has(n.t) || related(n.t, first!.t));
+    // Persian, Urdu, Kurdish, Pashto and Ottoman Turkish write yeh, kaf and heh with letters of their own: "یحیی" is "يحيى". Arabic does not, so an Arabic name is read as it stands.
+    const letters = (n: Name) => (n.lang === undefined || n.lang.split('-')[0] !== 'ar' ? arabicKeys(plain(n.t)) : n.t);
+    names = names.filter((n) => n === first || !ARABIC.test(n.t) || reviewed.has(n.t) || related(letters(n), letters(first!)));
   }
   const seen = new Set<string>();
   names = names.filter((n) => { const k = `${n.t}|${n.lang ?? ''}`; if (seen.has(k)) return false; seen.add(k); return true; });

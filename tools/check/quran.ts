@@ -7,6 +7,7 @@ import { Filter, GROUP, IN_A_ROW, arabicWords, englishWords, runsIn } from '../i
 import { texts } from './honorifics.ts';
 import { ROOT, read, trackedFiles, type Check, type Problem } from './lib.ts';
 import { schema } from '../lib/schema.ts';
+import { copiedFromIm } from '../ingest/lib/types.ts';
 
 type Grams = { ar: { n: number; items: number; data: string }; en: { n: number; items: number; data: string } };
 let filters: { ar: Filter; en: Filter } | undefined;
@@ -40,10 +41,10 @@ export function quranProblems(file: string, text: string): Problem[] {
     let parts: string[];
     const record = file.endsWith('.jsonl');
     if (record) {
-      const rec = JSON.parse(lines[i]) as { own?: string };
+      const rec = JSON.parse(lines[i]) as { own?: string; prov?: { by?: string } };
       // A record that islam.museum owns is its text, copied and never edited here; its own validator rules it.
       // (The title of a printed book can hold the words of a verse: "A treatise on the saying …".)
-      if (rec.own === 'im') continue;
+      if (copiedFromIm(rec)) continue;
       parts = [];
       texts(rec, '', parts);
     }

@@ -6,6 +6,7 @@
 // (tools/check/gaps.ts) fails when a subject of the list has lost its record.
 import { join } from 'node:path';
 import { belongFile } from './belong.ts';
+import type { LostRow } from './reports.ts';
 import { ids, type WdEntity } from './wd.ts';
 import { museumSchema } from '../../lib/schema.ts';
 
@@ -52,7 +53,8 @@ export function gapProblems(gaps: Gaps, recs: RecordKeys): string[] {
     seen.add(q!);
   }
   for (const [q, name, id, why] of gaps.subjects) {
-    if (!recs.ids.has(id ?? '')) { out.push(`${q} ${name}: there is no record ${id}. A well-known subject keeps its record; when it must go, write the reason in "left"`); continue; }
+    // `lostSubjects` says it: no name of such a subject is printed.
+    if (!recs.ids.has(id ?? '')) continue;
     if (recs.byWikidata.get(q!) !== id && recs.joined.get(q!) !== id && !why?.trim()) out.push(`${q} ${name}: the record ${id} does not carry this Wikidata id, and no table joins the two`);
   }
   for (const [q, name, why] of gaps.left) {
@@ -62,3 +64,6 @@ export function gapProblems(gaps: Gaps, recs: RecordKeys): string[] {
   }
   return out;
 }
+
+/** The rows of `subjects` whose record is gone. A well-known subject keeps its record; when it must go, its row goes to "left", with the reason. Pure. */
+export const lostSubjects = (gaps: Gaps, recs: RecordKeys): LostRow[] => gaps.subjects.filter((r) => !recs.ids.has(r[2] ?? '')).map(([q, name, id]) => ({ file: 'schema/gaps.json', row: `${q} ${name}: there is no record ${id}. A well-known subject keeps its record; when it must go, write the reason in "left"` }));

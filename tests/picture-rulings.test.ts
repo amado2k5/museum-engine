@@ -18,8 +18,8 @@ const commons = { by: 'ingest/commons-wikimedia-commons', v: 1 };
 const holder = { by: 'ingest/objects-test', v: 1 };
 const rec = (id: string, more: Partial<Rec> = {}): One => ({ id, kind: id.startsWith('media/') ? 'image' : id.slice(0, id.indexOf('/')), label: `The ${id}`, prov: commons, ...more }) as One;
 const pic = (slug: string, more: Partial<Rec> = {}): One => rec(`media/${slug}`, { label: `Leaf ${slug}`, file: { base: `test/${slug}`, w: [400], fmt: 'avif' }, lic: 'cc0', ...more } as Partial<Rec>);
-const look = (id: string, answer: string, more: Partial<Look> = {}): Look => ({ id, reader: 'First Test Reader', date: DAY, answer: [answer] as Look['answer'], saw: [SHA], ...more });
-const two = { reason: 'Made up: the report of the test dig dates the burial to the tenth century.', second: { reader: 'Second Test Reader', date: DAY } };
+const look = (id: string, answer: string, more: Partial<Look> = {}): Look => ({ id, reader: 'First Test Reader, reader A', date: DAY, answer: [answer] as Look['answer'], saw: [SHA], ...more });
+const two = { reason: 'Made up: the report of the test dig dates the burial to the tenth century.', second: { reader: 'Second Test Reader, reader B', date: DAY } };
 const verdict = (recs: One[], ctx: Context = {}) => pictureRule(recs, ctx).of('media/r');
 const state = (recs: One[], ctx: Context = {}) => verdict(recs, ctx).state;
 
@@ -123,7 +123,7 @@ test('ruling 1, case c: an undated photograph of remains opens to the veil by th
     assert.equal(state([shot({ ...more, ...mark })], lined), 'veiled', JSON.stringify(more));
   }
   // The line: the answer is known, and it asks for two readers and a reason.
-  const line = (more: object = {}) => ({ id: 'media/r', reader: 'First Test Reader', date: DAY, answer: 'remains-before-1900', saw: SHA, ...more });
+  const line = (more: object = {}) => ({ id: 'media/r', reader: 'First Test Reader, reader A', date: DAY, answer: 'remains-before-1900', saw: SHA, ...more });
   assert.deepEqual(lookFaults(line(two)), []);
   assert.match(lookFaults(line()).join(), /"remains-before-1900" needs a second reader and a reason that names the source of the date/);
 });

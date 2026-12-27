@@ -53,6 +53,7 @@ export async function textProblems(): Promise<Problem[]> {
   const times = new Map<string, number>();
   const words = passages.map((p) => [...new Set(wordsOf(p[4]))]);
   for (const list of words) for (const w of list) times.set(w, (times.get(w) ?? 0) + 1);
+  problems.push(...await promisedWord(index, load));
   let page = '';
   let html = '';
   for (let n = 0; n < passages.length; n++) {
@@ -72,6 +73,18 @@ export async function textProblems(): Promise<Problem[]> {
     if (at < 0 || at >= TEXT_WITHIN) problems.push({ file, message: `the passage ${address} is ${at < 0 ? 'not found' : `result ${at + 1}`} for its own words "${rare.join(' ')}"` });
   }
   return problems;
+}
+
+/** The word that the museum promises for the smoke test of a deploy (`texts.word` of site/promises.json) stands in a text of the build. Else the deploy fails, after its upload. */
+async function promisedWord(index: TextIndex, load: (url: string) => WordFile | null): Promise<Problem[]> {
+  const file = 'site/promises.json';
+  if (!existsSync(join(ROOT, file))) return [];
+  let word: unknown;
+  // The form of the file is the matter of the deploy tools (tools/deploy/smoke-parts.mjs).
+  try { word = (JSON.parse(readFileSync(join(ROOT, file), 'utf8')) as { texts?: { word?: unknown } | false }).texts || undefined; } catch { return [{ file, message: 'the file is not JSON' }]; }
+  const asked = (word as { word?: unknown } | undefined)?.word;
+  if (typeof asked !== 'string') return [];
+  return (await textLookup(asked, index, load)).hits.length ? [] : [{ file, message: `no text of the site holds the word "${asked}" ("texts"), and the smoke test of a deploy looks for it: write a word that a text holds` }];
 }
 
 /**
@@ -207,4 +220,4 @@ export async function searchProblems(): Promise<Problem[]> {
 }
 
 export const searchCheck: Check = { name: 'search', about: 'every record is found by each of its names, in every script and in the other spellings, and by its numbers in other lists', run: searchProblems };
-export const textCheck: Check = { name: 'texts', about: 'every passage of prose is found by its own words, and its address leads to its place on a page', run: textProblems };
+export const textCheck: Check = { name: 'texts', about: 'every passage of prose is found by its own words, and its address leads to its place on a page; the word that site/promises.json names stands in a text', run: textProblems };

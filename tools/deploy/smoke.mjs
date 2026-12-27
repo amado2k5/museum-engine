@@ -398,7 +398,7 @@ async function hostChecks({ origin, get, robots, families, build, dist, sample, 
 }
 
 /**
- * Runs the checks of the museum `slug` with its `promises` until they all pass or the wait is over. Returns { ok, checks, notes, warnings, rounds }: a warning
+ * Runs the checks of the museum `slug` with its `promises` until they all pass, the wait is over, or nothing is left that a later answer could change. Returns { ok, checks, notes, warnings, rounds }: a warning
  * is a state that the founder must know and that does not make the deploy fail (smoke-parts.mjs). `fetch`, `pause` and `now` are replaced in tests.
  */
 export async function smoke({ slug, promises, origin, robots = 'allow', dist = null, sample = 20, changedFile = null, mediaIndex = null, tilesList = TILES_LIST, marker = null, waitSeconds = 0, indexNowKey = null, searchCode = null, fetch: ask = fetch, pause = sleep, now = Date.now, log = () => {} }) {
@@ -423,7 +423,8 @@ export async function smoke({ slug, promises, origin, robots = 'allow', dist = n
       checks = [{ name: 'the host answers', ok: false, detail: `no answer (${error.cause?.code ?? error.name}: ${error.message})` }];
     }
     const failures = checks.filter((c) => !c.ok);
-    if (failures.length === 0 || now() >= deadline) return { ok: failures.length === 0, checks, notes, warnings, rounds: round };
+    // What the build itself does not hold comes with no later answer.
+    if (failures.length === 0 || now() >= deadline || failures.every((c) => c.final)) return { ok: failures.length === 0, checks, notes, warnings, rounds: round };
     log(`round ${round}: ${failures.length} of ${checks.length} checks failed (first: ${failures[0].name}); asking again in 15 s`);
     await pause(15_000);
   }

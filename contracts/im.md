@@ -191,12 +191,13 @@ So the gate reads a private list (`docs/engineering/03-data-and-ingest.md`, sect
 { "v": 1, "commit": "dd36d89…", "wikidata": ["Q…"], "names": ["<nameKey>"] }
 ```
 
-- `tools/safety/private/removed.ts` makes it from a full clone, and writes it **only** into that folder. It refuses a target inside a git repository. It lists every file `data/person/*.yaml` that was ever deleted (`git log --diff-filter=D --name-only`), and reads each as it was before that commit (`git show <commit>^:<path>`).
+- **Built** (decision E31): `node tools/safety/private/removed.ts <clone> --to <folder>` makes it from a full clone, and writes it **only** into that folder. It refuses a target inside a git repository. It lists every file `data/person/*.yaml` that was ever deleted (`git log --diff-filter=D --name-only`), and reads each as it was before that commit (`git show <commit>^:<path>`).
 - It passes over a record that only moved: its Wikidata number, or its old id in `aliases`, stands on a record of today.
 - For the rest it writes the Wikidata number and `nameKey` of each name, as they are. **No hash of them goes into a repository, with a salt or without:** a Wikidata number is short, so every number can be tried, and the names of removed pages can be guessed.
 - The gate asks the list for **every** record of the class person, of every importer: `ext.wikidata`, or a name together with no contradiction in the years. By the number: the record is held back. By the name alone: it is held and listed for a person, because a name is not a person.
 - The report outside the repository says "a removed biography", the step and the Q number. The report inside gives one number for all the private lists together, never one for this list alone.
 - The tool prints counts, never a name.
+- An empty list is refused by the gate, and so is one without its commit.
 - If a record comes back at islam.museum by the founder's decision, the list is made again and forgets it.
 
 When a **copied** record is gone from a newer commit, the importer (`whole: true`) does not give it, and the gate takes it away with its relations. Its address then gives a page

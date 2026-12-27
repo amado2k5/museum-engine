@@ -20,7 +20,7 @@ order also fills the `im` ids, and writes the list of files that lie in more tha
 
 - `docs/engineering/06-registry.md`: rule 8 ("Every identifier comes from a tool") and the tables of section 2,
   which give each subject's name and, for many, its years.
-- `registry/subjects.json` and `registry/subjects.check.tsv`: the list, and what came back for the 32 that have a
+- `registry/subjects.json` and `registry/subjects.check.tsv`: the list, and what came back for the 31 that have a
   number. The test "the registry" in `tests/checks.test.ts` holds the two files together.
 - `contracts/places.md`, section 2.2: the shape of a line of the compact file. `contracts/wikidata.md`, section 3:
   which Wikidata types make which class of record. `tools/ingest/lib/rule.ts`: the function that gives the class.
@@ -33,7 +33,7 @@ order also fills the `im` ids, and writes the list of files that lie in more tha
   a Wikidata part. On 26 December 2026 these are Turkey, Iraq, Syria and Indonesia. Read `HARVEST-STATUS.md` in
   `/Volumes/LaCie/country-museums/` first; use the file of every museum that has one, and say which you used.
 - Must not be touched: every museum repository; `/Volumes/LaCie`; the ground work's own
-  `index/wikidata/compact.jsonl.gz` (it lacks the aliases); the 32 identifiers that the file has already.
+  `index/wikidata/compact.jsonl.gz` (it lacks the aliases); the 31 identifiers that the file has already.
 - No web request. Wikidata's `robots.txt` disallows `/w/`, so its API is not used.
 
 ## Steps

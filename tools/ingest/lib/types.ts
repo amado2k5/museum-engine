@@ -80,3 +80,9 @@ export function classOf(id: string): ClassName {
   if (!(CLASSES as readonly string[]).includes(c)) throw new Error(`Unknown class in id "${id}"`);
   return c as ClassName;
 }
+
+/**
+ * True for a record that was copied from islam.museum with its words. A museum can also write a short record itself of a subject whose home is islam.museum
+ * (contracts/selected.md, the key `own`): its words are the museum's own, so every rule on the museum's voice holds for them.
+ */
+export const copiedFromIm = (rec: { own?: string; prov?: { by?: string } }): boolean => rec.own === 'im' && !rec.prov?.by?.startsWith('ingest/selected-');

@@ -66,7 +66,7 @@ const INLINE = new Set(['a', 'abbr', 'acronym', 'b', 'bdi', 'bdo', 'big', 'cite'
 const EMPHASIS = new Set(['i', 'em', 'cite']);
 
 /** Letters of Cyrillic and Greek with the shape of a Latin one. */
-const LOOKS: Record<string, string> = {};
+export const LOOKS: Record<string, string> = {};
 for (const [from, to] of [['АВЕКМНОРСТХУІЈЅԚԜҮҺӀЁЇ', 'ABEKMHOPCTXYIJSQWYHIEI'], ['авекмнорстхуіјѕԛԝүһӏԁгпьё', 'abekmhopctxyijsqwyhldrnbe'], ['ΑΒΕΖΗΙΚΜΝΟΡΤΥΧϹϺ', 'ABEZHIKMNOPTYXCM'], ['αβεηικμνορτυχϲγωϳ', 'abenikuvoptuxcywj']] as const) [...from].forEach((c, i) => { LOOKS[c] = [...to][i]!; });
 
 const FOLD: Record<string, string> = { 'ı': 'i', 'ø': 'o', 'Ø': 'O', 'ł': 'l', 'Ł': 'L', 'đ': 'd', 'Đ': 'D' };

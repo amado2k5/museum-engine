@@ -26,6 +26,7 @@ const HELP = `museum <command>
       --on <day>              the day that a new mark names (2026-12-27)
   unit-lines       a table of the administrative units by age: what the museum holds there, and what the page of the unit says
       --fill                  writes { "none": true } into ingest/unit-lines.json where it holds nothing yet and no line stands
+  shared           a table of the shared subjects that this museum tells: the id, the home, whether the record is there, and what is missing
   graph:plan       counts what the graph database would hold, and writes derived/graph-plan.json (no network)
       --summary <file>        adds the plan to this file
   design:copy      copies site/design.json into registry/designs/ of a working copy of the engine (MUSEUM_ENGINE_DEV=1)
@@ -127,6 +128,13 @@ try {
       process.exitCode = unitLines({ fill: on.has('fill') });
       break;
     }
+    case 'shared': {
+      const { words } = flags(rest, []);
+      if (words.length) fail(`"shared" takes no word: ${words.join(' ')}`);
+      const { sharedTable } = await import('../tools/check/museum.ts');
+      for (const line of sharedTable()) console.log(line);
+      break;
+    }
     case 'graph:plan': {
       const { values, words } = flags(rest, ['summary']);
       if (words.length) fail(`"graph:plan" takes no word: ${words.join(' ')}`);
@@ -188,6 +196,10 @@ try {
       fail(`Unknown command "${command}".\n\n${HELP}`);
   }
 } catch (error) {
-  console.error(process.env.MUSEUM_DEBUG ? error : (error as Error).message);
+  // The import asks the private lists before it says anything. Every other command can stop at a text that names a record which is not there (tools/check/lost.ts).
+  let message = (error as Error).message;
+  // Where there is no museum there is no record either, and the first error is the one to read.
+  if (command !== 'ingest') try { message = (await import('../tools/check/lost.ts')).openText(`museum ${command}`, message); } catch { /* As it is. */ }
+  console.error(process.env.MUSEUM_DEBUG ? error : message);
   process.exitCode = 1;
 }

@@ -9,6 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DIST, records, ROOT, type Check, type Problem } from './lib.ts';
+import { openLines } from './lost.ts';
 import { classAddressFaults } from './museum.ts';
 import { waitingPages } from './second-reader.ts';
 import { waitingAddresses } from './waiting.ts';
@@ -35,7 +36,7 @@ export function idsOf(text: string): { ids: string[]; aliases: string[] } {
   return { ids, aliases };
 }
 
-export type Former = { former: Record<string, string>; gone: Record<string, string> };
+export type Former = { former: Record<string, string>; gone: Record<string, string>; /** How many published addresses are closed, of which no row says which (tools/ingest/lib/ledger.ts). */ closed?: number };
 
 /** The list of former addresses (schema/former.json). */
 export function loadFormer(): Former {
@@ -87,7 +88,16 @@ export function addressProblems(base = BASE): Problem[] {
   const problems: Problem[] = [];
   const got = compare(base);
   if (!got) return [{ file: 'data/', message: `the published version "${base}" is not in this clone; run: git fetch origin main:refs/remotes/origin/main` }];
-  for (const { file: f, id } of got.lost) problems.push({ file: f, message: `the address ${addressOf(id)} of the published version leads nowhere; run "node tools/ingest/former.ts", or write the reason in ${file}` });
+  // Addresses that were closed since the published version: the table says how many, and no message says which.
+  let before = 0;
+  try { before = (JSON.parse(git('show', `${base}:./${file}`)) as Former).closed ?? 0; } catch { /* The published version has no table. */ }
+  const shut = (list.closed ?? 0) - before;
+  const lost = new Set(got.lost.map((x) => x.id)).size;
+  // The two are the same number, or somebody deleted a record beside those that were closed, or wrote the number by hand.
+  if (shut < 0) problems.push({ file, message: `the table counts ${list.closed ?? 0} closed addresses, and the published version counts ${before}: the number never goes under it; bring in the published version first` });
+  if (shut > 0 && lost !== shut) problems.push({ file, message: `${lost} addresses of the published version lead nowhere, and the table counts ${shut} that were closed. Bring back what somebody deleted by hand (git checkout ${base} -- data ${file}) and run "museum ingest" again, which counts anew` });
+  // A row for a person of a private list would say who it is. So the tool that asks the lists comes first, and the screen names no lost address (lost.ts).
+  if (lost !== shut) for (const { file: f, id } of got.lost) problems.push({ file: f, lost: true, message: `the address ${addressOf(id)} of the published version leads nowhere; run "node .engine/tools/ingest/former.ts" on the machine that has the private lists; for a record that no list holds, the reason can stand in ${file}` });
   for (const [from, to] of Object.entries(list.former)) {
     if (got.today.has(from)) problems.push({ file, message: `${from} is a living id, and is also listed as a former one` });
     if (!got.today.has(to)) problems.push({ file, message: `${from} leads to ${to}, which is no record` });
@@ -168,7 +178,9 @@ export function writeLock(print: (line: string) => void = console.log): number {
   for (const a of waits) print(`= ${a} (stays: its pages wait for a second reader)`);
   const now = new Set([...addresses, ...waits]);
   for (const a of addresses) if (!before.has(a)) print(`+ ${a}`);
-  for (const a of before) if (!now.has(a)) print(`- ${a}${Object.hasOwn(redirects, a) ? ` (redirects to ${redirects[a]})` : ' (leads nowhere now: a published address needs a redirect)'}`);
+  const gone = [...before].filter((a) => !now.has(a));
+  for (const a of gone) if (Object.hasOwn(redirects, a)) print(`- ${a} (redirects to ${redirects[a]})`);
+  for (const l of openLines('museum addresses:lock', gone.filter((a) => !Object.hasOwn(redirects, a)).map((a) => ({ file: LOCK, lost: true, message: `- ${a} (leads nowhere now: a published address needs a redirect)` })))) print(l);
   writeFileSync(join(ROOT, LOCK), lockText(now));
   print(`${LOCK}: ${now.size} addresses`);
   return 0;

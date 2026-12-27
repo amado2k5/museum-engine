@@ -137,10 +137,17 @@ ${about.length ? about.join('\n') + '\n' : ''}- Source code and data: https://gi
   out.write(`data/${TEXTS_FILE}`, textsGz);
   out.write('data/index.json', JSON.stringify({
     v: 2,
-    about: `The work of the museum on a record is ${dataLicence()}. "terms" of a file is "cc0", "credit", "by-sa" or "odbl". A file with "credit" has records made from sources that ask for credit: credit the sources in "credit", each under its own licence. Records with texts from sources under CC BY-SA are in files of their own (<class>-by-sa.jsonl.gz) under the licence that "licence" names: whoever changes them and passes them on does so under the same licence, with the credit. Records from OpenStreetMap are in files of their own under the ODbL 1.0. The descriptions and the summaries of the records kept by islam.museum (the fields desc and x.summary of a record with own = "im") are text of islam.museum, under CC BY-SA 4.0; "im_text" is the number of such records in a file. The description of a record with x.ds is the text of the source at that index of its src list, under the licence of that source.`,
+    about: `The work of the museum on a record is ${dataLicence()}. "terms" of a file is "cc0", "credit", "by-sa" or "odbl". A file with "credit" has records made from sources that ask for credit: credit the sources in "credit", each under its own licence. Records with texts from sources under CC BY-SA are in files of their own, one for each exact licence, which stands in the name (<class>.cc-by-sa-4.0.jsonl.gz) and in "licence": whoever changes them and passes them on does so under the same licence, with the credit. Records from OpenStreetMap are in files of their own under the ODbL 1.0. The descriptions and the summaries of the records kept by islam.museum (the fields desc and x.summary of a record with own = "im") are text of islam.museum, under CC BY-SA 4.0; "im_text" is the number of such records in a file. The description of a record with x.ds is the text of the source at that index of its src list, under the licence of that source.`,
     files: data,
     texts: { file: `/data/${TEXTS_FILE}`, texts: texts.length, bytes: textsGz.length, licence: textLicence(), about: 'The accounts, chapters and stories written for this museum by AI models: by, written, revised, the sources in cites, and the Markdown in text.' },
   }, null, 1) + '\n');
+  // The same once more in words, for who opens the folder and no JSON.
+  out.write('data/LICENCES.txt', [
+    `${title}: the licences of the files in this folder`, '',
+    ...data.flatMap((f) => [`${f.file.slice('/data/'.length)}: ${f.licence}`, ...f.credit.map((c) => `  credit: ${c.name}${c.licence ? `, ${c.licence}` : ''}${c.page ? `, ${c.page}` : ''}`)]),
+    `${TEXTS_FILE}: ${textLicence()}`, '',
+    `The museum's own work on the records is ${dataLicence()}. A file with a licence that asks to share alike has it in its name. index.json says the same for programs.`, '',
+  ].join('\n'));
 
   // The build report holds counts only. Times change from run to run and are printed, not written.
   const records: Record<string, number> = {};

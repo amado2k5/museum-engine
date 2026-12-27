@@ -78,7 +78,7 @@ test('an entry "none" counts as a line of a unit, and is a fault where the museu
 test('museum unit-lines: the table, the proposals, and --fill, which writes only where the museum holds nothing and no line stands', () => {
   const place = (id: string, more: Partial<Rec> = {}): Rec => ({ id: `place/${id}`, kind: 'province', label: id, src: [{ id: 'source/a' }], prov: { by: 'test', v: 1 }, ...more });
   const recs: Rec[] = [{ ...place('x'), id: ONE, kind: 'chapter' }, { ...place('x'), id: TWO, kind: 'chapter' }, place('north', { x: { chapter_lines: { [ONE]: 'Theirs.' } } }), place('south', { label: 'South Province' }), place('town', { kind: 'town', rel: [['located_in', 'place/south']], start: { y: 100 }, x: { unit: 'ts' } })];
-  const own: OwnWords = { alt: new Map(), admin: { unit_key: 'unit', levels: [{ kind: 'province', words: ['Province'] }], units: [{ unit: 'tn', kind: 'province', name: 'North', record: 'place/north' }, { unit: 'ts', kind: 'province', name: 'South' }] },
+  const own: OwnWords = { alt: new Map(), frames: new Map(), read: new Set(), admin: { unit_key: 'unit', levels: [{ kind: 'province', words: ['Province'] }], units: [{ unit: 'tn', kind: 'province', name: 'North', record: 'place/north' }, { unit: 'ts', kind: 'province', name: 'South' }] },
     lines: new Map([['ts', new Map([[ONE, { none: true as const }]])]]) };
   const held = holdings(recs, own.admin, []);
   const got = filled(own, recs, held, [ONE, TWO]);
@@ -159,9 +159,13 @@ test('museum check says of a waiting page what will fail once it is read: letter
   assert.match(more.text, /addresses that the site does not have: event\/test-expulsion: \/no-such-atlas\/(?:\n|$| \()/);
   // The other two are faults at once, though no page prints the text yet.
   m.write(file, `${text}\nA sentence. {cite:no-such-source p.1}\n`);
-  assert.match(m.museum(['check', 'cites']).text, /FAIL +cites[\s\S]*test-expulsion\.md/);
+  // A source or a person that is not there is counted on the screen and named outside the repository (tools/check/lost.ts).
+  const rows = () => m.lost();
+  assert.match(m.museum(['check', 'cites']).text, /FAIL +cites[\s\S]*content\/en\/: 1 row/);
+  assert.match(rows(), /test-expulsion\.md[^"]*no-such-source/);
   m.write(file, `${text}\nA [link](/person/no-such-person/).\n`);
-  assert.match(m.museum(['check', 'textlinks']).text, /FAIL +textlinks[\s\S]*test-expulsion\.md/);
+  assert.match(m.museum(['check', 'textlinks']).text, /FAIL +textlinks[\s\S]*content\/en\/: 1 row/);
+  assert.match(rows(), /test-expulsion\.md[^"]*no-such-person/);
 });
 
 test('the links of a waiting page to addresses that no page has', () => {

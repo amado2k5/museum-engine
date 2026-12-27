@@ -499,3 +499,30 @@ sharp map still says "here".
 
 **To reverse.** The colours: one file for each museum, and a new build of its two archives under new names. The reader: it is one module of the kit
 and two scripts, and without the call of the kit the page shows the still map. The lead made the choice of the colours; Claude Opus 5.6 wrote it down.
+
+## E31. The second half of what the first slices asked, and the last repairs before the first version (26 December 2026)
+
+**Decided.** The engine gets the points of this table. The coordinator's specification gave the points; the last column says what the builder of the pull request, Claude Opus 5.6, decided where it left something open. A museum's duties
+with the new pin stand in the runbook ("When a museum takes a new version of the engine").
+
+| Point | What | Decided by the builder |
+|---|---|---|
+| Private lists | The third list is made by `tools/safety/private/removed.ts` and by nobody's hand; an empty one is refused. Real lists lie in no repository | the lists of the tests say `made_up`, and only the test museum takes them |
+| Who is hidden | No report, plan or table tells which record left for a private list, also not by a gap: a count stands in both files. Records that lost a connection are listed outside the repository | the count in `schema/former.json` is called `closed`, and the check `addresses` wants it to have grown by exactly the lost addresses; it goes down when a record comes back. A row of the museum that names a missing record is counted and not named, and every row left out of a report is kept outside the repository. No line of any check, build or tool names a missing record: `tools/check/lost.ts` counts it. The lock of the flags has a `closed` of its own. An import says of what day the third list is, and warns after 28 days |
+| The mark | `museum private:check` reads `docs/`, `registry/`, `derived/` and the root too | the mark holds a hash of the numbers that were asked, and no longer of all bytes: a changed sentence asks for nothing, a new number does |
+| Readers | A reader is a model and its role: "Claude Opus 5.6, reader A". A name alone in an older text is its writer. The role parts two readers only for a model with its version; a person is one reader under every role | "writer", "author" and "reviser" are no roles of a reader. "J. Doe", "Doe Jane" and "Jane M. Doe" are Jane Doe. The hash of what a reader read did not change |
+| Names | The names of the Rasulids of Yemen are a closed list of whole names, and every other "son of Rasul" is held; the name guard knows Persian letters, and years in names. A year that ends a block and a word that begins the next are two things | – |
+| The founder's sentences | One sentence of Turkey and one of Syria pass `own-voice`, whole, each in its museum alone (E25, number 24) | – |
+| Share-alike data | The licence stands in the name of the file, in `data/index.json` and in `data/LICENCES.txt` | one file for each exact licence, so CC BY-SA 3.0 and 4.0 are two files; the ODbL file has the same form; `texts.jsonl.gz` keeps its name |
+| Text of a law | The class `law-text`: the text as a state published it, never a private translation, and only when the statement is that phrase and nothing beside it | a translation by the state has the class |
+| Records with another home | A list by hand may say `own`, checked against the registry; `museum shared` prints what a museum owes | an `own` that the registry does not have is refused too; such a record is written by the museum, so the rules for its own voice hold |
+| A frame on an imported record | `ingest/frames.json` puts it there, and the record has no page until two readers have read | a record of a list by hand keeps its frame in the list; the flag `below-floor` may stand on every class that has a page, and is not in the text that readers read; a place that waits is named on the pages of other records, without a link, and still gives them its area |
+| A stated gap | One account of a page may be the sentence "The museum has found no published text of <the group of its label>." without a source; then the second reader answers `gap-stated` | "one page" is one part in a story; a citation or one word more than the name of the group is refused; the words left to others are not in it |
+| The source of a holder | Its id is read from the museum (`schema/holders.json`, else the host in `schema/sources.json`); no tool has one in its code | where a row of the holder is there, it alone counts |
+| Heights | Wikidata's sourced number, else the height model of Copernicus, rounded to 10 m | only for the exact point of a settlement or a site, by the middle of nine cells; the tool is built with order E-01, step 18 |
+| Looking copies | `derive.ts --waiting` makes them and prints the hash that the line of a reader needs | asked by nobody: the walk of the duties on Syria could not be finished without it |
+| The first version | A museum can be pinned to a version or to a full commit, and `tests/deploy/from-a-tag.mjs` proves both in CI | a branch is never taken for a version |
+
+**Why.** A stop without a way out, a duty that names no command, and a report that hides a name but shows its place all cost a museum more than the repair costs the engine.
+
+**To reverse.** Each point is one module or one key, named in the documents of its part. The founder has not looked at this decision.

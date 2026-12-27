@@ -1,7 +1,7 @@
 // The land under the atlas: the list in git, the tool that brings the archives to the bucket, and the way from the
 // bucket through the site Worker to a visitor's map. The bucket is an S3 held in memory.
 import assert from 'node:assert/strict';
-import { copyFile, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -181,4 +181,64 @@ test('the command line goes to the bucket of the environment, and leaves no file
   t.after(() => rm(work, { recursive: true, force: true }));
   await publishTiles({ store: testStore(fakeS3()), archives: fx.archives, download: fx.download, workDir: work, ...quiet });
   assert.deepEqual(await readdir(work), []);
+});
+
+// ---- A museum without a land ----
+const NOTHING = 'This museum has no land under its map: derived/tiles/tiles.json is not in the commit, and site/promises.json says "atlas": false. Nothing to do.';
+
+/** Runs the command line inside a made-up museum. `promises` is the text of its site/promises.json, or null; `list` that of its list. */
+async function inMuseum(t, { promises, list = null, argv = [] }) {
+  const root = await mkdtemp(join(tmpdir(), 'museum-tiles-none-'));
+  await mkdir(join(root, 'site'));
+  await mkdir(join(root, 'derived', 'tiles'), { recursive: true });
+  if (promises !== null) await writeFile(join(root, 'site', 'promises.json'), promises);
+  if (list) await copyFile(list, join(root, 'derived', 'tiles', 'tiles.json'));
+  const s3 = fakeS3();
+  const seen = { stores: 0, said: [], s3 };
+  const summary = join(root, 'summary.md');
+  const [before, museum] = [process.cwd(), process.env.MUSEUM_ROOT];
+  delete process.env.MUSEUM_ROOT;
+  process.chdir(root);
+  try {
+    seen.result = await main(['--environment', 'uat', '--country', SLUG, ...argv], { env: { GITHUB_STEP_SUMMARY: summary }, log: (line) => seen.said.push(line), makeStore: (target) => { seen.stores += 1; return testStore(s3, { bucket: target.bucket }); }, download: () => assert.fail('nothing is downloaded') });
+  } catch (error) { seen.error = error; } finally {
+    process.chdir(before);
+    if (museum !== undefined) process.env.MUSEUM_ROOT = museum;
+  }
+  seen.summary = await readFile(summary, 'utf8').catch(() => '');
+  await rm(root, { recursive: true, force: true });
+  return seen;
+}
+
+test('no list, and the museum promises no atlas: one line, no store, and the run ends well', async (t) => {
+  // As media.yml calls it, with the path of the list, and with no number of writes.
+  for (const argv of [[], ['--list', 'derived/tiles/tiles.json'], ['--plan-only']]) {
+    const got = await inMuseum(t, { promises: '{ "v": 1, "atlas": false }', argv });
+    assert.equal(got.error, undefined);
+    assert.deepEqual([got.result, got.said, got.stores, got.s3.ops], [{ published: false, plan: null, refused: [] }, [NOTHING], 0, []], argv.join(' '));
+    assert.ok(got.summary.includes(NOTHING));
+  }
+});
+
+test('no list, and the check before a deploy: it passes for a museum that promises no atlas', async (t) => {
+  const got = await inMuseum(t, { promises: '{ "v": 1, "atlas": false }', argv: ['--require-complete'] });
+  assert.equal(got.error, undefined);
+  assert.deepEqual([got.result.published, got.said, got.stores], [false, [NOTHING], 0]);
+});
+
+test('no list, and an atlas is promised, or nobody knows: the run stops and says why', async (t) => {
+  const why = async (promises, argv) => { const got = await inMuseum(t, { promises, argv }); assert.equal(got.stores, 0); return got.error?.message ?? 'no error'; };
+  assert.match(await why('{ "v": 1, "atlas": { "page": "/map/", "index": "/map/index.json" } }'), /derived\/tiles\/tiles\.json is not in the commit, and site\/promises\.json promises an atlas/);
+  assert.match(await why(null), /site\/promises\.json is not in the commit/);
+  for (const text of ['{ "v": 1 }', '{ "atlas": null }', '{ "atlas": 0 }', 'null']) assert.match(await why(text), /does not say "atlas": false/, text);
+  assert.match(await why('{'), /cannot be read as JSON/);
+  // Another list that is not there is a slip, whatever the museum promises.
+  assert.match(await why('{ "atlas": false }', ['--list', 'derived/tiles/tile.json', '--plan-only']), /tile\.json cannot be read as JSON \(ENOENT\)/);
+});
+
+test('the list is there and the promise is false: the archives are asked for as ever', async (t) => {
+  const fx = await fixture(t);
+  const got = await inMuseum(t, { promises: '{ "atlas": false }', list: fx.file, argv: ['--require-complete'] });
+  assert.equal(got.stores, 1);
+  assert.match(got.error.message, /limewash\.pmtiles is missing/);
 });

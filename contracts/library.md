@@ -315,6 +315,7 @@ A text of the state is free only by an article of that state's own law. **Each m
 ```
 
 The licence reader takes the law from this file. Until the file is there and complete, every line of the class `official` is **held**: 24 lines of `id-wikisource`, and the texts of the family of documents. `tbmm-acikerisim` (43 lines) is the same case: its lines have the class `pd` and pass the reader, but "by age" is no article of a law, so the importer holds them until the file names the law.
+**The text of a law itself** has a class of its own, `law-text`. A statement that says "Official text of a law" (a law, a decree, a constitution, a treaty) gives it, in a line of the class `official`; the same file of the museum names the law that leaves it free. It holds only for the text as a state published it, so the statement must be that phrase and nothing else, with the number, the state and the day of the law or its gazette: a version, a rendering, an edition, a denial or the name of a person beside it reads as `unknown`, and is not copied. A translation has it when the state made the translation; the translation of a private person has a licence of its own and is not copied.
 The 24 lines of Indonesia need one thing more. Their statement ("Official text: no copyright under Law No. 28 of 2014 …") has no word that the reader knows for official works, so it reads "unknown". It knows "official document" and "excluded by law" (section 11).
 Nobody writes an article from memory.
 

@@ -2,11 +2,13 @@
 //
 //   ingest/alt.json          the alternative text of a picture, as `x.alt`
 //   ingest/unit-lines.json   a line for each age of an administrative unit, with its source, as `x.chapter_lines` on the place record of the unit
+//   ingest/frames.json       the editorial frame of a record that an importer makes, as `x.frame`, with the flag `below-floor` until two readers have read its page
 //   schema/admin.json        `record` of a unit: the place record that stands for it, which gets the key of the unit (`x[<unit_key>]`)
 //
 // The files decide: what one of them does not say any more goes from the record too. A mistake in a file stops the run before anything is written.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { perspectives, PERSPECTIVES_FILE, readPageReviews, type Perspectives } from '../../../site/lib/frames.ts';
 import { entriesOf } from '../../check/hard-block.ts';
 import { ownWords, voiceFaults, type OwnVoice } from '../../check/own-voice.ts';
 import { ROOT } from '../../lib/paths.ts';
@@ -14,17 +16,24 @@ import { schema } from '../../lib/schema.ts';
 import { ADMIN, adminList, recordFaults, unitOf, type AdminList, type Holdings, type Unit } from '../../lib/units.ts';
 import { CHAPTERS } from './chronology.ts';
 import { withoutRows } from './ledger.ts';
+import type { LostRow } from './reports.ts';
 import type { Rec, Src } from './types.ts';
 
 export const ALT = 'ingest/alt.json';
 export const LINES = 'ingest/unit-lines.json';
+export const FRAMES = 'ingest/frames.json';
 /** The rows of `src` that the gate adds for the lines have this note, so that it finds them again. The page prints it. */
 export const LINE_NOTE = 'Read for a line on this place in one age';
 export const ALT_SIGNS = [20, 160] as const;
 export const LINE_SIGNS = 200;
 
 export type Line = { line: string; src: string; at: string } | { none: true };
-export type OwnWords = { alt: Map<string, { title: string; alt: string }>; admin: AdminList; lines: Map<string, Map<string, Line>> };
+export type OwnWords = { alt: Map<string, { title: string; alt: string }>; admin: AdminList; lines: Map<string, Map<string, Line>>;
+  /** The slug of the frame by the id of the record, and the pages for which content/reviews/pages.json holds a sound line of two readers. */
+  frames: Map<string, string>; read: ReadonlySet<string> };
+/** A record of a list by hand (ingest/selected/) says its frame in the list. */
+export const ofList = (by: string | undefined): boolean => Boolean(by?.startsWith('ingest/selected-'));
+const WAITS = 'below-floor';
 
 const signs = (s: string): number => [...s].length;
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -51,6 +60,21 @@ export function altFaults(rows: unknown, list: OwnVoice): string[] {
     const twice = seen.has(id);
     seen.add(id);
     return [...(twice ? [`${id} has two rows`] : []), ...(title.trim() ? [] : [`${id}: the row does not say the title of the file`]), ...textFaults(ALT, `the alt text of ${id}`, alt, ...ALT_SIGNS, list)];
+  });
+}
+
+/** What is wrong with ingest/frames.json, beside what only the records can say. Pure. */
+export function frameFaults(file: unknown, known: Perspectives['frames']): string[] {
+  if (!isObj(file)) return ['the file is { "<id of the record>": "<slug of the frame>" }'];
+  const slugs = new Set(Object.values(known).map((f) => f.frame));
+  const classes = schema<{ classes: Record<string, { page?: boolean }> }>('classes').classes;
+  return Object.entries(file).flatMap(([id, frame]) => {
+    if (!/^[a-z]+\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) return [`${JSON.stringify(id)} is no id of a record`];
+    if (id.startsWith('story/')) return [`${id} is a story: its frame stands in ${PERSPECTIVES_FILE} alone`];
+    if (classes[id.slice(0, id.indexOf('/'))]?.page !== true) return [`${id}: a record of this class has no page, so no frame can stand on one`];
+    if (typeof frame !== 'string' || !slugs.has(frame)) return [`${id}: ${PERSPECTIVES_FILE} knows no frame ${JSON.stringify(frame)}`];
+    const of = Object.hasOwn(known, id) ? known[id]!.frame : undefined;
+    return of === frame ? [] : [`${id}: ${PERSPECTIVES_FILE} ${of ? `puts it under the frame "${of}", and not under "${frame}"` : `has the frame "${frame}", and not for this record`}`];
   });
 }
 
@@ -83,25 +107,39 @@ const fileOf = (name: string): unknown => {
 };
 const stop = (file: string, faults: readonly string[]): void => { if (faults.length) throw new Error(`${file}:\n  ${faults.join('\n  ')}`); };
 
-/** The three files as they are today. A mistake stops the run. */
+/** The files as they are today. A mistake stops the run. */
 export function readOwnWords(): OwnWords {
   const list = schema<OwnVoice>('own-voice');
   const admin = adminList();
   stop(ADMIN, recordFaults(admin));
-  const [alt, lines] = [fileOf(ALT), fileOf(LINES)];
+  const [alt, lines, frames] = [fileOf(ALT), fileOf(LINES), fileOf(FRAMES)];
+  if (frames !== undefined) stop(FRAMES, frameFaults(frames, perspectives().frames ?? {}));
   if (alt !== undefined) stop(ALT, altFaults(alt, list));
   if (lines !== undefined) stop(LINES, lineFaults(lines, admin, CHAPTERS.map((c) => c.id), list));
   return {
+    frames: new Map(Object.entries((frames ?? {}) as Record<string, string>)), read: new Set(frames === undefined ? [] : readPageReviews().entries.map((e) => e.id)),
     admin, alt: new Map(((alt ?? []) as [string, string, string][]).map(([id, title, text]) => [id, { title, alt: text }])),
     lines: new Map(Object.entries((lines as { lines: Record<string, Record<string, Line>> } | undefined)?.lines ?? {}).map(([unit, of]) => [unit, new Map(Object.entries(of))])),
   };
 }
 
-/** The record as its importer gave it: without the alternative text and without the lines, their sources and the ages without a record that the files gave. Pure. */
+/** Without the flag of a page that waits for its readers. */
+function withoutWait(rec: Rec): Rec {
+  if (!rec.flags?.includes(WAITS)) return rec;
+  const { flags, ...rest } = rec;
+  const more = flags.filter((f) => f !== WAITS);
+  return more.length ? { ...rest, flags: more } : rest;
+}
+/** The record as its importer gave it: without the alternative text, without the frame and its flag, and without the lines, their sources and the ages without a record that the files gave. Pure. */
 export function undressed(rec: Rec): Rec {
   let out = rec;
+  if (rec.x?.frame !== undefined && !ofList(rec.prov?.by)) {
+    const { frame: _frame, ...x } = rec.x;
+    const { x: _x, ...rest } = withoutWait(rec);
+    out = Object.keys(x).length ? { ...rest, x } : rest;
+  }
   const rows = new Set(rec.src.flatMap((s, i) => (s.note === LINE_NOTE ? [i] : [])));
-  if (rows.size && rows.size < rec.src.length) out = withoutRows(rec, rows) ?? rec;
+  if (rows.size && rows.size < rec.src.length) out = withoutRows(out, rows) ?? out;
   if (out.x?.alt === undefined && out.x?.chapter_none === undefined) return out;
   const { alt: _alt, chapter_none: _none, ...x } = out.x;
   const { x: _x, ...rest } = out;
@@ -136,6 +174,13 @@ export type Around = { source(id: string): boolean; held: Holdings };
  */
 export function dressed(given: Rec, own: OwnWords, around: Around): Rec {
   let rec = undressed(given);
+  const frame = own.frames.get(rec.id);
+  if (frame) {
+    if (ofList(rec.prov?.by)) throw new Error(`${FRAMES}: ${rec.id} comes from a list by hand, which says the frame itself ("x": { "frame": … } in ingest/selected/). Nothing was written.`);
+    // Until two readers have read the page it is none, whatever a build makes of the record. The file decides on the flag, not the importer.
+    rec = { ...withoutWait(rec), x: { ...rec.x, frame } };
+    if (!own.read.has(rec.id)) rec = { ...rec, flags: [...(rec.flags ?? []), WAITS] };
+  }
   const picture = own.alt.get(rec.id);
   if (picture) {
     if (picture.title.normalize('NFC') !== rec.label.normalize('NFC')) throw new Error(`${ALT}: the row of ${rec.id} says the title "${picture.title}", and the picture has the title "${rec.label}": is it the right picture? Nothing was written.`);
@@ -177,20 +222,24 @@ export function dressed(given: Rec, own: OwnWords, around: Around): Rec {
   return { ...rec, src, x: { ...rec.x, chapter_lines: { ...had, ...Object.fromEntries(says.map(([c, l]) => [c, l.line])) }, s: { ...at, chapter_lines: from } } };
 }
 
-/** What is wrong when every step has run: a row whose record is not there, a line whose source is not there. Pure. */
-export function missingFaults(own: OwnWords, get: (id: string) => Rec | undefined): string[] {
-  const out: string[] = [];
-  for (const id of own.alt.keys()) if (!get(id)) out.push(`${ALT}: there is no picture ${id}`);
-  for (const u of own.admin.units ?? []) if (u.record && !get(u.record)) out.push(`${ADMIN}: the unit ${u.name} names the record ${u.record}, and there is no such record`);
+/** What is wrong when every step has run: a row whose record is not there, a line whose source is not there. `lostLines` says it, and names no row on the screen. Pure. */
+export function missingRows(own: OwnWords, get: (id: string) => Rec | undefined): LostRow[] {
+  const out: LostRow[] = [];
+  for (const id of own.alt.keys()) if (!get(id)) out.push({ file: ALT, row: `there is no picture ${id}` });
+  for (const id of own.frames.keys()) if (!get(id)) out.push({ file: FRAMES, row: `there is no record ${id}` });
+  for (const u of own.admin.units ?? []) if (u.record && !get(u.record)) out.push({ file: ADMIN, row: `the unit ${u.name} names the record ${u.record}, and there is no such record` });
   const lost = new Set([...own.lines.values()].flatMap((of) => [...of.values()].flatMap((l) => ('line' in l && !get(l.src) ? [l.src] : []))));
-  for (const id of [...lost].sort()) out.push(`${LINES}: a line rests on ${id}, and there is no such source`);
+  for (const id of [...lost].sort()) out.push({ file: LINES, row: `a line rests on ${id}, and there is no such source` });
   return out;
 }
 
 /** What is said and stops nothing: a unit with lines and no record yet, and an entry { "none": true } where the museum holds a record. Pure. */
-export function openWords(own: OwnWords, recs: Iterable<Rec>, held: Holdings): string[] {
+export function openWords(own: OwnWords, recs: readonly Rec[], held: Holdings): string[] {
   const out: string[] = [];
-  const there = new Set([...recs].flatMap((r) => unitOf(r, own.admin)?.unit ?? []));
+  const ids = new Set([...recs].map((r) => r.id));
+  // A row without a record is not named here: when not every step has run, nobody has asked why it is missing.
+  for (const id of own.frames.keys()) if (ids.has(id) && !own.read.has(id)) out.push(`${FRAMES}: ${id} has no page before two readers have read it (content/reviews/pages.json); then run the import again`);
+  const there = new Set(recs.flatMap((r) => unitOf(r, own.admin)?.unit ?? []));
   for (const [unit, of] of own.lines) {
     const u = own.admin.units!.find((x) => x.unit === unit) as Unit;
     if (!there.has(unit)) out.push(`${LINES}: ${u.name} has lines and no record yet: name its record in ${ADMIN} ("record"); museum unit-lines proposes`);

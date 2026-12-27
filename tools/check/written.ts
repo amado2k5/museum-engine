@@ -14,7 +14,7 @@ import { DIST, ROOT, type Check, type Problem } from './lib.ts';
 export function noPageWhy(r: Pick<R, 'id' | 'cls' | 'flags'>, page: boolean, floor: boolean, s: Pick<Standing, 'tie'>): string | undefined {
   if (page) return undefined;
   if (!floor) return `records of the class "${r.cls}" have no page of their own (schema/classes.json)`;
-  if (r.flags?.includes('below-floor')) return `${r.id} has the flag below-floor, which its import tool gave it`;
+  if (r.flags?.includes('below-floor')) return `${r.id} has the flag below-floor, which its import tool gave it, or its frame (ingest/frames.json) until the import that follows the lines of its two readers`;
   if (s.tie) return `${r.id} stands below the floor`;
   return `${r.id} says nothing that binds it to the country: it needs a line "tie", or an edge to a place, or an area, or a date or a chapter`;
 }

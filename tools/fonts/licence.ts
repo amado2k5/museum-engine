@@ -6,14 +6,19 @@
 /** The head of a licence file: the copyright lines, before the text that every such licence shares (which defines the words "Reserved Font Name" and would be read as a statement). */
 const headOf = (licence: string): string => licence.replace(/\r\n?/g, '\n').split(/^\s*PREAMBLE\s*$|^\W*SIL OPEN FONT LICENSE Version|^\s*"Reserved Font Name" refers/m)[0]!;
 
+/** A row of bare names with its last "and": "Kef and Lom", "Kef, Lom or Tin". */
+const LIST = /^(?:\p{Lu}[\p{L}\p{N}_-]*(?: \p{Lu}[\p{L}\p{N}_-]*)*\s*,\s*)*\p{Lu}[\p{L}\p{N}_-]*(?: \p{Lu}[\p{L}\p{N}_-]*)*,?\s+(?:and|or|&)\s+\p{Lu}/u;
 const QUOTED = /^["'“”‘’«»]([^"'“”‘’«»]+)["'“”‘’«»]/;
 /**
  * The names that a licence reserves: `with Reserved Font Name "A".`, `with the Reserved Font Names 'A' and 'B'`, or a bare word (`with Reserved Font Name EURM10.`).
- * `unread` quotes a statement from which no name could be taken: the caller stops there, because a name that is not known cannot be kept out.
+ * `unread` quotes a statement that is not read to its end, or that writes the condition in another way ("RFN"): the caller stops there, because a name that is not known cannot be kept out.
  */
 export function reservedNames(licence: string): { names: string[]; unread?: string } {
   const names = new Set<string>();
   const head = headOf(licence);
+  const quote = (from: number) => head.slice(from, from + 80).replace(/\s+/g, ' ').trim();
+  const other = /\bRFNs?\b/.exec(head);
+  if (other) return { names: [], unread: quote(other.index) };
   for (const m of head.matchAll(/(\b(?:no|without(?:\s+any)?)\s+)?\bReserved\s+Font\s+Names?\b[\s:]*/gi)) {
     if (m[1]) continue;
     let rest = head.slice(m.index + m[0].length);
@@ -26,11 +31,13 @@ export function reservedNames(licence: string): { names: string[]; unread?: stri
       rest = rest.slice(got[0].length);
       const next = /^[.,;]?\s*(?:,|and|or|&)\s*(?=["'“‘«\p{L}])/u.exec(rest);
       if (!next) break;
+      const behind = rest;
       rest = rest.slice(next[0].length);
-      // After a comma may stand another sentence: only a name in quotes goes on.
-      if (!/and|or|&/.test(next[0]) && !QUOTED.test(rest)) break;
+      // After a comma may stand another part of the sentence: a bare word goes on alone where a list of names follows ("Zubar, Kef and Lom").
+      if (!/and|or|&/.test(next[0]) && !QUOTED.test(rest) && !LIST.test(rest)) { rest = behind; break; }
     }
-    if (!found) return { names: [...names], unread: head.slice(m.index, m.index + 80).replace(/\s+/g, ' ').trim() };
+    // What stands behind the names, up to the end of the line or the sentence, says something else. Another name there, in quotes or in the row of names, was not read. A small letter behind a comma begins a remark (", a trademark of …").
+    if (!found || /^\s*["'“‘«]/.test(rest) || /^[^\S\n]*(?:[,;&][^\S\n]*[\p{Lu}\p{N}"'“‘«]|[\p{L}\p{N}])/u.test(rest)) return { names: [...names], unread: quote(m.index) };
   }
   return { names: [...names] };
 }

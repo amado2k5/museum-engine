@@ -158,7 +158,7 @@ The gate looks for a twin by identifier. Two roads of the same name are never on
 | Syria | the same, "each a place, from one end to the other" | none by name |
 | Indonesia | "A sea route or a road": stops, what travelled on it, "In these voyages" | **the spice trade of the islands; the sea road of the pilgrims** |
 
-Indonesia's nine voyages are **not** routes: a voyage is an age (class `period`), and its harbours stand in the museum's own `schema/voyages.json`. `stops` belong to a route.
+The voyages of Indonesia are **not** routes: a voyage is an age (class `period`), and its harbours stand in the museum's own `schema/voyages.json`. `stops` belong to a route.
 For Iraq, writers choose the routes in the museum's routes order and build them by hand from cited sources; for Indonesia they begin with the two that the design names.
 
 What exists as data:

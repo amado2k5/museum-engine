@@ -9,6 +9,8 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { baseOfMediaId } from '../check/media-review.ts';
 import { sourceFaults } from '../check/records.ts';
+import { readSubjects, type Subject } from '../check/museum.ts';
+import { country } from '../lib/config.mjs';
 import { ROOT } from '../lib/paths.ts';
 import { schema } from '../lib/schema.ts';
 import { FORMAT } from '../media/lib/format.ts';
@@ -26,19 +28,33 @@ import type { Importer } from './run.ts';
 export type ListSrc = Omit<Src, 'at'> & { line?: string | string[] };
 /** An edge to a record that is known by a name only: the gate looks for it, and joins it when the years and the description agree too. */
 export type NamedRel = { rel: string; name: string; class: string | string[]; start?: DateV; end?: DateV; desc?: string; /** An identifier joins when its file has it beside this name. */ ext?: Record<string, ReadId>; q?: Record<string, unknown> };
-export type ListRecord = Omit<Rec, 'src' | 'rel' | 'ext' | 'prov' | 'file' | 'lic' | 'own' | 'aliases'> & {
+export type ListRecord = Omit<Rec, 'src' | 'rel' | 'ext' | 'prov' | 'file' | 'lic' | 'aliases'> & {
   src: ListSrc[]; rel?: (Rel | NamedRel)[];
   /** An identifier of another system, with the file in which a tool reads it and its name. */
   ext?: Record<string, ReadId>;
 };
 export type SelectedList = { v: 1; about: string; by: string; model?: string; records: ListRecord[] };
 
-const KEYS = new Set(['id', 'kind', 'label', 'names', 'desc', 'tie', 'start', 'end', 'geo', 'geop', 'rel', 'facts', 'stops', 'ext', 'img', 'credit', 'page', 'src', 'imp', 'flags', 'x']);
+const KEYS = new Set(['id', 'kind', 'label', 'names', 'desc', 'tie', 'start', 'end', 'geo', 'geop', 'rel', 'facts', 'stops', 'ext', 'img', 'credit', 'page', 'src', 'imp', 'flags', 'x', 'own']);
 const pathsOf = (s: ListSrc): string[] => (s.line === undefined ? [] : Array.isArray(s.line) ? s.line : [s.line]);
 const isNamed = (e: Rel | NamedRel): e is NamedRel => !Array.isArray(e);
 
+/** The shared subjects of the registry, and the museum that asks. */
+export type Family = { slug: string; subjects: readonly Pick<Subject, 'id' | 'home'>[] };
+/** What is wrong with the key `own` of a record: it says whose subject the record tells, so the registry has the last word. Pure. */
+export function ownFault(r: Pick<ListRecord, 'id' | 'own' | 'tie'>, { slug, subjects }: Family): string | undefined {
+  const subject = subjects.find((s) => s.id === r.id);
+  const home = subject?.home;
+  if (r.own === undefined) return home && home !== slug ? `is a shared subject whose home is "${home}" (registry/subjects.json): the record must carry "own": "${home}"` : undefined;
+  if (!subject) return '"own" is for a shared subject of registry/subjects.json of the engine, and this id is none of them';
+  if (!home) return '"own" is wrong here: the subject has no home, and each museum tells it as its own';
+  if (home === slug) return '"own" is wrong here: this museum is the home of the subject';
+  if (r.own !== home) return `"own" is ${JSON.stringify(r.own)}, and the home of the subject is "${home}" (registry/subjects.json)`;
+  return typeof r.tie === 'string' && r.tie.trim() ? undefined : `belongs to "${home}" and does not state its tie to this country ("tie")`;
+}
+
 /** What is wrong with a list. Pure. A record is named by its place when its id is not usable. */
-export function listFaults(list: SelectedList, predicates: Record<string, unknown>, kinds: Record<string, Record<string, unknown>>): string[] {
+export function listFaults(list: SelectedList, predicates: Record<string, unknown>, kinds: Record<string, Record<string, unknown>>, family: Family = { slug: '', subjects: [] }): string[] {
   const out: string[] = [];
   if (list?.v !== 1 || !Array.isArray(list.records)) return ['the list is { "v": 1, "about", "by", "records": [ … ] }'];
   for (const k of ['about', 'by'] as const) if (typeof list[k] !== 'string' || !list[k].trim()) out.push(`"${k}" must say ${k === 'by' ? 'who chose the records and wrote their fields' : 'what the list is'}`);
@@ -51,6 +67,8 @@ export function listFaults(list: SelectedList, predicates: Record<string, unknow
     seen.add(r.id);
     for (const k of Object.keys(r)) if (!KEYS.has(k)) bad(`the key "${k}" is not one that a list gives${k === 'lic' || k === 'file' ? ': it comes from the manifest line' : ''}`);
     if (typeof r.label !== 'string' || !r.label.trim()) bad('has no label');
+    const own = ownFault(r, family);
+    if (own) bad(own);
     if (!kinds[cls]?.[r.kind]) bad(`"${r.kind}" is no kind of ${cls}`);
     if (!Array.isArray(r.src) || !r.src.length) return void bad('has no source');
     for (const [n, s] of r.src.entries()) {
@@ -82,7 +100,9 @@ function parse(text: string, file: string): SelectedList {
   if (!text) throw new Error(`the museum has no ${file}`);
   let list: SelectedList;
   try { list = JSON.parse(text) as SelectedList; } catch (e) { throw new Error(`${file}: ${(e as Error).message}`); }
-  const faults = listFaults(list, schema('predicates').predicates, schema('kinds').kinds);
+  const { subjects, faults: unread } = readSubjects();
+  if (!subjects) throw new Error(`registry/subjects.json of the engine:\n  ${unread.join('\n  ')}`);
+  const faults = listFaults(list, schema('predicates').predicates, schema('kinds').kinds, { slug: country().slug, subjects });
   if (faults.length) throw new Error(`${file}:\n  ${faults.join('\n  ')}`);
   return list;
 }

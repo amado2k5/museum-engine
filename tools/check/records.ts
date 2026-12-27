@@ -119,7 +119,7 @@ export type OfficialClass = { law?: unknown; law_source?: unknown };
  */
 export function officialFaults(used: readonly string[], cls: OfficialClass, sources: ReadonlySet<string>): string[] {
   if (!used.length) return [];
-  const who = `${used.length} record${used.length > 1 ? 's have' : ' has'} the licence class "official" (first: ${used[0]})`;
+  const who = `${used.length} record${used.length > 1 ? 's have' : ' has'} the licence class "official" or "law-text" (first: ${used[0]})`;
   const out: string[] = [];
   if (typeof cls.law !== 'string' || !cls.law.trim()) out.push(`${who}, and the museum names no law: write classes.official.law in its own schema/licences.json (the law and its article)`);
   const from = cls.law_source;
@@ -145,7 +145,7 @@ export const schemaCheck: Check = {
     const licences = schema('licences').classes as Record<string, { copy: boolean }>;
     const ids = new Set<string>();
     const official: string[] = [];
-    eachLine((_f, _n, _t, rec) => { if (rec?.id) ids.add(rec.id); if (rec?.lic === 'official') official.push(rec.id); });
+    eachLine((_f, _n, _t, rec) => { if (rec?.id) ids.add(rec.id); if (rec?.lic === 'official' || rec?.lic === 'law-text') official.push(rec.id); });
     let prev = '';
     let prevFile = '';
     eachLine((file, line, text, rec, cls) => {

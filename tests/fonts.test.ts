@@ -255,7 +255,7 @@ test('fonts: a stale manifest is found, whatever changed', (t) => {
   const edit = (f: string, from: string | RegExp, to: string) => (root: string) => { const at = join(root, f); const old = readFileSync(at, 'utf8'); const now = old.replace(from, to); assert.notEqual(now, old); writeFileSync(at, now); };
   assert.match(said((r) => writeFileSync(join(r, 'dist/assets/fonts/text/Tiny-Serif.woff2'), tinyWoff2('abc'))), /stale: text\/Tiny-Serif\.woff2 holds other characters than the manifest states/);
   assert.match(said((r) => rmSync(join(r, 'dist/assets/fonts/text/Tiny-Sans.woff2'))), /names text\/Tiny-Sans\.woff2, which is not in the build/);
-  assert.match(said((r) => writeFileSync(join(r, 'dist/assets/fonts/text/extra.woff2'), tinyWoff2('a'))), /serves text\/extra\.woff2, which the manifest does not name/);
+  assert.match(said((r) => writeFileSync(join(r, 'dist/assets/fonts/text/extra.woff2'), tinyWoff2('a'))), /serves text\/extra\.woff2, which the manifest does not name: delete site\/fonts\/text\/extra\.woff2/);
   assert.match(said((r) => writeFileSync(join(r, 'site/fonts/src/Tiny Serif.ttf'), 'a new version')), /stale: Tiny Serif .* has no file that was cut from this source/);
   assert.match(said((r) => rmSync(join(r, 'site/fonts/src/OFL.txt'))), /Tiny Serif \(Tiny Serif\.ttf\): its licence is not in site\/fonts\/src\//);
   assert.match(said((r) => rmSync(join(r, 'site/fonts/src/Tiny Sans.ttf'))), /Tiny Sans \(Tiny Sans\.ttf\): the file is not in site\/fonts\/src\//);
@@ -311,6 +311,9 @@ test('licence: the reserved names are read in every form, and a statement that c
   // Two makers, each with a statement of their own.
   assert.deepEqual(reservedNames(`Copyright A\nwith the Reserved Font Name "Old".\n\n${RESERVING("with Reserved Font Names 'New' and 'X'.")}`).names, ['Old', 'New', 'X']);
   assert.match(reservedNames(RESERVING('with Reserved Font Name (see below)')).unread!, /^Reserved Font Name \(see below\)/);
+  // A row of bare names is read whole; a statement with words left over, and one that says "RFN", is not read, and the caller stops.
+  assert.deepEqual(reservedNames(RESERVING('with Reserved Font Names: Zubar, Kef and Lom')), { names: ['Zubar', 'Kef', 'Lom'] });
+  for (const line of ['with Reserved Font Names "Zubar" "Kef"', 'with Reserved Font Names "Zubar"\n"Kef"', 'with Reserved Font Name Zubar, Kef', 'with RFN "Zubar"', 'with Reserved Font Name "Zubar" (and Kef)'.replace(' (and Kef)', ' also Kef')]) assert.ok(reservedNames(RESERVING(line)).unread, line);
   assert.equal(copyrightOf(RESERVING('with Reserved Font Name "Tiny".')), 'Copyright (c) 2001 The Makers of Nothing (https://type.example) with Reserved Font Name "Tiny".');
   // Word by word, also in the form without spaces.
   for (const name of ['Tiny Serif', 'BigTinySerif-Regular', 'TINY', 'Big tiny']) assert.equal(holdsReserved(name, ['No', 'Tiny']), 'Tiny', name);
@@ -366,6 +369,8 @@ test('fonts: the served name comes from the role, and two faces never share one'
   // The first files of a page are asked for under the served name.
   const row = { family: 'Two Stones Text', cutFrom: 'Tiny Serif', weight: '400', style: 'normal', subset: 'latin', file: 'text/a.woff2', licence: 'text/OFL.txt', copyright: 'Copyright X' };
   assert.deepEqual(firstFontFiles(['Two Stones Text'], [row]), ['/assets/fonts/text/a.woff2']);
+  // A museum that was never cut and never built: the message names the command that needs no build.
+  assert.throws(() => firstFontFiles(['Two Stones Text'], []), /no cut typeface yet: `museum fonts:subset --whole`/);
   assert.throws(() => firstFontFiles(['Tiny Serif'], [row]), /reserves its name, so its files are served as "Two Stones Text"/);
   assert.deepEqual(typefaceCredits([row, { ...row, subset: 'latin-ext' }]), [{ family: 'Two Stones Text', cutFrom: 'Tiny Serif', copyright: 'Copyright X', licence: '/assets/fonts/text/OFL.txt' }]);
 });
@@ -431,8 +436,11 @@ test('fonts:subset: the same pages give the same files, and the check passes on 
   // The letters that no page shows are gone, and ASCII is whole.
   assert.equal(letters('Tiny Serif', 'latin-ext'), 'ʿṣ');
   assert.ok(letters('Tiny Serif', 'latin').startsWith(ASCII));
-  assert.equal(letters('Tiny Arabic', 'arab'), 'اب\u200c');
-  assert.equal(letters('Tiny Arabic', 'latin'), ' ');
+  // Chromium refuses a file that holds the space alone: none is written, no rule names one, and the file of the script holds the space.
+  assert.equal(letters('Tiny Arabic', 'arab'), ' اب\u200c');
+  assert.equal(rows.some((r) => r.family === 'Tiny Arabic' && r.subset === 'latin'), false);
+  assert.equal([...css.matchAll(/@font-face\s*\{[^}]*\}/g)].length, rows.length);
+  for (const r of rows) assert.ok([...readCmap(readFileSync(join(root, 'site/fonts', r.file)))].some((c) => !/^[\p{Z}\p{C}]$/u.test(String.fromCodePoint(c))), r.file);
   // The next build serves the files and the rules, and the check passes.
   cpSync(join(root, 'site/fonts/text'), join(root, 'dist/assets/fonts/text'), { recursive: true });
   writeFileSync(join(root, 'dist/assets/site.css'), css + CSS);

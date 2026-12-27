@@ -103,8 +103,8 @@ if (import.meta.main) {
   const step = { name: 'base', run: 'base', stage: 'base' } as const;
   // Whether a day is needed is known before the first byte is written.
   const plan = await importer.run(new ImportRun({ plan: true }), step);
-  if (!on && plan.some((r) => r.removed.length)) {
-    console.error(`${plan.flatMap((r) => r.removed).length} record(s) would be removed, and the report of that names the day: say which (--on 2026-12-27). Nothing was changed.`);
+  if (!on && plan.some((r) => r.removed.length || r.left)) {
+    console.error(`${plan.reduce((n, r) => n + r.removed.length + r.left, 0)} record(s) would be removed, and the report of that names the day: say which (--on 2026-12-27). Nothing was changed.`);
     process.exit(2);
   }
   const run = new ImportRun(on ? { on } : {});

@@ -41,7 +41,7 @@ The lead's rulings of 26 December 2026 are in the sections. Section 11 holds onl
 
 **Built** on 26 December 2026 (decision E29, point M), but for the files of texts and shapes in the last row but one, which the orders that make them write. E-09 and E-10 use it.
 
-The licence of a data file stands in `data/index.json`, beside its name, its sources and their credit, as for the ODbL: a line of the file is a record, and nothing else stands in it. Wikipedia stays a source that is cited: its text is not copied, so it is no data source and has no part in this rule.
+The licence of a data file stands in its name, in `data/index.json` beside its sources and their credit, and in words in `data/LICENCES.txt`: a line of the file is a record, and nothing else stands in it. Wikipedia stays a source that is cited: its text is not copied, so it is no data source and has no part in this rule.
 
 1. **Content** from a CC BY-SA source is published with its licence and its credit, marked on the page, in a data file of its own under CC BY-SA. It is never merged into the file under the museum's own licence. The engine already does this for ODbL.
 2. **Facts** taken from such a source (a find-spot, a date, a measure, an identifier) are facts. They go into any record, with the source in `src`.
@@ -49,12 +49,12 @@ The licence of a data file stands in `data/index.json`, beside its name, its sou
 | What the engine does | How |
 |---|---|
 | `Terms` has a fourth value | `'cc0' \| 'by' \| 'by-sa' \| 'odbl'` |
-| `termsOf` of a record with a data source of the class `cc-by-sa` | `by-sa`. This is the safe default |
+| `termsOf` of a record with a data source of the class `cc-by-sa` | `by-sa`. This is the safe default. A source counts as a data source when its kind says so, and, whatever its kind, when a text of the record (`x.text[]`, `x.texts[]`, `x.ds`) points to it with its `s` |
 | the same, when `x.facts_only` lists that source (`["source/edh"]`) | the source does not count for the terms. The importer writes this key on a record that takes nothing but facts from it |
 | the check of `x.facts_only` | `museum check` fails when a text of the record (`x.text[]`, `x.texts[]`, `x.ds`, `desc`) points with its `s` to a source of that list |
 | a record with content under CC BY-SA **and** a data source under ODbL | the build stops and names both: the two licences cannot stand in one file |
 | another share-alike licence that has no rule | the build stops, as today |
-| `dataFiles` | a third file for each class: `<class>-by-sa.jsonl.gz`. Its `licence` is the exact licence of its sources, joined by "and" ("CC BY-SA 3.0 and CC BY-SA 4.0") |
+| `dataFiles` | a file of its own for each class and each exact licence: `<class>.cc-by-sa-4.0.jsonl.gz`, `<class>.cc-by-sa-3.0.jsonl.gz`. Nobody has to guess which record has which version |
 | `data/index.json` | `"terms": "by-sa"`; its text `about` names the new files |
 | the line of the terms (`data.terms.*`), the page of the licences, `llms.txt` | one more part: "records with texts from sources under CC BY-SA are CC BY-SA". Build the sentence from parts, not from one string for each combination |
 | the page of the record | beside the text: "Text: <credit>, CC BY-SA 4.0", with a link to the licence |

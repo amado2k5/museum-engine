@@ -67,7 +67,7 @@ function manifestFaults(rows: readonly FontFile[], { root, dist, config: c }: Fo
   for (const x of faceRules) if (rows.some((r) => r.family === x.family) && !rows.some((r) => r.family === x.family && x.urls.includes(`/assets/fonts/${r.file}`))) out.push(`an @font-face rule of the built styles gives the name ${x.family} to something that the manifest does not name (${x.urls.join(', ') || 'a typeface of the device'})`);
   const served = join(dist, 'assets', 'fonts');
   const listed = new Set(rows.map((r) => r.file));
-  for (const f of existsSync(served) ? (readdirSync(served, { recursive: true }) as string[]).filter((x) => x.endsWith('.woff2')).sort() : []) if (!listed.has(f)) out.push(`the build serves ${f}, which the manifest does not name`);
+  for (const f of existsSync(served) ? (readdirSync(served, { recursive: true }) as string[]).filter((x) => x.endsWith('.woff2')).sort() : []) if (!listed.has(f)) out.push(`the build serves ${f}, which the manifest does not name: delete site/fonts/${f}, or cut the typefaces again, and build`);
 
   const faces = readSources(fonts);
   const design = readDesign(root);

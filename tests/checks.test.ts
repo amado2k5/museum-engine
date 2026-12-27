@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { claimElements, claimProblems, claimValues, figureOf, holdingWords, typedFigures } from '../tools/check/claims.ts';
+import { builtStore, claimElements, claimProblems, claimValues, figureOf, holdingWords, typedFigures } from '../tools/check/claims.ts';
 import { coloursIn, surfaceProblems, undeclaredColours, type Design } from '../tools/check/contrast.ts';
 import { candidates, missingFlags } from '../tools/check/depiction.ts';
 import { belowFloor, rawLede } from '../tools/check/floor.ts';
-import { classPathFaults, homeSlugs, pinFaults, readSubjects, registryCheck, registryFaults, registryLaunchCheck, subjectFaults, takenFromReference, workflowFaults } from '../tools/check/museum.ts';
+import { classPathFaults, homeSlugs, pinFaults, readSubjects, registryCheck, registryFaults, registryLaunchCheck, sharedRows, subjectFaults, takenFromReference, workflowFaults } from '../tools/check/museum.ts';
 import { heaps, knownFaults, positionFault, type Placed } from '../tools/check/positions.ts';
 import { CHECKS } from '../tools/check/run.ts';
 import { CALENDARS, dateProblem, officialFaults, sourceFaults } from '../tools/check/records.ts';
@@ -46,6 +46,12 @@ test('claims: a figure without the mark is found on any page, unless the records
   assert.deepEqual(home('<li>A hoard of 300 objects</li>', ['300 objects']), []);
   // A number at the end of one element and a word at the start of the next are no figure.
   assert.deepEqual(home('<li>Built in 1200</li><li>places of the south</li>'), []);
+  // Nor is a year at the end of one piece of a row: the list of ages of Yemen, and a document of Turkey with its kind.
+  assert.deepEqual(home('<li><a href="/era/a/">Test age</a> <span class="years">900 BCE – 275 CE</span> <span class="desc">The era in which the terraces were built.</span></li>'), []);
+  assert.deepEqual(home('<li><a href="/source/a/">Convention signed on 30 January 1923</a> <span class="kind">Document</span></li>'), []);
+  assert.deepEqual(home('<li><a href="/source/a/">Treaty of 24 July 1923</a> <span>Document</span></li><li><a href="/source/b/">Records of the town, 1874</a> <span>Photograph</span></li>'), []);
+  for (const [html, said] of [['<b>1923</b> <span>documents</span>', '1923 documents'], ['<b>Records: 1874</b> <span>photographs</span>', '1874 photographs'], ['<span>Holdings 1950</span> <a>documents</a>', '1950 documents'], ['<span class="n">48</span> <span>places</span>', '48 places'], ['<p>The museum has <b>412</b> <span>places</span></p>', '412 places'],
+    ['<span>We hold 1,923</span> <span>documents</span>', '1,923 documents'], ['<p>It holds 1923 documents.</p>', '1923 documents'], ['<p>From 275 CE on, 40 places.</p>', '40 places'], ['<p>275 sources</p>', '275 sources']] as const) assert.match(home(html).join(), new RegExp(`"${said}" is a figure of the museum`), html);
 });
 
 test('claims: the words of the holdings are those of the museum', () => {
@@ -64,6 +70,34 @@ test('claims: a part of a class is counted, and a class or a kind that does not 
   assert.equal(count('records:place:kind:town'), 2);
   assert.equal(count('records:place:kind:oasis') ?? 0, 0);
   for (const name of ['records:palace', 'records:place:kind:nothing', 'records:place:colour:red']) assert.equal(count(name), undefined, name);
+});
+
+test('claims: the total of an age, of a crossing and of a holder has a name, and a part that does not exist has none', async () => {
+  const store = await builtStore();
+  const count = claimValues();
+  const n = (f: (r: { cls: string; chapter?: string; area?: string; rel?: readonly (readonly unknown[])[] }) => boolean) => [...store.byId.values()].filter((r) => f(r as never)).length;
+  const at = [...store.byId.values()].find((r) => r.cls === 'place' && r.chapter && r.area)!;
+  const [chapter, area] = [at.chapter!.slice('period/'.length), at.area!.slice('area/'.length)];
+  assert.ok(count(`all:chapter:${chapter}`)! >= count(`records:place:chapter:${chapter}`)!);
+  assert.equal(count(`all:crossing:${chapter}:${area}`), n((r) => r.cls !== 'media' && r.chapter === at.chapter && r.area === at.area));
+  assert.equal(count(`records:place:crossing:${chapter}:${area}`), n((r) => r.cls === 'place' && r.chapter === at.chapter && r.area === at.area));
+  const held = n((r) => r.cls !== 'media' && Boolean(r.rel?.some((e) => e[0] === 'held_by' && e[1] === 'holder/test-holder-one')));
+  assert.ok(held > 0);
+  assert.equal(count('all:holder:test-holder-one'), held);
+  for (const name of ['all:chapter:nothing', 'all:holder:nothing', `all:crossing:${chapter}`, `all:crossing:${chapter}:nothing`, `records:place:crossing:${chapter}:${area}:garbage`, `all:crossing:${chapter}:${area}:garbage`, `all:chapter:${chapter}:${area}`, 'all:kind:town', 'all']) assert.equal(count(name), undefined, name);
+});
+
+test('the table of the shared subjects: the id, the home, whether the record is there, and what is missing', () => {
+  const subjects = [{ id: 'state/a', home: 'turkey', also: ['iraq'] }, { id: 'state/b', home: 'iraq', also: ['turkey'] }, { id: 'state/c', home: null, also: ['turkey', 'iraq'] }, { id: 'topic/d', home: 'im', also: ['iraq'] }, { id: 'state/e', home: 'syria', also: [] }] as unknown as Parameters<typeof sharedRows>[1];
+  const rows = (recs: object[]) => sharedRows(recs as Parameters<typeof sharedRows>[0], subjects, 'iraq').map((r) => [r.id, r.home, r.there, r.missing]);
+  assert.deepEqual(rows([]), [
+    ['state/a', 'turkey', false, 'the record, with "own": "turkey" and a "tie"'], ['state/b', 'this museum', false, 'the record, with no "own"'],
+    ['state/c', 'none', false, 'the record, with no "own"'], ['topic/d', 'im', false, 'the record, with "own": "im" and a "tie"'],
+  ]);
+  const all = rows([{ id: 'state/a', own: 'turkey', tie: 'It ruled Mosul.' }, { id: 'state/b' }, { id: 'state/c' }, { id: 'topic/d', own: 'im' }, { id: 'state/other' }]);
+  assert.deepEqual(all.map((r) => r[3]), ['nothing', 'nothing', 'nothing', 'the record has no "tie"']);
+  assert.match(String(rows([{ id: 'state/a' }])[0]![3]), /own/, 'the key is missing');
+  assert.match(String(rows([{ id: 'state/b', own: 'turkey', tie: 'x' }])[1]![3]), /own/, 'the home carries no key');
 });
 
 test('positions: inside the map, the right way round', () => {

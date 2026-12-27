@@ -9,8 +9,8 @@ import { records } from '../../tools/check/lib.ts';
 import { ROOT } from '../../tools/lib/paths.ts';
 import { schema } from '../../tools/lib/schema.ts';
 import type { Link } from '../../tools/ingest/lib/pictures.ts';
-import type { Rec } from '../../tools/ingest/lib/types.ts';
-import { lineFaults, sameReader, type Second } from '../../tools/safety/never-shown/review-line.ts';
+import { copiedFromIm, type Rec } from '../../tools/ingest/lib/types.ts';
+import { authorName, isReader, lineFaults, roleFault, sameReader, type Second } from '../../tools/safety/never-shown/review-line.ts';
 import { altOf } from './labels.ts';
 import { idOfAddress, ownHosts } from './address.ts';
 import { leavesOf } from './leaves.ts';
@@ -34,6 +34,8 @@ export type Frame = {
 };
 export type Perspectives = {
   forms: Record<string, string[]>;
+  /** How an account begins that has no source because the museum found none. */
+  stated_gap: string;
   orders: Record<string, { about: string; steps: string[][] }>;
   kinds: Record<string, { name: string; orders: string[] }>;
   /** The kinds of event and the flags whose record, when the museum has a text of its own on it, must stand under a frame. */
@@ -106,6 +108,23 @@ export function splitViews(body: string, file: string): Matter {
   return { text: out.text.trim(), after: out.after.trim(), views: out.views.map((v) => ({ label: v.label, text: v.text.trim() })) };
 }
 
+/** True for an account that begins as a stated gap does, in the right form or in another one. */
+export const startsAsGap = (text: string, phrase = perspectives().stated_gap): boolean => text.trim().replace(/\s+/g, ' ').startsWith(phrase);
+/** A name as a gap may hold it: letters, spaces and apostrophes, a hyphen inside a word, a full stop behind a short form of one or two letters ("St. Thomas", "U.S. Army"), 80 signs at most. */
+const GROUP = /^(?=.{1,80}$)[\p{L}\p{M}]+(?:(?: |(?<=(?:^|[ .])\p{L}{1,2})\. ?|[-']|' )[\p{L}\p{M}]+)*'?$/u;
+/**
+ * True for a stated gap: the whole account is one sentence, this beginning, the name of whose account is missing, and a full stop. The name is the one of the label ("The
+ * Gammans' own account" gives "the Gammans"), so nothing else can stand in the sentence. A label that names nobody ("Academic consensus") has no gap.
+ */
+export function isGap(text: string, label: string, { stated_gap, forms }: Pick<Perspectives, 'stated_gap' | 'forms'> = perspectives()): boolean {
+  const who = formOf(label, forms)?.who;
+  if (!who || !GROUP.test(who)) return false;
+  const said = text.normalize('NFC').replace(/’/g, "'").trim().replace(/[ \t]*\r?\n[ \t]*(?=\S)/g, ' ');
+  return [who, who.replace(/^The /, 'the '), `the ${who}`].some((name) => said === `${stated_gap} ${name}.`);
+}
+/** The accounts of a text, of a record or of a story, that say that the museum found no text, in the right form or in another one: the second reader answers for each. */
+export const gapsOf = (text: string): number => [...text.matchAll(/^::\s*view\s.*\n([\s\S]*?)(?=^::|^#{1,6} |$(?![\s\S]))/gm)].filter((m) => startsAsGap(m[1]!)).length;
+
 /** The file with the text of a record or a story. */
 export const textFile = (id: string): string => `content/en/${id}.md`;
 export const textOf = (id: string): string | undefined => { const f = join(ROOT, textFile(id)); return existsSync(f) ? readFileSync(f, 'utf8') : undefined; };
@@ -132,7 +151,7 @@ type Matters = Pick<Rec, 'id' | 'kind' | 'flags'>;
 const isEvent = (id: string): boolean => id.startsWith('event/');
 const painful = (rec: Matters, need: Perspectives['needs_frame']): boolean => (isEvent(rec.id) && need.kinds.includes(rec.kind)) || Boolean(rec.flags?.some((f) => need.flags.includes(f)));
 /** True for a record of the museum's own that tells of mass violence, of a forced movement, or of contested matter. A record copied from islam.museum has that museum's words. */
-export const needsFrame = (rec: Matters & Pick<Rec, 'own'>, need = perspectives().needs_frame): boolean => rec.own !== 'im' && painful(rec, need);
+export const needsFrame = (rec: Matters & Pick<Rec, 'own'> & Partial<Pick<Rec, 'prov'>>, need = perspectives().needs_frame): boolean => !copiedFromIm(rec) && painful(rec, need);
 /** True for an event of that kind, whoever owns the record: a story that tells of it is the museum's own text. A place or a person puts no story under a frame. */
 export const painfulEvent = (rec: Matters, need = perspectives().needs_frame): boolean => isEvent(rec.id) && painful(rec, need);
 /**
@@ -149,7 +168,7 @@ export function unframedPages(recs: Iterable<Rec>, stories: readonly StoryFile[]
     const event = isEvent(r.id);
     const why = `the record ${r.id}, which it names`;
     if (event) for (const s of open) if (s.told.has(r.id)) out.set(s.id, why);
-    if (r.own === 'im' || Object.hasOwn(p.frames, r.id)) continue;
+    if (copiedFromIm(r) || Object.hasOwn(p.frames, r.id)) continue;
     const told = event ? open.filter((s) => s.names.has(r.id)) : [];
     const text = hasText(r.id) ? textFile(r.id) : String(r.x?.summary ?? '').trim() ? 'its summary' : told[0] ? textFile(told[0].id) : undefined;
     if (!text) continue;
@@ -221,7 +240,8 @@ function citedLines(texts: readonly string[], cites: string | null, rec: Around[
 /**
  * The text of a framed page as a reader gets it: everything that the page prints of its own record, with the captions of its pictures, the titles of its sources,
  * the addresses of its citations and the names of the records that it names or that name it; then its account; for a story, its file. What the build works
- * out for every page alike (the chapter, the neighbours in time, what lies near, the books of the library) is not in it.
+ * out for every page alike (the chapter, the neighbours in time, what lies near, the books of the library) is not in it, and the flag `below-floor` neither: it goes
+ * when the readers have read, and what they read must still be the same text.
  */
 export function pageText(rec: Rec, text: string | undefined, a: Around): string {
   const out: string[] = [];
@@ -234,7 +254,7 @@ export function pageText(rec: Rec, text: string | undefined, a: Around): string 
   line('Title', rec.label); line('Kind', printedKind(rec)); line('Description', rec.desc);
   if (!story) {
     line('Line on this museum', rec.tie); line('Start', rec.start); line('End', rec.end); line('Position', rec.geo); line('Kind of position', of('geop'));
-    line('Kept by the museum', rec.own); line('Flags', rec.flags?.join(', ')); line('Identifiers', rec.ext);
+    line('Kept by the museum', rec.own); line('Flags', rec.flags?.filter((f) => f !== 'below-floor').join(', ')); line('Identifiers', rec.ext);
     line('Summary', rec.x?.summary);
   }
   out.push('');
@@ -268,25 +288,26 @@ export type PageReview = { id: string; reader: string; date: string; saw: string
 export const PAGE_REVIEWS = 'content/reviews/pages.json';
 export const NOTE_LENGTH = 40;
 
-/** Who wrote a text and changed it, and the last day on which somebody did. */
+/** Who wrote a text and changed it, each with a role (a name without one is the writer or the reviser), and the last day on which somebody did. */
 export type Authors = { by: string[]; since: string };
 export function authorsOf(text: string | undefined): Authors {
   const front = /^---\n([\s\S]*?)\n---\n/.exec(text ?? '')?.[1] ?? '';
   const revised = [...front.matchAll(/^revised:\s*(.+?),\s*(\d{4}-\d{2}-\d{2})\s*$/gm)];
   const days = [/^written:\s*(\S+)/m.exec(front)?.[1], ...revised.map((m) => m[2])].filter((d): d is string => Boolean(d)).sort();
-  return { by: [...front.matchAll(/^by:\s*(.+?)\s*$/gm), ...revised].map((m) => m[1]!), since: days.at(-1) ?? '' };
+  return { by: [...[...front.matchAll(/^by:\s*(.+?)\s*$/gm)].map((m) => authorName(m[1]!)), ...revised.map((m) => authorName(m[1]!, 'reviser'))], since: days.at(-1) ?? '' };
 }
 /** The writers of a page, from its file, or of a tension card, from the card. */
 const writersOf = (id: string): Authors => {
   if (!id.startsWith('tension/')) return authorsOf(textOf(id));
   const c = tensions().get(id.slice('tension/'.length));
-  return { by: typeof c?.by === 'string' ? [c.by] : [], since: typeof c?.written === 'string' ? c.written : '' };
+  return { by: typeof c?.by === 'string' ? [authorName(c.by)] : [], since: typeof c?.written === 'string' ? c.written : '' };
 };
 /** The latest day that it is anywhere on the earth: a reader east of the machine that checks is not in the future. */
 const today = (): string => new Date(Date.now() + 14 * 3_600_000).toISOString().slice(0, 10);
 
 /** Reads the list: the sound lines, and one sentence for each mistake. A line with a mistake lets no page through. Pure, but for the texts that `authors` reads. */
-export function parsePageReviews(text: string | undefined, authors: (id: string) => Authors = writersOf, day = today(), review = perspectives().review): { entries: PageReview[]; problems: string[] } {
+export function parsePageReviews(text: string | undefined, authors: (id: string) => Authors = writersOf, day = today(), review = perspectives().review,
+  gaps: (id: string) => number = (id) => (id.startsWith('tension/') ? 0 : gapsOf(textOf(id) ?? ''))): { entries: PageReview[]; problems: string[] } {
   if (text === undefined) return { entries: [], problems: [] };
   let value: { v?: unknown; reviewed?: unknown } | null;
   try { value = JSON.parse(text); } catch { return { entries: [], problems: ['the file is not JSON'] }; }
@@ -306,6 +327,8 @@ export function parsePageReviews(text: string | undefined, authors: (id: string)
       if (typeof e.answers?.[q] !== 'string' || !may.includes(e.answers[q])) faults.push(`the answer "${q}" must be one of ${may.join(', ')}`);
     }
     for (const k of Object.keys(e.answers ?? {})) if (!(QUESTIONS as readonly string[]).includes(k)) faults.push(`"${k}" is none of the questions ${QUESTIONS.join(', ')}`);
+    if (e.answers?.left_out !== 'gap-stated' && gaps(e.id)) faults.push('an account of the page says that the museum has found no published text, so the answer "left_out" must be gap-stated');
+    for (const [who, key] of [[e.reader, 'reader'], [e.second?.reader, 'second.reader']] as const) { const f = isReader(who) ? roleFault(who, key) : undefined; if (f) faults.push(f); }
     const { by, since } = authors(e.id);
     for (const [who, day_, what] of [[e.reader, e.date, 'the reader'], [e.second?.reader, e.second?.date, 'the second reader']] as const) {
       if (typeof who === 'string' && by.some((b) => sameReader(b, who))) faults.push(`${what} wrote the text or a part of it: a page is read by somebody else`);
@@ -321,6 +344,8 @@ export const readPageReviews = () => { const f = join(ROOT, PAGE_REVIEWS); retur
 let asRead = false;
 /** From here on this process takes every page and card as read. Only the count of the addresses that wait (tools/check/waiting.ts) calls it, in a process that writes no file. */
 export const takeAllAsRead = (): void => { asRead = true; };
+/** Whether this process takes them so. */
+export const allAsRead = (): boolean => asRead;
 /** Why a page is not built: it needs a frame and has none, nobody has read it, or its text is another one than the text that was read. */
 export type Unread = 'unframed' | 'unread' | 'changed';
 const stateOf = (id: string, text: () => string, read: readonly PageReview[]): Unread | undefined => {
@@ -340,16 +365,27 @@ export function unreadPages(byId: ReadonlyMap<string, Rec>, links: () => readonl
   return out;
 }
 
-type Ties = Pick<Rec, 'rel' | 'stops'>;
-/** A record without its edges to pages that are not built, and without its stops there: a page that waits leaves no trace. The check `second-reader` names the stops that wait. */
+type Ties = Pick<Rec, 'rel' | 'stops' | 'x'>;
+/** `x` without the lines of the ages whose page waits (ingest/unit-lines.json), and without the numbers of their sources; undefined when none does. */
+function linesLeft(x: Rec['x'], unread: { has: (id: string) => boolean }): Rec['x'] | undefined {
+  const isMap = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+  const less = (v: unknown) => (isMap(v) ? Object.fromEntries(Object.entries(v).filter(([id]) => !unread.has(id))) : v);
+  const none = x?.chapter_none as string[] | undefined;
+  if (!x || ![...(isMap(x.chapter_lines) ? Object.keys(x.chapter_lines) : []), ...(none ?? [])].some((id) => unread.has(id))) return undefined;
+  return { ...x, ...(x.chapter_lines ? { chapter_lines: less(x.chapter_lines) } : {}), ...(none ? { chapter_none: none.filter((id) => !unread.has(id)) } : {}),
+    ...(isMap(x.s) && x.s.chapter_lines !== undefined ? { s: { ...x.s, chapter_lines: less(x.s.chapter_lines) } } : {}) };
+}
+/** A record without its edges to pages that are not built, without its stops there and without its lines of such an age: a page that waits leaves no trace. The check `second-reader` names the stops that wait. */
 export function withoutUnread<T extends Ties>(r: T, unread: { has: (id: string) => boolean }): T {
-  if (!r.rel?.some((e) => unread.has(e[1])) && !r.stops?.some((s) => s.id && unread.has(s.id))) return r;
-  return { ...r, ...(r.rel ? { rel: r.rel.filter((e) => !unread.has(e[1])) } : {}), ...(r.stops ? { stops: r.stops.filter((s) => !s.id || !unread.has(s.id)) } : {}) };
+  const x = linesLeft(r.x, unread);
+  if (!x && !r.rel?.some((e) => unread.has(e[1])) && !r.stops?.some((s) => s.id && unread.has(s.id))) return r;
+  return { ...r, ...(r.rel ? { rel: r.rel.filter((e) => !unread.has(e[1])) } : {}), ...(r.stops ? { stops: r.stops.filter((s) => !s.id || !unread.has(s.id)) } : {}), ...(x ? { x } : {}) };
 }
 
 /**
  * Takes every page that is not built out of the records, with the edges to it and the pictures that no other record shows, and returns what it
- * took. The build of the site (store.ts), the graph database (tools/graph/project.ts) and the media tools (tools/media/lib/unread.ts) all ask this,
+ * took. A place that waits is still the place of another record: that record keeps the edge under `away`, and its page says the name without a link.
+ * The build of the site (store.ts), the graph database (tools/graph/project.ts) and the media tools (tools/media/lib/unread.ts) all ask this,
  * before anything is derived from the records.
  */
 export function leaveOutUnread<T extends Rec>(byId: Map<string, T>, links: () => readonly Link[], read?: PageReview[]): Map<string, T> {
@@ -362,7 +398,10 @@ export function leaveOutUnread<T extends Rec>(byId: Map<string, T>, links: () =>
   for (const r of byId.values()) if (r.id.startsWith('media/') && r.rel?.some((e) => e[0] === 'depicts' && unread.has(e[1]))) theirs.add(r.id);
   for (const m of theirs) { const r = byId.get(m); if (r && !shown.has(m)) unread.set(m, r); }
   for (const id of unread.keys()) byId.delete(id);
-  for (const r of byId.values()) Object.assign(r, withoutUnread(r, unread));
+  for (const r of byId.values()) {
+    const away = (r.rel ?? []).flatMap((e): [string, string][] => (e[1].startsWith('place/') && unread.has(e[1]) ? [[e[0], e[1]]] : []));
+    Object.assign(r, withoutUnread(r, unread), away.length ? { away } : {});
+  }
   return unread;
 }
 

@@ -215,7 +215,7 @@ preview card; a story has no such field and takes it from the list. No other fie
   `:: view <label>` starts one account. After `:: end` stands how the event is remembered.
 - **A story**: the same in each part that has accounts, as stories already have them.
 
-The core and every account name their sources with `{cite:…}`. A record without a frame may not use `:: view`.
+The core and every account name their sources with `{cite:…}`, but for one account of a page that says that the museum found no text to cite (`08-editorial-method.md`, section 3, "A stated gap"). A record without a frame may not use `:: view`.
 A massacre, an expulsion, a famine, a persecution or a record with the flag `contested` needs a frame as soon as the museum has a text of
 its own on it.
 
@@ -306,7 +306,7 @@ museum is made by another importer and waits.
 (`no-figure`, `no-people`, `people-alive-and-free`, `remains-before-1900` or `refuse`) and `saw`, the SHA-256 of a file of that picture as
 `derived/media/` holds it today. The reader is never the importer of the record (`prov.by`). One reader is enough for
 what waits, but for `remains-before-1900`, which asks for two and a reason; what is `never` by a net, a word or a record opens only to two readers who are two (after folding case,
-spaces and punctuation neither name holds the other) with a reason. No line opens a flag. A line for a picture that
+spaces and punctuation neither name with its role holds the other) with a reason. No line opens a flag. A line for a picture that
 does not exist, or with the hash of another file, is a fault. **A fault takes away the power of a line to open, never its
 power to refuse**: a line with `refuse` closes its picture whatever its fault is, and the fault is reported. A list that
 is no JSON, and a line that names no picture or has no readable answer, may hold a refusal that nobody can see: it never
@@ -331,7 +331,8 @@ the record, a day, and a reason of 40 characters or more. For a record that got 
 names the old id. Where no record says who wrote it (`prov`), no reader may bear the name of a tool. The check also
 fails when a record carries a protective flag that the lock does not have, and when the lock has lost a pair that the
 lock of the published version holds; where that lock cannot be read it says so, and fails in CI (a repository that never
-published a lock has nothing to compare). `museum check:launch` fails without a lock.
+published a lock has nothing to compare). One loss is counted and not named: a record that a private list holds back
+(`03-data-and-ingest.md`, section 6a). `museum check:launch` fails without a lock.
 
 **Nobody of the engine's lists is cleared by a museum.** A line under `cleared` of a museum's `schema/no-depiction.json`
 is sound only for a person record that exists, that no list of the engine names (by name or by identifier), with the hash
@@ -383,8 +384,8 @@ templates read.
 4. **Pages**: the museum's `pages(ctx)` writes every page.
 5. **Emit**, the same for every museum: the search indexes, the text index, the redirect table of former ids,
    the sitemaps, `robots.txt`, `llms.txt`, the bulk downloads of the open data, `_meta/build.json`. Records under the
-   ODbL and records with texts under CC BY-SA have files of their own (`<class>-odbl.jsonl.gz`, `<class>-by-sa.jsonl.gz`);
-   `data/index.json` gives the licence and the credit of each file.
+   ODbL and records with texts under CC BY-SA have files of their own, one for each exact licence, which stands in the name (`place.odbl-1.0.jsonl.gz`,
+   `object.cc-by-sa-4.0.jsonl.gz`); `data/index.json` gives the licence and the credit of each file, and `data/LICENCES.txt` says it once more in words.
 6. **Manifest**: the SHA-256 and the size of every file.
 
 A build is a function of the commit: no clock, no random number, sorted output. Nothing that changes often stands
@@ -515,7 +516,7 @@ and `museum check:launch`. None is ever weakened to pass. `museum check:records`
 read the records and need no package: the workflow `neo4j-sync` waits for it before it writes.
 
 Records and sources: `hygiene`, `encoding`, `engine-pin`, `own-design`, `safety`, `honorifics`, `quran`, `ids`,
-`addresses`, `gaps`, `closed`, `schema`, `sources`, `values`, `rawtext`, `lives`, `licences`, `originals`, `depiction`,
+`private-lists`, `addresses`, `gaps`, `closed`, `schema`, `sources`, `values`, `rawtext`, `lives`, `licences`, `originals`, `depiction`,
 `flags` (no protective flag has left a record without a line of two readers, and the lock is up to date), `reviewed`, `cites`, `accounts`, `written` (a text whose record gets no page is named, with what the record lacks; a text that waits for its second reader is no fault), `textlinks`, `doclinks`, `contrast`, `fingerprint` (the design shares no value with
 another museum's copy in `registry/designs/`, Egypt and Morocco included, except by a ruling; on a release of the engine the museum's own copy must be
 its design), `scripts`, `positions`, `floor`, `ledes`,
@@ -527,7 +528,8 @@ into the graph database, and its fixed questions name only what the sync writes)
 Built site: `html`, `head` (the elements of the kit's head in their order, and preview cards of the right size),
 `links`, `empty`, `images`, `weight`, `shell`, `sitemaps`, `manifest`, `fills` (every part that a script fills is tested in
 its three states), `method` (one page says that AI agents built the museum), `addresses` (every locked address is a page
-or a redirect), `class-paths` (every record answers at `/<class>/<slug>/`), `claims`, `written` (the page of a unit prints a line for every age that its record has), `painted` (the colours of the
+or a redirect), `class-paths` (every record answers at `/<class>/<slug>/`), `claims` (a figure stands in an element with `data-claim`; beside the counts of the classes and kinds it can name
+the total of one age, area, crossing or holder: `all:chapter:<slug>`, `all:holder:<slug>`, or of one class there: `records:object:holder:<slug>`; a year in a name, "1923 Document", is no count), `written` (the page of a unit prints a line for every age that its record has), `painted` (the colours of the
 design are the custom properties and the paint of the built styles), `fonts` (every character is in the face of the museum that sets it,
 the first family of the stack that reaches it, by the character maps of the files, and the manifest is true), `search`, `texts`.
 

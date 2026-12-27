@@ -210,6 +210,30 @@ export function registryFaults(recs: Iterable<Shared>, subjects: readonly Pick<S
   return { faults, waiting };
 }
 
+/** One row of the table of `museum shared`: a subject that this museum tells, its home, and what the museum still has to do. */
+export type SharedRow = { id: string; home: string; there: boolean; missing: string };
+/** The shared subjects that this museum tells, as home or beside it, each with what is missing. Pure. */
+export function sharedRows(recs: Iterable<Shared & Pick<Rec, 'tie'>>, subjects: readonly Pick<Subject, 'id' | 'home' | 'also'>[], slug: string): SharedRow[] {
+  const byId = new Map([...recs].map((r) => [r.id, r]));
+  const { faults } = registryFaults(byId.values(), subjects, slug);
+  return subjects.filter((s) => s.home === slug || s.also.includes(slug) || byId.has(s.id)).map(({ id, home }) => {
+    const r = byId.get(id);
+    const asked = home && home !== slug ? `"own": "${home}" and a "tie"` : 'no "own"';
+    const wrong = [...faults.filter((f) => f.id === id).map((f) => f.message.slice(id.length + 1)), ...(r?.own !== undefined && !r.tie?.trim() ? ['the record has no "tie"'] : [])];
+    return { id, home: home === slug ? 'this museum' : home ?? 'none', there: Boolean(r), missing: r ? wrong.join('; ') || 'nothing' : `the record, with ${asked}` };
+  });
+}
+/** The table as lines of text. Nothing is written. */
+export function sharedTable(): string[] {
+  const { subjects, faults } = readSubjects();
+  if (!subjects) throw new Error(`registry/subjects.json of the engine: ${faults.join('; ')}`);
+  const rows = sharedRows([...records()].map(({ rec }) => rec), subjects, country().slug);
+  const wide = (k: 'id' | 'home') => Math.max(k.length, ...rows.map((r) => r[k].length));
+  const row = (id: string, home: string, there: string, missing: string) => `${id.padEnd(wide('id'))}  ${home.padEnd(wide('home'))}  ${there.padEnd(6)}  ${missing}`;
+  const open = rows.filter((r) => r.missing !== 'nothing').length;
+  return [...(rows.length ? [row('id', 'home', 'record', 'missing'), ...rows.map((r) => row(r.id, r.home, r.there ? 'yes' : 'no', r.missing))] : []), `${rows.length} shared subjects of ${country().slug}, ${open} with something missing.`];
+}
+
 export const SUBJECTS_FILE = join(ENGINE, 'registry', 'subjects.json');
 /** The museums that can be a home: the eight, the two sisters and islam.museum (`im`). */
 export function homeSlugs(): Set<string> {

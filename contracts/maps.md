@@ -461,7 +461,7 @@ The archives are not in git. They travel as the packs of the pictures do: as fil
 - **A file that is attached to a public release is public at once.** So step 3 is an upload and a publication, and nobody but the founder does it.
 - A name never means other bytes. A changed land gets a new day in its name. Nobody replaces a file of the release.
 - `tile-list.mjs` and `publish-tiles.mjs` exist. `release-tiles.mjs` does not: before E-15 no tool stood between the folder and the release. E-15 builds it.
-- **A museum without a land** has no `tiles.json` and says `"atlas": false` in `site/promises.json`. Until E-15 is merged, the step for the tiles stops Media and both deploys for such a museum, because the list is missing. E-15, step 2, repairs that.
+- **A museum without a land** has no `tiles.json` and says `"atlas": false` in `site/promises.json`. The step for the tiles then prints one line, asks the bucket nothing and ends well, in Media and in both deploys. A museum without the list whose promise is anything else stops there.
 
 ## 7. What is left out, and why
 

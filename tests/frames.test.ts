@@ -1,5 +1,6 @@
 // The editorial method in the engine: the frames of a museum, the order of the labels, the words left to others, the second reader,
 // and that a framed page nobody has read is in no file of the build.
+import './lib/own-work.ts';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -8,7 +9,7 @@ import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 import { frameView, quietNotice, tensionView } from '../site/kit/frames.ts';
-import { around, authorsOf, cardText, formOf, leaveOutUnread, needsFrame, pageHash, pageText, parsePageReviews, PAGE_REVIEWS, perspectives, readPageReviews, splitViews, stepOf, storyFile, tensions, textOf, unframedPages, unreadPages, waitingCards, withoutUnread, type Frame, type PageReview, type Perspectives } from '../site/lib/frames.ts';
+import { around, authorsOf, cardText, formOf, gapsOf, isGap, leaveOutUnread, needsFrame, pageHash, pageText, parsePageReviews, PAGE_REVIEWS, perspectives, readPageReviews, splitViews, stepOf, storyFile, tensions, textOf, unframedPages, unreadPages, waitingCards, withoutUnread, type Frame, type PageReview, type Perspectives } from '../site/lib/frames.ts';
 import { Notes, splitFront } from '../site/lib/prose.ts';
 import { placeInTime } from '../site/lib/place-in-time.ts';
 import { storyPictures } from '../site/lib/story.ts';
@@ -19,6 +20,7 @@ import type { Rec } from '../tools/ingest/lib/types.ts';
 import { schema } from '../tools/lib/schema.ts';
 import type { OwnVoice } from '../tools/check/own-voice.ts';
 import { readLinks } from '../tools/ingest/lib/pictures.ts';
+import { LOST_ROWS } from '../tools/ingest/lib/reports.ts';
 import { CHECKS } from '../tools/check/run.ts';
 import { projectData } from '../tools/graph/project.ts';
 import { allRecords, framedRecords, lineProblems, secondReaderCheck, secondReaderLaunchCheck, waitingPages } from '../tools/check/second-reader.ts';
@@ -40,7 +42,12 @@ test('a label has one of the forms of the method', () => {
   assert.deepEqual(formOf('Finding of the Test Court', base.forms), { form: 'finding', who: 'the Test Court' });
   assert.deepEqual(formOf("The Gammans' own account", base.forms), { form: 'community', who: 'The Gammans' });
   assert.deepEqual(formOf('Testland’s own account', base.forms), { form: 'community', who: 'Testland' });
-  for (const l of ['Official position of ', 'Academic consensus of all', 'The truth', '']) assert.equal(formOf(l, base.forms), undefined, l);
+  // A group whose name has no good possessive.
+  const women = 'The own account of women forced into the test camps';
+  assert.deepEqual(formOf(women, base.forms), { form: 'community', who: 'women forced into the test camps' });
+  for (const { steps } of Object.values(base.orders)) assert.equal(stepOf(women, steps, base.forms), stepOf("The Gammans' own account", steps, base.forms));
+  assert.equal(stepOf('The own account of the Sunni scholars', base.orders.islamic!.steps, base.forms), 0);
+  for (const l of ['The own account of ', 'the own account of women', 'Own account of women', 'Official position of ', 'Academic consensus of all', 'The truth', '']) assert.equal(formOf(l, base.forms), undefined, l);
   assert.match(faults({}, {}, [...LABELS, 'The truth']), /the label "The truth" has none of the forms/);
 });
 
@@ -50,6 +57,7 @@ test('the labels of a frame stand in the order of section 4', () => {
   assert.equal(faults({ labels: ['Official position of Betaland', 'Official position of Testland'] }), '');
   assert.match(faults({ labels: ['Official position of Testland', 'Academic consensus'] }), /"Academic consensus" must stand before "Official position of Testland"/);
   assert.match(faults({ labels: ['Academic consensus', 'Finding of the Test Court'] }), /"Finding of the Test Court" must stand before/);
+  assert.equal(faults({ labels: ['Finding of the Test Court', 'Official position of Testland', 'The own account of women forced into the test camps'] }, {}, [...LABELS, 'The own account of women forced into the test camps']), '');
   assert.equal(faults({ order: 'islamic', labels: ["The Sunni scholars' own account", 'Academic debate', "The Gammans' own account"] }), '');
   assert.match(faults({ order: 'islamic', labels: ['Academic debate', "The Sunni scholars' own account"] }), /must stand before "Academic debate"/);
   assert.match(faults({ order: 'ancient', labels: ['Official position of Testland'] }), /has no place in the order "ancient"/);
@@ -84,6 +92,47 @@ test('two pages of one frame have one order', () => {
   const a = ['Official position of Testland', 'Official position of Betaland'];
   assert.equal(faults({ labels: a }, { 'event/b': { ...plain, labels: ['Academic consensus', ...a] } }), '');
   assert.match(faults({ labels: a }, { 'event/b': { ...plain, labels: [...a].reverse() } }), /event\/b: its labels stand in another order than those of event\/a/);
+});
+
+test('one account may say that the museum found nothing to cite: one sentence, one form, once', () => {
+  const f = { labels: ['Academic consensus', 'Official position of Testland', "The Gammans' own account"] };
+  const GAP = 'The museum has found no published text of the Gammans.';
+  const page = (...texts: string[]) => { const m = cut(f.labels); texts.forEach((x, i) => { if (x) m.views[i]!.text = x; }); return matterFaults(m, f); };
+  assert.equal(base.stated_gap, 'The museum has found no published text of');
+  assert.deepEqual(page('', '', GAP), []);
+  assert.deepEqual(page('', '', GAP.replace(' the Gammans', '\nthe Gammans')), [], 'a line of the file may end inside the sentence');
+  assert.deepEqual(page('', GAP.replace('the Gammans', 'Testland'), GAP), ['two accounts of this page have no source: the page waits']);
+  for (const other of [`${GAP} It looked in two libraries.`, `${GAP}\n\nMore.`, GAP.slice(0, -1), GAP.replace('.', '!'), 'The museum has found no published text of', 'The museum has found no published text of.', GAP.replace('.', ' {cite:b}.'), `${GAP} {cite:b}`])
+    assert.match(page('', '', other).join(), /^the account under "The Gammans' own account" begins as a stated gap/, other);
+  // It names whose account is missing and nothing else: whatever is more is a claim, and a claim has a source.
+  for (const more of [' on this event', ': the army of Alphaland killed 3,000 of them in 1901, and the state denies it', '; the state denies it', ' and the army killed them', ', whom the army expelled', ' – the army killed them', ' - the army killed them', ' (the army killed them)', '\u2028the army killed them', '\n- the army killed them', ' in 1901', ' or of the Deltans'])
+    assert.match(page('', '', GAP.replace(/\.$/, `${more}.`)).join(), /^the account under "The Gammans' own account" begins as a stated gap .*names whose account is missing, as its label does, and nothing more/, more);
+  assert.match(page('', '', GAP.replace('the Gammans', 'the Deltans')).join(), /begins as a stated gap/, 'the group of another label');
+  assert.match(page(GAP).join(), /^the account under "Academic consensus" begins as a stated gap/, 'a label that names nobody');
+  const own = (who: string, label = `The own account of ${who}`) => isGap(`The museum has found no published text of ${who}.`, label);
+  for (const who of ['the St. Thomas Christians', 'the U.S. Department of the Interior', "the Banu-Test of Al-Qur'a", 'أهل القرية']) assert.equal(own(who), true, who);
+  for (const who of ['the Gammans: killed by the army', 'the 40 people', 'the Gammans; they fled', 'the Gammans, whom the army killed', 'the Gammans. They fled', 'x'.repeat(81)]) assert.equal(own(who), false, who);
+  for (const other of [`Sadly: ${GAP}`, GAP.toLowerCase(), 'The museum found no published text of the Gammans.', 'No text was found.']) assert.deepEqual(page('', '', other), ['the account under "The Gammans\' own account" names no source'], other);
+  // It is the museum that speaks, so the words that a frame leaves to others are not in it.
+  const m = cut(f.labels);
+  m.views[2]!.text = GAP;
+  assert.match(wordFaults(recordSays({ id: 'event/a', kind: 'expulsion', label: 'A', src: [] } as unknown as Rec, m), { left_to_others: ['Gammans'] }).join(), /a stated gap uses word 1/);
+  // A museum does not change the phrase, and a card has no such reading.
+  assert.match(perspectivesFaults(base, { ...base, labels: LABELS, frames: {}, stated_gap: 'Nothing found on' }).join(), /"stated_gap" belongs to the engine/);
+  const card = [...tensions().values()][0]!;
+  assert.match(tensionFaults({ ...card, readings: card.readings.map((r, i) => (i ? r : { ...r, says: GAP, sources: [] })) }, new Set(perspectives().labels), new Set(card.readings.flatMap((r) => r.sources))).join(), /names no source/);
+});
+
+test('a page with a stated gap is let in only by a line that says gap-stated, a story too', () => {
+  const GAP = 'The museum has found no published text of the Gammans.';
+  const story = `---\ntitle: A\n---\n\n## One\n\nCore {cite:a}.\n\n:: view Academic consensus\n\nText {cite:a}.\n\n:: view The Gammans' own account\n\n${GAP}\n\n## Two\n\nCore {cite:a}.\n\n:: view Academic consensus\n\n${GAP}\n`;
+  // The second one stands under a label that names nobody. It is no right gap (the check `frames` says so), and the reader must see it all the same.
+  assert.deepEqual([gapsOf(story), gapsOf(story.replaceAll(GAP, 'Text {cite:a}.')), isGap(GAP, "The Gammans' own account"), isGap(GAP, 'Academic consensus')], [2, 0, true, false]);
+  const held = readPageReviews().entries.find((e) => e.id === ID)!;
+  const said = (left_out: string, gaps: number) => parsePageReviews(JSON.stringify({ v: 1, reviewed: [{ ...held, answers: { ...held.answers, left_out } }] }), undefined, undefined, undefined, () => gaps);
+  assert.match(said('nothing-serious', 1).problems.join(), /the answer "left_out" must be gap-stated/);
+  assert.equal(said('nothing-serious', 1).entries.length, 0, 'the page waits');
+  assert.deepEqual([said('gap-stated', 1).problems, said('nothing-serious', 0).problems], [[], []]);
 });
 
 // ---- The text of a page -------------------------------------------------------------------------------------------
@@ -190,6 +239,21 @@ test('the kit gives the core, then the accounts in the order of the frame with t
   assert.throws(() => tensionView('nothing', n), /has no card/);
 });
 
+test('a citation in a tension card is a numbered citation on the page, in the order of reading', () => {
+  const held = tensions().get('test-first-building')!;
+  const with_ = { ...held, question: 'Which is older? {cite:test-book p.1}', agreed: 'One town & two walls. {cite:test-dataset}', open: 'No date. {cite:test-book p.4}',
+    readings: [{ ...held.readings[0]!, says: 'By its stones. {cite:test-book p.4}' }, held.readings[1]!] };
+  const notes = new Notes();
+  const c = tensionView('test-first-building', notes, with_)!;
+  assert.equal(c.question, 'Which is older?');
+  assert.match(c.agreed.text.s, /^One town &amp; two walls\. ?<sup[\s\S]*#src-1/);
+  assert.match(c.open.text.s, /#src-2/);
+  assert.doesNotMatch([c.agreed.text, c.open.text, ...c.readings.list.map((r) => r.says)].map((x) => x.s).join(), /\{cite|<p/);
+  // A source that the words of the reading cite is not numbered a second time behind them.
+  assert.match(c.readings.list[0]!.says.s, /#src-2/);
+  assert.deepEqual(c.readings.list.map((r) => r.notes), [[], [1, 3]]);
+});
+
 // ---- The second reader --------------------------------------------------------------------------------------------
 
 const text = readFileSync(join(ENGINE, 'fixture', PAGE_REVIEWS), 'utf8');
@@ -211,18 +275,41 @@ test('a line names two readers, answers five questions from the closed list, and
 
 test('a reader is not the author, and reads after the text was written and not in the future', () => {
   const by = authorsOf('---\nby: Writer One\nwritten: 2026-12-20\nrevised: Writer Two, 2026-12-22\n---\nText.\n');
-  assert.deepEqual(by, { by: ['Writer One', 'Writer Two'], since: '2026-12-22' });
-  const of = (more: object) => with_({ date: '2026-12-23', second: { reader: 'Test Reader Two', date: '2026-12-23' }, ...more }, () => by).problems.join();
+  assert.deepEqual(by, { by: ['Writer One, writer', 'Writer Two, reviser'], since: '2026-12-22' });
+  const of = (more: object) => with_({ date: '2026-12-23', second: { reader: 'Test Reader Two, reader B', date: '2026-12-23' }, ...more }, () => by).problems.join();
   assert.equal(of({}), '');
   for (const reader of ['Writer One', 'writer two']) assert.match(of({ reader }), /the reader wrote the text/);
   assert.match(of({ second: { reader: 'Writer Two', date: '2026-12-23' } }), /the second reader wrote the text/);
   assert.match(of({ date: '2026-12-21' }), /the reader read the page before its text was written \(2026-12-22\)/);
-  assert.match(of({ date: '2999-01-01', second: { reader: 'Test Reader Two', date: '2999-01-01' } }), /lies in the future/);
+  assert.match(of({ date: '2999-01-01', second: { reader: 'Test Reader Two, reader B', date: '2999-01-01' } }), /lies in the future/);
   const card = { id: 'tension/test-first-building' };
   assert.deepEqual(with_(card).problems, []);
   assert.match(with_({ ...card, reader: 'Test Writer' }).problems.join(), /wrote the text/, 'a card names its writer');
   assert.match(with_({ ...card, date: '2026-12-25' }).problems.join(), /before its text was written/);
   assert.match(with_({ reader: 'Test Writer' }).problems.join(), /wrote the text/, 'the author stands in the file of the page');
+});
+
+test('a name is a model and its role: another agent of the same model may read, the writer and the bare name may not', () => {
+  const page = (by: string, ...revised: string[]) => authorsOf(`---\nby: ${by}\nwritten: 2026-12-20\n${revised.map((r) => `revised: ${r}, 2026-12-21\n`).join('')}---\nText.\n`);
+  const said = (by: ReturnType<typeof page>, reader: string, second: string) => with_({ date: '2026-12-23', reader, second: { reader: second, date: '2026-12-23' } }, () => by).problems.join('\n');
+  const [OPUS, FABLE, SONNET] = ['Claude Opus 5.6', 'Claude Fable 5.2', 'Claude Sonnet 5.6'];
+  // The lines of the museums that are merged, with their writers and revisers.
+  for (const [by, reader, second] of [[page(OPUS, OPUS), `${SONNET}, reader A`, `${OPUS}, reader B`], [page(FABLE, OPUS), `${SONNET}, reader A`, `${OPUS}, reader B`], [page(OPUS, SONNET), `${SONNET}, reader A`, `${OPUS}, reader B`],
+    [page(OPUS), `${OPUS}, reader A`, `${OPUS}, reader B`], [page(FABLE, FABLE), `${OPUS}, reader A`, `${OPUS}, fresh reader B`]] as const) assert.equal(said(by, reader, second), '', `${reader}; ${second}`);
+  const own = page(OPUS, SONNET);
+  for (const [reader, why] of [[OPUS, /the reader wrote the text/], [`${OPUS}, writer`, /the reader wrote the text/], [`${SONNET}, reviser`, /the reader wrote the text/], [SONNET, /the reader wrote the text/]] as const) {
+    assert.match(said(own, reader, `${FABLE}, reader B`), why, reader);
+    assert.match(said(own, reader, `${FABLE}, reader B`), /"reader" must be a name and its role behind a comma, such as "Claude Opus 5\.6, reader A"/, reader);
+  }
+  // A reader who had no part in the text still says the role; a writer or a reviser of something else is no reader.
+  // A person is one reader under every role, as the writer, as one of two writers, and as both readers.
+  for (const by of ['Jane Doe', `${OPUS} and Jane Doe`]) assert.match(said(page(by), 'Jane Doe, reader A', `${SONNET}, reader B`), /the reader wrote the text/, by);
+  assert.match(said(page(FABLE, 'Jane Doe'), `${SONNET}, reader A`, 'Jane Doe, historian'), /the second reader wrote the text/);
+  assert.match(said(page(FABLE), 'Jane Doe, editor', 'Jane Doe, checker'), /another reader than the first/);
+  for (const reader of [FABLE, `${FABLE},`, `${FABLE}, B`, `${FABLE}, Writer`, `${FABLE}, second reviser`]) assert.match(said(own, `${OPUS}, reader A`, reader), /"second\.reader" must be a name and its role/, reader);
+  // Two names of one reader are one, as before, and a writer who gave a role keeps it.
+  assert.match(said(own, `${OPUS}, reader`, `${OPUS}, reader B`), /another reader than the first/);
+  assert.match(said(page(`${OPUS}, reader A`), `${OPUS}, reader A`, `${OPUS}, reader B`), /the reader wrote the text/);
 });
 
 test('the hash covers everything that the page prints, and the text shows it in words', () => {
@@ -380,7 +467,8 @@ test('an unread framed page is in no file of the build, and the launch asks for 
   assert.match(run('addresses:lock').out, /= \/tensions\/ \(stays: its pages wait for a second reader\)/);
   assert.equal(readFileSync(join(museum, 'site', 'addresses.lock'), 'utf8'), lock);
   writeFileSync(join(museum, 'site', 'addresses.lock'), lock.replace('/tensions/\n', '/tensions/\n/test-lost/\n'));
-  assert.match(run('check:built').out, /the address \/test-lost\/ is not in the build/, 'an address that is lost is still a fault');
+  assert.match(run('check:built').out, /FAIL +addresses [^]*site\/addresses\.lock: 1 row\(s\) name what the museum does not hold/, 'an address that is lost is still a fault');
+  assert.match(readFileSync(LOST_ROWS, 'utf8'), /the address \/test-lost\/ is not in the build/);
   writeFileSync(join(museum, 'site', 'addresses.lock'), lock);
 
   assert.ok(all.some((f) => f.endsWith('.html') && bytes(f).includes('test/1-400.avif')), 'the shared picture stays');

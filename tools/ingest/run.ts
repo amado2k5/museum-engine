@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 import { ENGINE, ROOT } from '../lib/paths.ts';
 import { GATE_V, ImportRun, type StepResult } from './lib/gate.ts';
 import { INGEST } from './lib/harvest.ts';
-import { ALT, LINES } from './lib/own-words.ts';
+import { ALT, FRAMES, LINES } from './lib/own-words.ts';
 import { BLOCKED_FILE } from './lib/reports.ts';
 import { privateCheck } from '../safety/private/check.ts';
 import { waysOf } from './lib/ways.ts';
@@ -87,7 +87,7 @@ function rulesOfToday(privateHash: string): string {
     for (const f of readdirSync(at).filter((x) => x.endsWith('.json') && !x.startsWith('.') && x !== 'former.json').sort()) parts.push(`${dir}/${f}`, readFileSync(join(at, f), 'utf8'));
   }
   // The museum's own words that the gate puts on the records. A museum without the files has the stamps that it had.
-  for (const f of [ALT, LINES]) if (existsSync(join(ROOT, f))) parts.push(f, fileText(f));
+  for (const f of [ALT, LINES, FRAMES]) if (existsSync(join(ROOT, f))) parts.push(f, fileText(f));
   return sha(...parts);
 }
 
@@ -101,6 +101,7 @@ export async function ingest({ on, plan = false, quick = false, blockedReport, o
   if (unknown.length) throw new Error(`no such step: ${unknown.join(', ')}. The steps are ${steps.map((s) => s.name).join(', ')}`);
   if (!plan && !on) throw new Error('an import writes its day into the ledger: say which (--on 2026-12-27), or ask for a plan (--plan)');
   const run = new ImportRun({ ...(on ? { on } : {}), plan, ...(blockedReport ? { blockedReport } : {}), steps: steps.map((s) => s.name) });
+  for (const line of run.listAge) print(line);
   const old = new Map((existsSync(STAMPS) ? (JSON.parse(readFileSync(STAMPS, 'utf8')) as { steps: Stamp[] }).steps : []).map((s) => [s.name, s]));
   // What the manifests say is about the harvest, so a plan writes it too.
   await run.reportManifests(!quick);
@@ -120,8 +121,8 @@ export async function ingest({ on, plan = false, quick = false, blockedReport, o
     if (current) print(`${step.name}: nothing new`);
     else {
       for (const r of await importer.run(run, step)) {
-        print(`${step.name}: lines: ${r.fresh} new, ${r.changed} changed, ${r.same} as before, ${r.gone} taken back, ${r.waiting} not finished; records: ${r.records} given, ${r.written.length} ${plan ? 'to write' : 'written'}, ${r.removed.length} ${plan ? 'to remove' : 'removed'}`);
-        if (plan) { for (const id of r.written) print(`  write  ${id}`); for (const id of r.removed) print(`  remove ${id}`); }
+        print(`${step.name}: lines: ${r.fresh} new, ${r.changed} changed, ${r.same} as before, ${r.gone} taken back, ${r.waiting} not finished; records: ${r.records} given, ${r.written.length} ${plan ? 'to write' : 'written'}, ${r.removed.length + r.left} ${plan ? 'to remove' : 'removed'}`);
+        if (plan) { for (const id of r.written) print(`  write  ${id}`); for (const id of r.removed) print(`  remove ${id}`); if (r.left) print(`  remove ${r.left} record(s) that a private list holds back`); }
       }
       if (plan) for (const held of run.held(step.name)) print(`  held   ${held}`);
     }
@@ -141,8 +142,13 @@ export async function ingest({ on, plan = false, quick = false, blockedReport, o
   for (const row of own.says) print(`  look   ${row}`);
   if (run.blockedCount) print(`the content-safety rule held back ${run.blockedCount} line(s) or record(s)${blockedReport ? `; the numbers of the entries are in ${blockedReport}` : `; the numbers of the entries are in ${BLOCKED_FILE}`}`);
   if (run.privateCount) print(`the private lists held back ${run.privateCount} record(s), in all steps and all lists together`);
-  if (plan) { for (const row of run.open()) print(`  waits  ${row}`); for (const row of own.faults) print(`  fault  ${row}`); print('This was a plan: nothing was written but ingest/reports/manifest.md.'); return 0; }
+  if (run.touchedCount) print(`${run.touchedCount} record(s) lost a connection to one of them: a person reads their titles and texts for the name${plan ? '' : ` ("look" in ${blockedReport ?? BLOCKED_FILE})`}`);
+  const open = run.open();
+  if (run.quietCount) print(`${run.quietCount} row(s) are left out of the reports and of this screen, because they hold a number, an id or a name that a private list holds, also where somebody else bears the name: a person reads them${plan ? '; an import writes them outside the repository' : ` ("quiet" in ${blockedReport ?? BLOCKED_FILE})`}`);
+  if (plan) { for (const row of open) print(`  waits  ${row}`); for (const row of own.faults) print(`  fault  ${row}`); print('This was a plan: nothing was written but ingest/reports/manifest.md.'); return 0; }
   if (!run.keepBlocked()) print('the count of what the content-safety rule held back could be kept nowhere: name a file (--blocked-report)');
+  // Pages print the count of the stored plan of the graph. A museum without one gets none here.
+  if (existsSync(join(ROOT, 'derived', 'graph-plan.json'))) (await import('../graph/plan.ts')).writePlan();
   // The mark that the private lists were asked: the check `private-lists` compares it with the files that this run wrote.
   const listed = privateCheck({ on: run.on, say: print });
   const code = check ? await check() : await (await import('../check/run.ts')).runChecks('sources', [], print);

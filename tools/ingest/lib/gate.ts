@@ -17,7 +17,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { idsOf, loadFormer } from '../../check/addresses.ts';
+import { idsOf, loadFormer, lostIds, type Former } from '../../check/addresses.ts';
 import { readReviews, unreviewed } from '../../check/depiction.ts';
 import { rawLede } from '../../check/floor.ts';
 import { entriesOf } from '../../check/hard-block.ts';
@@ -25,15 +25,17 @@ import { RAW, ROOT } from '../../lib/paths.ts';
 import { schema } from '../../lib/schema.ts';
 import { clearedBefore, onEngineList, personClosed } from '../../safety/pictures/closed.ts';
 import { holdings, type Holdings } from '../../lib/units.ts';
+import { closedPairs, closePairs, FLAGS_LOCK, lockText, openPairs, parseLock, publishedLock, readText, type FlagsLock } from '../../safety/pictures/flags-lock.ts';
 import { mustRead } from '../../safety/pictures/read.ts';
 import { engineLists, heldMessage, pictureRule } from '../../safety/pictures/rule.ts';
-import { isListed, numbersIn, privateHit, readPrivateLists, type PrivateLists } from '../../safety/private/lists.ts';
+import { namesIn, nameKey, wordsOfName } from '../../safety/never-shown/names.ts';
+import { ageLines, isListed, numbersIn, privateHit, readPrivateLists, type PrivateLists } from '../../safety/private/lists.ts';
 import { flagsFor, isHumanRemainsCaption, type FlagText } from './flags.ts';
 import { Harvest, LEDGER, REPORTS } from './harvest.ts';
 import { identifierFits, jsonOf } from './identifiers.ts';
 import { sameSubject, type Known } from './joins.ts';
 import { recordLine, takeShardKey } from './jsonl.ts';
-import { compare, numbers, readLedger, redirects, rowKey, statementHash, takeOut, withoutRecords, writeLedger, type Compared, type Entry, type LedgerLine, type State } from './ledger.ts';
+import { closed, compare, numbers, opened, readLedger, redirects, rowKey, statementHash, takeOut, withoutRecords, writeLedger, type Compared, type Entry, type LedgerLine, type State } from './ledger.ts';
 import { classOfLine, linkOnly, mayCopy, type Use, type Verdict } from './licence-class.ts';
 import { forbiddenTies } from './living.ts';
 import { manifestRows } from './manifest-report.ts';
@@ -42,9 +44,9 @@ import { MediaReview } from './media-review.ts';
 import { guardNames, holdsInsult } from './names-guard.ts';
 import { imMarks, imFlags, loadMarks, NO_DEPICTION } from './no-depiction.ts';
 import { oddFact, outsideLife } from './odd-facts.ts';
-import { dressed, missingFaults, openWords, readOwnWords, undressed, type OwnWords } from './own-words.ts';
+import { dressed, FRAMES, missingRows, ofList, openWords, readOwnWords, undressed, type OwnWords } from './own-words.ts';
 import { Registry } from './registry.ts';
-import { keepBlocked, outsideRepository, privateCount, writeReport, type HeldRow, type PrivateRow } from './reports.ts';
+import { keepBlocked, lostLines, outsideRepository, privateCount, writeReport, type HeldRow, type PrivateRow } from './reports.ts';
 import { INDEXED, NameIndex } from './resolve.ts';
 import { Shards } from './shards.ts';
 import type { Rec } from './types.ts';
@@ -69,10 +71,18 @@ type Inner = {
   refused: Map<string, Set<string>>;
   /** The shards that a step of this run has finished. */
   done: Set<string>;
-  /** The private lists, what they held back in each step, and the ids of those records: no report of the repository names one. */
   /** What a person wrote for the records, and what the museum held in its units before this run, asked once. */
   own: OwnWords; held?: Holdings;
-  lists: PrivateLists; hidden: Map<string, PrivateRow[]>; secret: Set<string>;
+  /** The private lists, what they held back in each step, and the ids and the names of those records: no report of the repository holds one. */
+  lists: PrivateLists; hidden: Map<string, PrivateRow[]>; secret: Set<string>; secretNames: Set<string>;
+  /** The records that lost a connection to one of them, by step: a person looks at their titles and texts. The list stays outside the repository. */
+  touched: Map<string, Set<string>>;
+  /** The rows that were taken out of a report or of the screen because a private list could be read from them, by the place where they were to stand. */
+  quiet: Map<string, Set<string>>;
+  /** The addresses that are closed: those of before this run (`closedBefore`), and those that it closes. */
+  away: Set<string>;
+  /** The lock of the protective flags with the published one, and its closed pairs as the run began (flags-lock.ts). None where the museum has no lock. */
+  lock?: { now: FlagsLock; published?: FlagsLock; away: ReadonlyMap<string, readonly string[]> };
 };
 const inners = new WeakMap<ImportRun, Inner>();
 const inner = (run: ImportRun): Inner => inners.get(run)!;
@@ -93,17 +103,36 @@ export type RunOptions = {
   steps?: string[];
 };
 
-/** The rows of a report without those that speak of what a private list holds back: a row with its number, or with the id of its record. */
-function openly(run: ImportRun, rows: readonly string[]): string[] {
-  const { lists, secret } = inner(run);
-  return rows.filter((r) => ![...numbersIn(r)].some((q) => isListed(q, lists)) && !(secret.size && (r.match(/[a-z]+\/[a-z0-9-]+/g) ?? []).some((id) => secret.has(id))));
+/**
+ * The rows of a report without those that speak of what a private list holds back: a row with its number, with the id of its record, or with its name. A name can be one
+ * common word, and then the rows of other people go with it. So every row that is taken out is kept for the file outside the repository (`where` is the report
+ * or the section that it was meant for), and the import says how many there are.
+ */
+function openly(run: ImportRun, rows: readonly string[], where: string): string[] {
+  const open = openRows(run, rows);
+  if (open.length < rows.length) { const { quiet } = inner(run), stay = new Set(open), of = quiet.get(where) ?? new Set(); quiet.set(where, of); for (const r of rows) if (!stay.has(r)) of.add(r); }
+  return open;
 }
-function hide(run: ImportRun, step: string, row: PrivateRow, id?: string): void {
-  const { hidden, secret } = inner(run);
+function openRows(run: ImportRun, rows: readonly string[]): string[] {
+  const { lists, secret, secretNames } = inner(run);
+  const names = [...secretNames, ...lists.names];
+  const named = (r: string): boolean => { if (!names.length) return false; const words = ` ${wordsOfName(r).map((x) => x.w).join(' ')} `; return names.some((n) => words.includes(` ${n} `)); };
+  return rows.filter((r) => !named(r) && ![...numbersIn(r)].some((q) => isListed(q, lists)) && !(secret.size && (r.match(/[a-z]+\/[a-z0-9-]+/g) ?? []).some((id) => secret.has(id))));
+}
+function hide(run: ImportRun, step: string, row: PrivateRow, rec?: Pick<Rec, 'id' | 'label' | 'names'>): void {
+  const { hidden, secret, secretNames } = inner(run);
   const of = hidden.get(step) ?? [];
   hidden.set(step, of);
   if (!of.some((r) => r.item === row.item)) of.push(row);
-  if (id) secret.add(id);
+  if (!rec) return;
+  secret.add(rec.id);
+  for (const t of [rec.label, ...(rec.names ?? []).map((n) => n.t)]) for (const n of t ? namesIn(t).map(nameKey) : []) if (n.length > 2) secretNames.add(n);
+}
+/** A record that lost a connection to one that a private list holds back. */
+function touch(run: ImportRun, step: string, id: string): void {
+  const { touched } = inner(run);
+  const of = touched.get(step) ?? new Set<string>();
+  touched.set(step, of.add(id));
 }
 
 /** One run of the importer over a museum. Its steps share the records, the ledger and the reports. An importer reads here; it writes through a `Gate` alone. */
@@ -112,7 +141,7 @@ export class ImportRun {
   readonly steps: readonly string[];
   readonly review: MediaReview = MediaReview.load();
   #harvest?: Harvest;
-  #published?: ((id: string) => boolean);
+  #published?: { ids: ReadonlySet<string>; closed: number } | null;
   readonly #opts: RunOptions;
 
   constructor(opts: RunOptions = {}) {
@@ -121,8 +150,10 @@ export class ImportRun {
     this.steps = opts.steps ?? [];
     // First of all: without the private lists nothing is read, planned or written.
     const lists = readPrivateLists();
-    inners.set(this, { own: readOwnWords(), lists, hidden: new Map(), secret: new Set(), shards: Shards.load(), entries: [], byImporter: new Map(), former: loadFormer(), joins: new Map(), said: new Map(), blocked: new Map(), rows: [], refused: new Map(), done: new Set() });
+    inners.set(this, { own: readOwnWords(), lists, hidden: new Map(), secret: new Set(), secretNames: new Set(), touched: new Map(), quiet: new Map(), away: new Set(), shards: Shards.load(), entries: [], byImporter: new Map(), former: loadFormer(), joins: new Map(), said: new Map(), blocked: new Map(), rows: [], refused: new Map(), done: new Set() });
     setEntries(this, readLedger(LEDGER));
+    if (inner(this).former.closed) inner(this).away = closedBefore(inner(this), this.published());
+    inner(this).lock = lockBefore(inner(this));
     if (opts.on !== undefined && (!/^\d{4}-\d\d-\d\d$/.test(opts.on) || Number.isNaN(Date.parse(opts.on)) || new Date(opts.on).toISOString().slice(0, 10) !== opts.on)) throw new Error(`"${opts.on}" is no day: write it as 2026-12-27`);
     if (opts.blockedReport) outsideRepository(opts.blockedReport);
   }
@@ -150,14 +181,20 @@ export class ImportRun {
   /** A copy of a record as it is written today. */
   record(id: string): Rec | undefined { return inner(this).shards.seen(id); }
   /** What was held back for a person in a step, for the screen. */
-  held(step: string): readonly string[] { return openly(this, inner(this).said.get(step) ?? []); }
+  held(step: string): readonly string[] { return openly(this, inner(this).said.get(step) ?? [], `held.md, ${step}`); }
   /** What waits for a record that is not there. */
-  open(): readonly string[] { return openly(this, inner(this).shards.openRows()); }
+  open(): readonly string[] { return openly(this, inner(this).shards.openRows(), `held.md, ${OPEN}`); }
   /** The files that a step refused because their hash or their size is not that of the line. */
   refused(step: string): readonly string[] { return [...(inner(this).refused.get(step) ?? [])].sort(); }
   get blockedCount(): number { return new Set([...inner(this).blocked.values()].flatMap((of) => [...of.values()].flatMap((s) => [...s]))).size; }
   /** How many records the private lists held back in the steps of this run, as one number. */
   get privateCount(): number { return new Set([...inner(this).hidden.values()].flat().map((r) => r.item)).size; }
+  /** How many records lost a connection to one of them. */
+  get touchedCount(): number { return new Set([...inner(this).touched.values()].flatMap((s) => [...s])).size; }
+  /** How many rows were taken out of the reports and of the screen, because they hold a number, an id or a name of a private list. */
+  get quietCount(): number { return new Set([...inner(this).quiet.values()].flatMap((s) => [...s])).size; }
+  /** Of what day the list of the removed biographies is, for the screen, with a warning when it is old. */
+  get listAge(): string[] { return ageLines(inner(this).lists, this.#opts.on); }
   /** One hash over the private lists: when they change, every step runs again. */
   get privateHash(): string { return inner(this).lists.hash; }
   /** Whether the content-safety rule held something back in a step or in a report. */
@@ -170,38 +207,43 @@ export class ImportRun {
   settle(whole: boolean): { written: string[]; says: string[]; faults: string[] } {
     const held = inner(this);
     const { own, shards } = held;
-    const faults = whole ? missingFaults(own, (id) => shards.recs.get(id)) : [];
+    const faults = whole ? lostLines('museum ingest', missingRows(own, (id) => shards.recs.get(id)), !this.plan) : [];
     // The records that no step wrote stay as they were. The run goes on to say what it held back, and fails at its end.
     if (faults.length) return { written: [], says: [], faults };
     held.held = holdings([...shards.recs.values()].map(undressed), own.admin);
-    const next = [...shards.recs.values()].filter((r) => /^(?:media|place)\//.test(r.id)).map((r) => dress(this, r));
+    const next = [...shards.recs.values()].filter((r) => /^(?:media|place)\//.test(r.id) || r.x?.frame !== undefined || own.frames.has(r.id)).map((r) => dress(this, r));
     const written = next.filter((r) => shards.put(r)).map((r) => r.id).sort();
     if (written.length) writeRun(this, []);
-    return { written, faults, says: openly(this, openWords(own, shards.recs.values(), held.held)) };
+    return { written, faults, says: openly(this, openWords(own, [...shards.recs.values()], held.held), 'the screen') };
   }
 
+  /** The addresses of the last published version, and how many it had closed. Nothing where git does not know that version. */
+  published(): { ids: ReadonlySet<string>; closed: number } | undefined {
+    if (this.#published !== undefined) return this.#published ?? undefined;
+    const base = process.env.MUSEUM_BASE_REF || 'origin/main';
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: ROOT, maxBuffer: 1 << 30, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    const classes = schema('classes').classes as Record<string, { page?: boolean }>;
+    try {
+      const ids = new Set<string>();
+      for (const f of git('ls-tree', '-r', '--name-only', '-z', base, '--', 'data').split('\0')) {
+        if (!f.endsWith('.jsonl')) continue;
+        const { ids: a, aliases } = idsOf(git('show', `${base}:./${f}`));
+        for (const x of [...a, ...aliases]) if (classes[clsOf(x)]?.page !== false) ids.add(x);
+      }
+      let closed = 0;
+      try { closed = (JSON.parse(git('show', `${base}:./schema/former.json`)) as Former).closed ?? 0; } catch { /* The published version has no table. */ }
+      return this.#published = { ids, closed };
+    } catch { this.#published = null; return undefined; }
+  }
   /** Whether an address was in the last published version. Where git does not know that version, every address counts as published. */
   wasPublished(id: string): boolean {
-    this.#published ??= (() => {
-      const base = process.env.MUSEUM_BASE_REF || 'origin/main';
-      const git = (...args: string[]) => execFileSync('git', args, { cwd: ROOT, maxBuffer: 1 << 30, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-      try {
-        const ids = new Set<string>();
-        for (const f of git('ls-tree', '-r', '--name-only', '-z', base, '--', 'data').split('\0')) {
-          if (!f.endsWith('.jsonl')) continue;
-          const { ids: a, aliases } = idsOf(git('show', `${base}:./${f}`));
-          for (const x of [...a, ...aliases]) ids.add(x);
-        }
-        return (x: string) => ids.has(x);
-      } catch { return () => true; }
-    })();
-    const classes = schema('classes').classes as Record<string, { page?: boolean }>;
-    return classes[clsOf(id)]?.page !== false && this.#published(id);
+    const was = this.published();
+    return was ? was.ids.has(id) : (schema('classes').classes as Record<string, { page?: boolean }>)[clsOf(id)]?.page !== false;
   }
 
   /** Writes a report about the harvest itself. Like every report it goes through the hard block, row by row, and a row with a number of a private list is not in it. */
   report(file: string, title: string, about: string, rows: ReadonlyMap<string, readonly string[]>): void {
-    writeReport({ file: join(REPORTS, file), title, about, rows: new Map([...rows].map(([name, of]) => [name, openly(this, of)])), order: [...rows.keys()], asGiven: true }, (h) => inner(this).rows.push(h));
+    writeReport({ file: join(REPORTS, file), title, about, rows: new Map([...rows].map(([name, of]) => [name, openly(this, of, `${file}${name ? `, ${name}` : ''}`)])), order: [...rows.keys()], asGiven: true }, (h) => inner(this).rows.push(h));
   }
   /**
    * Writes the report on the manifests. A path with a number of a private list is counted and never shown, not even in part: a gap in a row would say that something
@@ -209,13 +251,13 @@ export class ImportRun {
    */
   async reportManifests(files: boolean): Promise<void> {
     this.report('manifest.md', 'What the manifests of the harvest say', 'Written by every `museum ingest`. A line that cannot be read stops nothing; a line for a person to decide is not copied until somebody decides.',
-      await manifestRows(this.harvest, files, (path) => openly(this, [path]).length > 0));
+      await manifestRows(this.harvest, files, (path) => openRows(this, [path]).length > 0));
   }
   /** Keeps what the hard block held back, outside the repository. False: there is no place for it. */
   keepBlocked(): boolean {
-    const { blocked, rows, hidden } = inner(this);
-    if (this.plan || (!this.#opts.blockedReport && !rows.length && ![...blocked.values()].some((b) => b.size) && ![...hidden.values()].some((h) => h.length))) return true;
-    return keepBlocked(this.#opts.on ?? '', blocked, rows, this.#opts.blockedReport, hidden);
+    const { blocked, rows, hidden, touched, quiet } = inner(this);
+    if (this.plan || (!this.#opts.blockedReport && !rows.length && ![...blocked.values()].some((b) => b.size) && ![...hidden.values()].some((h) => h.length) && !quiet.size)) return true;
+    return keepBlocked(this.#opts.on ?? '', blocked, rows, this.#opts.blockedReport, hidden, touched, quiet);
   }
 }
 
@@ -229,14 +271,62 @@ function dress(run: ImportRun, rec: Rec, held = inner(run)): Rec {
 /** The ids that no new record may take: former addresses, and those that left without an heir. */
 const formerIds = (run: ImportRun): string[] => { const { former } = inner(run); return [...Object.keys(former.former), ...Object.keys(former.gone)]; };
 
-/** Records that are gone: their addresses get a row. What names them waits (shards.ts). Returns what a person reads of it. */
-function retire(run: ImportRun, removed: readonly Rec[], back: readonly string[]): string[] {
+/** Every id and every older id of some records. */
+const addressesOf = (recs: Iterable<Rec>): Set<string> => { const out = new Set<string>(); for (const r of recs) { out.add(r.id); for (const a of r.aliases ?? []) out.add(a); } return out; };
+/**
+ * The addresses that are closed as a run begins: the published ones that lead nowhere without a row. The table holds their number alone. When somebody lost others by
+ * hand beside them, the two numbers differ already: nobody can say which are which, so none counts as closed here, and the number stays. The check `addresses` fails
+ * until that is repaired, or passes when the import has written the others again. None where nothing was closed since the published version.
+ */
+function closedBefore({ former, shards }: Inner, was: ReturnType<ImportRun['published']>): Set<string> {
+  const grown = (former.closed ?? 0) - (was?.closed ?? 0);
+  if (grown <= 0) return new Set();
+  const lost = new Set(lostIds(was?.ids ?? [], new Set([...Object.keys(schema('classes').classes as object), ...addressesOf(shards.recs.values())]), former));
+  return lost.size === grown ? lost : new Set();
+}
+/** The lock of the flags as a run begins. A file that is no lock is left to the check `flags`. */
+function lockBefore({ shards, former }: Inner): Inner['lock'] {
+  const now = parseLock(readText(FLAGS_LOCK)).lock;
+  if (!now) return undefined;
+  const { lock: published } = publishedLock();
+  const today = addressesOf(shards.recs.values());
+  return { now, ...(published ? { published } : {}), away: closedPairs(published, now, (id) => today.has(id) || Object.hasOwn(former.former, id) || Object.hasOwn(former.gone, id)) };
+}
+/** An address that was closed and has a record again is closed no more, and its flags stand in the lock again. */
+function reopen(run: ImportRun): void {
+  const held = inner(run);
+  const { away, lock } = held, today = addressesOf(held.shards.recs.values());
+  if (lock?.away.size) lock.now = openPairs(lock.now, lock.published, lock.away, (id) => today.has(id));
+  if (!held.former.closed) return;
+  const again = [...away].filter((id) => today.has(id));
+  for (const id of again) away.delete(id);
+  held.former = opened(held.former, again.length, run.published()?.closed ?? 0) as typeof held.former;
+}
+
+/**
+ * Records that are gone: their addresses get a row. What names them waits (shards.ts). Returns what a person reads of it. A record that a private list holds back
+ * gets no row, because a row in one file and none in the other would say who it is: the table counts the addresses that it closes, and each leads to the page that
+ * says that nothing stands there.
+ */
+function retire(run: ImportRun, step: string, all: readonly Rec[], back: readonly string[]): string[] {
   const held = inner(run), { shards } = held;
+  const removed = all.filter((r) => !held.secret.has(r.id));
+  const left = all.filter((r) => held.secret.has(r.id));
   const ids = new Set(removed.map((r) => r.id));
-  for (const id of ids) shards.drop(id);
+  for (const r of all) shards.drop(r.id);
+  for (const r of withoutRecords(shards.recs.values(), new Set(left.map((x) => x.id)))) touch(run, step, r.id);
   const rows = withoutRecords(shards.recs.values(), ids).map((r) => `\`${r.id}\` named a removed record and does not any more`);
   const before = held.former.former;
   held.former = redirects(held.former, removed, (id) => shards.recs.has(id), (id) => run.wasPublished(id), back) as typeof held.former;
+  if (left.length) {
+    const today = addressesOf(shards.recs.values());
+    const { table, shut } = closed(held.former, left, (id) => today.has(id), (id) => run.wasPublished(id));
+    // The lock of the flags holds the ids of these records too, and those of older addresses that led to them.
+    const gone = new Set([...left.flatMap((r) => [r.id, ...(r.aliases ?? [])]), ...Object.keys(held.former.former).filter((id) => !Object.hasOwn(table.former, id))]);
+    if (held.lock) held.lock.now = closePairs(held.lock.now, held.lock.published, gone);
+    held.former = table as typeof held.former;
+    for (const id of shut) held.away.add(id);
+  }
   for (const r of removed) rows.push(`\`${r.id}\` is removed${held.former.former[r.id] ? `; its address leads to \`${held.former.former[r.id]}\`` : ''}`);
   for (const id of back) if (Object.hasOwn(before, id)) rows.push(`\`${id}\` stands again; its row in the redirect table is removed`);
   return rows;
@@ -253,20 +343,24 @@ function block(run: ImportRun, step: string, what: string, hits: readonly number
  * Writes what the steps so far changed. The redirect table comes before the records: a run that stops between the two loses no
  * address. The ledger, the reports and the count of what is missing are written with each step: a later step that stops leaves them true.
  */
-function writeRun(run: ImportRun, withdrawnRows: readonly string[]): void {
+function writeRun(run: ImportRun, withdrawnRows: readonly string[], left = 0): void {
   if (run.plan) return;
+  reopen(run);
   const { shards, entries, former, said: saidOf, joins: joinsOf, rows, hidden } = inner(run);
-  const plain = (of: ReadonlyMap<string, readonly string[]>) => new Map([...of].map(([step, r]) => [step, openly(run, r)]));
-  const [said, joins] = [plain(saidOf), plain(joinsOf)];
-  withdrawnRows = openly(run, withdrawnRows);
+  const plain = (of: ReadonlyMap<string, readonly string[]>, file: string) => new Map([...of].map(([step, r]) => [step, openly(run, r, `${file}, ${step}`)]));
+  const [said, joins] = [plain(saidOf, 'held.md'), plain(joinsOf, 'joins.md')];
+  withdrawnRows = openly(run, withdrawnRows, 'the report of what was taken back');
   // Everything that can stop the run is asked before the first byte is written.
-  const day = withdrawnRows.length ? run.on : '';
+  const day = withdrawnRows.length || left ? run.on : '';
   const held = (h: HeldRow) => void rows.push(h);
   mkdirSync(REPORTS, { recursive: true });
   const text = JSON.stringify(former, null, 1) + '\n';
   const file = join(ROOT, 'schema', 'former.json');
-  if (existsSync(file) ? JSON.stringify(JSON.parse(readFileSync(file, 'utf8')), null, 1) + '\n' !== text : Object.keys(former.former).length > 0) writeFileSync(file, text);
-  if (day) writeReport({ file: join(REPORTS, `withdrawn-${day}.md`), title: `Taken back on ${day}`, add: true, rows: new Map([['', withdrawnRows]]),
+  if (existsSync(file) ? JSON.stringify(JSON.parse(readFileSync(file, 'utf8')), null, 1) + '\n' !== text : Object.keys(former.former).length > 0 || former.closed) writeFileSync(file, text);
+  // The file is written only when a record was closed or came back: "museum flags:lock" writes everything else.
+  const { lock } = inner(run);
+  if (lock && JSON.stringify(parseLock(readText(FLAGS_LOCK)).lock) !== JSON.stringify(lock.now)) writeFileSync(join(ROOT, FLAGS_LOCK), lockText(lock.now));
+  if (day) writeReport({ file: join(REPORTS, `withdrawn-${day}.md`), title: `Taken back on ${day}`, add: true, left, rows: new Map([['', withdrawnRows]]),
     about: 'What the import took out, for the second reader. An account, a story or a list that names a removed record needs a person; `museum check` names it.' }, held);
   shards.write(KEY);
   if (entries.length || existsSync(LEDGER)) writeLedger(LEDGER, entries);
@@ -274,7 +368,7 @@ function writeRun(run: ImportRun, withdrawnRows: readonly string[]): void {
   const many = privateCount(hidden, run.steps, run.outside);
   const privately = many ? [`${many} record(s) are held back, in all steps and all lists together (docs/engineering/03-data-and-ingest.md, section 6a)`] : [];
   if (joins.size) writeReport({ file: join(REPORTS, 'joins.md'), title: 'Joins that a name proposed, and what was compared', rows: joins, order }, held);
-  if (said.size) writeReport({ file: join(REPORTS, 'held.md'), title: 'What the gate left out, for a person', rows: new Map([...said, [OPEN, openly(run, shards.openRows())], [PRIVATE, privately]]), order }, held);
+  if (said.size) writeReport({ file: join(REPORTS, 'held.md'), title: 'What the gate left out, for a person', rows: new Map([...said, [OPEN, openly(run, shards.openRows(), `held.md, ${OPEN}`)], [PRIVATE, privately]]), order }, held);
   writeFileSync(join(REPORTS, 'missing.json'), JSON.stringify({ v: 1, about: 'For each class, how many records have no date, no place, no picture, no licence and no second source. Written by "museum ingest".', classes: missing(shards.view()) }, null, 1) + '\n');
 }
 
@@ -330,7 +424,7 @@ export type AddOptions = {
   /** The descriptions that the sources of the record give: none of them may stand as the museum's own sentence. */
   raw?: readonly string[];
 };
-export type StepResult = { fresh: number; changed: number; same: number; gone: number; waiting: number; records: number; written: string[]; removed: string[] };
+export type StepResult = { fresh: number; changed: number; same: number; gone: number; waiting: number; records: number; written: string[]; removed: string[]; /** How many records went because a private list holds them back: a number, and never which. */ left: number };
 type Pending = { rec: Rec; opts: AddOptions };
 
 /** An identifier with the file of the harvest in which a tool reads it. */
@@ -485,7 +579,7 @@ export class Gate {
     const { shards, joins, lists } = inner(this.run);
     // Nobody of a private list is joined, and the report says nothing of it.
     const secret = privateHit({ label: asked.name, ...(asked.ext?.wikidata ? { ext: { wikidata: asked.ext.wikidata.id } } : {}) }, lists, classes.includes('person'));
-    if (secret) { hide(this.run, this.step, secret.item ? secret : { ...secret, item: 'a relation by a name alone' }); return undefined; }
+    if (secret) { hide(this.run, this.step, secret.item ? secret : { ...secret, item: 'a relation by a name alone' }); const id = /[a-z]+\/[a-z0-9-]+/.exec(from)?.[0]; if (id) touch(this.run, this.step, id); return undefined; }
     const row = (s: string) => { joins.get(this.step)!.push(`${from}: ${s}`); };
     for (const [list, n] of Object.entries(asked.ext ?? {})) {
       const id = this.registry.lookup([`${list}:${n.id}`]);
@@ -516,9 +610,10 @@ export class Gate {
     if (this.#ended) throw new Error(`the step "${this.step}" has ended`);
     // First of all: no error below may name a record that a private list holds back.
     const secret = privateHit(rec, inner(this.run).lists);
-    if (secret) { hide(this.run, this.step, secret, rec.id); return false; }
+    if (secret) { hide(this.run, this.step, secret, rec); return false; }
     if (this.#pending.has(rec.id)) throw new Error(`${rec.id} is given twice in the step "${this.step}"`);
     for (const k of ['alt', 'chapter_none']) if (rec.x?.[k] !== undefined) throw new Error(`${rec.id}: x.${k} is the museum's own word and comes from its files alone (ingest/${k === 'alt' ? 'alt' : 'unit-lines'}.json)`);
+    if (rec.x?.frame !== undefined && !ofList(this.by)) throw new Error(`${rec.id}: x.frame is the museum's own word and comes from its file alone (${FRAMES}), or from a list by hand`);
     const lines = opts.lines?.map((of) => (of ?? []).map(pathKey));
     const reads = opts.reads?.map(pathKey);
     for (const p of [...(lines?.flat() ?? []), ...(reads ?? [])]) this.line(p);
@@ -711,7 +806,7 @@ export class Gate {
     for (const { rec } of this.#pending.values()) {
       if (rec.rel) rec.rel = rec.rel.flatMap((e): typeof rec.rel & object => {
         const to = this.#heirs.get(e[1]) ?? shards.heirOf(e[1]) ?? e[1];
-        if (secret.has(to) || secret.has(e[1])) return [];
+        if (secret.has(to) || secret.has(e[1])) { touch(this.run, this.step, rec.id); return []; }
         if (to !== rec.id) return [e[2] ? [e[0], to, e[2]] : [e[0], to]];
         this.hold(`\`${rec.id}\``, `the edge ${e[0]} leads to the record itself and is left out`);
         return [];
@@ -741,7 +836,7 @@ export class Gate {
     this.#ended = true;
     const held = inner(this.run), { shards } = held;
     // A record of an earlier run whose item stands in a list today goes, whoever gave it and whether this run gave it again or not.
-    const listed = shards.ofShard(this.#shard).filter((r) => !this.#pending.has(r.id)).filter((r) => { const secret = held.secret.has(r.id) || privateHit(r, held.lists); if (secret && secret !== true) hide(this.run, this.step, secret, r.id); return Boolean(secret); });
+    const listed = shards.ofShard(this.#shard).filter((r) => !this.#pending.has(r.id)).filter((r) => { const secret = held.secret.has(r.id) || privateHit(r, held.lists); if (secret && secret !== true) hide(this.run, this.step, secret, r); return Boolean(secret); });
     for (const [id, p] of [...this.#pending]) if (!this.#rules(p)) this.#pending.delete(id);
     this.#twins();
     this.#flags();
@@ -790,14 +885,15 @@ export class Gate {
     shards.claim(this.#shard, this.step, this.#heirs, this.#whole);
     held.done.add(this.#shard);
     const again = [...this.#pending.keys()].filter((id) => formerly.has(id));
-    if (removed.length || again.length) taken.push(...retire(this.run, removed, again));
+    if (removed.length || again.length) taken.push(...retire(this.run, this.step, removed, again));
     // What named one of them does not wait for it: the list of what waits stands in the repository too.
-    for (const r of withoutRecords(shards.recs.values(), held.secret)) shards.put(r);
+    for (const r of withoutRecords(shards.recs.values(), held.secret)) { shards.put(r); touch(this.run, this.step, r.id); }
 
     setEntries(this.run, entries);
-    writeRun(this.run, taken);
+    const left = [...lost].filter((id) => held.secret.has(id)).length;
+    writeRun(this.run, taken, left);
     const { fresh, changed: other, same, waiting } = this.#compared;
-    return { fresh: fresh.length, changed: other.length, same: same.length, gone: gone.length, waiting: waiting.length, records: this.#pending.size, written: written.sort(), removed: [...lost].sort() };
+    return { fresh: fresh.length, changed: other.length, same: same.length, gone: gone.length, waiting: waiting.length, records: this.#pending.size, written: written.sort(), removed: [...lost].filter((id) => !held.secret.has(id)).sort(), left };
   }
 
   /** The ledger lines of this importer after the step. A line that gives nothing has none: the next run asks for it again. */

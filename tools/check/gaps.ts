@@ -1,8 +1,9 @@
 // The check `gaps`: every well-known subject of schema/gaps.json is a record of the museum, or has a written reason.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { gapProblems, gapsFile, type RecordKeys } from '../ingest/lib/gaps.ts';
+import { gapProblems, gapsFile, lostSubjects, type RecordKeys } from '../ingest/lib/gaps.ts';
 import { fixesFile } from '../ingest/lib/fixes.ts';
+import { lostLines } from '../ingest/lib/reports.ts';
 import { typesFile } from '../ingest/lib/leftout.ts';
 import { ROOT, type Check } from './lib.ts';
 
@@ -33,5 +34,8 @@ export function recordKeys(): RecordKeys {
 export const gapsCheck: Check = {
   name: 'gaps',
   about: 'every well-known subject of the list is a record, or has a written reason (schema/gaps.json)',
-  run: () => gapProblems(gapsFile(), recordKeys()).map((message) => ({ file: 'schema/gaps.json', message })),
+  run() {
+    const [gaps, keys] = [gapsFile(), recordKeys()];
+    return [...gapProblems(gaps, keys), ...lostLines('museum check gaps', lostSubjects(gaps, keys)).map((l) => `${l.replace(/^[^:]+: /, '')}. A well-known subject keeps its record; when it must go, write the reason in "left"`)].map((message) => ({ file: 'schema/gaps.json', message }));
+  },
 };

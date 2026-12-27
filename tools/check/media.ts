@@ -17,6 +17,7 @@ import { museumRule } from '../safety/pictures/read.ts';
 import { pictureRule, type PictureRule } from '../safety/pictures/rule.ts';
 import { loadStories, storyRecord } from '../../site/lib/story.ts';
 import { ROOT, type Check, type Problem } from './lib.ts';
+import { openLines } from './lost.ts';
 import { schema } from '../lib/schema.ts';
 
 const DATA = join(ROOT, 'data');
@@ -142,7 +143,7 @@ export function licenceProblems(
     const key = rule.card(p);
     if (!key) continue;
     wanted.add(key);
-    if (!inIndex.has(key)) add('card', { file: p.file, line: p.line, message: `${p.id}: the preview card ${key} is not in the pack index (tools/media/share.ts)` });
+    if (!inIndex.has(key)) add('card', { file: p.file, line: p.line, message: `${p.id}: the preview card ${key} is not in the pack index (.engine/tools/media/share.ts makes it, then pack.ts --family cards)` });
   }
 
   // 4. The index itself.
@@ -163,8 +164,8 @@ export function licenceProblems(
     if (familyOfPack(l.p) !== family) add('family', { file: indexFile, message: `${l.k} is of the family "${family.name}" and is in ${l.p}` });
     perPack.set(l.p, (perPack.get(l.p) ?? 0) + 1);
     if (hiddenBases.has(baseOfKey(l.k))) add('hidden-packed', { file: indexFile, message: `${l.k} is a file of a picture flagged prophet-depiction; it must not be in a pack` });
-    else if (heldBases.has(baseOfKey(l.k)) || heldBases.has(l.k)) add('held-packed', { file: indexFile, message: `${l.k} is a file of a picture that the rule of the pictures holds back (${heldBases.get(baseOfKey(l.k)) ?? heldBases.get(l.k)}); it must not be in a pack: run tools/media/pack.ts` });
-    else if (early.has(l.k)) add('early', { file: indexFile, message: `${l.k} is a file of a picture that only a page waiting for its second reader uses; run tools/media/pack.ts, which leaves it out until the page is read` });
+    else if (heldBases.has(baseOfKey(l.k)) || heldBases.has(l.k)) add('held-packed', { file: indexFile, message: `${l.k} is a file of a picture that the rule of the pictures holds back (${heldBases.get(baseOfKey(l.k)) ?? heldBases.get(l.k)}); it must not be in a pack: run .engine/tools/media/pack.ts` });
+    else if (early.has(l.k)) add('early', { file: indexFile, message: `${l.k} is a file of a picture that only a page waiting for its second reader uses; run .engine/tools/media/pack.ts, which leaves it out until the page is read` });
     else if (!wanted.has(l.k)) add('extra', { file: indexFile, message: l.k.startsWith('cards/') ? `${l.k} is a preview card of a record that has none (no such record, no picture, or a record that is never shown)` : `${l.k} is in the pack index and no media record publishes it` });
     if (!packNames.has(l.p)) add('pack', { file: indexFile, message: `${l.k} is in ${l.p}, which packs.json does not list` });
     if (!/^[0-9a-f]{64}$/.test(l.h) || !Number.isInteger(l.n) || l.n <= 0) add('line', { file: indexFile, message: `${l.k}: the hash or the size is not valid` });
@@ -247,7 +248,7 @@ export const licences: Check = {
 // Run alone: node tools/check/media.ts
 if (import.meta.main) {
   const problems = licences.run() as Problem[];
-  for (const p of problems) console.log(`${p.file}${p.line ? `:${p.line}` : ''}: ${p.message}`);
+  for (const l of openLines('museum check licences', problems)) console.log(l);
   console.log(problems.length ? `licences: ${problems.length} problems` : 'licences: ok');
   process.exit(problems.length ? 1 : 0);
 }

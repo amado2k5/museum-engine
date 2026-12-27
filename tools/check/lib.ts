@@ -10,7 +10,8 @@ export { ROOT };
 /** The built site: dist/ of the museum, or the folder that `check:built --dist` names. */
 export const DIST = resolve(ROOT, process.env.MUSEUM_DIST ?? 'dist');
 
-export type Problem = { file: string; line?: number; message: string };
+/** `lost`: the problem is about something that is not there any more, so the screen counts it and names nothing (lost.ts). A problem that names a missing record by its id needs no such word. */
+export type Problem = { file: string; line?: number; message: string; lost?: true };
 /** `note` is what a run found out that a reader of the result needs ("compared with commit 1234567"). */
 export type Check = { name: string; about: string; note?: string; run: () => Problem[] | Promise<Problem[]> };
 

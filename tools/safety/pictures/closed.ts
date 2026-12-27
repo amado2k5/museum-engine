@@ -7,7 +7,7 @@ import { listedByHand, personMark, type Marks } from '../../ingest/lib/no-depict
 import type { Rec } from '../../ingest/lib/types.ts';
 import { ENGINE } from '../../lib/config.mjs';
 import { listedAs, type NameIndex } from '../never-shown/names.ts';
-import { lineFaults, sameReader, type ReviewLine } from '../never-shown/review-line.ts';
+import { authorName, lineFaults, sameReader, type ReviewLine } from '../never-shown/review-line.ts';
 import { respelledAs } from '../never-shown/spellings.ts';
 
 /** The flags that mean "never shown". On a record that is no picture they close every picture of it. */
@@ -46,7 +46,7 @@ export function clearedBefore(lines: readonly (Partial<ReviewLine> & { id: strin
     const rec = get(l.id);
     if (!l.id.startsWith('person/') || lineFaults(l, true).length || (rec && onEngineList(rec, lists))) continue;
     const by = rec?.prov?.by;
-    if (by && [l.reader as string, (l.second as { reader: string }).reader].some((who) => sameReader(who, by))) continue;
+    if (by && [l.reader as string, (l.second as { reader: string }).reader].some((who) => sameReader(who, authorName(by)))) continue;
     out.add(l.id);
   }
   return out;

@@ -2,6 +2,8 @@
 // order of the page /time/rulers/. The tests that name the rulers who must stand on that page, and those who must
 // not, are of the museum, and are written when the rulers of the museum are gathered (schema/rulers.json).
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { ruleYears, rulersByChapter, type Reign, type RulerRules } from '../site/lib/calendar.ts';
 import { load } from '../site/lib/store.ts';
@@ -10,6 +12,7 @@ import { rulersOf } from '../site/lib/rulers.ts';
 import { CHAPTERS } from '../tools/ingest/lib/chronology.ts';
 import { chapterInOffice, ruleReader, type ReignRow, type RuleFile } from '../tools/ingest/lib/rule.ts';
 import type { Rel, Src } from '../tools/ingest/lib/types.ts';
+import type { HolderFiles } from '../tools/lib/holder-sources.ts';
 import { waitFor } from './lib/records.ts';
 
 const store = load();
@@ -108,3 +111,27 @@ test('a reign of a numbered dynasty stands under the chapter of the dynasty, wha
   assert.deepEqual(ruleYears(x), [-230, -220]);
 });
 
+
+test('the address of an object of a holder is found by the museum\'s own name for the source, whatever it is', () => {
+  const holder = (source: string, url = 'https://www.metmuseum.org/') => ({ holders: [{ id: 'holder/metropolitan-museum-of-art', url, source }], sources: [] });
+  const url = (src: string, files: HolderFiles) => { const out: Src[] = []; ruleReader(file(row({ src, loc: '12345' })), () => files).addReigns('Q90000020', [['held_office', 'topic/king']], out, '2026-12'); return out[0]!.url; };
+  const page = 'https://www.metmuseum.org/art/collection/search/12345';
+  for (const id of ['source/met', 'source/met-open-access', 'source/new-york']) assert.equal(url(id, holder(id)), page, id);
+  assert.equal(url('source/met-open-access', holder('source/met')), undefined, 'the name of another museum is no name here');
+  // No row of the holder: the source with its host. A host that only ends in the same letters is another one.
+  assert.equal(url('source/a', { holders: [], sources: [{ id: 'source/a', url: 'https://www.metmuseum.org/art/collection' }] }), page);
+  assert.equal(url('source/a', holder('source/a', 'https://notmetmuseum.org/')), undefined);
+  assert.equal(url('source/a', { holders: [{ id: 'holder/x', url: 'no address', source: 'source/a' }], sources: [{ id: 'source/a' }] }), undefined);
+});
+
+test('no tool and no template of the engine has the id of a holder\'s source in its code', () => {
+  const root = join(import.meta.dirname, '..');
+  const table = readFileSync(join(root, 'contracts/objects.md'), 'utf8').split('\n## 5. ')[1]!.split('\n## ')[0]!;
+  const ids = [...table.matchAll(/^\|.*?\| `(source\/[a-z-]+)` \| /gm)].map((m) => m[1]!);
+  assert.equal(ids.length, 12);
+  const named = new RegExp(`(?:${[...ids, 'source/met-open-access', 'source/cleveland-open-access'].join('|')})(?![\\w-])`);
+  const files = ['tools', 'site', 'bin', 'workers', 'museum-template'].flatMap((d) => (readdirSync(join(root, d), { recursive: true }) as string[]).filter((f) => /\.(?:ts|mjs|js|py)$/.test(f) && !f.includes('node_modules')).map((f) => join(d, f)));
+  assert.ok(files.length > 100);
+  const lines = files.flatMap((f) => readFileSync(join(root, f), 'utf8').split('\n').filter((l) => named.test(l) && !/^\s*(?:\/\/|\*|#)/.test(l)).map((l) => `${f}: ${l.trim()}`));
+  assert.deepEqual(lines, []);
+});

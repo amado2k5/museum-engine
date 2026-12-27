@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { floorNumber } from '../../tools/lib/floors.ts';
 import { ROOT } from '../../tools/lib/paths.ts';
+import { allAsRead, frameOf } from './frames.ts';
 import { picturesOf } from './labels.ts';
 import { ruleOf } from './rule.ts';
 import type { R, Store } from './store.ts';
@@ -31,20 +32,22 @@ export function standingOf(store: Pick<Store, 'byId'>, r: R, account = hasAccoun
     // A picture counts when a visitor can see it: shown, or behind its notice (the rule of the pictures).
     picture: picturesOf(store, r).some((id) => Boolean(store.byId.get(id)?.file) && ['shown', 'veiled'].includes(ruleOf(store).of(id).state)),
     // What binds it to the country: the line that says so, or its area or chapter, which only a link to the country gives.
-    tie: Boolean(r.tie ?? r.area ?? r.chapter ?? r.rel?.some((e) => store.byId.get(e[1])?.cls === 'place')),
+    tie: Boolean(r.tie ?? r.area ?? r.chapter ?? r.away) || Boolean(r.rel?.some((e) => store.byId.get(e[1])?.cls === 'place')),
   };
 }
 
 /** True when the record has enough for a page. `least` is the number of connections that count as something to read. */
 export const standsAbove = (s: Standing, least: number): boolean => s.tie && (s.account || s.picture || s.connections >= least);
 
-/** Marks every record that gets no page (`low`). A record that an ingest tool has flagged `below-floor` gets none either. */
+/** Marks every record that gets no page (`low`). A record of any class with the flag `below-floor` gets none either: an ingest tool set it, or its frame waits for two readers (ingest/frames.json). */
 export function applyFloor(store: Store): void {
   let least: number | undefined;
+  // The count of the addresses that only wait takes every page as read.
+  for (const r of store.byId.values()) if (r.flags?.includes('below-floor') && !(allAsRead() && frameOf(r.id))) r.low = true;
   for (const cls of FLOOR_CLASSES) {
     for (const r of store.byClass.get(cls) ?? []) {
       least ??= floorNumber('connections', 'how many connections to other records give a record without an account and without a picture a page');
-      if (r.flags?.includes('below-floor') || !standsAbove(standingOf(store, r), least)) r.low = true;
+      if (!standsAbove(standingOf(store, r), least)) r.low = true;
     }
   }
 }

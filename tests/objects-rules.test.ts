@@ -81,9 +81,50 @@ test('place: a town of another land that is called after the town of the lists',
   assert.equal(from(['Cameroon, Testville']).origin, 'elsewhere');
   assert.equal(from([{ text: 'United States, Testland', says: 'origin', list: true }]).origin, 'both', 'a list of two countries');
   assert.equal(from(['United States or Testland']).origin, 'both');
-  assert.deepEqual(edges(from(['Testland: Testville of Farland'])), ['from_place testland'], 'another town of the same name');
-  const d = from(['Testland: Province, Testville']);
-  assert.deepEqual([edges(d), d.beside], [['from_place testville'], ['testville, beside "Province"']]);
+  assert.deepEqual(edges(from(['Testland: Testville of Farland'])), [], 'another town of the same name');
+  const d = from(['Testland: Oldshire, Testville']);
+  assert.deepEqual([d.origin, edges(d), d.beside, d.facts[0]!.v], ['home', [], ['testville, beside "Oldshire"'], 'Testland: Oldshire, Testville']);
+});
+test('place: a statement gives an edge only when every word of it is understood', () => {
+  // No list of the engine holds one of these words. A doubt, a copy, another land: the importer cannot tell, and says nothing.
+  for (const t of ['Testville, presumably', 'presumably Testville', 'Testland, reputedly Testville', 'reputedly Testland', 'school of Testville', 'style of Testland', 'copy after Testville', 'mogelijk Testville', 'Testland, mogelijk',
+    'Testville, New York', 'Testville (New York)', 'Testland, Farville', 'Testville workshop', 'Zorblax Testville']) {
+    const d = from([t]);
+    assert.deepEqual([d.origin, edges(d), d.facts[0]!.v], ['home', [], t], t);
+    assert.ok(d.beside.length === 1, `${t}: a person sees the word`);
+  }
+  const taught = (t: string) => edges(objectOrigin({ places: [{ text: t, says: 'origin' }], cultures: [] }, { ...SETTINGS, beside: ['farville', 'oldname'] }));
+  assert.deepEqual([taught('Testland, Farville'), taught('Testville (ancient Oldname)'), taught('Testville (ancient Othername)')], [['from_place testland'], ['from_place testville'], []], 'a word that a person taught');
+  const numbered = (text: string) => edges(from([{ text, says: 'made', wikidata: 'Q2' }]));
+  assert.deepEqual([numbered('Testville'), numbered('Testville (Testland)'), numbered('mogelijk Testville')], [['made_in testville'], ['made_in testville'], []], 'a number does not hide the words beside it');
+});
+test('place: what says when, which side or which wider land takes nothing from a place', () => {
+  for (const t of ['Northern Testville', 'Asia, Testville', 'Byzantium, Testville, early Byzantine period, 6th century', 'Testville, Ayyubid period (1171–1260)', 'Testville, late 8th - early 9th centuries', 'Testville, Umayyad period (661–750) or Abbasid period (750–1258)',
+    'Testville, Burji Zorblax period, 15th Century', 'Testland, Testville, Reign of Zorblax Imams', 'Testville, Roman', 'Roman or Byzantine, Testville', 'Ottoman Empire (present day Testville)']) assert.deepEqual(edges(from([t])), ['from_place testville'], t);
+  for (const t of ['Testville, school of the Zorblax and other period', 'Testville, copy of the Mamluk period']) assert.deepEqual(edges(from([t])), [], t);
+});
+test('chicago: the line on the maker names another place, or a doubt', () => {
+  const aic = (place_of_origin: string, artist_display: string | null, artist_title = '') => objectOrigin(read.readAic({ ...json('aic.json'), place_of_origin, artist_display, artist_title }, AT), SETTINGS, { inside });
+  for (const [said, origin] of [['Roman; Farland or Testland', 'home'], ['Roman; Eastern Sea', 'home'], ['Roman, probably Testland', 'home'], ['Possibly Testland', 'home'], ['Roman; coast of Testland or Farland', 'home'],
+    ['Roman; probably Otherland', 'both'], ['Byzantine; Testland or Otherland', 'both']] as const) {
+    const d = aic('Testland', said);
+    assert.deepEqual([d.origin, edges(d), d.facts], [origin, [], [{ k: 'place of origin', v: `Testland; ${said}` }]], said);
+  }
+  for (const said of ['Roman', 'Islamic', 'Testland', 'Roman; Testland', null]) {
+    const d = aic('Testland', said);
+    assert.deepEqual([edges(d), d.facts], [['from_place testland'], [{ k: 'place of origin', v: 'Testland' }]], String(said));
+  }
+  assert.deepEqual(edges(aic('Testland', 'Roman; Testville (Testland)')), ['from_place testville'], 'a more exact place without a doubt');
+  assert.deepEqual(edges(aic('Testland', 'A. Person\nOtherlandish, 1804–1876', 'A. Person')), ['from_place testland'], 'the nationality of a named person is no word on the place');
+  assert.equal(aic('Otherland', 'Testlander; Testland').origin, 'elsewhere', 'the line on the maker brings nothing in');
+});
+test('berlin: the find place of a coin stands beside its mint', () => {
+  const coin = (findspot: object, mint: object[] = json('berlin-muenzkabinett.json').mint) => objectOrigin(read.readBerlin({ ...json('berlin-muenzkabinett.json'), mint, findspot }, AT), { ...SETTINGS, beside: ['test region'] });
+  const abroad = coin({ country_name_de: 'Anderland', country_name_en: 'Otherland', findspot_name: 'Farville (Oldname)' });
+  assert.deepEqual([abroad.origin, edges(abroad), abroad.facts], ['home', ['minted_at testville'], [{ k: 'place of origin', v: 'Testland, Test Region, Testville' }, { k: 'find place', v: 'Otherland, Farville (Oldname)' }]]);
+  const here = coin({ country_name_en: 'Testland', findspot_name: 'Hillfort' }, [{ country_name_en: 'Otherland', mint_name_en: 'Farville' }]);
+  assert.deepEqual([here.origin, edges(here)], ['home', ['found_at hillfort']]);
+  assert.deepEqual(read.readBerlin(json('berlin-muenzkabinett.json'), AT).places.length, 1);
 });
 test('place: where a thing was collected is no origin when the holder says where it was made', () => {
   assert.equal(from([{ text: 'Otherland', says: 'made' }, { text: 'Testland', says: 'collected' }]).origin, 'elsewhere');
@@ -102,7 +143,8 @@ const factOf = (o: read.HolderObject, k: string): string[] => o.facts.filter((f)
 test('met: "Attributed to" keeps its edge, and its words stand in the fact', () => {
   const d = objectOrigin(met({ geographyType: 'Attributed to' }), SETTINGS);
   assert.deepEqual([edges(d), d.facts[0]!.v], [['from_place testville'], 'Attributed to Testland, Testville']);
-  assert.equal(objectOrigin(met({ geographyType: 'Designed in' }), SETTINGS).facts[0]!.v, 'Designed in Testland, Testville');
+  const other = objectOrigin(met({ geographyType: 'Designed in' }), SETTINGS);
+  assert.deepEqual([edges(other), other.facts[0]!.v], [[], 'Designed in Testland, Testville'], 'words before the place that nobody taught the importer');
 });
 test('met: "Possibly made in" is a doubt', () => assert.deepEqual(edges(objectOrigin(met({ geographyType: 'Possibly made in' }), SETTINGS)), []));
 test('minneapolis: several countries give no edge', () => {
@@ -347,6 +389,7 @@ test('the whole step: the rules, each with a made-up record', async (t) => {
     put('wellcome', 'museums/wellcome/metadata/w242.json', JSON.stringify(made('wellcome', { id: undefined, title: 'A gate' }))); image('wellcome', 'museums/wellcome/images/w242.jpg', PDM);
     file(243, { title: 'Made-up Bowl without a page', objectURL: '' }, false);
     file(244, { title: 'Made-up Bowl that was confiscated in 1914' }, false);
+    file(245, { title: 'Made-up Bowl of a namesake', city: 'Testville, New York' }, false);
   }, settingsOf({ not_the_country: ['testville rhubarb'], coins_per_mint_and_period: 1, places: [
     { word: 'testville', name: 'Testville', id: 'Q90000001', line: 'wikidata/entities/test.jsonl' }, { word: 'testland', name: 'Testland', id: 'Q90000002', line: 'wikidata/entities/test.jsonl' }] }), { land: true });
 
@@ -408,7 +451,10 @@ test('the whole step: the rules, each with a made-up record', async (t) => {
     assert.ok(m.record('object/si-nmah-130')!.facts!.some((f) => f.v === '1900; 1950'));
     assert.equal(m.record('object/si-nmah-131')!.start!.y, 1900);
   });
-  await t.test('a town beside unknown words is reported', () => assert.match(report, /is it that place, or a namesake\? \(\d+\)/));
+  await t.test('a town beside unknown words is reported', () => {
+    assert.match(report, /places not joined, because a word beside them is not understood[^\n]* \(\d+\)/);
+    assert.ok(!m.record('object/met-245')!.rel!.some((e) => e[0] !== 'held_by'));
+  });
   await t.test('a word of a taking is reported', () => assert.match(report, /met 244: "confiscated"/));
 
   await t.test('a file that is away keeps its record, and a holder that is turned off loses its own', () => {

@@ -214,6 +214,20 @@ export function heirOf(rec: Rec, alive: (id: string) => boolean): string {
   return PLACE.flatMap((p) => ids(p, /^(?:place|monument)\//))[0] ?? ids('held_by', /^holder\//)[0] ?? rec.id.slice(0, rec.id.indexOf('/'));
 }
 
+/**
+ * The record of the same thing under another id, or nothing: of the same class, at the same holder, with the same accession number. The slice made some objects by
+ * hand, and an importer of a holder makes them again under the holder's number. Two such records say in no way which of them is meant.
+ */
+export function sameThing(recs: Iterable<Rec>): (rec: Rec) => string | undefined {
+  const keys = (r: Rec): string[] => {
+    const numbers = (r.facts ?? []).filter((f) => f.k === 'accession number' || f.k === 'object number').map((f) => String(f.v).normalize('NFKC').replace(/[\s\p{Pd}]+/gu, ' ').trim().toLowerCase()).filter(Boolean);
+    return (r.rel ?? []).filter((e) => e[0] === 'held_by').flatMap((e) => numbers.map((n) => `${r.id.slice(0, r.id.indexOf('/'))} ${e[1]} ${n}`));
+  };
+  const by = new Map<string, Set<string>>();
+  for (const r of recs) for (const k of keys(r)) by.set(k, (by.get(k) ?? new Set()).add(r.id));
+  return (rec) => { const ids = new Set(keys(rec).flatMap((k) => [...(by.get(k) ?? [])]).filter((id) => id !== rec.id)); return ids.size === 1 ? [...ids][0] : undefined; };
+}
+
 export type Former = { about?: string; former: Record<string, string>; gone: Record<string, string>; /** How many addresses are closed without a word: no row says which. */ closed?: number };
 /**
  * The table after records went that a private list holds back: no row names one of them, and `closed` grows by the published addresses that are lost now, as the check

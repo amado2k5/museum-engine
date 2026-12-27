@@ -605,6 +605,7 @@ To keep crawlers away until then: `"robots": "closed"`. For UAT: the line in `re
 - Provenance, earlier owners and a holder's mark of the National Socialist era are facts. A word of loot or of a claim is reported for a person. Names of donors stay out; makers wait for an order of their own.
 - No machine address is shown as a holder's page. A page is built from a number only where the pattern was opened with two things.
 - The stricter of the licence line and the holder's own file decides on a picture. Figures of saints, angels and with a halo wait for two readers, because the words seldom say whom they show.
+- After the third reader: an edge to a place needs a statement whose every word is understood. The list of words of doubt is no guard any more. It says only at which place a doubt stands ("Syria, probably from Palmyra" keeps Syria). "Attributed to Syria" keeps `from_place`, with these words in the fact, as the contract says.
 
 **Why.** Eight museums take thousands of records from it: one wrong rule is a thousand wrong statements.
 

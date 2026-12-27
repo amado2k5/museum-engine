@@ -779,3 +779,14 @@ number in `tools/safety/blocked.ts`.
   last move and may be refused, because Safari allows 100 calls in 10 seconds. The list and the status speak of the view at once, and again when its files are there.
 - **Links to a view of the map** (branch `map-view-links`): the check imports the built file of the museum's `readAddress`. That is the museum's own code, as its templates are, and it is pure by the contract.
 - **Each test of these repairs was proven by its fault**, planted in a copy of the repository.
+
+## The importer of museum objects (E-13), 27 December 2026
+
+- **The plan over all of Syria's files** (`ingest --plan --quick`, 2,231 s on the busy drive): 2,531 records and views of the Met (1,281 objects, 1,250 pictures), 268 of Cleveland (135, 133), 93 of the Rijksmuseum (93, none), 105 of the Berlin cabinet (35 coins, 70), 456 of Princeton (224, 232), 44 of the Walters, 183 of Chicago, 88 of Minneapolis, 9 views of Washington, 448 of the Smithsonian and 80 views of Wellcome. Held: 345 lines that name no place of the lists (Rijksmuseum 253, Smithsonian 49, Met 35, Princeton 6, Minneapolis 1, Walters 1) and 35 whose licence line stops them (Minneapolis 27, Rijksmuseum 8).
+  These counts are of the importer before its second reader. The repaired one was started over the same files once and stopped after 30 minutes, without a result: a plan prints nothing for this step before its end.
+- **The trial import is on a sample of 270 files, in a copy that is a git repository**: 558 objects and 107 pictures, 18 of which wait for a look and one is never shown. A second run writes nothing.
+  It ends with exit 1 for three checks that ask for the next steps of the runbook: `licences` and `originals` (derive and pack), `reviewed` (a reader looks at the sets). So a first import with pictures cannot end with 0.
+- **A museum's own settings need rows in `places`** for the country and its towns first, and the words of the other languages in `home` ("damas", "palmyre"): without them a French title has no tie to the country.
+- **After the second reader:** the Smithsonian writes the narrow place first, but with a colon the wide one ("Raqqa, Syria"; "Syria: Ḩalab, Aleppo"). In American History the accession number is that of the whole gift.
+- **What the reader did not see, found in the word lists of all four harvests:** "United States: New York, Batavia" and "Cameroon, Bali" would have joined Jakarta and Bali.
+- **Princeton writes the code before the place** ("Place made: …"); the adapter takes it off.

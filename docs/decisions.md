@@ -594,3 +594,18 @@ new deploy, point 1 of E32 (preview addresses only).
 
 **To reverse.** For one museum: take `opening` out of its `museum.json`. The next deploy needs a launch check without an open point, and announces every page.
 To keep crawlers away until then: `"robots": "closed"`. For UAT: the line in `registry/countries.json`.
+
+## E35. Objects of open collections: what the importer says, and what it holds back (27 December 2026)
+
+**The question.** The second reader of order E-13 found that the importer said more than the holders do, and seven questions were open.
+
+**Decided** (the session eight-countries; the answers stand in `docs/work-orders/QUESTIONS.md`).
+
+- The importer never says more than the holder. It does not choose among several places or dates: it takes what all of them say, or makes no edge and no date, and the words stay in the fact.
+- Provenance, earlier owners and a holder's mark of the National Socialist era are facts. A word of loot or of a claim is reported for a person. Names of donors stay out; makers wait for an order of their own.
+- No machine address is shown as a holder's page. A page is built from a number only where the pattern was opened with two things.
+- The stricter of the licence line and the holder's own file decides on a picture. Figures of saints, angels and with a halo wait for two readers, because the words seldom say whom they show.
+
+**Why.** Eight museums take thousands of records from it: one wrong rule is a thousand wrong statements.
+
+**To reverse.** Each rule stands in one place (`docs/engineering/03-data-and-ingest.md`, section 8a) and in `contracts/objects.md`.

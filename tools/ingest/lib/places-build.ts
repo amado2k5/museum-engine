@@ -2,6 +2,7 @@
 // where they lie, and what the gazetteers add. No file is read here and none is written: the importer (../places.ts) gives what it read, and
 // the tests give made-up items of Testland.
 import type { Area } from '../../../site/lib/store.ts';
+import { imSource } from './im-read.ts';
 import { areasAbove, ownAreas } from '../../lib/units.ts';
 import { dateFromWikidata } from './chronology.ts';
 import type { FixFile } from './fixes.ts';
@@ -77,6 +78,8 @@ export type PlacesInput = {
   /** The box of the museum's map: while there is no outline, a point in it is taken before one outside it. */
   frame?: readonly number[]; outline?: Outline;
   pleiades?: Pleiades; thurayya?: { places: ThurayyaPlace[]; path: string }; units?: ListedUnit[]; pairs?: OchaPair[]; /** Entries of other gazetteers with a name in Latin letters. Asked for only when a place has no label. */ latin?: () => LatinEntry[]; ocha?: ReadonlyMap<string, OchaList>; ochaSource?: string;
+  /** The published places of islam.museum, by their Wikidata number. */
+  im?: { commit: string; of: ReadonlyMap<string, string> };
   reader?: BlockReader;
 };
 export type BuiltPlace = { rec: Rec; lines: string[][]; raw: string[]; /** The Wikidata number, or nothing for a place that Pleiades alone has. */ item?: string; caught: number[] };
@@ -445,6 +448,8 @@ export function buildPlaces(input: PlacesInput): PlacesBuilt {
       latinRows.push(`${e.q} "${label}": ${at ? `${at.source} ${at.id}, by ${w.latin.how === 'number' ? 'its number' : 'the name and the place'}` : `${AS_AT_WIKIDATA} (${lang})`}`);
     }
     if (w.code) { const url = input.urlOf?.(w.code.list.path); tie('ocha', w.code.code, row({ id: w.code.list.source, loc: w.code.code, ...(url ? { url } : {}) }, [w.code.list.path])); }
+    const im = input.im?.of.get(e.q);
+    if (im) { src.push(imSource(im, input.im!.commit)); lines.push([]); tie('im', im, src.length - 1); }
 
     const names = nameRows(e, w.found);
     const labelsHere = [label, ...names.map((n) => n.t)];

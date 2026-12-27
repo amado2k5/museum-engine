@@ -20,7 +20,8 @@ import { readCsv } from './lib/holders-read.ts';
 import { inPolygon, nearestOnLine } from './lib/geo.ts';
 import type { LatinEntry } from './lib/latin-names.ts';
 import { keepRules, typesFile, verdict } from './lib/leftout.ts';
-import { languageFaults, museumLanguages, PLACES } from './lib/names-in.ts';
+import { IM, imSettings, numbersOfPlaces, openCommit } from './lib/im-read.ts';
+import { languageFaults, museumLanguages, PLACES, type NameLanguages } from './lib/names-in.ts';
 import { buildPlaces, settingFaults, UNITS_OF_IRAQ, type ListedUnit, type OchaList, type OchaPair, type Outline, type PlaceSettings, type Pleiades, type PleiadesPlace, type ThurayyaPlace } from './lib/places-build.ts';
 import { pointsByCode, tablesIn } from './lib/tables.ts';
 import { tarEntries } from './lib/tar.ts';
@@ -66,16 +67,16 @@ function filesOf(run: ImportRun, set: PlaceSettings): Files {
 const all = (f: Files): string[] => [...f.parts, f.must, f.gazetteer, f.joined, ...f.pleiades, f.thurayya, f.towns, ...f.units, ...f.ocha.map(([, p]) => p)].filter((p): p is string => p !== undefined);
 
 /** Stops when the compact file is not made of the parts of today: a record would rest on a line that did not give it. */
-function freshCompact(gate: Gate, parts: readonly string[], set: PlaceSettings): void {
+export function freshCompact(parts: readonly (readonly [path: string, sha256: string])[], languages: NameLanguages): void {
   const file = join(WORK, 'wd', 'compact.meta.json');
   const stop = (why: string): never => { throw new Error(`${join(WORK, 'wd', 'compact.jsonl')} ${why}. Run "node tools/ingest/wikidata-compact.ts" first, with the same MUSEUM_ROOT, MUSEUM_RAW and MUSEUM_WORK`); };
   if (!existsSync(file) || !existsSync(join(WORK, 'wd', 'compact.jsonl'))) stop('is not there');
   const meta = JSON.parse(readFileSync(file, 'utf8')) as CompactMeta;
   if (meta.v !== COMPACT_V) stop('was made by another version of the tool');
-  if (JSON.stringify(meta.name_languages) !== JSON.stringify(set.name_languages)) stop('was made for other languages ("name_languages")');
+  if (JSON.stringify(meta.name_languages) !== JSON.stringify(languages)) stop('was made for other languages ("name_languages")');
   const of = new Map(meta.parts.map((p) => [p.path, p.sha256]));
-  const other = parts.filter((p) => gate.usable(p) && of.get(p) !== gate.line(p).sha256.toLowerCase());
-  if (other.length) stop(`was not made of ${other.length} part file(s) of today, the first ${other[0]}`);
+  const other = parts.filter(([p, sha256]) => of.get(p) !== sha256.toLowerCase());
+  if (other.length) stop(`was not made of ${other.length} part file(s) of today, the first ${other[0]![0]}`);
   needQualifiers(['P580', 'P582', 'P585', 'P518']);
 }
 
@@ -144,7 +145,8 @@ export const importer: Importer = {
     const text = fileText(PLACES);
     const set = readSettings(text);
     const geo = join(ROOT, 'schema', 'geo');
-    return [text, fileText('museum.json'), String(COMPACT_V), ...(existsSync(geo) ? readdirSync(geo).filter((f) => /^units-.*\.json$/.test(f)).sort().map((f) => fileText(`schema/geo/${f}`)) : []),
+    const im = fileText(IM);
+    return [text, ...(im ? [IM, im] : []), fileText('museum.json'), String(COMPACT_V), ...(existsSync(geo) ? readdirSync(geo).filter((f) => /^units-.*\.json$/.test(f)).sort().map((f) => fileText(`schema/geo/${f}`)) : []),
       ...all(filesOf(run, set)).map((p) => {
         const found = run.harvest.find(p);
         return found ? JSON.stringify({ ...found.line, timestamp_utc: undefined, finished: found.state === 'finished' }) : `${p} ${run.harvest.isWithdrawn(p) ? 'withdrawn' : 'none'}`;
@@ -163,9 +165,11 @@ export const importer: Importer = {
     const areas = museumSchema<{ areas?: Area[] }>('areas', {}).areas ?? [];
     const admin = adminList();
     const table = areaByItem(areas, admin);
-    freshCompact(gate, files.parts, set);
+    freshCompact(files.parts.filter((p) => gate.usable(p)).map((p) => [p, gate.line(p).sha256]), set.name_languages);
     const ochaSource = `source/ocha-${country().slug as string}`;
-    const needed = ['source/wikidata', ...(files.pleiades.length ? ['source/pleiades'] : []), ...(files.thurayya ? ['source/al-thurayya'] : []), ...(files.units.length ? [`source/${UNITS_OF_IRAQ}`] : []), ...(files.ocha.length ? [ochaSource] : [])];
+    // The numbers of the places that islam.museum has published: the museum's own record gets the link (contracts/im.md, section 4).
+    const im = imSettings();
+    const needed = ['source/wikidata', ...(im ? ['source/islam-museum'] : []), ...(files.pleiades.length ? ['source/pleiades'] : []), ...(files.thurayya ? ['source/al-thurayya'] : []), ...(files.units.length ? [`source/${UNITS_OF_IRAQ}`] : []), ...(files.ocha.length ? [ochaSource] : [])];
     const lacking = needed.filter((id) => !run.record(id));
     if (lacking.length) throw new Error(`schema/sources.json has no ${lacking.join(', ')}: a record names it as its source`);
 
@@ -203,7 +207,7 @@ export const importer: Importer = {
       firstDatedYear: firstDatedYear(), harvested: files.parts.filter((p) => open.get(p)).map((p) => gate.dayOf(p)).sort().at(-1) ?? '',
       dayOf: (p) => gate.dayOf(p), urlOf: (p) => gate.line(p).source_url, mint: (slugs, keys) => gate.registry.mint('place', slugs, keys),
       mustNotMiss: must.map((r) => r.id), ...(gazetteer ? { gazetteer } : {}), ...(frame ? { frame } : {}), ...(outline ? { outline } : {}),
-      ...(pleiades ? { pleiades } : {}), ...(map ? { thurayya: { places: readThurayya(map.toString('utf8')), path: files.thurayya! } } : {}), ...(units ? { units } : {}), ...(pairs ? { pairs } : {}), ocha,
+      ...(pleiades ? { pleiades } : {}), ...(im ? { im: { commit: im.commit, of: numbersOfPlaces(openCommit(im.commit).records()) } } : {}), ...(map ? { thurayya: { places: readThurayya(map.toString('utf8')), path: files.thurayya! } } : {}), ...(units ? { units } : {}), ...(pairs ? { pairs } : {}), ocha,
       ...(files.towns ? { latin: () => { const b = read(files.towns!); return b ? readTowns(tablesIn(files.towns!, b), files.towns!) : []; } } : {}),
     });
     const unsaid = [...new Set(built.places.flatMap((p) => p.rec.src.map((s) => s.id)))].filter((id) => !run.record(id));

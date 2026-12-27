@@ -88,12 +88,12 @@ The one file that names the museum. `tools/lib/config.mjs` is the only reader; i
 **Everything about hosting is computed from the slug** by `hosting(slug)`: the hosts `<slug>.islam.museum` and
 `uat-<slug>.islam.museum`, the folder `<slug>/` in the buckets `islam-museum-search` and `islam-museum-uat`, the
 Worker names `<slug>-museum`, `<slug>-museum-uat`, `<slug>-museum-graph`, `<slug>-museum-graph-uat`, the repository
-`amado2k5/<slug>-museum`, the secret name `<SLUG>_INDEXNOW_KEY`, the rate-limit namespace of the graph Worker
+`amado2k5/<slug>-museum`, the secret name `<SLUG>_INDEXNOW_KEY` (a hyphen of the slug is an underscore there: `upperOf(slug)`, decision E40), the rate-limit namespace of the graph Worker
 (7300 + 10 × the museum's order in the family + 1 for production or 2 for UAT; Egypt and Morocco hold 7311, 7312,
 7321 and 7322) and the minute of its daily heartbeat. The slug must be in `registry/countries.json`, with the same
 Wikidata id and ISO code. `egypt/` and `morocco/` are closed: a tool that is asked for them stops (decision E4).
 `ownsKey(key, slug)` is the one guard that every writing tool asks; `tests/config.test.js` compares all of these
-values for the eight museums and against the two sisters.
+values for every museum of the registry and against the two sisters.
 
 Which graph database belongs to the museum stands in no file, because a part of its address is a part of a secret
 (decision E14). The database says it itself: the sync writes the museum's stamp (`<slug>-museum`) into it, and the
@@ -147,7 +147,7 @@ The record is Egypt's and Morocco's, unchanged, so their ingest library reads an
 | `stops[]` | For a route: ordered stops, each a record id or a named point, with its source |
 | `ext` | Identifiers in other systems (`wikidata`, `pleiades`, `geonames`, `viaf`, `im` for islam.museum, …) |
 | `img[]` | Media record ids; the first is the lead picture |
-| `src[]` | The sources of the record. Every fact, name, edge, stop and date points to one by index, and so do the fields in `x.s`; only a record with one source may leave the index out. At least one is required |
+| `src[]` | The sources of the record. Every fact, name, edge, stop and date points to one by index, and so do the fields in `x.s` (there `notes` and `im` say who wrote the words, where that is not the source of the fact); only a record with one source may leave the index out. At least one is required |
 | `prov` | Which tool or model wrote the record, and its version |
 | `own` | `"im"` when islam.museum owns the record; `"<slug>"` when a sister museum is its home (section 5d). Such a record is never edited here |
 | `imp` | Importance: 1 cornerstone, 2 major, 3 the rest |
@@ -346,7 +346,7 @@ of the record as it stands (`saw`), by two readers of whom neither wrote the rec
 ## 6. The base schema, and how a museum adds to it
 
 `schema/*.json` of the engine: `classes`, `kinds`, `predicates`, `flags`, `licences`, `values`, `wikidata-types`,
-`no-depiction`, `own-voice`, `graph`, `perspectives`, `quran-suras`, `quran-grams`. A museum's file of the same name adds keys; it cannot change the meaning of a base
+`no-depiction`, `own-voice`, `graph`, `perspectives`, `quran-suras`, `quran-grams`, `disputed-borders`. A museum's file of the same name adds keys; it cannot change the meaning of a base
 key (the check `schema` compares). The loader (`tools/lib/schema.ts`) merges the two, one level deep.
 
 Files that only a museum has: `periods.json`, `areas.json`, `admin.json`, `sources.json`, `holders.json`,
@@ -367,6 +367,7 @@ templates read.
 | `site/addresses.lock` | the address of every page that is not at the address of a class; `museum addresses:lock` writes it | `addresses` |
 | `museum.json`, `budgets.scripts` | the bytes of scripts that one page may load | `weight` |
 | `museum.json`, `budgets.fonts` | the bytes of typefaces that one page may load; asked of a museum that serves any | `weight` |
+| `schema/map-notes.json` | `notes`: the museum's sentence for the printed maps that show a disputed land (`land`) or for one map (`map`); without it such a map waits (`contracts/maps.md`, section 7b) | the ingest, `licences` |
 | `schema/search.json` | the spellings that are one in the museum's names, and its article (section 9) | the build, `search` |
 | `schema/graph.json` | `steps`: the order in which the records are loaded into the graph, most important first (`05-graph.md`, section 3) | `graph`, `museum graph:plan`, the sync |
 | `schema/own-voice.json` | only where a settled name holds a word that the museum's own voice does not use: the name and the reason | `own-voice` |

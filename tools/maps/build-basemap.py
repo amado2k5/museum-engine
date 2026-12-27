@@ -102,9 +102,11 @@ def configure(work: Path) -> None:
         Map.flat_cover = [tuple(x) for x in found["flat_cover"]]
 
 
-def fingerprint(plan: dict) -> str:
-    """What the intermediate files rest on. The day in the names of the archives is no part of it."""
-    kept = {k: v for k, v in plan.items() if k not in ("on", "archives", "notes", "colours", "credits", "pairs", "overlays")}
+def fingerprint(plan: dict, stage: str = "sources") -> str:
+    """What the files of a stage rest on. The day in the names of the archives is no part of it; the tiles rest on the colours and the
+    credits too."""
+    left = ("on", "archives", "notes", "raw", "pairs", "overlays", *(() if stage in ("tiles", "pack") else ("colours", "credits")))
+    kept = {k: v for k, v in plan.items() if k not in left}
     return hashlib.sha256(json.dumps(kept, sort_keys=True).encode()).hexdigest()
 
 
@@ -416,7 +418,6 @@ def stage_sources(args) -> dict:
                     if is_land(box(lon, lat, lon + 3, lat + 3).intersection(box(*Map.frame))):
                         gaps["cover_missing"].append(geodata.square_name(lat, lon))
     (folder / "gaps.json").write_text(json.dumps(gaps))
-    (folder / "plan.sha256").write_text(fingerprint(plan))
     configure(work)
     print(f"    squares of heights: {len(files)}, of them {len(coarse)} of 90 m; without a file: {len(gaps['sea'])} sea, {len(gaps['abroad'])} abroad, "
           f"{len(gaps['inside'])} on land inside the frame of the museum{': ' + ', '.join(gaps['inside']) if gaps['inside'] else ''}")
@@ -1245,6 +1246,34 @@ STAGES = {
 }
 
 
+def stamp_of(work: Path, stage: str, trial: bool) -> Path:
+    """The file that says from which plan a finished stage was made. The tiles of a trial are others than those of the map."""
+    return work / "stages" / f"{stage}{'-trial' if trial and stage == 'tiles' else ''}.sha256"
+
+
+def begin(args, stage: str, plan: dict) -> None:
+    """Every stage before this one must be finished, with the plan of today. From here on this stage and the later ones are not."""
+    names = list(STAGES)
+    at = names.index(stage)
+    for before in names[:at]:
+        stamp = stamp_of(args.work, before, args.trial)
+        if not stamp.exists() or stamp.read_text() != fingerprint(plan, before):
+            raise SystemExit(f"the files of the stage {before} in the work folder are not finished or not made from this plan: run all stages again")
+    if stage in ("tiles", "pack"):
+        stamp_of(args.work, stage, args.trial).unlink(missing_ok=True)
+        return
+    for later in names[at:]:
+        for trial in (False, True):
+            stamp_of(args.work, later, trial).unlink(missing_ok=True)
+
+
+def finish(args, stage: str, plan: dict) -> None:
+    if stage != "pack":
+        stamp = stamp_of(args.work, stage, args.trial)
+        stamp.parent.mkdir(exist_ok=True)
+        stamp.write_text(fingerprint(plan, stage))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--work", type=Path, default=None, help="the folder with inputs.json; the intermediate files go there too")
@@ -1268,9 +1297,7 @@ def main(argv: list[str] | None = None) -> int:
     for name in names:
         if name not in STAGES:
             parser.error(f"unknown stage {name}")
-    seen = args.work / "sources/plan.sha256"
-    if names[0] != "sources" and (not seen.exists() or seen.read_text() != fingerprint(plan)):
-        raise SystemExit("the plan is not the one that the files of the work folder were made from: run all stages again")
+    geodata.outside_raw(args.out, plan.get("raw"))
     os.environ.setdefault("OMP_NUM_THREADS", "1")
 
     report_path = args.work / "report.json"
@@ -1278,7 +1305,9 @@ def main(argv: list[str] | None = None) -> int:
     for name in names:
         print(f"stage {name}", flush=True)
         start = time.time()
+        begin(args, name, plan)
         result = STAGES[name](args)
+        finish(args, name, plan)
         seconds = round(time.time() - start, 1)
         report[name + ("-trial" if args.trial and name in ("tiles", "pack") else "")] = {"seconds": seconds, "result": result}
         report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")

@@ -1,7 +1,7 @@
 // The caption of a picture and the notice for a picture that the museum does not show.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { captionLicence, figure, originalFile, thumb, withheld } from '../site/kit/parts.ts';
+import { captionLicence, credit, figure, originalFile, thumb, withheld } from '../site/kit/parts.ts';
 import { recordView } from '../site/kit/views.ts';
 import { hasThumb, neverShown, picturesOf } from '../site/lib/labels.ts';
 import { schema } from '../tools/lib/schema.ts';
@@ -256,4 +256,11 @@ test('the museum gives the order of the groups of connections; without one the o
   assert.deepEqual(keys(), ['i-occurred_at-event', 'i-born_in-person', 'i-died_in-person', 'i-found_at-object']);
   assert.deepEqual(keys(['object', 'person', 'event']), ['i-found_at-object', 'i-born_in-person', 'i-died_in-person', 'i-occurred_at-event']);
   assert.deepEqual(keys(['i-died_in-person', 'event']), ['i-died_in-person', 'i-occurred_at-event', 'i-born_in-person', 'i-found_at-object']);
+});
+
+test('the note of the museum on a printed map stands before its credit, wherever the credit is printed', () => {
+  const store = { schema: { licences: CLASSES } } as unknown as Parameters<typeof credit>[0];
+  const m = (x: object) => ({ id: 'media/test-map', kind: 'map', label: 'A map', lic: 'pd', credit: 'A library', src: [], x }) as unknown as Parameters<typeof credit>[1];
+  assert.match(credit(store, m({ map_note: 'A made-up note & more.' })).s, /^<span class="m-map-note">A made-up note &amp; more\.<\/span> <span class="m-credit">/);
+  assert.match(credit(store, m({})).s, /^<span class="m-credit">/);
 });

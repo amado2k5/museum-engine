@@ -11,7 +11,7 @@
 // The output `matrix` (GITHUB_OUTPUT) is a JSON list of { country, upper, repository }. With --country it is one museum,
 // for the check of the secrets: the output is `country`, and the name of the secret must be that museum's own.
 import { appendFileSync } from 'node:fs';
-import { MUSEUMS } from '../lib/config.mjs';
+import { MUSEUMS, upperOf } from '../lib/config.mjs';
 import { isMain, parseArgs } from './lib/args.mjs';
 import { assertOpenEnvironment, environment, hosting } from './lib/environments.mjs';
 import { TEST_MUSEUM } from './lib/guard.mjs';
@@ -25,7 +25,7 @@ export function matrixOf(text) {
   if (wrong.length) throw new Error(`not a museum of this engine: ${wrong.map((slug) => JSON.stringify(slug)).join(', ')}. The museums are ${known.join(', ')}`);
   const twice = slugs.filter((slug, i) => slugs.indexOf(slug) !== i);
   if (twice.length) throw new Error(`named twice: ${[...new Set(twice)].join(', ')}`);
-  return slugs.map((slug) => ({ country: slug, upper: slug.toUpperCase(), repository: hosting(slug).repository }));
+  return slugs.map((slug) => ({ country: slug, upper: upperOf(slug), repository: hosting(slug).repository }));
 }
 
 /** The slug of one museum of the registry, spelled exactly, with the name of its own IndexNow secret. */

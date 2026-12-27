@@ -13,6 +13,7 @@
 // same MUSEUM_RAW and MUSEUM_WORK as the tool.
 import { writeFileSync } from 'node:fs';
 import { findBlocked } from '../safety/blocked.ts';
+import { outsideRaw } from '../lib/raw-guard.ts';
 import { allRecords } from '../ingest/lib/jsonl.ts';
 import { keepRules, reasonOut } from '../ingest/lib/leftout.ts';
 import { ids, wdEntities, wdLabels } from '../ingest/lib/wd.ts';
@@ -21,6 +22,7 @@ const args = process.argv.slice(2);
 const arg = (name: string): string | undefined => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
 const min = Number(arg('--min') ?? 10);
 const outFile = arg('--out');
+if (outFile) outsideRaw(outFile);
 const find = arg('--find')?.toLowerCase();
 
 const labels = wdLabels();

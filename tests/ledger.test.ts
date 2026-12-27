@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { compareDescriptions, compareYears, sameSubject } from '../tools/ingest/lib/joins.ts';
-import { compare, heirOf, numbers, readLedger, redirects, rowKey, takeOut, withoutRows, writeLedger, type LedgerLine, type State } from '../tools/ingest/lib/ledger.ts';
+import { compare, heirOf, numbers, readLedger, redirects, rowKey, sameThing, takeOut, withoutRows, writeLedger, type LedgerLine, type State } from '../tools/ingest/lib/ledger.ts';
 import type { Rec } from '../tools/ingest/lib/types.ts';
 
 const A = { id: 'source/a', loc: '1' }, B = { id: 'source/b', loc: '2' };
@@ -59,6 +59,13 @@ test('the address of a removed record leads to its place, its holder, or the lis
   const alive = (id: string) => /^(?:place|holder)\//.test(id);
   assert.deepEqual(redirects(table, [x], alive, () => true, ['object/back']).former, { 'object/old': 'place/p', 'object/older': 'place/p', 'object/x': 'place/p' });
   assert.deepEqual(redirects(table, [x], alive, () => false).former, { 'object/back': 'place/q', 'object/older': 'place/p' }, 'an address that was never published needs no row');
+});
+
+test('the same thing under another id: its class, its holder and its accession number, and no other record has them', () => {
+  const at = (id: string, number: string, holder = 'holder/h', k = 'accession number') => rec(id, { rel: [['held_by', holder]], facts: [{ k, v: number }] });
+  const find = sameThing([at('object/h-1', '95.28'), at('object/h-2', '08.185a, b'), at('object/h-3', '7'), at('object/h-4', '7'), at('object/g-1', '9', 'holder/g'), at('media/h-5', '5'), rec('object/h-6')]);
+  assert.deepEqual([find(at('object/altar', '95.28')), find(at('object/tiles', '08.185a,  B')), find(at('object/mas', '95.28', 'holder/h', 'object number'))], ['object/h-1', 'object/h-2', 'object/h-1']);
+  for (const [why, r] of [['two of them', at('object/pair', '7')], ['another holder', at('object/a', '9')], ['another class', at('object/b', '5')], ['no number', rec('object/c')], ['itself', at('object/h-1', '95.28')]] as const) assert.equal(find(r), undefined, why);
 });
 
 test('the ledger is one file for each source, sorted by path, and reads back as it was written', (t) => {

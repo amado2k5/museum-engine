@@ -468,7 +468,7 @@ of these is true:**
 - **f.** It is a natural feature with an English or Arabic article and five or more Wikipedias, without the five named below.
 
 **Pages that a program made say nothing about a place.** In the Wikipedias in Cebuano, Swedish, Waray, Dutch and Egyptian Arabic most pages about places were made by a program (`PROGRAM_WIKIPEDIAS`). They do not count for f, and a place of the list whose
-pages are all in these five does not pass by d. A place of the list without any page still passes. Points and names of such places may be used by a map. The decision is E39 in `docs/decisions.md`.
+pages are all in these five does not pass by d. A place of the list without any page still passes. Points and names of such places may be used by a map. The decision is E41 in `docs/decisions.md`.
 
 **This is rule A, and it is the rule for all eight museums.** It stands in `ingest/places.json` as `"floor": "A"`. No museum changes it without a decision in its
 `decisions.md`. The other value is "C": rule A, and every settlement with a position.

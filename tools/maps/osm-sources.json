@@ -1,0 +1,4 @@
+{
+ "about": "How a file of shapes says that it comes from OpenStreetMap: by its name, by the names of the services that cut borders out of it, or by their addresses (contracts/maps.md, section 5). No border is drawn from it (decision E30). inputs.ts, build-geo.py and site/kit/atlas.ts read this one pattern, without regard to capitals. A file under the ODbL counts as one of OpenStreetMap too.",
+ "pattern": "open[\\W_]*street[\\W_]*map|(?<![a-z])osm(?![a-z])|wambacher|geofabrik|overpass"
+}

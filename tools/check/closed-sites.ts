@@ -14,14 +14,15 @@ const OPEN = new Set(['cc0', 'cc-by', 'cc-by-sa', 'public-domain']);
 
 /** The fourth word of a row whose site turns away programs, and nobody else. */
 const PROGRAMS = 'programs';
-/** A day that the calendar has. */
-const isDay = (d?: string): boolean => /^\d{4}-\d\d-\d\d$/.test(d ?? '') && !Number.isNaN(Date.parse(d!)) && new Date(d!).toISOString().startsWith(d!);
+/** A day that the calendar has, and that has come (somewhere on earth it is already tomorrow). */
+const isDay = (d?: string): boolean => /^\d{4}-\d\d-\d\d$/.test(d ?? '') && !Number.isNaN(Date.parse(d!)) && new Date(d!).toISOString().startsWith(d!) && Date.parse(d!) <= Date.now() + 86_400_000;
 
-/** The row of the site that a URL belongs to, or undefined. A host stands for its subdomains. */
+/** The row of the site that a URL belongs to, or undefined. A host stands for its subdomains. Of several rows the strictest speaks: one that is closed to everybody goes before one that is closed to programs alone. */
 export function closedSite(url: string, sites: string[][]): string[] | undefined {
   let host: string;
   try { host = new URL(url).hostname.toLowerCase(); } catch { return undefined; }
-  return sites.find(([h]) => host === h || host.endsWith(`.${h}`));
+  const rows = sites.filter(([h]) => host === h || host.endsWith(`.${h}`));
+  return rows.find((r) => r[3] !== PROGRAMS) ?? rows[0];
 }
 
 export function closedProblems(sources: Source[], sites: string[][]): string[] {

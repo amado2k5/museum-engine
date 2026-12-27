@@ -24,10 +24,13 @@ test('a site that is closed to programs alone: its page is a source when it was 
   const page = { id: 'source/z', url: 'https://www.paper.example/news/1' };
   assert.deepEqual(closedProblems([{ ...page, read: 'chrome', read_on: '2026-12-27' }], list), []);
   assert.match(closedProblems([page], list).join(), /source\/z is a page of paper\.example, which is closed to programs/);
-  for (const bad of [{ read: 'chrome' }, { read_on: '2026-12-27' }, { read: 'chrome', read_on: '27 December' }, { read: 'chrome', read_on: '2026-02-31' }, { read: 'curl', read_on: '2026-12-27' }])
+  for (const bad of [{ read: 'chrome' }, { read_on: '2026-12-27' }, { read: 'chrome', read_on: '27 December' }, { read: 'chrome', read_on: '2026-02-31' }, { read: 'chrome', read_on: '2999-01-01' }, { read: 'curl', read_on: '2026-12-27' }])
     assert.ok(closedProblems([{ ...page, ...bad }], list).length >= 1, JSON.stringify(bad));
   // A site with a bot check stays closed, whatever the source says of itself.
   assert.match(closedProblems([{ id: 'source/x', url: 'https://example.com/a', read: 'chrome', read_on: '2026-12-27' }], list).join(), /which is closed to the museum/);
+  // Of a site and its subsite, or of two rows for one site, the strictest speaks, in either order.
+  for (const strict of ['shop.paper.example', 'paper.example']) for (const rows of [[list[1]!, [strict, 'a bot check', '2026-12-27']], [[strict, 'a bot check', '2026-12-27'], list[1]!]])
+    assert.match(closedProblems([{ id: 'source/s', url: 'https://shop.paper.example/a', read: 'chrome', read_on: '2026-12-27' }], rows).join(), /closed to the museum \(a bot check\)/);
   // The marks are read on every source, and a word that nobody knows opens nothing.
   assert.equal(closedProblems([{ id: 'source/o', url: 'https://other.org/', read: 'chrome' }], list).length, 1);
   assert.match(closedProblems([], [['a.example', 'why', '2026-12-27', 'program']]).join(), /the only word there is "programs"/);

@@ -554,6 +554,7 @@ with the new pin stand in the runbook ("When a museum takes a new version of the
   check, a refusal, a holder's terms, a decision of the museum. No page of it is a source.
 - A fourth word, `"programs"`, says that only the `robots.txt` of the site turns programs away. No script opens it. A page of it is a source when
   its own row in `schema/sources.json` says that it was read in Chrome, and on which day: `"read": "chrome", "read_on": "2026-12-27"`.
+- Where two rows fit one address, a site and its subsite for example, the strictest speaks.
 - Without the fourth word nothing opens. So every row of today stays as strict as it was, until somebody has read its reason and added the word.
 
 Beside it: no check names a missing record by its preview card (`cards/<class>/<name>.jpg`) any more, and the advice of the check `addresses` takes the

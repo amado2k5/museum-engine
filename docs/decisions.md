@@ -697,3 +697,19 @@ no longer copied until the class of the harvest is right), 2 withdrawn lines, an
 **Set aside.** A number for the label: a test of the check refuses it, and the test stays. A record with a label of more than 12 words names islam.museum alone. Also set aside: to take every cited source out of the terms of a copied record, whatever the record says: that is a wider door than is needed.
 
 **To reverse.** Take `notes` and `im` out of `tools/ingest/lib/words-of.ts` and `NUMBERED` in `tools/check/records.ts`. This decision was made by Claude Opus 5.6; the founder has not looked at it.
+
+## E41. An inscription says what is the stone's and what is the editor's (27 December 2026)
+
+**Decided.** Order E-11 built `tools/ingest/inscriptions.ts` after `contracts/inscriptions.md`. What the contract left open was decided on the way, each time on the stricter side.
+
+1. **Signs.** Letters that were never on the stone stand in `⟨ ⟩`, erased ones in `[[ ]]`, and a fact on the record says what the signs mean. Where an editor corrects the stone, the word of the stone stays.
+2. **A doubt goes with the edge.** `found_at` carries a note in the words of the edition when it says "near", "?", "stray" or "probably". "From" is `from_place`. "Between two places" is no place.
+3. **A translation that the file took from a printed book is not copied** (16 of DHARMA). The licence of the file does not reach the rights in the book.
+4. **A file that is away stops the step.** The step gives all its records in each run, so a missing file would take them away.
+5. **Oracc and eCUT are not read.** Iraq has 155,488 texts, and the contract says to stop at 20,000. The question stands in `docs/work-orders/QUESTIONS.md`.
+
+**What is given up.** Stones of IAph without a find-spot keep the city with a note, because the whole edition is about that city. A reader who misses the note takes it as certain.
+
+**Set aside.** To leave out inscriptions with a doubt about the place: the edition publishes them, and a page can say the doubt. To join DHARMA's places by their names: a name is no identifier.
+
+**To reverse.** Take the step out of `ingest/order.json`: the records go with the next import. This decision was made by Claude Opus 5.6; the founder has not looked at it.

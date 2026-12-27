@@ -31,6 +31,8 @@ Form of a question:
 | 2026-12-27 | E-13 | Chicago and Wellcome files give no page of the holder | Fable | 27 December 2026 |
 | 2026-12-27 | E-13 | `Probably made in` of the Met with a country and a city | Fable | 27 December 2026 |
 | 2026-12-27 | E-13 | The graph's hand-read statements do not hold `from_place` yet | a person | 27 December 2026 |
+| 27 December 2026 | E-11 | Iraq has 155,488 texts in Oracc, and the contract stops at 20,000 | Fable | |
+| 27 December 2026 | E-11 | The content-safety rule holds one Old Javanese charter (entry 18) | a person | |
 
 ## 27 December 2026 · E-15 · May a page link to a view of the moving map?
 
@@ -203,3 +205,26 @@ such a description. In both cases one line in `LICENSE-CONTENT.md` that names `s
 **The case.** By their templates alone, 3,328 of the 9,857 files of Turkey that say "Public domain" name only the law of one country, or a template that the list does not have; 2,681 say "old" without an age. Common ones: `PD-old` 1,357, `PD-old-auto-expired` 933, `PD-France` 1,009, `PD-Ottoman Empire` 725, `PD-1923` 410, `PD-anon-expired` 102, `PD-USGov` 34.
 **The options.** (a) They stay held. (b) The founder adds single names, for example `PD-USGov`, whose categories the group `government` already has in part.
 **What the work does meanwhile.** (a). The importer adds no word. The report counts every such name.
+
+## 27 December 2026 · E-11 · Iraq has 155,488 texts in Oracc, and the contract stops at 20,000
+
+**The case.** `contracts/inscriptions.md`, section 3.6, rule 6, says to count the P numbers with a find-spot in each country before the reader is written, and to stop over 20,000. Counted on 27 December 2026 from the archives (P numbers, each once):
+
+| | Archives | With an open statement | P numbers | Naming a place | In the country | In more than one project |
+|---|---|---|---|---|---|---|
+| Syria | 11 | 11 | 2,150 | 2,078 | about 1,800 | 379 |
+| Iraq | 197 | 197 (`epsd2-literary` is held all the same) | 201,306 | 160,422 | 155,488 by a word pattern; 108,039 of them with a text, 9,606 with a translation named | 133,595 |
+| Turkey (eCUT) | 1 | its statement says CC0, the manifest line CC BY-SA 3.0: the stricter one wins | **0** (769 Q numbers, 336 X) | – | – | – |
+
+The graph of one museum may take 170,000 records (`limits` in `derived/graph-plan.json`); the pages of so many texts were never measured.
+**The options.** (a) Syria alone: about 1,800 records, with a table of about a dozen place words. (b) Also Iraq, with a cap: the 9,606 texts with a translation, or fewer (royal inscriptions first). A page without a translation says little to a visitor.
+(c) All of Iraq: the pages, the search and the graph would need another design. (d) For eCUT a rule of its own: rule 2 (a Q number is no object) leaves out all of its texts. Whether each of its Q numbers is one stone was not checked.
+**What the work does meanwhile.** The stricter reading: no text of Oracc or eCUT is read. The step counts the archives and says so in its report. The other four editions do not depend on it. The builder would take (a) now and (b) with the 9,606.
+**Answer.**
+
+## 27 December 2026 · E-11 · The content-safety rule holds one Old Javanese charter (entry 18)
+
+**The case.** One inscription of DHARMA has a word in its text and its translation that entry 18 of the list matches. The gate holds the record back, as it must. It stands in the blocked report by its number alone.
+**The options.** (a) It stays held: one record of 311. (b) A person who may read the list adds an exception for this one record, in the form that the list has for exceptions.
+**What the work does meanwhile.** The stricter reading, (a).
+**Answer.**

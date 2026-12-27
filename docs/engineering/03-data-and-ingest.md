@@ -454,6 +454,30 @@ Three parts of the engine changed with it:
 
 For the tests, `tests/lib/im-repo.ts` makes a small islam.museum from `tests/fixtures/ingest/im/`, always with the same commit. After a change there run `node tests/lib/im-repo.ts`, write the commit into `fixture/ingest/im.json`, and make the fixture again (`tests/lib/fixture.ts`) with `IM_REPO` set.
 
+### 8d. Inscriptions (order E-11, built 27 December 2026)
+
+`tools/ingest/inscriptions.ts`, after `contracts/inscriptions.md`: one object for each inscription of the open editions, with its text. A museum turns it on with `ingest/inscriptions.json` and a step of the stage `inscriptions`, after `places`.
+It needs the record of each edition in `schema/sources.json` with its exact `terms` (IAph "CC BY 2.5", EDH and DHARMA "CC BY-SA 4.0"), and for EDH the outline `schema/geo/units-<level>.json`. It stops before it writes, and names what is missing.
+
+| Part | File | What it holds |
+|---|---|---|
+| Files | `lib/zip.ts`, `lib/table.ts`, `lib/xml-lite.ts` | an archive with a limit for each entry, a table by the names of its columns, XML without its `DOCTYPE` |
+| Readers | `lib/inscriptions-read.ts` | a row or a file becomes one `Stone`, in the words of the edition. They decide nothing about the museum |
+| Text | `lib/inscription-text.ts` | from the marks of the edition to signs: `[ ]` lost, `( )` written out, `⟨ ⟩` never on the stone, `[[ ]]` erased, `/` a new line |
+| Dates | `lib/inscription-dates.ts` | a date only from a statement that is wholly understood; else its words stay as a fact |
+| Words | `schema/inscriptions.json` | the codes and German words of the editions in English. A word that is in no table gives no fact and is listed |
+
+Four rules to know before a change:
+
+- **The step gives all its records in each run.** When a file that was imported cannot be read, the step stops: else its records would go.
+- **A place joins by its number in Pleiades** (EDH), by the settings (Palmyra, IAph), or by a row that a person wrote with a source (DHARMA). Never by a name.
+- **A doubt goes with the edge**, in `note`, in the words of the edition.
+- **The page makes the lines.** `textsOfStone` (`site/kit/parts.ts`) divides an edition and a transliteration at `/`.
+
+**After each import** a person reads `ingest/reports/inscriptions.md`: words in no table, places without a record, rows outside the country (a wrong point goes into `keep`), pairs that may be one stone, dates that were refused, and titles of DHARMA without a place (rows for `ingest/inscription-places.json`).
+
+For the tests, `tests/lib/inscriptions-made.ts` makes the four editions from made-up rows.
+
 ## 9. The two import orders of each museum
 
 1. **The first import** takes what is there on the day phase B starts, whatever the state of the collection.

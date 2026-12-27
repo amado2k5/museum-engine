@@ -67,6 +67,13 @@ test('the text of an inscription stands with its credit and its licence beside i
   assert.match((textsOfStone(v.texts) as { s: string }).s, /lang="ar"[\s\S]*Text: Test Editor, Test Inscriptions, <a href="https:\/\/creativecommons\.org\/licenses\/by-sa\/4\.0\/" rel="external license">CC BY-SA 4\.0<\/a>/);
 });
 
+test('an edition has a line for each line of the stone; a "/" in a translation stays', () => {
+  const x = { title: 'Text', lang: 'grc', credit: 'Test Editor' }, html = (role: string, text: string) => (textsOfStone([{ ...x, role, text }]) as { s: string }).s;
+  assert.equal(html('edition', 'τεστ / τε/στ').match(/<p><|<p>τ|<p>σ/g)?.length, 3);
+  assert.ok(!html('transliteration', 'testa/tana').includes('testa/tana'));
+  assert.match(html('translation', 'In 405/414 a test.'), /405\/414/);
+});
+
 test('an entry "none" counts as a line of a unit, and is a fault where the museum holds a record', () => {
   const u = { unit: 'T1', kind: 'province', name: 'Unit One' };
   const r = { page: true, label: 'Unit One', names: [{ t: '\u0648\u062d\u062f\u0629', lang: 'ar' }], geo: [1, 2] as [number, number], x: { chapter_lines: { 'period/one': 'A line.' }, chapter_none: ['period/two'] } };

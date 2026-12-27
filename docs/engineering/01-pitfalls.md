@@ -59,6 +59,7 @@ promise without one is not kept (Egypt's lesson `write-the-check-the-doc-promise
 | C9 | One U+FFFD failed a build after three hours | `encoding` runs first, in seconds | `encoding` |
 | C10 | Up to five memory disks and a kernel panic at the end of the Egypt run; every memory disk was wiped | Build output stays in the APFS image. One full build at a time, about four heavy processes. Memory and swap are read before a heavy step. Small commits, pushed often | practice; `docs/plan.md` |
 | C11 | `npx playwright install` removed the browsers of other projects | `PLAYWRIGHT_SKIP_BROWSER_GC=1` wherever a browser is installed | scripts and workflows |
+| C12 | At Pakistan's museum a note opened outside the window of every laptop (December 2026): an absolutely placed child of a grid took the column of its neighbours. All checks passed, because they measured the page as it loads and opened nothing | The browser check opens a few of each kind of control that says it opens something, on a phone, a tablet and a laptop, and measures again | `browser` (`opens`) |
 
 ## D. Scripts, text and transliteration
 

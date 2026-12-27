@@ -156,3 +156,17 @@ such a description. In both cases one line in `LICENSE-CONTENT.md` that names `s
 **What the work does meanwhile.** `REL_TYPES` holds `FROM_PLACE`. `statements.json` is not changed, so one test fails until a person has read the texts: "every statement is, word for word, the one that a person has read".
 
 **Answer.** Answered by the session eight-countries, 27 December 2026. Accepted. The second reader of the order, an AI model, read the four texts as Cypher and found the change right and safe; `tests/graph/statements.json` is changed exactly as option (a) says. Still open: whether `from_place` belongs in `PROVENANCE_TYPES`.
+
+## 2026-12-27 · E-12 · Morocco's roads have another form
+
+**The case.** Morocco's class `route` holds 28 stretches with a field `passes`. `contracts/routes.md` makes a road with `stops`. No field of the two is the same for the order of the places.
+**The options.** (a) keep the contract; whoever compares the roads of the museums maps `passes` to `stops`. (b) give one form both names.
+**What the work does meanwhile.** (a): the form of the contract.
+**Answer.**
+
+## 2026-12-27 · E-12 · A road with fewer than two places of the museum has no page
+
+**The case.** The floor asks for two connections (`floors.connections`). A named point is none. So a road with one joined place, or none, has no page of its own, only a row in the lists; its stops are then nowhere to be read. Palmyra–Soura is such a road as long as the museum has Palmyra alone.
+**The options.** (a) leave it: the places come with the museum's places, or a sentence of the museum gives the road an account. (b) a road with its stops is enough to read, and always has a page.
+**What the work does meanwhile.** (a).
+**Answer.**

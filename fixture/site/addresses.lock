@@ -43,6 +43,8 @@
 /all/place/kind/village/
 /all/place/t/
 /all/route/
+/all/route/kind/road/
+/all/route/kind/roman-road/
 /all/route/t/
 /all/source/
 /all/source/kind/book/
@@ -69,6 +71,7 @@
 /at/test-south/test-chapter-two/
 /chapters/
 /map/
+/route/test-town-alpha-test-town-beta/
 /script/test-script/
 /search/
 /shire/test-north/

@@ -402,6 +402,16 @@ Phase A writes the contracts that the thin slices use. The others are work order
 **After each import** a person reads `ingest/reports/objects.md`: the place words without a row, places joined beside words that no list knows (a namesake?), dates that gave no year, records with a word of loot or of a claim, and what was held.
 Then `museum flags:lock`. Each rule has a test that fails when the rule is switched off (`tests/objects-rules.test.ts`).
 
+### 8b. The Roman roads (order E-12, built 27 December 2026)
+
+`tools/ingest/routes.ts` reads one file, `datasets/itiner-e/route-segments-<country>.ndjson`; the rules of the line stand in `tools/ingest/lib/road.ts` (pure). The contract is `contracts/routes.md`.
+
+- **A stop is a place only by its Pleiades number**, which the file holds beside the name. So the step comes after `places`. Every other stop is a named point.
+- **The doubt goes with the road:** the fact `certainty` with the share of each word, `x.conjectured`, a sentence on the page, a note on a date that holds for a part alone, and broken lines on the map.
+- **al-Thurayya is not asked for.** A test proves it.
+- **The line of a road is in no record.** `tools/maps/route-lines.ts` writes `derived/geo/routes.geojson` from `x.segments` and the harvest; run it again after every import that changed a road.
+- **A file of identifiers is read once.** The gate used to parse the file again for every join by an identifier; a road has many, and Turkey's file has 13 MB. It now keeps the parsed values for the step and finds an identifier by an index (`lib/identifiers.ts`).
+
 ## 9. The two import orders of each museum
 
 1. **The first import** takes what is there on the day phase B starts, whatever the state of the collection.

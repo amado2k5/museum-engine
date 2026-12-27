@@ -675,3 +675,13 @@ no longer copied until the class of the harvest is right), 2 withdrawn lines, an
 - `--quick` in every run: it leaves the comparison out and does not say what waits.
 
 **To reverse.** Leave the variable out. To remove it: `tools/ingest/lib/states-memory.ts` and its uses in `harvest.ts`, `manifest.ts`, `manifest-report.ts` and `run.ts`. This decision was made by Claude Opus 5.6; the founder has not looked at it.
+
+## E39. Roads: a stop ties, and the page says how much is guessed (27 December 2026)
+
+**Decided** (order E-12, by Claude Sonnet 5.6; the founder has not looked at it).
+
+- A stop at a place of the museum ties a road to the country as an edge to a place does (`site/lib/floor.ts`). A road holds its places in `stops` and has no edges, so without this no imported road could have a page. The number of connections that a page needs is unchanged.
+- A road of which no part is certain says "This line is a scholar's reconstruction.", not "A part of this line": the second says less doubt than the source has.
+- A date that holds for some segments alone says so in its note.
+
+**Why.** A doubt goes with the fact. **To reverse.** The lines stand in `site/lib/floor.ts`, `site/kit/views.ts` and `tools/ingest/lib/road.ts`.

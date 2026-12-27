@@ -14,7 +14,7 @@ never take the same order. Numbers that an order hands back are written under it
 | E-09 | maps | in review; the trial builds of Syria and of the 90 m relief of Turkey are open and follow in a second pull request; the manifest lines of the extracts of Sudan and Algeria are missing | session eight-countries, 27 December 2026 | #62 | 56 map tests (24 in TypeScript, 32 in Python); plan of Syria: 1,352 tiles of zooms 4 to 10, 2 Class A operations, nothing held; scans of printed maps: accepted 62, 145, 75, 763, held 120, 23, 26, 13, `read-only` 0, 6, 0, 0 |
 | E-10 | library | open | | | |
 | E-11 | inscriptions (step 1: the rule for CC BY-SA; then the importer) | open; step 1 built (E29), read by its second reader, repaired (E37) | | step 1: #34; repairs: branch `wo/E-11-step-1-repairs` | |
-| E-12 | routes | open | | | |
+| E-12 | routes | in review; the trial plans on Syria, Turkey and Iraq and the second reader follow in a second pull request | session eight-countries, 27 December 2026 | | on the files alone, before joins: Syria 45 roads (20 dated), Turkey 195 (141), Iraq 0; 2 and 10 fewer than the contract measured, by step 7; secondary segments 121 and 1,137 |
 | E-13 | museum objects | in review | session eight-countries, 27 December 2026 | | repaired after the second reader; `npm run ci` green; each rule has a test that fails without it; the seven questions are answered |
 | E-14 | Wikimedia Commons and other pictures | open | | | |
 | E-15 | the moving map in the browser | in review | session eight-countries, 27 December 2026 | #43 | scripts of the page: 60,837 bytes compressed, of 75,000; Testland: 4 points in 2 files, 9 records left out (8 not sure, 1 by `no_points`); layout shift 0 in the four states at 390 and 1440 px; 85 new tests |

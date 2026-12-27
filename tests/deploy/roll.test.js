@@ -45,6 +45,11 @@ test('the pin changes, and nothing else in museum.json does', () => {
   assert.throws(() => repin('{"title":"x"}', { ref: 'v0.2.0', sha: SHA }), /no engine\.ref/);
   const yaml = 'uses: amado2k5/museum-engine/.github/workflows/deploy.yml@v0.1.0 # note\n  - uses: actions/checkout@abc\n# uses: amado2k5/museum-engine/x@v0.1.0\n';
   assert.equal(reuse(yaml, 'v0.2.0'), yaml.replace('deploy.yml@v0.1.0', 'deploy.yml@v0.2.0'));
+  // A museum that was pinned to a commit, before the engine had a version, gets the version in every line.
+  assert.equal(reuse(yaml.replace('deploy.yml@v0.1.0', `deploy.yml@${SHA}`), 'v0.2.0'), yaml.replace('deploy.yml@v0.1.0', 'deploy.yml@v0.2.0'));
+  // A call that names anything else would stay behind without a word, so it stops the museum.
+  for (const other of ['@points-of-the-slices', '@1234567', '@v0.1', '']) assert.throws(() => reuse(`    uses: amado2k5/museum-engine/.github/workflows/deploy.yml${other}\n`, 'v0.2.0', 'deploy.yml'), /^Error: deploy\.yml: uses: .* would stay as it is/, other);
+  assert.throws(() => reuse('    uses: "amado2k5/museum-engine/.github/workflows/deploy.yml@v0.1.0"\n', 'v0.2.0'), /would stay/);
   // The read-only checks follow the engine's main and are not pinned.
   const check = '    uses: amado2k5/museum-engine/.github/workflows/neo4j-check.yml@main\n';
   assert.equal(reuse(check, 'v0.2.0'), check);
@@ -64,6 +69,40 @@ test('a dry run prints the difference and changes nothing', (t) => {
   assert.equal(git(dir, 'rev-parse', 'HEAD'), before);
   assert.equal(git(dir, 'status', '--porcelain'), '');
   assert.equal(git(dir, 'branch', '--list', 'engine-*'), '');
+});
+
+test('a museum that was pinned to a commit moves to a version whole: the pin, every workflow and the tool that fetches the engine', (t) => {
+  const root = scratch(t);
+  const { dir } = museum(root, 'syria');
+  const old = 'abcdef0123'.repeat(4);
+  writeFileSync(join(dir, 'museum.json'), readFileSync(join(dir, 'museum.json'), 'utf8').replace('"v0.1.0", "sha": ""', `"${old}", "sha": "${old}"`));
+  for (const f of ['deploy', 'validate']) { const at = join(dir, `.github/workflows/${f}.yml`); writeFileSync(at, readFileSync(at, 'utf8').replaceAll('@v0.1.0', `@${old}`)); }
+  mkdirSync(join(dir, 'tools'));
+  writeFileSync(join(dir, 'tools/engine.mjs'), '// A copy that takes a commit too.\n');
+  git(dir, 'add', '.');
+  git(dir, 'commit', '--quiet', '-m', 'pinned to a commit');
+  main(['--ref', 'v0.2.0', '--sha', SHA, '--repos', join(root, 'repos'), '--countries', 'syria', '--date', '2026-12-26', '--write'], { log: () => {} });
+  const at = (file) => git(dir, 'show', `engine-v0.2.0:${file}`);
+  assert.deepEqual(JSON.parse(at('museum.json')).engine, { ref: 'v0.2.0', sha: SHA });
+  for (const f of ['deploy', 'validate']) assert.ok(at(`.github/workflows/${f}.yml`).includes('@v0.2.0') && !at(`.github/workflows/${f}.yml`).includes(old), f);
+  assert.equal(at('tools/engine.mjs'), readFileSync(join(TEMPLATE, 'tools/engine.mjs'), 'utf8').trim());
+});
+
+test('a museum can be moved to a full commit, and one with a call that cannot be moved is not touched', (t) => {
+  const root = scratch(t);
+  const [turkey, iraq] = [museum(root, 'turkey'), museum(root, 'iraq')];
+  const at = join(iraq.dir, '.github/workflows/media.yml');
+  writeFileSync(at, readFileSync(at, 'utf8').replace('@v0.1.0', '@some-branch'));
+  git(iraq.dir, 'commit', '--quiet', '-am', 'a branch');
+  const all = main(['--ref', SHA, '--repos', join(root, 'repos'), '--countries', 'turkey,iraq', '--date', '2026-12-26', '--write'], { log: () => {} });
+  const [one, other] = ['turkey', 'iraq'].map((slug) => all.find((r) => r.slug === slug));
+  assert.deepEqual([one.state, one.detail], ['committed', `branch engine-${SHA.slice(0, 7)}`]);
+  assert.deepEqual(JSON.parse(git(turkey.dir, 'show', `engine-${SHA.slice(0, 7)}:museum.json`)).engine, { ref: SHA, sha: SHA });
+  assert.ok(git(turkey.dir, 'show', `engine-${SHA.slice(0, 7)}:.github/workflows/deploy.yml`).includes(`@${SHA}`));
+  assert.equal(other.state, 'failed');
+  assert.match(other.detail, /media\.yml: uses: .*@some-branch would stay as it is/);
+  assert.deepEqual([git(iraq.dir, 'branch', '--list', 'engine-*'), git(iraq.dir, 'status', '--porcelain')], ['', '']);
+  assert.throws(() => main(['--ref', SHA, '--sha', '0'.repeat(40)], { log: () => {} }), (error) => error.usage === true);
 });
 
 test('--write commits on a branch and leaves the clone where it stood; --push pushes and opens one pull request', (t) => {
@@ -137,6 +176,15 @@ test('tools/engine.mjs of a museum: the named version at the named commit, or no
   const right = fetchEngine({ ref: 'v0.1.0', sha });
   assert.equal(right.status, 0, right.stderr);
   assert.equal(readFileSync(join(dir, '.engine/hello.txt'), 'utf8'), 'one');
+  // An annotated tag, a full commit, and a branch that has the name of a version: only a tag is a version.
+  git(engine, 'tag', '-a', '-m', 'A version', 'v0.2.0');
+  git(engine, 'branch', 'v0.3.0');
+  for (const ref of ['v0.2.0', sha]) { rmSync(join(dir, '.engine'), { recursive: true }); const got = fetchEngine({ ref, sha }); assert.equal(got.status, 0, got.stderr); assert.ok(existsSync(join(dir, '.engine/hello.txt'))); }
+  rmSync(join(dir, '.engine'), { recursive: true });
+  const branch = fetchEngine({ ref: 'v0.3.0', sha });
+  assert.deepEqual([branch.status, /has no version v0\.3\.0/.test(branch.stderr), existsSync(join(dir, '.engine'))], [1, true, false]);
+  assert.equal(fetchEngine({ ref: SHA, sha }).status, 1);
+  assert.equal(fetchEngine({ ref: 'v0.1.0', sha }).status, 0);
   // Work in the checkout is never thrown away.
   writeFileSync(join(dir, '.engine/hello.txt'), 'my own work');
   assert.match(fetchEngine({ ref: 'v0.1.0', sha: SHA }).stderr, /changes that are not committed/);

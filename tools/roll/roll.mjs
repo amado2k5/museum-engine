@@ -3,12 +3,15 @@
 //
 //   node tools/roll/roll.mjs --ref v0.2.0 --sha <commit> [--repos <folder>] [--countries turkey,iraq]
 //        [--date <YYYY-MM-DD>] [--write | --push]
+//   node tools/roll/roll.mjs --ref <commit> …     a museum can be pinned to a full commit too; --sha is then the same commit and may be left out
 //
 // Without --write or --push it changes nothing: it prints the difference that each museum would get.
 //   --write   makes the branch engine-<ref> from the branch that is checked out, and commits there
 //   --push    does the same, pushes the branch and opens a pull request with `gh`. It never merges.
 // In each museum it changes the pin of museum.json (engine.ref and engine.sha), the version of every
 // `uses: amado2k5/museum-engine/…@v1.2.3` line, and adds changelog.d/<date>-engine-<ref>.md.
+// It changes a line that names a full commit in the same way. A line of the engine that names anything else but `@main` stops the museum: nothing is written there.
+// `tools/engine.mjs` is the same file in every museum: a copy that differs is brought back to the engine's own.
 // A caller that follows `@main` (the read-only checks; tools/workflows/callers.mjs) names no version and stays as it is.
 // A museum that has changes of its own in the working folder is left alone and named; so is one without museum.json.
 import { execFileSync } from 'node:child_process';
@@ -20,7 +23,12 @@ import { isMain, parseArgs } from '../deploy/lib/args.mjs';
 import { MUSEUMS } from '../lib/config.mjs';
 
 export const REPOS = '/Volumes/country-build/repos';
-const USES = /^(\s*(?:-\s+)?uses:\s*amado2k5\/museum-engine\/[^@\s]+@)v\d+\.\d+\.\d+(?=\s|$)/gm;
+const USES = /^(\s*(?:-\s+)?uses:\s*amado2k5\/museum-engine\/[^@\s]+@)(?:v\d+\.\d+\.\d+|[0-9a-f]{40})(?=\s|$)/gm;
+/** Every call of the engine, whatever it names; a comment is none. */
+const CALL = /^\s*(?:-\s+)?uses:\s*['"]?amado2k5\/museum-engine\/[^@\s'"]+@?([^\s'"#]*)/gm;
+const VERSION = /^v\d+\.\d+\.\d+$/, COMMIT = /^[0-9a-f]{40}$/;
+/** The version as a branch and a sentence name it: a commit by its first digits. */
+const short = (ref) => (COMMIT.test(ref) ? ref.slice(0, 7) : ref);
 const usage = (message) => Object.assign(new Error(message), { usage: true });
 
 /** museum.json with a new pin. Only the two values change: the rest of the file keeps its bytes. */
@@ -39,8 +47,13 @@ export function repin(text, { ref, sha }) {
   return next;
 }
 
-/** A workflow whose calls of the engine name the new version. */
-export const reuse = (text, ref) => text.replace(USES, (_, before) => `${before}${ref}`);
+/** A workflow whose calls of the engine name the new version. A call that names neither a version, nor a commit, nor `@main` is an error: it would stay behind without a word. */
+export function reuse(text, ref, file = 'a workflow') {
+  const next = text.replace(USES, (_, before) => `${before}${ref}`);
+  const behind = [...next.matchAll(CALL)].filter((m) => m[1] !== ref && m[1] !== 'main').map((m) => m[0].trim());
+  if (behind.length) throw new Error(`${file}: ${behind.join('; ')} would stay as it is: it names no version, no full commit and not the main branch. Write it by hand`);
+  return next;
+}
 
 /** The files that change in the museum at `dir`: [{ path, before, after }]. */
 export function changesOf(dir, { ref, sha, date }) {
@@ -51,9 +64,12 @@ export function changesOf(dir, { ref, sha, date }) {
     if (after !== before) out.push({ path, before, after });
   };
   add('museum.json', (text) => repin(text, { ref, sha }));
+  const tool = 'tools/engine.mjs';
+  if (existsSync(join(dir, tool))) add(tool, () => readFileSync(new URL(`../../museum-template/${tool}`, import.meta.url), 'utf8'));
   const workflows = '.github/workflows';
-  if (existsSync(join(dir, workflows))) for (const name of readdirSync(join(dir, workflows)).filter((n) => /^[^.].*\.ya?ml$/.test(n)).sort()) add(`${workflows}/${name}`, (text) => reuse(text, ref));
-  if (out.length) add(`changelog.d/${date}-engine-${ref}.md`, () => `The museum is built and deployed with version ${ref} of the shared engine (commit ${sha.slice(0, 7)}).\n`);
+  if (existsSync(join(dir, workflows))) for (const name of readdirSync(join(dir, workflows)).filter((n) => /^[^.].*\.ya?ml$/.test(n)).sort()) add(`${workflows}/${name}`, (text) => reuse(text, ref, `${workflows}/${name}`));
+  const said = COMMIT.test(ref) ? `the shared engine at commit ${short(ref)}` : `version ${ref} of the shared engine (commit ${sha.slice(0, 7)})`;
+  if (out.length) add(`changelog.d/${date}-engine-${short(ref)}.md`, () => `The museum is built and deployed with ${said}.\n`);
   return out;
 }
 
@@ -90,7 +106,8 @@ export function rollOne(slug, dir, { ref, sha, date, write = false, push = false
   for (const change of changes) log(difference(change.path, change.before, change.after));
   if (!write && !push) return { slug, state: 'plan', detail: `${changes.length} file(s) would change` };
   if (git(dir, 'status', '--porcelain')) return left('its working folder has changes of its own');
-  const branch = `engine-${ref}`;
+  const branch = `engine-${short(ref)}`;
+  const title = `Move to ${COMMIT.test(ref) ? 'commit' : 'version'} ${short(ref)} of the engine`;
   const from = git(dir, 'rev-parse', '--abbrev-ref', 'HEAD');
   if (git(dir, 'branch', '--list', branch)) return left(`the branch ${branch} is there already`);
   git(dir, 'switch', '--quiet', '--create', branch);
@@ -100,10 +117,10 @@ export function rollOne(slug, dir, { ref, sha, date, write = false, push = false
       writeFileSync(join(dir, path), after);
     }
     git(dir, 'add', '--', ...changes.map((c) => c.path));
-    git(dir, 'commit', '--quiet', '-m', `Move to version ${ref} of the engine`, ...(trailer ? ['-m', trailer] : []));
+    git(dir, 'commit', '--quiet', '-m', title, ...(trailer ? ['-m', trailer] : []));
     if (!push) return { slug, state: 'committed', detail: `branch ${branch}` };
     git(dir, 'push', '--quiet', '--set-upstream', 'origin', branch);
-    const url = gh(['pr', 'create', '--base', 'main', '--head', branch, '--title', `Move to version ${ref} of the engine`, '--body', `The pin of \`museum.json\` and the \`uses:\` lines of the workflows name \`${ref}\` (${sha}). Made by \`tools/roll/roll.mjs\` of the engine. The checks of this pull request build the museum with that version.`], dir);
+    const url = gh(['pr', 'create', '--base', 'main', '--head', branch, '--title', title, '--body', `The pin of \`museum.json\` and the \`uses:\` lines of the workflows name \`${ref}\` (${sha}). Made by \`tools/roll/roll.mjs\` of the engine. The checks of this pull request build the museum with that version.`], dir);
     return { slug, state: 'opened', detail: url };
   } finally {
     // The clone stands where it stood: the branch waits beside it.
@@ -113,8 +130,10 @@ export function rollOne(slug, dir, { ref, sha, date, write = false, push = false
 
 export function main(argv, { log = console.log, gh } = {}) {
   const options = parseArgs(argv, { values: ['ref', 'sha', 'repos', 'countries', 'date', 'trailer'], flags: ['write', 'push'] });
-  if (!/^v\d+\.\d+\.\d+$/.test(options.ref ?? '')) throw usage('--ref is a version like v1.2.3');
-  if (!/^[0-9a-f]{40}$/.test(options.sha ?? '')) throw usage('--sha is the full commit of that version');
+  if (!VERSION.test(options.ref ?? '') && !COMMIT.test(options.ref ?? '')) throw usage('--ref is a version like v1.2.3, or a full commit');
+  if (COMMIT.test(options.ref)) options.sha ??= options.ref;
+  if (!COMMIT.test(options.sha ?? '')) throw usage('--sha is the full commit of that version');
+  if (COMMIT.test(options.ref) && options.ref !== options.sha) throw usage('--ref is a commit, and --sha names another one');
   const date = options.date ?? new Date().toISOString().slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw usage('--date is YYYY-MM-DD');
   const slugs = matrixOf(options.countries ?? Object.keys(MUSEUMS).filter((slug) => MUSEUMS[slug].order > 0).join(',')).map((one) => one.country);

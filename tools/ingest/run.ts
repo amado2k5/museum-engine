@@ -11,7 +11,6 @@ import { pathToFileURL } from 'node:url';
 import { ENGINE, ROOT } from '../lib/paths.ts';
 import { GATE_V, ImportRun, type StepResult } from './lib/gate.ts';
 import { INGEST } from './lib/harvest.ts';
-import { manifestRows } from './lib/manifest-report.ts';
 import { ALT, LINES } from './lib/own-words.ts';
 import { BLOCKED_FILE } from './lib/reports.ts';
 import { privateCheck } from '../safety/private/check.ts';
@@ -104,7 +103,7 @@ export async function ingest({ on, plan = false, quick = false, blockedReport, o
   const run = new ImportRun({ ...(on ? { on } : {}), plan, ...(blockedReport ? { blockedReport } : {}), steps: steps.map((s) => s.name) });
   const old = new Map((existsSync(STAMPS) ? (JSON.parse(readFileSync(STAMPS, 'utf8')) as { steps: Stamp[] }).steps : []).map((s) => [s.name, s]));
   // What the manifests say is about the harvest, so a plan writes it too.
-  run.report('manifest.md', 'What the manifests of the harvest say', 'Written by every `museum ingest`. A line that cannot be read stops nothing; a line for a person to decide is not copied until somebody decides.', await manifestRows(run.harvest, !quick));
+  await run.reportManifests(!quick);
   const stamps: Stamp[] = [];
   const rules = rulesOfToday(run.privateHash);
   let after = '';

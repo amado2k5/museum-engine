@@ -1,4 +1,7 @@
 // The museum in memory: every record, the edges in both directions, and what the build derives from them.
+import { mustRead, readContext } from '../../tools/safety/pictures/read.ts';
+import { pictureRule } from '../../tools/safety/pictures/rule.ts';
+import { setRule } from './rule.ts';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { cleanPicture } from './pictext.ts';
@@ -224,6 +227,12 @@ export function load(): Store {
     byClass.set('story', [...(byClass.get('story') ?? []), r].sort(byName));
     stories.set(s.slug, s);
   }
+  // The rule of the pictures is read here, from the records as data/ holds them, with the picture links, the pictures of the stories, the lines of
+  // the readers and the pack index: the same reading as the checks, the packer and the upload make (tools/safety/pictures/read.ts).
+  const linked = new Map<string, string[]>();
+  for (const l of [...readLinks(), ...storyPictures(all)]) linked.set(l.id, [...(linked.get(l.id) ?? []), ...l.img]);
+  const ruled = [...byId.values()].map((r) => (linked.has(r.id) ? { ...r, img: [...new Set([...(r.img ?? []), ...linked.get(r.id)!])] } : { ...r }));
+  const rule = pictureRule(ruled, mustRead(readContext(ruled)));
   // A framed page that nobody has read leaves the museum here, before anything is derived: no later step knows of it.
   const unread = leaveOutUnread(byId, () => [...readLinks(), ...storyPictures(all)]);
   for (const r of unread.values()) {
@@ -253,6 +262,7 @@ export function load(): Store {
   for (const r of [...byId.values()].sort((a, b) => (a.id < b.id ? -1 : 1))) {
     for (const e of r.rel ?? []) byId.get(e[1])?.inb.push([e[0], r.id, e[2]]);
   }
+  setRule({ byId }, rule);
   const store: Store = {
     byId, byClass, unread, chapters: CHAPTERS.filter((c) => !unread.has(c.id)), areas: museumSchema<{ areas: Area[] }>('areas', { areas: [] }).areas.filter((a) => !unread.has(a.id)).sort((a, b) => a.order - b.order),
     admin: museumSchema<Admin>('admin', { levels: [] }),

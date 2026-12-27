@@ -5,6 +5,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from '../../tools/lib/paths.ts';
 import { openMarkdown } from './prose.ts';
+import { ruleOf } from './rule.ts';
 import type { Store } from './store.ts';
 
 export const TEXTS_FILE = 'texts.jsonl.gz';
@@ -32,12 +33,19 @@ export function withoutWaiting(body: string, unread: { has: (id: string) => bool
   });
 }
 
+/** The Markdown without the `:: picture` of a picture that no page shows: the text file names no picture that the page leaves out. */
+export function withoutWithheld(body: string, shown: (id: string) => boolean): string {
+  return body.replace(/^::[ \t]*picture[ \t]+(.*?)[ \t]*\n(\n?)/gm, (whole, value: string) => (value.split(',').map((x) => x.trim()).filter(Boolean).every(shown) ? whole : ''));
+}
+
 const cache = new WeakMap<Store, Writing[]>();
 /** Every text whose page is in this build, ordered by id. */
 export function writings(store: Store): Writing[] {
   const known = cache.get(store);
   if (known) return known;
   const out: Writing[] = [];
+  const rule = ruleOf(store);
+  const shown = (id: string) => { const s = rule.of(id).state; return s === 'shown' || s === 'veiled'; };
   const base = join(ROOT, 'content', 'en');
   if (!existsSync(base)) return out;
   for (const cls of readdirSync(base).sort()) {
@@ -51,7 +59,7 @@ export function writings(store: Store): Writing[] {
       if (!r) continue;
       const { meta, body } = frontOf(readFileSync(join(dir, f), 'utf8'));
       if (!meta.by || !meta.written) continue;
-      out.push({ id: r.id, url: r.url, title: meta.title ?? r.label, by: meta.by, written: meta.written, ...(meta.revised ? { revised: meta.revised } : {}), cites: citesOf(body), text: openMarkdown(withoutWaiting(body, store.unread)) });
+      out.push({ id: r.id, url: r.url, title: meta.title ?? r.label, by: meta.by, written: meta.written, ...(meta.revised ? { revised: meta.revised } : {}), cites: citesOf(body), text: openMarkdown(withoutWithheld(withoutWaiting(body, store.unread), shown)) });
     }
   }
   cache.set(store, out);

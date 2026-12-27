@@ -41,6 +41,8 @@ export const PROPHETS: readonly { latin: string; arab: string; cased?: string }[
   { latin: 'isa|issa|jesus|yesus|gesu|iesus', arab: 'عيسى|يسوع' },
   { latin: 'muhamm[ae]d|moham+[ae]d|mahomet', arab: 'محمد' },
 ];
+/** Al-Khidr, whom the exegetes name in the story of Moses. Hızır, Hıdır and Khidr are first names too, so he does not stand in the list above. */
+export const KHIDR = { latin: 'khidh?r|khidh?ir|khizi?r|khezr|khed[ie]?r|hizir|hidir|chidr', arab: 'الخضر|خضر' };
 const LAST = PROPHETS.length - 1;
 const names = (list: typeof PROPHETS) => ({
   latin: list.map((p) => p.latin).join('|'),
@@ -89,18 +91,20 @@ const COMPANION = /(?<!\p{L})Companions?(?!\p{L}| of (?:the )?(?:Most |Order|Bat
 
 /** People of the first generation whose given names are common names today: the name alone, or with a title. Muhammad stands among the prophets. */
 const HOUSEHOLD = {
-  latin: 'ali|umar|omar|omer|uthman|othman|osman|usman|ebu ?bekir|abu ?bakr?|abubakar|hasan|hassan|husa[iy]n|huss?[ae]in|huseyin|fatim[ae]h?|fatma|khadij[ae]h?|hatice|a[iy]i?sh?ah?|ayesha|ayse|bilal|hamzah?|hafs[ae]h?|zaynab|zainab|zeynep|maryam|mariam|meryem|miriam|mary|marie|maria|asiyah?|hawwa|havva|hagar|hajar|hacer|sarah|salman (?:al |el |i )?faris[iy]',
+  latin: 'ali|umar|omar|omer|uthman|othman|osman|usman|ebu ?bekir|abu ?bakr?|abubakar|hasan|hassan|husa[iy]n|huss?[ae]in|huseyin|fatim[ae]h?|fatma|khadij[ae]h?|hatice|a[iy]i?sh?ah?|aisya[ht]?|ayesha|ayse|bilal|hamzah?|hafs[ae]h?|zaynab|zainab|zeynep|maryam|mariam|meryem|miriam|mary|marie|maria|asiyah?|hawwa|havva|hagar|hajar|hacer|sarah|salman (?:al |el |i )?faris[iy]',
   arab: 'علي|عمر|عثمان|أبو ?بكر|أبي بكر|الحسن|حسن|الحسين|حسين|فاطمة|خديجة|عائشة|بلال|حمزة|حفصة|زينب|مريم|آسية|حواء|هاجر|سارة',
 };
 /** What may stand behind the given name of one of them, and nothing else, when it is the whole of the name. */
 const HOUSEHOLD_CHAIN = '(?:,? \\(?(?:(?:al |as |el )?(?:siddiq|siddique|faruq|farooq|murtaza|murtada|mujtaba|zahra|kubra|habashi|sadiq)|(?:ibn|bin|b\\.|ibni) (?:abi|abu|ebi|ebu) (?:talib|talip)|(?:ibn|bin|b\\.) (?:al )?(?:khattab|hattab|affan|rabah|ali)|(?:bint|binti|b\\.) (?:khuwaylid|khuwailid|abi bakr|abu bakr|muhamm[ae]d|imran|jahsh|umar)|(?:the )?virgin|magdalene?|ana)\\)?)*';
 
-const HONOUR = '(?:prophet|prophete|nabi|nebi|hazrat|hazreti|hadrat|hz|sayyidina|sayyiduna|sidna|saint|st|imam|patriarch|king)';
+const HONOUR = '(?:prophet|prophete|nabi|nebi|hazrat|hazreti|hadrat|hz|sayyidina|sayyiduna|sayy?idah?|seyyide|sitti|siti|sidna|saint|st|imam|patriarch|king)';
 /** A title of honour in front of the name of a prophet, or the salutation behind it. */
-const HONOURED = new RegExp(`${latin(`(?:hazrat|hazreti|hadrat|hz\\.?|nebi|nabi|sayyidina|sayyiduna|sayyidatuna|sidna|nabiyullah) (?:i )?(?:${ALL.latin}|lut|lot|${HOUSEHOLD.latin})`)}|${latin(`(?:${ALL.latin}) (?:alayhi ?s ?salam|aleyhisselam|alaihis ?salam|a\\. ?s\\.|pbuh|\\(as\\)|\\(a\\. ?s\\.\\)|saw)`)}|${arabic(`(?:حضرت|سيدنا|سيدتنا|نبي الله) (?:${ALL.arab}|${HOUSEHOLD.arab})`)}|${arabic(`(?:الإمام|السيدة) (?:علي|الحسن|الحسين|فاطمة|زينب|خديجة|عائشة|مريم)(?= *(?:$|[^\\p{L} ]))`)}|${arabic(`(?:${HOUSEHOLD.arab}) (?:(?:عليه|عليها) السلام|علیہ السلام|رضي الله|رضی اللہ)`)}|${arabic(`(?:${ALL.arab}) (?:عليه|علیہ|صلى الله)`)}`, 'u');
-/** The whole of a name is that of a prophet, with nothing beside it but what tells which one. */
-const WHOLE = new RegExp(`^(?:${HONOUR}\\.? )*(?:${ALL.latin}|lut|lot|job)(?:,? \\(?(?:in islam|(?:the |le |der )?(?:prophet|prophete|patriarch|baptist)|peygamber|(?:al |el )?khalil(?: ?ullah| allah)?|al masih|christ|(?:ibn|bin|b\\.|son of) (?:maryam|mary|imran|amram|ishaq|isaac|yaqub|jacob|ibrahim|abraham|dawud|david|zakariyya|zakariya|matta|amittai|abd ?allah|abdullah)|of nazareth|biblical figure)\\)?)*$`, 'u');
-const WHOLE_ARABIC = new RegExp(`^(?:(?:النبي|نبي الله|حضرت|سيدنا|پیامبر|پیغمبر) )*(?:${ALL.arab})(?: (?:عليه السلام|علیہ السلام|الخليل|خليل الله|المسيح|(?:بن|ابن) (?:مريم|عمران|إسحاق|يعقوب|إبراهيم|داود|زكريا|متى|عبد ?الله)))*$`.replace(/[\u0600-\u06ff]+/g, fold), 'u');
+const HONOURED = new RegExp(`${latin(`(?:hazrat|hazreti|hadrat|hz\\.?|nebi|nabi|sayyidina|sayyiduna|sayyidatuna|sidna|nabiyullah) (?:i )?(?:${ALL.latin}|luth?|lot|${KHIDR.latin}|${HOUSEHOLD.latin})`)}|${latin(`(?:${ALL.latin}|luth?|${KHIDR.latin}) (?:alayhi ?s ?salam|aleyhisselam|alaihis ?salam|a\\. ?s\\.|pbuh|\\(as\\)|\\(a\\. ?s\\.\\)|saw)`)}|${arabic(`(?:حضرت|سيدنا|سيدتنا|نبي الله) (?:${ALL.arab}|${KHIDR.arab}|${HOUSEHOLD.arab})`)}|${arabic(`(?:الإمام|السيدة) (?:علي|الحسن|الحسين|فاطمة|زينب|خديجة|عائشة|مريم)(?= *(?:$|[^\\p{L} ]))`)}|${arabic(`(?:${HOUSEHOLD.arab}) (?:(?:عليه|عليها) السلام|علیہ السلام|رضي الله|رضی اللہ)`)}|${arabic(`(?:${ALL.arab}|${KHIDR.arab}) (?:عليه|علیہ|صلى الله)`)}`, 'u');
+/** The whole of a name is that of a prophet, with nothing beside it but what tells which one. "الخضر" alone is a market, a village or a man too: the wide net reads it. */
+const WHOLE = new RegExp(`^(?:${HONOUR}\\.? )*(?:${ALL.latin}|lut|lot|job|(?:al )?(?:${KHIDR.latin}))(?:,? \\(?(?:in islam|(?:the |le |der )?(?:prophet|prophete|patriarch|baptist)|peygamber|(?:al |el )?khalil(?: ?ullah| allah)?|al masih|christ|(?:ibn|bin|b\\.|son of) (?:maryam|mary|imran|amram|ishaq|isaac|yaqub|jacob|ibrahim|abraham|dawud|david|zakariyya|zakariya|matta|amittai|abd ?allah|abdullah)|of nazareth|biblical figure)\\)?)*$`, 'u');
+const BEFORE_ARABIC = '(?:النبي|نبي الله|حضرت|سيدنا|پیامبر|پیغمبر) ';
+const BEHIND_ARABIC = ' (?:عليه السلام|علیہ السلام|الخليل|خليل الله|المسيح|(?:بن|ابن) (?:مريم|عمران|إسحاق|يعقوب|إبراهيم|داود|زكريا|متى|عبد ?الله))';
+const WHOLE_ARABIC = new RegExp(`^(?:(?:${BEFORE_ARABIC})*(?:${ALL.arab})(?:${BEHIND_ARABIC})*|(?:${BEFORE_ARABIC})+(?:${KHIDR.arab})(?:${BEHIND_ARABIC})*|(?:${KHIDR.arab})(?:${BEHIND_ARABIC})+)$`.replace(/[\u0600-\u06ff]+/g, fold), 'u');
 
 const WHOLE_HOUSEHOLD = new RegExp(`^(?:${HONOUR}\\.? )*(?:${HOUSEHOLD.latin})${HOUSEHOLD_CHAIN}$`, 'u');
 const WHOLE_HOUSEHOLD_ARABIC = new RegExp(`^(?:(?:الإمام|السيدة|حضرت|سيدنا|القديسة) )*(?:${HOUSEHOLD.arab})$`.replace(/[\u0600-\u06ff]+/g, fold), 'u');
@@ -121,6 +125,11 @@ const NAME = new RegExp(latin(ALL.latin), 'gu');
 const NAME_CASED = new RegExp(latin(ALL.cased), 'gu');
 const NAME_HOUSEHOLD = new RegExp(latin(HOUSEHOLD.latin), 'gu');
 const NAME_ARABIC = new RegExp(arabic(ALL.arab), 'gu');
+/** Names of the household and of the prophets in Arabic script, as a title of a picture uses them: two of them joined by "and", or one in front of the words of a scene. One such name alone is a common name. */
+const ANY_ARABIC = `(?:${ALL.arab}|${HOUSEHOLD.arab})`;
+const PICTURE_WORD = '(?:(?:لوحة|صورة|رسم|منمنمة|نگاره|نقاشي|تصوير|مينياتور|تابلو) (?:ل|من|از|عن)? ?)?';
+const HOUSEHOLD_PAIR = new RegExp(arabic(`${ANY_ARABIC} و ?${ANY_ARABIC}`), 'u');
+const HOUSEHOLD_SCENE = new RegExp(`^${PICTURE_WORD}${`(?:${HOUSEHOLD.arab})`} (?:في|عند|أمام|قبل|بعد|على|مع|يدخل|يخطب|يقاتل|يفتح|يحارب|يبارز|يستلم|يتسلم|در|بر|میں|پر|کے|کی)(?!\\p{L})`.replace(/[\u0600-\u06ff]+/g, fold), 'u');
 const MUHAMMAD = new RegExp(`^(?:${PROPHETS[LAST]!.latin})$`, 'u');
 const MUHAMMAD_ARABIC = new RegExp(`${fold(PROPHETS[LAST]!.arab)}$`, 'u');
 
@@ -139,6 +148,59 @@ const TYPES = new RegExp([
   ].join('|')),
   arabic('(?:ال)?معراج|(?:ال)?براق|(?:ال)?مسيح|(?:ال)?عذراء|(?:ال)?صلب|صلب المسيح|(?:ال)?بشارة|والدة الإله|العائلة المقدسة|قصص الأنبياء|سير نبي|حمزة نامه|حمزہ نامہ|فال ?نامه|فالنامہ|(?:ال)?عشاء الأخير|سفينة نوح|کشتی نوح|کشتی نوح|حضرت مریم'),
 ].join('|'), 'u');
+
+/**
+ * The forms of honour by which a title names the Prophet Muhammad without his name, in Turkish, Indonesian and Malay, Urdu, Persian and Arabic, and
+ * the Imams of his household as Persian and Urdu name them. Read in the words of a picture only: a line about a person uses them of somebody else.
+ */
+const UNNAMED = new RegExp([
+  latin([
+    'efendimiz\\w*|peygamber efendi\\w*|(?:resul|rasul) ?i ?ekrem\\w*|allah (?:in )?resulu\\w*|fahr ?i ?(?:kainat|alem)\\w*|server ?i ?(?:kainat|enbiya)\\w*|kainatin efendisi\\w*|hatem ?u ?l ?enbiya\\w*|iki cihan (?:gunesi|serveri)\\w*',
+    '(?<!(?:sri|seri|paduka|duli|tuanku|sang) )baginda(?! (?:raja|sultan|ratu|maharaja|kaisar|permaisuri|yang di ?pertuan))|junjungan (?:kita|alam|besar|umat)|kanjeng (?:nabi|rasul)|penghulu (?:para )?(?:nabi|rasul)|penutup (?:para )?nabi|khatamun nabiyyin',
+    'seal of the prophets|sceau des prophetes|sayyid al mursalin|khatam (?:al |an |un )?(?:nabiyy?in|anbiya)',
+  ].join('|')),
+  arabic([
+    'آنحضرت|آنحضور|آں حضرت|آن حضرت|حضور (?:اكرم|پاک|پرنور|انور|اقدس|صلى)|سركار (?:دو ?عالم|مدينه|دو ?جهان|كائنات|رسالت)|سرور (?:كائنات|كونين|عالم|انبياء|دو ?عالم)|آقائے (?:دو جهان|نامدار|كائنات)',
+    'صلى الله عليه|(?:نبي|رسول|پيغمبر|پيامبر) (?:اكرم|كريم|پاک|مكرم|اعظم|خاتم|اسلام|رحمت|گرامي)|خاتم (?:ال)?(?:نبيين|انبياء|مرسلين|پيامبران)|ختم (?:ال)?(?:مرسلين|رسل)|رحمة? ?(?:ال)?للعالمين|فخر (?:كائنات|موجودات|دو عالم)|حبيب (?:خدا|الله)|سيد (?:ال)?(?:مرسلين|انبياء|كونين)',
+    '(?:امام|مولا|مولى|امير ?المؤمنين) (?:علي|حسن|حسين)|شير خدا|اسد الله الغالب',
+  ].join('|')),
+].join('|'), 'u');
+/** "the Messenger", with its capital: a messenger of a king is written small. */
+const MESSENGER = /(?<!\p{L})(?:[Tt]he|[Ll]e|[Oo]ur) (?:Holy |Noble |Blessed )?Messenger(?!\p{L})/u;
+
+/**
+ * The named scenes of the life of the Prophet and of the first generation that painters show: a title that names the scene shows its figures, whoever
+ * it names. A photograph of the place of such an event is the usual harmless hit, and a reader says so. Read in the words of a picture only.
+ */
+const BATTLES = 'badr|uhud|ohod|the trench|the ditch|khandaq|khaybar|khaibar|hunayn|tabuk|mu ?tah?|the camel|siffin|yarmo?uk|qadisiyy?ah?|karbala|kerbala|nahrawan';
+const SCENES = new RegExp([
+  latin([
+    'farewell (?:sermon|pilgrimage|hajj|address)|sermon d adieu|pelerinage d adieu|veda (?:hutbesi|hacci)\\w*|khutbah? (?:al )?wada\\w*|haji wada\\w*|hajjat al wada\\w*',
+    '(?:splitting|cleaving|division|sundering) of the moon|moon splitting|shaqq al qamar|sakk ?i kamer\\w*|ayin (?:ikiye )?(?:yarilmasi|bolunmesi)|(?:terbelahnya|pembelahan) bulan',
+    'night journey|voyage nocturne|isra (?:and |wa ?l? ?|ve |dan )?mi ?raj|perjalanan malam',
+    '(?:cave|grotto) of (?:mount )?(?:hira|thawr|thaur)|(?:hira|thawr|thaur) cave|gua (?:hira|tsur|thur)|(?:hira|sevr) magara\\w*|ghar ?e? ?(?:hira|thawr|sawr)|grotte (?:de|du) (?:mont )?(?:hira|thawr)',
+    '(?:pledge|oath|allegiance) (?:of|at|under) (?:al )?(?:aqabah?|ridwan|the tree)|bay ?at? (?:al |ur |ar )?(?:aqabah?|ridwan)|(?:akabe|ridvan) biat\\w*|baiat (?:aqabah|ridwan)',
+    '(?:treaty|truce|peace|pact) of (?:al )?huda[iy]biyy?ah?|(?:al )?huda[iy]biyy?ah?|hudeybiye\\w*',
+    '(?:conquest|opening|liberation|capture) of (?:mecca|makkah?)|(?:entry|entrance|entering|return) (?:in)?to (?:mecca|makkah?|medina|madinah?|yathrib)|fath(?:u)? (?:makkah?|mecca)|mekke ?(?:nin|ye)? ?(?:fethi|giris)\\w*|medine ?ye ?giris\\w*|penaklukan (?:kota )?mekk?ah|(?:prise|conquete) de la mecque',
+    '(?:hijra|hijrah|hegira|hegire|migration|flight|emigration) to (?:medina|madinah?|yathrib|abyssinia)|hijrah ke (?:madinah|habasyah)|medine ?ye hicret\\w*',
+    `(?:battle|day|ghazwa|ghazwat|expedition|campaign|raid|siege|gates?) (?:of|at) (?:${BATTLES})|bataille (?:de|d|du) (?:la )?(?:badr|uhud|ohod|tranchee|fosse|khaybar|hunayn|tabouk|chameau|siffin|yarmouk|kerbala|karbala)`,
+    '(?:bedir|uhud|hendek|hayber|huneyn|tebuk|mute|cemel|siffin|yermuk|kadisiye|kerbela) (?:savas|gazve|muharebe|vaka|seferi)\\w*|perang (?:badar|uhud|khandaq|parit|khaibar|hunain|tabuk|mu ?tah|jamal|siffin|yarmuk|qadisiyah|karbala)',
+    'ghadir (?:e )?khumm?|gadir ?i ?hum\\w*|ghadir khum|event of the (?:cloak|mantle)|(?:ahl|ashab) al kisa|mubahalah?|year of (?:sorrow|the elephant)|martyrdom of (?:imam )?(?:hus[ae]yn|hussein|husain|ali|hamzah?)',
+  ].join('|')),
+  arabic([
+    'حجة الوداع|خطبة (?:حجة )?الوداع|انشقاق القمر|شق ?القمر|غار (?:حراء?|ثور)|ليلة الإسراء|الإسراء والمعراج|شب معراج|واقعه معراج|بيعة (?:العقبة|الرضوان|الشجرة)|بيعت (?:عقبه|رضوان)|صلح (?:ال)?حديبية|فتح مكة|عام الحزن|عام الفيل',
+    'غزوة (?:بدر|أحد|الخندق|خندق|الأحزاب|خيبر|حنين|تبوك|مؤتة)|(?:جنگ|معركة|موقعة|واقعة|يوم) (?:بدر|أحد|الخندق|خندق|خيبر|حنين|تبوك|الجمل|جمل|صفين|اليرموك|يرموک|القادسية|قادسيه|كربلاء?|الطف|نهروان)|غدير خم|حديث الكساء|(?:ال)?مباهلة|الهجرة (?:النبوية|إلى (?:المدينة|الحبشة))|هجرت (?:به )?(?:مدينه|حبشه)',
+  ].join('|')),
+].join('|'), 'u');
+
+/** The word that makes a title one of the Prophet without his name, or the name of a painted scene of the first generation; or nothing. For the words of a picture. Pure. */
+export function sceneWords(source: string): string | undefined {
+  for (const n of [normalise(source, { join: true }), normalise(source)]) {
+    const m = UNNAMED.exec(n.text) ?? MESSENGER.exec(n.cased) ?? SCENES.exec(n.text);
+    if (m) return m[0].trim();
+  }
+  return undefined;
+}
 
 /** The figurative kinds: a picture of one of these needs a review whatever its title says. */
 const KINDS = new RegExp([
@@ -161,7 +223,7 @@ export function figurativeWord(source: string): string | undefined {
 }
 
 const HOLY_NAME = `(?:(?:the |al |hz\\.? |hazrat |hazreti |hazrati |nabi |nebi |prophet |sayyidina |sidna |saint |st\\.? |imam |our |lady |blessed |holy |virgin |le |la |sainte )*(?:${ALL.latin}|lot|lut|${HOUSEHOLD.latin}|prophet|nabi|companions?|apostles?|nativity|annunciation|transfiguration|resurrection|ascension|virgin|virgin mary|christ|theotokos|dormition|holy family)(?: (?:and|et|ve|dan) (?:${ALL.latin}|${HOUSEHOLD.latin}))?)(?! (?:ibn|bin|bint|b\\.) )`;
-const BUILDING = 'mosques?|shrines?|mausoleum|tombs?|church(?:es)?|cathedral|basilica|chapel|monastery|convent|madrasah?|school|maqam|makam|masjid|mosquee|eglise|mausolee|tombeau|couvent|ecole|camii?|turbe(?:si)?|kilise(?:si)?|gereja|minaret|dome|citadel|gate';
+export const BUILDING = 'mosques?|shrines?|mausoleum|tombs?|church(?:es)?|cathedral|basilica|chapel|monastery|convent|madrasah?|school|maqam|makam|masjid|mosquee|eglise|mausolee|tombeau|couvent|ecole|camii?|turbe(?:si)?|kilise(?:si)?|gereja|minaret|dome|citadel|gate';
 const BUILDING_ARABIC = 'مسجد|جامع|مقام|ضريح|قبر|كنيسة|دير|مزار|مدرسة|قبة';
 /** A building that bears a holy name shows nobody: "Mosque of Ali", "Nabi Yunus Mosque", "Church of the Nativity". Only the name goes; every other word is read. */
 const NAMED_BUILDING = new RegExp([
@@ -245,7 +307,7 @@ export function holyWords(source: string, reading: Reading, known: Known = {}): 
     if (reading === 'text') n = blank(n, NOT_HIMSELF);
     if (reading === 'picture' && known.building) n = blank(n, NAMED_BUILDING);
     const text = n.text.trim();
-    const m = WORDING.exec(n.text) ?? COMPANION.exec(n.cased) ?? HONOURED.exec(n.text) ?? (reading === 'picture' ? TYPES.exec(n.text) : null);
+    const m = WORDING.exec(n.text) ?? COMPANION.exec(n.cased) ?? HONOURED.exec(n.text) ?? (reading === 'picture' ? TYPES.exec(n.text) ?? UNNAMED.exec(n.text) ?? MESSENGER.exec(n.cased) ?? SCENES.exec(n.text) : null);
     if (m) return m[0].trim();
     if (!king && (WHOLE.test(text) || WHOLE_ARABIC.test(text))) return text;
     if (!known.later && (WHOLE_HOUSEHOLD.test(text) || WHOLE_HOUSEHOLD_ARABIC.test(text))) return text;
@@ -263,6 +325,8 @@ export function holyWords(source: string, reading: Reading, known: Known = {}): 
     if (reading === 'picture') {
       for (const f of n.text.matchAll(NAME_HOUSEHOLD)) if (alone(n.cased, f.index, f.index + f[0].length)) return f[0];
       for (const f of n.text.matchAll(NAME_ARABIC)) if (!MUHAMMAD_ARABIC.test(f[0])) return f[0];
+      const pair = HOUSEHOLD_PAIR.exec(n.text) ?? HOUSEHOLD_SCENE.exec(n.text);
+      if (pair) return pair[0].trim();
     }
   }
   return undefined;

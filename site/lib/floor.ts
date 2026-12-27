@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { floorNumber } from '../../tools/lib/floors.ts';
 import { ROOT } from '../../tools/lib/paths.ts';
 import { picturesOf } from './labels.ts';
+import { ruleOf } from './rule.ts';
 import type { R, Store } from './store.ts';
 
 /** The classes to which the floor applies. A place, a source or a chapter always has its page. */
@@ -27,7 +28,8 @@ export function standingOf(store: Pick<Store, 'byId'>, r: R, account = hasAccoun
   }
   return {
     account, connections: others.size,
-    picture: picturesOf(r).some((id) => Boolean(store.byId.get(id)?.file)),
+    // A picture counts when a visitor can see it: shown, or behind its notice (the rule of the pictures).
+    picture: picturesOf(store, r).some((id) => Boolean(store.byId.get(id)?.file) && ['shown', 'veiled'].includes(ruleOf(store).of(id).state)),
     // What binds it to the country: the line that says so, or its area or chapter, which only a link to the country gives.
     tie: Boolean(r.tie ?? r.area ?? r.chapter ?? r.rel?.some((e) => store.byId.get(e[1])?.cls === 'place')),
   };

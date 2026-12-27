@@ -1,6 +1,7 @@
 // Builds the whole site of a museum. A build is a function of the commit: no clock, no random number, sorted output.
 // The engine loads the records, writes the assets, asks the museum's module for every page, and writes what every
 // museum has in the same form: the search, the redirects, the sitemaps, the open data, the report and the manifest.
+import { ruleOf } from './lib/rule.ts';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -123,6 +124,12 @@ export async function build(o: BuildOptions = {}): Promise<{ pages: number; file
 
   console.log(timings.map(([k, ms]) => `${String(ms).padStart(7)} ms  ${k}`).join('\n'));
   console.log(`${pages} pages, ${out.files.size} files, ${Math.round(timings.reduce((n, [, ms]) => n + ms, 0) / 100) / 10} s`);
+  // The rule of the pictures (tools/safety/pictures/rule.ts) has held back every picture that the checks would refuse, whatever its flags say. A picture
+  // that it held back without a flag is a fault of the data: the pages are written without it, and the build ends with an error.
+  const rule = ruleOf(store);
+  const held = [...rule.held.values()].filter((v) => v.state !== 'veiled').length;
+  console.log(`pictures: ${held} withheld by the rule (${rule.waiting} of them wait for a look), ${rule.unflagged} withheld without a flag that says so`);
+  if (rule.unflagged) throw new Error(`${rule.unflagged} pictures are withheld by the rule of the pictures and carry no flag that says so. No page shows them. Run "museum check": the check "depiction" names each.`);
   return { pages, files: out.files.size, counts };
 }
 

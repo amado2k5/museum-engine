@@ -463,7 +463,7 @@ export function recordView(store: Store, r: R, o: RecordOpts = {}): RecordView {
   const area = r.area ? store.areas.find((a) => a.id === r.area) : undefined;
   const chapter = r.chapter ? store.chapters.find((c) => c.id === r.chapter) : undefined;
   const within = (r.within ?? []).map((id) => store.byId.get(id)).filter((x): x is R => Boolean(x));
-  const pictures = picturesOf(r);
+  const pictures = picturesOf(store, r);
   const card = cardOf(store, r);
 
   let position: RecordView['position'];

@@ -9,6 +9,7 @@
 //   - the preview card and the JSON-LD speak of the record itself: they name the card of the museum, or no image;
 //   - a file of other records alone may stand in a list of the page;
 //   - a file of which nobody can say whose it is, is a fault. The museum's own marks are SVG files of the site and inline SVG.
+import { ruleOf } from '../../site/lib/rule.ts';
 import { addressOf } from '../../site/lib/address.ts';
 import type { R, Store } from '../../site/lib/store.ts';
 import { readLinks } from '../ingest/lib/pictures.ts';
@@ -31,7 +32,8 @@ export function neverShownOf(store: Pick<Store, 'byId' | 'stories'>, links: read
   for (const m of store.byId.values()) if (m.cls === 'media') names.set(m.id, [baseOf(m), m.play?.key].filter((x) => x !== undefined));
   for (const r of store.byId.values()) {
     if (r.cls === 'media') { for (const [verb, id] of r.rel ?? []) if (verb === 'depicts') own(r.id, id); continue; }
-    if (isNeverShown(r)) pages.set(addressOf(r.id), r.id);
+    // The rule of the pictures says which records are shut: a flag of any class, a list of the engine, the group of the Companions.
+    if (isNeverShown(r) || ruleOf(store).shut(r.id)) pages.set(addressOf(r.id), r.id);
     for (const media of r.img ?? []) own(media, r.id);
   }
   for (const l of links) for (const media of l.img) own(media, l.id);

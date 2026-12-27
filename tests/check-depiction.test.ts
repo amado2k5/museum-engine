@@ -6,7 +6,7 @@ import { clearLines, parseReviews, soundLines, unreviewed } from '../tools/check
 import { reviewProblems } from '../tools/check/media-review.ts';
 import { MediaReview } from '../tools/ingest/lib/media-review.ts';
 import type { Rec } from '../tools/ingest/lib/types.ts';
-import { cardKey } from '../tools/media/lib/published.ts';
+import { cardKey } from './lib/pictures.ts';
 import { schema } from '../tools/lib/schema.ts';
 
 const person = (more: Partial<Rec>): Rec => ({ id: 'person/zorbal', kind: 'person', label: 'Zorbal of Aldham', img: ['media/test-1'], src: [{ id: 'source/test' }], prov: { by: 'test', v: 1 }, ...more });
@@ -74,8 +74,10 @@ const LINE = { id: 'media/test-1', reader: 'A reviewer', date: '2026-12-26', rea
 
 test('the review list: who looked, the day, the file, the reason and a second reader; an entry with a mistake clears nothing', () => {
   const read = (value: unknown) => parseReviews(JSON.stringify(value));
-  assert.deepEqual(read({ v: 1, reviewed: [LINE] }), { entries: [LINE], problems: [] });
-  assert.deepEqual(parseReviews(undefined), { entries: [], problems: [] });
+  // A line of the older form, with two readers, a reason and no answer, says that the picture shows no figure.
+  const LOOK = { ...LINE, answer: ['no-figure'], saw: [SHA] };
+  assert.deepEqual(read({ v: 1, reviewed: [LINE] }), { looks: [LOOK], entries: [LOOK], problems: [], unreadable: [] });
+  assert.deepEqual(parseReviews(undefined), { looks: [], entries: [], problems: [], unreadable: [] });
   const cases: [object, RegExp][] = [
     [{ id: 'person/a' }, /id of a media record/],
     [{ reader: ' ' }, /who looked/], [{ reader: 'x' }, /who looked/], [{ reader: 'xxxx' }, /who looked/], [{ reader: 'Xx' }, /who looked/], [{ reader: undefined }, /who looked/],
@@ -134,16 +136,18 @@ test('one look is written down once: the check `reviewed` takes the same list', 
 
 test('a record or a picture under a caution has no preview card: a protective flag, a contested subject, an editorial frame', () => {
   const file = { base: 'test/1', w: [400], fmt: 'avif' };
+  // A picture of an unknown kind that states no year waits for a look (tests/picture-rulings.test.ts, ruling 3): the lead picture is of 1890.
+  const old = { start: { y: 1890 } };
   const flags = Object.keys(schema('flags').flags as Record<string, unknown>);
   const protective = ['human-remains', 'prophet-depiction', 'no-depiction', 'image-withheld', 'contested'];
   for (const f of protective) {
     assert.ok(flags.includes(f), f);
-    assert.equal(cardKey({ id: 'topic/a', flags: [f] }, { file }), undefined, f);
-    assert.equal(cardKey({ id: 'topic/a' }, { file, flags: [f] }), undefined, f);
+    assert.equal(cardKey({ id: 'topic/a', flags: [f] }, { file, ...old }), undefined, f);
+    assert.equal(cardKey({ id: 'topic/a' }, { file, ...old, flags: [f] }), undefined, f);
   }
-  assert.equal(cardKey({ id: 'topic/a', x: { frame: 'a-test-frame' } }, { file }), undefined);
-  assert.equal(cardKey({ id: 'topic/a', flags: ['doubtful-position'], x: { set: 'test' } }, { file }), 'cards/topic/a.jpg');
-  assert.equal(cardKey({ id: 'topic/a' }, { file }), 'cards/topic/a.jpg');
+  assert.equal(cardKey({ id: 'topic/a', x: { frame: 'a-test-frame' } }, { file, ...old }), undefined);
+  assert.equal(cardKey({ id: 'topic/a', flags: ['doubtful-position'], x: { set: 'test' } }, { file, ...old }), 'cards/topic/a.jpg');
+  assert.equal(cardKey({ id: 'topic/a' }, { file, ...old }), 'cards/topic/a.jpg');
 });
 
 test('the three readings of a text', () => {
@@ -220,7 +224,9 @@ test('second review: no photograph of the dead, the wounded or the detained of t
   assert.ok(!caught(memorial, [], ['media/test-1']));
   for (const label of ['The Dead Sea from the west', 'A hanging lamp', 'Book of the Dead']) assert.ok(!caught(media({ label })), label);
   // Ancient remains keep their own flag and their notice; the flag alone hides no modern dead.
-  const mummy = (y: number) => unreviewed([{ ...person({}), id: 'object/a', label: 'A mummy', img: [], end: { y } }, media({ label: 'The wrapped body', flags: ['human-remains'], rel: [['depicts', 'object/a']] })]).length;
+  const mummy = (y: number, flags = ['human-remains']) => unreviewed([{ ...person({}), id: 'object/a', label: 'A mummy', img: [], end: { y }, flags }, media({ label: 'The wrapped body', flags: ['human-remains'], rel: [['depicts', 'object/a']] })]).length;
   assert.equal(mummy(-600), 0);
   assert.equal(mummy(1990), 1);
+  // An old object that is not flagged as human remains itself takes no word of the list away.
+  assert.equal(mummy(-600, []), 1);
 });

@@ -25,6 +25,7 @@ import { readIndex, writeIndex, type PackInfo } from './lib/pack-index.ts';
 import { packNumber, planPacks, type FileEntry, type IndexLine } from './lib/pack-plan.ts';
 import { FORMAT } from './lib/format.ts';
 import { baseOfKey, publishedKeys } from './lib/published.ts';
+import { museumRule, mustRead } from '../safety/pictures/read.ts';
 import { openMedia } from './lib/unread.ts';
 import { TAR_END, tarHeader, tarPadding } from './lib/tar-write.ts';
 import { schema } from '../lib/schema.ts';
@@ -68,9 +69,10 @@ function onDisk(): string[] {
 function expected(): Set<string> {
   const licences = schema('licences').classes as Record<string, { copy?: boolean }>;
   const keys = new Set<string>();
+  const { rule } = mustRead(museumRule());
   for (const rec of openMedia()) {
     if (!rec.lic || !licences[rec.lic]?.copy) continue;
-    for (const k of publishedKeys(rec)) if (familyOfKey(k) === FAMILY) keys.add(k);
+    for (const k of publishedKeys(rec, rule.of(rec.id))) if (familyOfKey(k) === FAMILY) keys.add(k);
   }
   return keys;
 }
@@ -134,9 +136,10 @@ function groupOf(key: string): string {
 }
 
 function main(): void {
+  // First the rule: where the list of the readers cannot be read, this tool stops here, before it makes a folder.
+  const want = expected();
   mkdirSync(PACKS, { recursive: true });
   mkdirSync(MEDIA_WORK, { recursive: true });
-  const want = expected();
   const disk = onDisk();
   const have = new Set(disk);
 

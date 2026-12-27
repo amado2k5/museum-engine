@@ -10,7 +10,8 @@ import type { Rec } from '../tools/ingest/lib/types.ts';
 import { namer, openRecord, uploadRule, withheldOf } from '../tools/media/lib/withheld.ts';
 
 const rec = (id: string, more: Partial<Rec> = {}): Rec => ({ id, kind: 'thing', label: id, src: [{ id: 'source/test' }], prov: { by: 'test', v: 1 }, ...more });
-const pic = (n: string, more: Partial<Rec> = {}) => rec(`media/test-${n}`, { kind: 'photograph', lic: 'cc0', file: { base: `test/${n}`, w: [400], fmt: 'avif' }, ...more });
+// These photographs are of 1890: a photograph of 1900 or later, or without a date, waits for a look (tests/picture-rule.test.ts).
+const pic = (n: string, more: Partial<Rec> = {}) => rec(`media/test-${n}`, { kind: 'photograph', start: { y: 1890 }, lic: 'cc0', file: { base: `test/${n}`, w: [400], fmt: 'avif' }, ...more });
 const RECS = [
   rec('person/figure', { flags: ['no-depiction'], img: ['media/test-named'], desc: 'A text that stays.' }),
   rec('person/writer', { img: ['media/test-portrait'] }),
@@ -54,7 +55,7 @@ test('the built check reads the open data, the search, the sitemap and llms.txt'
   assert.match(leaksIn('data/object.jsonl.gz', Buffer.from('no gzip'), named).join(), /cannot be read/);
   assert.deepEqual(leaksIn('assets/font.woff2', Buffer.from('media/test-hidden'), named), []);
   // The picture of such a person on the page of another record, with no flag of its own.
-  assert.match(pictureProblems('<img src="/media/test/depicts-400.avif">', new Map([['test/depicts', 'person']])).join(), /of a person who is never shown/);
+  assert.match(pictureProblems('<img src="/media/test/depicts-400.avif">', new Map([['test/depicts', 'person']])).join(), /is never shown by the rule of the pictures \(a record that is never shown/);
 });
 
 test('the upload rule: a record, an open licence, and no flag that withholds', () => {
@@ -63,6 +64,10 @@ test('the upload rule: a record, an open licence, and no flag that withholds', (
   for (const [k, says] of [['test/hidden-400.avif', /prophet-depiction/], ['test/waits-400.avif', /human-remains and no review mark/], ['test/named-400.avif', /person\/figure, who is never shown/], ['test/depicts-400.avif', /never shown/], ['test/closed-400.avif', /"nc" does not allow copying/],
     ['test/portrait-960.avif', /publishes no file of this name/], ['test/unknown-400.avif', /no media record names it/], ['cards/person/figure.jpg', /no preview card/], ['cards/object/late.jpg', /does not allow copying/], ['cards/object/none.jpg', /no preview card/]] as const) assert.match(why(k) ?? '', says, k);
   // Calligraphy with the name of such a person goes up after two readers looked at it.
-  assert.equal(uploadRule(RECS, { cc0: { copy: true } }, new Set(['media/test-depicts']))('test/depicts-400.avif'), undefined);
-  assert.match(uploadRule(RECS, { cc0: { copy: true } }, new Set(['media/test-hidden']))('test/hidden-400.avif') ?? '', /prophet-depiction/);
+  const look = (id: string, more: object = {}) => ({ looks: [{ id, reader: 'A reviewer', date: '2026-12-26', answer: ['no-figure' as const], saw: ['a'.repeat(64)], reason: 'A panel of calligraphy with the name; no figure is in it.', second: { reader: 'Another reader', date: '2026-12-26' }, ...more }] });
+  assert.equal(uploadRule(RECS, { cc0: { copy: true } }, look('media/test-depicts'))('test/depicts-400.avif'), undefined);
+  assert.match(uploadRule(RECS, { cc0: { copy: true } }, look('media/test-hidden'))('test/hidden-400.avif') ?? '', /prophet-depiction/);
+  // One reader does not open what is never shown, and no more does the importer of the record.
+  assert.match(uploadRule(RECS, { cc0: { copy: true } }, look('media/test-depicts', { second: undefined }))('test/depicts-400.avif') ?? '', /never shown/);
+  assert.match(uploadRule(RECS, { cc0: { copy: true } }, look('media/test-depicts', { reader: 'Test' }))('test/depicts-400.avif') ?? '', /never shown/);
 });

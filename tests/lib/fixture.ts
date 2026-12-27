@@ -19,7 +19,9 @@ import { records } from '../../tools/check/lib.ts';
 import { readLinks } from '../../tools/ingest/lib/pictures.ts';
 import { writeIndex } from '../../tools/media/lib/pack-index.ts';
 import { markReviewed } from '../../tools/ingest/lib/media-review.ts';
-import { cardKey, publishedKeys } from '../../tools/media/lib/published.ts';
+import { publishedKeys } from '../../tools/media/lib/published.ts';
+import { pictureRule } from '../../tools/safety/pictures/rule.ts';
+import { parseLooks, REVIEWS } from '../../tools/safety/pictures/read.ts';
 import { familyOfKey } from '../../tools/media/lib/pack-family.ts';
 
 if (country().slug !== 'testland') throw new Error('this tool writes the test museum only: set MUSEUM_ROOT=fixture');
@@ -45,7 +47,8 @@ add('place/test-commune-two', 'commune', 'Test Commune Two', { geo: [3, 6], x: {
 add('place/test-town-alpha', 'town', 'Test Town Alpha', { imp: 1, geo: [7.1, 4.1], geop: 'exact', desc: 'A made-up town in the north of the test museum',
   names: [{ t: 'ألفا', lang: 'ar', s: 0 }, { t: 'אלפא', lang: 'he', s: 0 }, { t: 'ܐܠܦܐ', lang: 'syc', s: 0 }, { t: 'Alphe', lang: 'fr', s: 0 }],
   rel: [['located_in', 'place/test-commune-one']], facts: [{ k: 'population', v: 1000, at: '2000', s: 0 }], img: ['media/test-1'] });
-add('place/test-town-beta', 'town', 'Test Town Beta', { geo: [3.1, 6.1], geop: 'exact', names: [{ t: 'بيتا', lang: 'ar', s: 0 }], rel: [['located_in', 'place/test-commune-two']] });
+// Its two pictures are the examples of the rule of the pictures: a photograph of 1950 that a reader has looked at, and a work of art that waits for a look.
+add('place/test-town-beta', 'town', 'Test Town Beta', { geo: [3.1, 6.1], geop: 'exact', names: [{ t: 'بيتا', lang: 'ar', s: 0 }], rel: [['located_in', 'place/test-commune-two']], img: ['media/test-7', 'media/test-8'] });
 add('place/test-village-gamma', 'village', 'Test Village Gamma', { geo: [7.3, 4.6], names: [{ t: 'جاما', lang: 'ar', s: 0 }], rel: [['located_in', 'place/test-commune-one']] });
 add('place/test-ruin-delta', 'ancient-city', 'Test Ruin Delta', { geo: [3.4, 6.7], names: [{ t: '𒀀𒁀', lang: 'akk', type: 'ancient', s: 0 }], start: { y: -900, p: 'century' }, rel: [['located_in', 'place/test-commune-two']] });
 add('place/test-river', 'river', 'Test River', { geo: [5.5, 5.5], geop: 'approx', rel: [['located_in', 'place/test-country']] });
@@ -89,13 +92,20 @@ add('topic/test-script', 'script', 'Test Script', { rel: [['related_to', 'object
 add('route/test-road', 'road', 'Test Road', { start: { y: 150 }, rel: [['related_to', 'place/test-river']],
   stops: [{ id: 'place/test-town-alpha', s: 0 }, { t: 'Test Milestone', geo: [5, 5.2], s: 0 }, { id: 'place/test-town-beta', s: 0 }] });
 
-// The pictures: three open ones, two of human remains (one was reviewed, one waits), one that is never shown.
+// The pictures: three open ones, two of human remains (one was reviewed, one waits), one that is never shown, a photograph of 1950 that a reader
+// has looked at, and a drawing that waits for its look. A photograph of 1900 or later, or without a date, is shown only after a look
+// (content/reviews/media.json, written below). The two pictures of human remains depict an object of the fourth century: the remains are old, whatever
+// the date of the picture. The first is a photograph of 2015 and stands behind its notice; the second has no date and waits for its mark.
 picture('1', 'Test view of Test Town Alpha', 'cc-by-sa', { facts: [{ k: 'licence', v: 'CC BY-SA 4.0' }], rel: [['depicts', 'place/test-town-alpha']] });
 picture('2', 'Test coin portrait', 'pd', { rel: [['depicts', 'person/test-ruler-one']] });
 picture('3', 'Test view of the temple', 'cc0', { rel: [['depicts', 'monument/test-temple']] });
-picture('4', 'Test picture of human remains', 'cc-by', { flags: ['human-remains'], facts: [{ k: 'licence', v: 'CC BY 4.0' }], rel: [['depicts', 'object/test-remains']] });
+picture('4', 'Test picture of human remains', 'cc-by', { start: { y: 2015 }, flags: ['human-remains'], facts: [{ k: 'licence', v: 'CC BY 4.0' }], rel: [['depicts', 'object/test-remains']] });
 picture('5', 'Test miniature that is never shown', 'pd', { flags: ['prophet-depiction'], file: undefined, x: { set: 'test', base: 'test/5' }, rel: [['depicts', 'object/test-manuscript']] });
 picture('6', 'Test second picture of human remains', 'cc-by', { flags: ['human-remains'], facts: [{ k: 'licence', v: 'CC BY 4.0' }], rel: [['depicts', 'object/test-remains']] });
+picture('7', 'Test view of the market of Test Town Beta in 1950', 'cc0', { start: { y: 1950 }, rel: [['depicts', 'place/test-town-beta']] });
+// A work of art whose title holds a name of the engine's lists: the wide net. Nobody has looked, so it waits: no file of it is in the index, and no page shows it.
+add('media/test-8', 'drawing', 'Test drawing of Mehmed Ali Pasha', { file: file('test/8'), lic: 'pd', credit: 'Test Maker', page: 'https://collection.example/8', x: { set: 'test' },
+  src: [{ id: 'source/test-collection', loc: '8', url: 'https://collection.example/8' }], rel: [['depicts', 'place/test-town-beta']] });
 // A source that may be read and cited, and not copied.
 add('source/test-closed-book', 'book', 'Test Closed Book', { lic: 'read-only', page: 'https://closed-book.example/', src: [{ id: 'source/test-closed-book', url: 'https://closed-book.example/' }] });
 
@@ -203,9 +213,15 @@ put(PAGE_REVIEWS, `${JSON.stringify({ v: 1, reviewed: [readBy(expulsion.id, page
 const imported = [...allRecords()].filter((r) => r.prov.by.startsWith('ingest/selected-'));
 const byId = new Map([...recs, ...imported].map((r) => [r.id, r]));
 for (const r of recs) markReviewed(r as unknown as Record<string, unknown>);
-const keys = [...byId.values()].filter((r) => r.id.startsWith('media/')).flatMap(publishedKeys).concat(
-  [...byId.values(), { id: 'story/test-walk', img: ['media/test-1'] } as unknown as Rec].flatMap((r) => (r.img?.length ? cardKey(r, byId.get(r.img[0]!)) ?? [] : [])));
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+// The looks of the made-up reader: what each open photograph shows. The hash is the hash of the widest file, as the index below gives it.
+const look = (id: string, answer: string) => { const f = byId.get(id)!.file!; return { id, reader: 'Test Reviewer', date: '2026-12-26', answer, saw: sha(`${f.base}-${f.w.at(-1)}.${f.fmt}`) }; };
+const looks = [look('media/test-1', 'no-people'), look('media/test-2', 'no-people'), look('media/test-3', 'no-people'), look('media/test-7', 'people-alive-and-free'), look('media/test-cup', 'no-people')];
+put(REVIEWS, `${JSON.stringify({ v: 1, reviewed: looks }, null, 1)}\n`);
+// The rule of the pictures says which files are published and which records have a card, here as everywhere.
+const all = [...byId.values(), { id: 'story/test-walk', img: ['media/test-1'] } as unknown as Rec];
+const rule = pictureRule(all, { looks: parseLooks(JSON.stringify({ v: 1, reviewed: looks })).looks });
+const keys = all.filter((r) => r.id.startsWith('media/')).flatMap((r) => publishedKeys(r, rule.of(r.id))).concat(all.flatMap((r) => (r.id.startsWith('media/') ? [] : rule.card(r) ?? [])));
 const index = [...new Set(keys)].sort().map((k) => ({ k, h: sha(k), n: 1000 + k.length, p: `${familyOfKey(k).prefix}-0001.tar` }));
 const packs = [...new Set(index.map((l) => l.p))].sort().map((name) => {
   const own = index.filter((l) => l.p === name);

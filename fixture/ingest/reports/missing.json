@@ -35,12 +35,12 @@
    "no_second_source": 1
   },
   "media": {
-   "records": 7,
+   "records": 9,
    "no_date": 7,
    "no_place": 5,
    "no_picture": 1,
    "no_licence": 0,
-   "no_second_source": 7
+   "no_second_source": 9
   },
   "monument": {
    "records": 3,
@@ -78,7 +78,7 @@
    "records": 10,
    "no_date": 9,
    "no_place": 0,
-   "no_picture": 9,
+   "no_picture": 8,
    "no_licence": 0,
    "no_second_source": 10
   },

@@ -102,7 +102,7 @@ Must not be touched: every other line of `gate.ts` and `licence-class.ts`; `sche
 
    And: a sidecar with another `pageid` stops the step; the tests that were there before still pass, unchanged.
 5. **Write `picture-queue.ts`**: pure functions that give the groups A to E of section 8, and the group (`age`, `us`, `old`, `one-law`, `none`) of a file of the public domain that is not copied. Copy the word lists exactly.
-   Right result, by tests: "Dead soldiers", 1915, is A; the same words with the year 1780 are not. A picture without a year and with "portrait" is E.
+   Right result, by tests: "Dead soldiers", 1915, is A; the same words with the year 1780 are not. A picture without a year and with "portrait" is E. And one test of the rule on the records that step 6 writes: by `pictureRule`, a record made from a sidecar without `date` is `waiting`, like one dated "2019-03-24", and one dated "1220s" is `shown`.
 6. **Write `commons.ts`.** For each source one gate with its own `by`. For Commons, in this order:
    1. group the lines by `source_id`, and take the first path in the alphabet;
    2. leave out what is no picture;
@@ -138,6 +138,10 @@ Must not be touched: every other line of `gate.ts` and `licence-class.ts`; `sche
 - The credit line stands word for word.
 - A picture is given to a record only by P18, by "depicts" or by a person's hand. Never by a category, and never because its file name looks like the subject.
 - The queue is looked at under each museum's own picture review order, not under this one.
+- **The rule of the pictures decides what is shown** (`tools/safety/pictures/rule.ts`; section 8 of the contract, "What the rule of the pictures asks after an import"). The importer writes the kind, the fact `date`, the flags, `x.depicts` and `prov`, and decides nothing. What the museum's picture review order then owes:
+  - **A look for every photograph of 1900 or later, or without a year**, whatever the queue caught or missed (every Commons record is of the kind `image`, and it counts as a photograph unless its only years are before 1900): a line in `content/reviews/media.json` with `no-people`, `people-alive-and-free` or `refuse`, by one reader who is not the importer (`prov.by`, here `ingest/commons-<source>`). No Commons picture is exempt: the exemption of a holder's picture of its own object is for the objects importer alone, and a Commons photograph of an object in a hall can show visitors.
+  - **Two readers** (two only when neither name holds the other), with a reason: for what the narrow net, the word list of the modern dead or a record that is never shown holds back, and for human remains that no object and no person dates (`remains-before-1900`, with the source of the date). Human remains are judged by the date of the remains, not of the photograph.
+  - **`museum flags:lock` after each import**, and `schema/flags.lock.json` in the same commit.
 - Pictures of modern dead, wounded or detained people are never imported. Do not open such pictures to test: the words are enough.
 - No picture from the harvest goes into the repository, into the pull request or to a server.
 - If the lines for the sidecars are missing: they have been asked for already. Do not write them yourself.

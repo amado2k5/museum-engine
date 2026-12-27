@@ -9,7 +9,7 @@ import { fileIn, pathKey, readChecked, WrongFile } from '../../ingest/lib/manife
 import type { Rec } from '../../ingest/lib/types.ts';
 import { RAW } from '../../lib/paths.ts';
 import { MEDIA_WORK } from './probe.ts';
-import { isHidden, originalOf, publishedKeys } from './published.ts';
+import { originalOf, publishedKeys } from './published.ts';
 
 /** `raw`: the folder in which the path is looked up. */
 export type LedgerOriginal = { path: string; sha256: string; raw: string };
@@ -32,15 +32,17 @@ export const madeFrom = (): Map<string, string> => new Map([...(existsSync(MADE_
  */
 export function originalFaults(
   media: Iterable<Rec>, originals: ReadonlyMap<string, LedgerOriginal>, packed: ReadonlySet<string>, made: ReadonlyMap<string, string>, seen: Map<string, string> = new Map(),
+  /** The verdict of the rule of the pictures on a record: a picture whose files may not be made has none to compare. */
+  verdict: (id: string) => { make: boolean } = () => ({ make: true }),
 ): { faults: { id: string; message: string }[]; compared: number; away: number } {
   const faults: { id: string; message: string }[] = [];
   let compared = 0, away = 0;
   for (const rec of media) {
     const named = originalOf(rec);
     const original = named === undefined ? undefined : originals.get(named);
-    if (!original || !rec.file || isHidden(rec)) continue;
+    if (!original || !rec.file || !verdict(rec.id).make) continue;
     const bad = (message: string) => { faults.push({ id: rec.id, message }); };
-    const lacks = publishedKeys(rec).filter((k) => !packed.has(k));
+    const lacks = publishedKeys(rec, verdict(rec.id)).filter((k) => !packed.has(k));
     if (lacks.length) bad(`has no derived file ${lacks.join(', ')} in the pack index: run tools/media/derive.ts and tools/media/pack.ts`);
     const from = made.get(rec.file.base);
     if (from !== undefined && from !== original.sha256) bad(`its derived files were made from another original (SHA-256 ${from}) than the ledger names: run tools/media/derive.ts`);

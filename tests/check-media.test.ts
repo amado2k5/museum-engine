@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { licenceProblems } from '../tools/check/media.ts';
 import type { Rec } from '../tools/ingest/lib/types.ts';
-import { cardKey } from '../tools/media/lib/published.ts';
+import { cardKey } from './lib/pictures.ts';
 
 const licences = { cc0: { copy: true }, 'read-only': { copy: false } };
 const media = (id: string, more: Partial<Rec> = {}): { file: string; line: number; rec: Rec } => ({
   file: 'data/media/test-00.jsonl', line: 1,
   rec: {
-    id, kind: 'image', label: 'A picture', lic: 'cc0', credit: 'A museum', page: 'https://example.org/1',
+    // A picture of an unknown kind that states no year waits for a look, like a photograph without a date (tests/picture-rulings.test.ts, ruling 3): these are of 1890.
+    id, kind: 'image', start: { y: 1890 }, label: 'A picture', lic: 'cc0', credit: 'A museum', page: 'https://example.org/1',
     file: { base: id.replace('media/', '').replace('-', '/'), w: [400], fmt: 'avif' },
     src: [{ id: 'source/test' }], prov: { by: 'test', v: 1 }, ...more,
   },
@@ -55,8 +56,10 @@ test('every file of a picture that may be shown must be in the pack index', () =
 
 test('a record has the preview card of its first picture, and a record that is guarded has none', () => {
   const lines = [line('met/1-400.avif'), line('met/2-400.avif'), line('met/2-veil.avif')];
-  const m = [media('media/met-1'), media('media/met-2', REMAINS)];
-  const of = [picture('object/a', ['media/met-1']), picture('object/b', ['media/met-2']), picture('object/c', ['media/met-1'], ['human-remains']), picture('object/d', ['media/met-1'], ['image-withheld'])];
+  // The picture of an object of human remains shows human remains, and the picture of a record that islam.museum withholds waits with it (the rule of
+  // the pictures): so the guarded records of this test have pictures of their own. A contested record keeps an open picture, and has no card.
+  const m = [media('media/met-1'), media('media/met-2', REMAINS), media('media/met-4')];
+  const of = [picture('object/a', ['media/met-1']), picture('object/b', ['media/met-2']), picture('object/c', ['media/met-1'], ['contested']), picture('object/d', ['media/met-4'], ['image-withheld'])];
   assert.deepEqual(bare(m, of, { packs: packs(3), lines }, licences), ['object/a: the preview card cards/object/a.jpg is not in the pack index (tools/media/share.ts)']);
   const share = { ...packs(4)[0]!, name: 'cards-0001.tar' };
   const cards = ['a', 'b', 'c', 'd'].map((x) => line(`cards/object/${x}.jpg`, 'cards-0001.tar'));
@@ -123,11 +126,11 @@ test('each family of packs has its own order, and a file stands in a pack of its
 test('human remains that nobody has looked at have no file in a pack', () => {
   const m = [media('media/met-1', { flags: ['human-remains'] })];
   assert.deepEqual(messages(m, [], { packs: [], lines: [] }, licences), []);
-  assert.match(messages(m, [], { packs: packs(1), lines: [line('met/1-400.avif')] }, licences).join(), /no media record publishes it/);
+  assert.match(messages(m, [], { packs: packs(1), lines: [line('met/1-400.avif')] }, licences).join(), /^met\/1-400\.avif is a file of a picture that the rule of the pictures holds back \(media\/met-1: the picture carries the flag human-remains and no review mark\); it must not be in a pack/);
 });
 
 test('a picture that only an unread page uses is asked for in no pack, and a file of it in a pack is a fault', () => {
-  const rec = { id: 'media/x-1', kind: 'photograph', label: 'X', lic: 'cc0', credit: 'c', page: 'https://x.example/1', src: [{ id: 'source/x' }], prov: { by: 't', v: 1 }, file: { base: 'x/1', w: [400], ow: 400, oh: 300, fmt: 'avif' } } as never;
+  const rec = { id: 'media/x-1', kind: 'photograph', start: { y: 1890 }, label: 'X', lic: 'cc0', credit: 'c', page: 'https://x.example/1', src: [{ id: 'source/x' }], prov: { by: 't', v: 1 }, file: { base: 'x/1', w: [400], ow: 400, oh: 300, fmt: 'avif' } } as never;
   const of = (lines: string[], unread: Set<string>) => licenceProblems([{ file: 'data/media/x.jsonl', line: 1, rec }], [], { packs: [{ name: 'pack-0001.tar', sha256: 'a'.repeat(64), bytes: 9, files: lines.length }], lines: lines.map((k) => ({ k, h: 'a'.repeat(64), n: 1, p: 'pack-0001.tar' })) }, { cc0: { copy: true } }, undefined, unread).map((p) => p.message);
   assert.deepEqual(of([], new Set(['media/x-1'])), []);
   assert.match(of(['x/1-400.avif'], new Set(['media/x-1'])).join(), /waiting for its second reader uses/);

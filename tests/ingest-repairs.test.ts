@@ -425,7 +425,8 @@ test('the derive tool finds an original by its manifest path, and trusts it by i
 
   // The index names the files: the check passes, and says what it could not compare.
   mkdirSync(join(m.root, 'derived/media'), { recursive: true });
-  const row = (k: string) => JSON.stringify({ k, h: 'a'.repeat(64), n: 1, p: 'pack-0001.tar' });
+  // The hash of a file of the test museum is the hash of its key (tests/lib/fixture.ts): the look at the cup in content/reviews/media.json names it.
+  const row = (k: string) => JSON.stringify({ k, h: createHash('sha256').update(k).digest('hex'), n: 1, p: 'pack-0001.tar' });
   const base = JSON.parse(readFileSync(join(ENGINE, 'fixture/derived/media/packs.json'), 'utf8')) as object;
   m.write('derived/media/packs.json', base);
   m.write('derived/media/files-00.jsonl', ['test/cup-400.avif', 'test/cup-480.avif'].map(row).join('\n') + '\n');

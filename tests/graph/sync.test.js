@@ -270,7 +270,7 @@ test('without --write the command is a plan: it opens no connection and reads no
     const env = new Proxy({}, { get: (_t, name) => assert.fail(`the plan read ${String(name)}`) });
     const { code, text } = await command(argv, { env });
     assert.equal(code, 0);
-    assert.match(text, /45 of 58 records[\s\S]*No database was asked, and nothing was written/);
+    assert.match(text, /45 of 60 records[\s\S]*No database was asked, and nothing was written/);
   }
   const few = await command(['--min-nodes', '46']);
   assert.equal(few.code, 1);

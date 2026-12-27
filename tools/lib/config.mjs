@@ -121,6 +121,14 @@ export function checkConfig(raw) {
     fail('"scripts" must list the scripts that the museum shows as text: [{ "id", "lang" }, …]');
   }
   if (raw.raw !== undefined && !(isText(raw.raw) && raw.raw.startsWith('/'))) fail('"raw" must be the whole path of the folder of the harvest');
+  // How the museum shows human remains: behind a notice and a blurred preview (the default), or not at all. There is no third way, and no key
+  // of "pictures" that the rule of the pictures does not read (tools/safety/pictures/rule.ts).
+  if (raw.pictures !== undefined) {
+    if (!raw.pictures || typeof raw.pictures !== 'object' || Array.isArray(raw.pictures)) fail('"pictures" must be an object: { "human_remains": "behind-notice" | "none" }');
+    for (const k of Object.keys(raw.pictures)) if (k !== 'human_remains') fail(`"pictures.${k}" is no setting that a tool reads. The one setting is "human_remains"`);
+    const how = raw.pictures.human_remains;
+    if (how !== undefined && how !== 'behind-notice' && how !== 'none') fail(`"pictures.human_remains" must be "behind-notice" or "none", not ${JSON.stringify(how)}`);
+  }
   checkAdded(raw);
   return raw;
 }

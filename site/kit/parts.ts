@@ -4,7 +4,9 @@ import { bounded, date } from '../lib/dates.ts';
 import { esc, h, isolate, raw, tagRun, type Raw } from '../lib/html.ts';
 import { honorify, newHonState, type HonState } from '../lib/honorific.ts';
 import { waitsForReview } from '../../tools/media/lib/published.ts';
-import { guarded, hasThumb, markOf, neverShown, picturesOf } from '../lib/labels.ts';
+import { NEVER_FLAGS } from '../../tools/safety/pictures/closed.ts';
+import { ruleOf } from '../lib/rule.ts';
+import { guarded, hasThumb, markOf, picturesOf } from '../lib/labels.ts';
 import { scriptById } from '../lib/scripts.ts';
 import type { R, Store } from '../lib/store.ts';
 import { t } from '../lib/strings.ts';
@@ -46,8 +48,8 @@ export function hijri(d: DateV): Raw {
 }
 
 /** The small picture of a record for a list, or nothing: a hidden or a veiled picture never stands in a list. */
-export function thumb(store: Pick<Store, 'byId'>, r: Pick<R, 'flags' | 'img' | 'x'>, width = 400): Raw | '' {
-  const f = hasThumb(store, r) ? store.byId.get(picturesOf(r)[0]!)?.file : undefined;
+export function thumb(store: Pick<Store, 'byId'>, r: Pick<R, 'id' | 'flags' | 'img' | 'x'>, width = 400): Raw | '' {
+  const f = hasThumb(store, r) ? store.byId.get(picturesOf(store, r)[0]!)?.file : undefined;
   if (!f) return '';
   const w = f.w.find((x) => x >= width) ?? f.w.at(-1)!;
   return h`<img class="m-thumb" src="/media/${f.base}-${w}.${f.fmt}" width="${w}" height="${Math.round(w * (f.ow && f.oh ? f.oh / f.ow : 1))}" alt="" loading="lazy" decoding="async">`;
@@ -88,9 +90,11 @@ export function credit(store: Pick<Store, 'schema'>, m: R): Raw {
     m.page ? h` <a href="${m.page}" rel="external">${t('fig.original')}</a>.` : ''}${original ? h` <a href="${original}" rel="external">${t('fig.file')}</a>.` : ''}</span>`;
 }
 
-/** The notice that stands in the place of a depiction that the museum does not show, with the way to its holder. */
-export const withheld = (holderUrl?: string, words = 'notHere.prophet'): Raw =>
-  h`<aside class="m-notice"><p>${t(words)}</p>${holderUrl && /^https?:\/\//.test(holderUrl) ? h`<p><a href="${holderUrl}" rel="external">${t('fig.original')}</a></p>` : ''}</aside>`;
+/**
+ * The notice that stands in the place of a picture that the museum does not show. It holds no link: a picture that is never shown or that waits has
+ * no address here, neither of its file nor of its page at the holder. The record keeps its words, and its holder stands among its facts.
+ */
+export const withheld = (words: 'notHere.prophet' | 'notHere.review' | 'notHere.modern' | 'notHere.remains' = 'notHere.prophet'): Raw => h`<aside class="m-notice"><p>${t(words)}</p></aside>`;
 
 /** The film, the sound or the model of a record. It is asked for only when the visitor starts it. */
 function player(m: R, poster: string | undefined, ratio: number): Raw | '' {
@@ -104,8 +108,8 @@ function player(m: R, poster: string | undefined, ratio: number): Raw | '' {
 }
 
 export type FigureOpts = {
-  /** The record on whose page the picture stands. A picture is never shown as the picture of a person who is never shown. */
-  of?: Pick<R, 'flags' | 'x'>;
+  /** The record on whose page the picture stands. A picture is never shown as the picture of a record that is never shown. */
+  of?: Pick<R, 'flags' | 'x'> & { id?: string };
   /** The first picture of a page: the browser asks for it early. */
   lead?: boolean;
   /** How wide the picture stands, for the browser's choice of a file. */
@@ -120,7 +124,7 @@ export type FigureOpts = {
  *   model (a film brings its first picture with it, so it has no `image`);
  * - `veiled`: the picture stands behind a notice. `veil` is the notice, the blurred preview and the way to the picture in one
  *   piece, because none of them may stand without the others;
- * - `withheld`: there is no picture, no caption and no address of a file. `notice` stands in its place.
+ * - `withheld`: there is no picture, no caption, no address of a file and no link to the picture or to its page at the holder. `notice` stands in its place.
  */
 export type FigureParts =
   | ({ state: 'shown'; image?: Raw; full?: string; player?: Raw } & Caption)
@@ -148,15 +152,24 @@ type Caption = {
  *   a browser fetches an `<img>` inside a closed `<details>` when scripts are off.
  */
 export function figureParts(store: Pick<Store, 'byId' | 'schema'>, mediaId: string, o: FigureOpts = {}): FigureParts | undefined {
-  if (o.of && neverShown(o.of)) return undefined;
+  // The rule of the pictures decides (tools/safety/pictures/rule.ts): the flags of the picture are one of its reasons, and not the only one.
+  const rule = ruleOf(store);
+  const closed = o.of?.id === undefined ? undefined : rule.closed(o.of.id);
+  // A record that is never shown itself: no picture and no notice, whatever the record names.
+  if (o.of && (o.of.flags?.includes('no-depiction') || closed?.quiet)) return undefined;
+  // A record that bears a picture which is never shown (an object with `prophet-depiction`): every picture of it gives the notice, whatever the picture's own flags say.
+  if (o.of && (closed || NEVER_FLAGS.some((f) => o.of!.flags?.includes(f)))) return { state: 'withheld', notice: withheld(o.of.flags?.includes('modern-dead') ? 'notHere.modern' : 'notHere.prophet') };
   // islam.museum withholds the pictures of this record, and nobody has looked yet.
-  if (o.of?.flags?.includes('image-withheld') && waitsForReview(o.of)) return { state: 'withheld', notice: withheld(undefined, 'notHere.review') };
+  if (o.of && ((o.of.flags?.includes('image-withheld') && waitsForReview(o.of)) || (o.of.id !== undefined && rule.shut(o.of.id)))) return { state: 'withheld', notice: withheld('notHere.review') };
   const m = store.byId.get(mediaId);
   if (!m) return undefined;
   // This test comes before every other, so that a record with a file by mistake shows nothing either.
-  if (m.flags?.includes('prophet-depiction') || neverShown(m)) return { state: 'withheld', notice: withheld(m.page) };
-  // Human remains, and what islam.museum withholds, wait until somebody has looked and the list names who and when.
-  if (waitsForReview(m)) return { state: 'withheld', notice: withheld(m.page, 'notHere.review') };
+  const verdict = rule.of(mediaId);
+  if (verdict.state === 'never') return { state: 'withheld', notice: withheld(m.flags?.includes('modern-dead') || verdict.owes === 'modern-dead' ? 'notHere.modern' : 'notHere.prophet') };
+  // Human remains wait for their review mark, a photograph of 1900 or later and a work of art with a name of the lists for a look.
+  if (verdict.state === 'waiting') return { state: 'withheld', notice: withheld('notHere.review') };
+  // A museum that shows no human remains at all (`pictures.human_remains` of museum.json).
+  if (verdict.state === 'none') return { state: 'withheld', notice: withheld('notHere.remains') };
   // A class of licence that the museum may not copy gives no picture: the check `licences` reports the record.
   if (m.lic && store.schema.licences[m.lic]?.copy === false) return undefined;
   const f = m.file;

@@ -23,6 +23,8 @@ import type { Rec } from '../ingest/lib/types.ts';
 import { isHumanRemains, isHumanRemainsCaption, prophetWords, prophetWordsInHeading } from '../ingest/lib/flags.ts';
 import { readIndex } from '../media/lib/pack-index.ts';
 import { baseOf, baseOfKey, isHidden, waitsForReview } from '../media/lib/published.ts';
+import { twoReaders } from '../safety/pictures/lines.ts';
+import { museumRule } from '../safety/pictures/read.ts';
 import { clearLines, readReviews, soundLines } from './depiction.ts';
 import { records, ROOT, type Check, type Problem } from './lib.ts';
 
@@ -63,6 +65,8 @@ export function flagsOfNames(rec: Rec): { flag: string; name: string }[] {
 export function reviewProblems(
   review: MediaReview, media: Media[], objects: Map<string, Obj>, indexKeys: string[], workFiles?: string[],
   noDepiction: ReadonlySet<string> = new Set(),
+  /** The verdict of the rule of the pictures (tools/safety/pictures/rule.ts). Where the caller gives none, the flags and the review mark alone say it. */
+  verdict: (id: string) => { make: boolean } = (id) => { const m = byIdOf(media).get(id); return { make: Boolean(m && !isHidden(m.rec) && !waitsForReview(m.rec)) }; },
 ): Problem[] {
   const problems: Problem[] = [];
   const byId = new Map(media.map((m) => [m.rec.id, m]));
@@ -103,10 +107,10 @@ export function reviewProblems(
   const hidden = new Set(hiddenByList);
   for (const m of media) {
     const base = baseOf(m.rec);
-    if ((isHidden(m.rec) || waitsForReview(m.rec)) && base) hidden.add(base);
+    if (!verdict(m.rec.id).make && base) hidden.add(base);
   }
   for (const k of indexKeys) {
-    if (hidden.has(baseOfKey(k))) problems.push({ file: 'derived/media/packs.json', message: `${k} is a file of a picture that is hidden, dropped or without the review mark that its flag asks for ("seen" in schema/media-review/); it must not be in a pack` });
+    if (hidden.has(baseOfKey(k))) problems.push({ file: 'derived/media/packs.json', message: `${k} is a file of a picture that is hidden, dropped, without the review mark that its flag asks for ("seen" in schema/media-review/) or without the look that the rule of the pictures asks for (content/reviews/media.json); it must not be in a pack` });
   }
   for (const k of workFiles ?? []) {
     if (hiddenByList.has(baseOfKey(k))) problems.push({ file: `$MUSEUM_WORK/media/${k}`, message: `a file of a picture that the list hides or drops lies in the work folder of the derived pictures; delete it` });
@@ -115,7 +119,7 @@ export function reviewProblems(
   // 4. Every published picture is covered by the list.
   const published = new Map<string, number>();
   for (const m of media) {
-    if (!m.rec.file || isHidden(m.rec) || waitsForReview(m.rec)) continue;
+    if (!m.rec.file || !verdict(m.rec.id).make) continue;
     const set = setOfMedia(m.rec);
     published.set(set, (published.get(set) ?? 0) + 1);
   }
@@ -138,6 +142,8 @@ export function reviewProblems(
   }
   return problems;
 }
+
+const byIdOf = (media: Media[]) => new Map(media.map((m) => [m.rec.id, m]));
 
 function workFilesOf(dir: string): string[] | undefined {
   if (!existsSync(dir)) return undefined;
@@ -182,13 +188,13 @@ export const reviewed: Check = {
     // The other records that the list names: their pictures are what the reader looked at.
     const others: Rec[] = [];
     for (const { rec } of records()) if (!rec.id.startsWith('media/') && wanted.has(rec.id)) others.push(rec);
-    const waiting = media.filter((m) => m.rec.file && waitsForReview(m.rec)).length;
-    reviewed.note = waiting ? `${waiting} flagged pictures wait for a review mark and stay out of the build` : undefined;
+    const { rule } = museumRule();
+    reviewed.note = rule.waiting ? `${rule.waiting} pictures wait for a look or for a review mark and stay out of the build` : undefined;
     const index = readIndex(join(ROOT, 'derived', 'media'));
     const work = process.env.MUSEUM_WORK ? workFilesOf(join(process.env.MUSEUM_WORK, 'media')) : undefined;
     const pictures = [...media.map((m) => m.rec), ...others];
     const lines = clearLines(review, pictures, index).faults.map((f) => ({ file: `${LIST}/${f.file}`, message: `${f.id}: ${f.message}` }));
-    return [...lines, ...reviewProblems(review, media, objects, index.lines.map((l) => l.k), work, soundLines(readReviews().entries, pictures, index).sound)];
+    return [...lines, ...reviewProblems(review, media, objects, index.lines.map((l) => l.k), work, new Set(readReviews().looks.filter((l) => twoReaders(l) && l.answer.includes('no-figure')).map((l) => l.id)), rule.of)];
   },
 };
 

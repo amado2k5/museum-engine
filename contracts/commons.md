@@ -73,6 +73,7 @@ The sidecar. Every value is text. Missing is `""`. All 15,379 have one.
 | `categories` | `"Self-published work\|Karatay Ceramics Museum vessels\|…"`, joined with `\|` | 5 |
 
 **`date` is the day of the photograph or the date of the work, and nothing says which.** A photograph of 2019 can show a bowl of 1200. So it becomes a fact, never `start` or `end`.
+The rule of the pictures (`tools/safety/pictures/rule.ts`) reads the year of that fact: a record of the kind `image` with a year of 1900 or later counts as a photograph of that year, and waits for a look (section 8). A fact makes a picture modern, and never old. A picture with no year at all (no fact `date`, no `start`, no `end`) waits for a look too, like a photograph without a date: about 4 in 100 sidecars have no `date`, and such a file may be a photograph of today.
 
 Endings: 13,820 `jpg`/`jpeg`, 1,013 `png`, 190 `tif`/`tiff`, 168 `svg`, 113 `pdf`, 22 sound or film (`ogg`, `ogv`, `wav`), 17 `webm`, 14 `gif`, 12 `djvu`, 10 `webp`.
 Read `jpg`, `jpeg`, `png`, `tif`, `tiff`, `webp`, `gif`. Count the others (311 files after joining the sets) and leave them out: an `svg` here is a modern drawing or flag, a `pdf` or `djvu` is a book.
@@ -107,7 +108,7 @@ For the other sources write one function in the same form, `otherMediaRecord`, i
 | Key | Commons | The other sources | When it is missing |
 |---|---|---|---|
 | `id` | `media/commons-<pageid>` | `media/nasa-<id>`, `media/esa-<mediaId>`, `media/dvids-<photo_id>`, `media/bell-<number>`, `media/awm-<number>`, each through `slugify` | no record; counted |
-| `kind` | `image` | `image`; `photograph` for `gertrude-bell` and `dvids` | – |
+| `kind` | `image`. The rule of the pictures takes it as a kind that is not known: with a year of 1900 or later, or with no year at all, the record is a photograph and waits for a look; with years before 1900 alone it is none | `image`; `photograph` for `gertrude-bell` and `dvids` | – |
 | `label` | the file name without `File:` and ending, cut to 90 letters | `title`, cut to 90 | no record |
 | `desc` | the description when it is in Latin letters, cut to 240; else the label | `description`, cut to 240; for `gertrude-bell` the title | the label |
 | `facts` | `author`, `licence` with its version (for the public domain with its reason, word for word: section 4, rule 2), `date` in the source's words, `origin` | the same | no fact |
@@ -379,7 +380,8 @@ A record gets two identifiers from the family `wikidata`: `x.p18`, the Commons f
 `linkPictures` also knows the rules `category` and `plate`. **They stay unused:** the tool takes `commonscat` out of every target before the call, passes no plates, and uses the category only for the list above. `depicts` is a new rule beside `p18` in `linkPictures`, and a new word in `Rule` and `RULES`.
 The engine gives a deity, a group, an object and a topic pictures only by hand (`HAND_ONLY`). That stays, also for the two new identifiers.
 
-At most twelve pictures for one record. One picture leads one page only. A picture with the flag `prophet-depiction` is never linked, and one with `human-remains` never leads.
+At most twelve pictures for one record. One picture leads one page only. The linker asks the rule of the pictures: a picture that is never shown (by a flag, by a record, by its words or by a refusal) is never linked, a record that the rule closes gets no picture, and a picture with `human-remains` never leads.
+The gate asks the rule of the pictures for every picture and every edge: a picture that `depicts` a record that is never shown (a person, or a record of any class with `no-depiction`, `prophet-depiction` or `modern-dead`), or an object or a work that itself `depicts` or `features` one (or is `part_of`, `same_as` or `example_of` one that does), is not written with a file; nor is the picture of a painting, a print, a leaf or a textile that shows an event in which such a person took part. One that `depicts` such an event itself, or a record which is only `about` such a record, is written, and waits for one reader (`no-figure`).
 
 For `nasa`, `esa`, `dvids`, `gertrude-bell` and `awm` there is no such identifier. A person writes the rows of `depicts` in the settings: `{ "id": "media/bell-11590", "to": "monument/…", "why": "…" }`. An edge to a record that is not there waits for it, and the engine lists it.
 
@@ -432,16 +434,29 @@ The 8,269 are the raster pictures that pass section 4 and are not made by artifi
 
 The lists find too much on purpose ("Ali" in a sultan's name, a page of a book by Spry with the word "prophet"). They also miss: a picture of a street with people has no word for it, and 727 descriptions are not in Latin letters.
 So a line of `looked` for each set in `schema/media-review/commons.json` says that a person has looked over **the whole set**, not only at the queue.
+The count stays, and the rule of the pictures no longer rests on it: every photograph of 1900 or later, or without a year, and every work of art whose words hold a name of the engine's lists **waits** in the museum until its own line stands in `content/reviews/media.json`, whatever the words found or missed.
 
 What happens after the look:
 
 | Group | Decision | Where it is written |
 |---|---|---|
-| A | **never imported**: a photograph of a dead, wounded or detained person of the modern time. Only when the picture shows none (a monument, a book cover, a cemetery) may two readers let it through | `drop` in `schema/media-review/commons.json`, or a line in `content/reviews/media.json` |
-| B | ancient remains: may stay, with the flag, behind the notice | `seen` |
+| A | **never imported**: a photograph of a dead, wounded or detained person of the modern time. Only when the picture shows none (a monument, a book cover, a cemetery) may two readers let it through. A reader who refuses a picture that is in the museum sets `modern-dead` | `drop` in `schema/media-review/commons.json`, or a line of two readers in `content/reviews/media.json` (`"answer": "no-people"` or `"people-alive-and-free"`) |
+| B | ancient remains: may stay, with the flag, behind the notice. **Human remains are judged by the date of the remains, not of the photograph.** A picture that depicts an object or a person of 1900 or later is never shown, also not behind the notice: it gets `modern-dead` and no file. One that depicts an object or a person dated before 1900 stands behind the notice after its mark, also when the photograph is of 2015. A photograph of 1900 or later that depicts neither (most Commons files: a place dates nothing) waits for a line of two readers with a reason that names the source of the date. A museum whose `pictures.human_remains` is `"none"` shows none | `seen`; and where nothing dates the remains, a line of two readers in `content/reviews/media.json` (`"answer": "remains-before-1900"`) |
 | C | no file, in the art of any tradition. The record with its text stays. A wrong hit is cleared by two readers | nothing, or `clear` |
-| D | no prophet and no Companion, by two readers | a line in `content/reviews/media.json` |
-| E | nobody is shown in distress or without dignity; no child who can be known; no private person who may be alive | a line in `content/reviews/media.json`, or `drop` |
+| D | no prophet and no Companion, by two readers | a line of two readers in `content/reviews/media.json` (`"answer": "no-figure"`) |
+| E | nobody is shown in distress or without dignity; no child who can be known; no private person who may be alive | a line in `content/reviews/media.json` (`"answer": "people-alive-and-free"`, or `"no-people"`), or `drop` |
+| Every other photograph of 1900 or later, or without a year | it waits in the museum until one reader who is not the importer has looked | a line in `content/reviews/media.json` (`"answer": "no-people"`, `"people-alive-and-free"` or `"refuse"`) |
+| A work of art whose words hold a name of the engine's lists (the wide net) | it waits in the museum until one reader who is not the importer has looked | a line in `content/reviews/media.json` (`"answer": "no-figure"` or `"refuse"`) |
+
+**What the rule of the pictures asks after an import** (`tools/safety/pictures/rule.ts`; `docs/engineering/02-architecture.md`, section 5f; `docs/runbook.md`, "Review the pictures"). The importer decides none of it: it writes the kind, the dates, the flags, the `depicts` edges and `prov`, and the rule reads them.
+
+- **The look for people.** Every photograph of 1900 or later, or without a date, waits in the museum (no file made, shown or uploaded) until a line for that picture stands in `content/reviews/media.json`: `{ "id", "reader", "date", "answer", "saw" }`, with `saw` as the SHA-256 of a derived file of the picture.
+- **The answers.** `no-people`, `people-alive-and-free`, `no-figure` (for the nets), `remains-before-1900` (human remains that nothing dates), `refuse` (then the record must carry `modern-dead` or `prophet-depiction`).
+- **The reader** is a person, or a model with its version, and never the importer of the record (`prov.by`: here `ingest/commons-<source>`). The importer writes no line. A line without a readable answer, or a list that is no JSON, stops the build, the pack and the upload.
+- **Two readers**, who are two only when neither name holds the other after folding case, spaces and punctuation, with a `reason` and a `second`: for what the narrow net, the word list of the modern dead or a record that is never shown holds back, and for `remains-before-1900`, whose reason names the source of the date. The review mark of human remains (`seen`) and the removal of a protective flag (`content/reviews/flags.json`) ask for two readers too.
+- **Human remains are judged by the date of the remains, not of the photograph.** A picture that carries `human-remains` and depicts an object or a person of 1900 or later gets `modern-dead` and no file. One that depicts an object or a person dated before 1900 goes to the review mark and the veil, whatever the year of the photograph. A photograph of 1900 or later, or without a date, that depicts neither waits for the two readers of `remains-before-1900`; a place, a building or an event dates nothing.
+- **The lock.** After each import: `museum flags:lock`, and commit `schema/flags.lock.json`.
+- **No Commons picture is exempt from the look for people.** The rule exempts one kind of picture alone: a holder's own picture of its own object, made by the objects importer (`contracts/objects.md`, section 8). A Commons photograph of an object in the hall of a museum can show visitors: it waits like every other photograph.
 
 All 20 DVIDS pictures of Turkey and all 35 of Iraq are in group E: their record files say `caution`. The set `armenian-genocide` is in group A as a whole, whatever the words say. NASA pictures with a person as the subject (example: `EC01-0189-1`, a portrait of a pilot) are in group E.
 
@@ -451,7 +466,7 @@ All 20 DVIDS pictures of Turkey and all 35 of Iraq are in group E: their record 
 {"id":"media/commons-60330966","group":["D"],"word":"…","title":"…","date":"…","description":"…","categories":["…"],"page":"https://commons.wikimedia.org/…","original":"images/commons/…/….jpg","sha256":"…","class":"…","set":"…","licence":"…"}
 ```
 
-`group` holds all the letters, `word` the words that were found, `original` the manifest path, `sha256` that of the original, `licence` the words of the fact `licence`. The tool of E-14, step 8, adds `saw`. It goes through the hard block like every report. The line of a reader has the form of the engine (`tools/safety/never-shown/review-line.ts`): `{ "id", "reader", "date", "reason", "saw", "second": { "reader", "date" } }`. `reason` says in at least 30 letters and five words what the picture shows.
+`group` holds all the letters, `word` the words that were found, `original` the manifest path, `sha256` that of the original, `licence` the words of the fact `licence`. The tool of E-14, step 8, adds `saw`. It goes through the hard block like every report. The line of a reader has the form of the engine (`tools/safety/pictures/lines.ts`): `{ "id", "reader", "date", "answer", "saw" }`, and for what is never shown also `"reason"` and `"second": { "reader", "date" }`. `answer` is `no-figure`, `no-people`, `people-alive-and-free`, `remains-before-1900` (two readers, with the source of the date in the reason) or `refuse`; `reason` says in at least 30 letters and five words what the picture shows. The reader is never the importer of the record.
 `saw` is the SHA-256 of a **derived** file, not of the original. So the queue needs looking copies: E-14, step 8.
 
 ## 9. What else is left out

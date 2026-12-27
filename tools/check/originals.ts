@@ -7,6 +7,7 @@ import { ledgerOriginals, madeFrom, originalFaults } from '../media/lib/ledger-o
 import { readIndex } from '../media/lib/pack-index.ts';
 import { MEDIA_WORK } from '../media/lib/probe.ts';
 import { openMedia } from '../media/lib/unread.ts';
+import { museumRule } from '../safety/pictures/read.ts';
 import { ROOT, type Check } from './lib.ts';
 
 /** A disk of originals is slow: a file that was read once is not read again while its size and time are the same. */
@@ -19,7 +20,7 @@ export const originalsCheck: Check = {
     const seen = new Map<string, string>(existsSync(SEEN) ? Object.entries(JSON.parse(readFileSync(SEEN, 'utf8')) as Record<string, string>) : []);
     const before = seen.size;
     const packed = new Set(readIndex(join(ROOT, 'derived', 'media')).lines.map((l) => l.k));
-    const { faults, compared, away } = originalFaults(openMedia(), ledgerOriginals(), packed, madeFrom(), seen);
+    const { faults, compared, away } = originalFaults(openMedia(), ledgerOriginals(), packed, madeFrom(), seen, museumRule().rule.of);
     if (seen.size > before) try { mkdirSync(dirname(SEEN), { recursive: true }); writeFileSync(SEEN, JSON.stringify(Object.fromEntries(seen)) + '\n'); } catch { /* Without the work folder every original is read again. */ }
     originalsCheck.note = away ? `${compared} originals compared, ${away} not compared: their files are not on this machine` : `${compared} originals compared`;
     return faults.map((f) => ({ file: 'data/media', message: `${f.id}: ${f.message}` }));

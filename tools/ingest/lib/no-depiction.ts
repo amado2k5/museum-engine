@@ -9,6 +9,7 @@
 import { fixesFile } from './fixes.ts';
 import type { Rec } from './types.ts';
 import { schema } from '../../lib/schema.ts';
+import { indexNames, listedAs, loadNames, type NameIndex } from '../../safety/never-shown/names.ts';
 import { lineFaults, type ReviewLine } from '../../safety/never-shown/review-line.ts';
 
 export const NO_DEPICTION = 'no-depiction';
@@ -131,19 +132,28 @@ export function neverShown(rec: { flags?: string[] }): boolean {
  */
 export function unflaggedProphet(rec: Pick<Rec, 'id' | 'label' | 'desc' | 'flags'>): string | undefined {
   if (rec.flags?.includes('no-depiction')) return undefined;
-  const says = `${rec.label}. ${rec.desc ?? ''}`;
+  const says = `${rec.label ?? ''}. ${rec.desc ?? ''}`;
   const holy = /(?:^|\. )(?:Islamic |Biblical |Hebrew |Quranic |Qur'anic )?prophets?(?: and| in| of (?:Islam|God|Israel)|,|\.|$)|\bcompanion of (?:the prophet|muhammad)\b|\b(?:biblical|quranic|qur'anic) (?:figure|character|patriarch|matriarch)\b/i;
   return holy.test(says) ? `${rec.id}: "${rec.label}" is described as a prophet, a Companion or a figure of scripture and does not carry the flag no-depiction (schema/no-depiction.json)` : undefined;
 }
 
 const plain = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().toLowerCase();
 
+let frozen: NameIndex | undefined;
+/** Why a person is on a hand list of schema/no-depiction.json, by the Wikidata id or, without one, by a whole name. */
+export function listedByHand(rec: Pick<Rec, 'label' | 'names' | 'ext'>, marks: Pick<Marks, 'records' | 'entities'>): string | undefined {
+  const wikidata = rec.ext?.wikidata;
+  const names = new Set([rec.label ?? '', ...(rec.names ?? []).map((n) => n.t)].map(plain));
+  for (const l of [...marks.records, ...marks.entities]) if (wikidata !== undefined ? l.wikidata === wikidata : names.has(plain(l.label))) return `schema/no-depiction.json names "${l.label}"`;
+  return undefined;
+}
+
 /** Why a person must never be shown, by marks that are not the flag, or nothing. */
 export function personMark(rec: Pick<Rec, 'id' | 'label' | 'desc' | 'names' | 'facts' | 'flags' | 'ext'>, marks: Pick<Marks, 'wikidata' | 'records' | 'entities'>): string | undefined {
   const labels = new Set(marks.wikidata.map((w) => w.label.toLowerCase()));
   for (const f of rec.facts ?? []) if (['occupation', 'office', 'title', 'role'].includes(f.k) && labels.has(String(f.v).toLowerCase())) return `its source gives the ${f.k} "${String(f.v)}"`;
   const wikidata = rec.ext?.wikidata;
-  const names = new Set([rec.label, ...(rec.names ?? []).map((n) => n.t)].map(plain));
+  const names = new Set([rec.label ?? '', ...(rec.names ?? []).map((n) => n.t)].map(plain));
   for (const l of [...marks.records, ...marks.entities]) {
     if (wikidata !== undefined ? l.wikidata === wikidata : names.has(plain(l.label))) return `schema/no-depiction.json names "${l.label}"`;
   }
@@ -158,8 +168,11 @@ export function personMark(rec: Pick<Rec, 'id' | 'label' | 'desc' | 'names' | 'f
 export function flagBeforeRules(rec: Record<string, unknown>, marks: Marks = loadMarks()): void {
   if (!String(rec.id).startsWith('person/')) return;
   const flags = Array.isArray(rec.flags) ? rec.flags as string[] : [];
-  if (flags.includes(NO_DEPICTION) || marks.cleared?.some((c) => c.id === rec.id && !lineFaults(c, true).length)) return;
-  if (personMark(rec as unknown as Rec, marks)) rec.flags = [...flags, NO_DEPICTION].sort();
+  if (flags.includes(NO_DEPICTION)) return;
+  // A person of the frozen list (schema/never-shown-names.json) or of the hand lists is never cleared by a museum: the flag is written whatever a line says.
+  const listed = listedAs(rec as Parameters<typeof listedAs>[0], frozen ??= indexNames(loadNames())) ?? listedByHand(rec as unknown as Rec, marks);
+  if (!listed && marks.cleared?.some((c) => c.id === rec.id && !lineFaults(c, true).length)) return;
+  if (listed || personMark(rec as unknown as Rec, marks)) rec.flags = [...flags, NO_DEPICTION].sort();
 }
 
 /** The flags that islam.museum gives through a field of its own: `image_withheld` on a record of any class. */

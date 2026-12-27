@@ -1,6 +1,7 @@
 // Makes the image files of the museum from the harvested originals: AVIF at the widths of each media record,
 // in sRGB, with all metadata removed, never enlarged. A picture flagged `human-remains` also gets a small
-// blurred preview (`-veil`). A picture flagged `prophet-depiction` is never made.
+// blurred preview (`-veil`). A picture that the rule of the pictures holds back (tools/safety/pictures/rule.ts: never shown, or waiting
+// for a look) is not made; a line of a reader whose file is still to be compared lets it be made.
 // Output: `$MUSEUM_WORK/media/<base>-<width>.avif` (never in git). The run can be stopped and started again:
 // a file that exists with a size above zero is not made again. A picture that fails is written to
 // `$MUSEUM_WORK/media-work/derive-failed.jsonl` and the run goes on; run the object ingest again afterwards so
@@ -27,7 +28,8 @@ import { ledgerOriginals, MADE_FROM, madeFrom, readOriginal, type LedgerOriginal
 import { SOURCES } from './lib/originals.ts';
 import { familyNamed, familyOfKey, type Family } from './lib/pack-family.ts';
 import { FAILED_FILE, loadProbe, MEDIA_WORK, usablePictures } from './lib/probe.ts';
-import { isHidden, originalOf, waitsForReview } from './lib/published.ts';
+import { originalOf } from './lib/published.ts';
+import { museumRule, mustRead } from '../safety/pictures/read.ts';
 import { openMedia } from './lib/unread.ts';
 import { fileKey, VEIL_WIDTH, widthsFor } from './lib/widths.ts';
 import { schema } from '../lib/schema.ts';
@@ -81,9 +83,10 @@ function jobs(): Job[] {
   const probe = loadProbe();
   const imported = ledgerOriginals();
   const licences = schema('licences').classes;
+  const { rule } = mustRead(museumRule());
   for (const rec of openMedia()) {
-    // A picture flagged `prophet-depiction` has no file and is never made; a picture that waits for its review is not made yet.
-    if (!rec.file || rec.file.fmt !== FORMAT || isHidden(rec) || waitsForReview(rec)) continue;
+    // The rule of the pictures says which files may be made: a picture that is never shown has none, and a picture that waits for a look is not made yet.
+    if (!rec.file || rec.file.fmt !== FORMAT || !rule.of(rec.id).make) continue;
     // The still of a model or a film is made with the model or the film (tools/media/models.py, tools/media/av.ts).
     if (rec.play) continue;
     if (!rec.lic || !licences[rec.lic]?.copy) continue;

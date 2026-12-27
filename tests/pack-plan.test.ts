@@ -7,7 +7,8 @@ import { test } from 'node:test';
 import { familyNamed, familyOfIndexFile, familyOfKey, familyOfPack } from '../tools/media/lib/pack-family.ts';
 import { cutIndex, indexLine, readIndex, writeIndex } from '../tools/media/lib/pack-index.ts';
 import { packName, packNumber, planPacks, tarBytes, type FileEntry, type IndexLine } from '../tools/media/lib/pack-plan.ts';
-import { baseOfKey, cardKey, keyOfBase, originalOf, publishedKeys, waitsForReview } from '../tools/media/lib/published.ts';
+import { baseOfKey, keyOfBase, originalOf, waitsForReview } from '../tools/media/lib/published.ts';
+import { cardKey, publishedKeys } from './lib/pictures.ts';
 import { TAR_END, tarHeader, tarPadding } from '../tools/media/lib/tar-write.ts';
 import { fileKey, keysOf, widthsFor } from '../tools/media/lib/widths.ts';
 
@@ -27,30 +28,32 @@ test('widths: the standard widths below the original, then the original up to 19
 
 test('a media record publishes its widths, a veil for human remains, and nothing when it is hidden', () => {
   const file = { base: 'met/5', w: [400, 960], fmt: 'avif' };
+  // A picture of an unknown kind that states no year waits for a look (tests/picture-rulings.test.ts, ruling 3): these are of 1890.
+  const old = { start: { y: 1890 } };
   const seen = { reviewed: { by: 'A reviewer', at: '2026-12-24' } };
-  assert.deepEqual(publishedKeys({ file }), ['met/5-400.avif', 'met/5-960.avif']);
-  assert.deepEqual(publishedKeys({ file, flags: ['human-remains'], x: seen }), ['met/5-400.avif', 'met/5-960.avif', 'met/5-veil.avif']);
-  assert.deepEqual(publishedKeys({ file, flags: ['prophet-depiction'] }), []);
+  assert.deepEqual(publishedKeys({ file, ...old }), ['met/5-400.avif', 'met/5-960.avif']);
+  assert.deepEqual(publishedKeys({ file, ...old, flags: ['human-remains'], x: seen }), ['met/5-400.avif', 'met/5-960.avif', 'met/5-veil.avif']);
+  assert.deepEqual(publishedKeys({ file, ...old, flags: ['prophet-depiction'] }), []);
   assert.deepEqual(publishedKeys({}), []);
   // Human remains and a hidden picture get no preview card: nobody in a chat chose to see them.
-  assert.equal(cardKey({ id: 'object/a' }, { file }), 'cards/object/a.jpg');
+  assert.equal(cardKey({ id: 'object/a' }, { file, ...old }), 'cards/object/a.jpg');
   for (const flag of ['human-remains', 'prophet-depiction', 'no-depiction', 'image-withheld']) {
-    assert.equal(cardKey({ id: 'object/a', flags: [flag] }, { file }), undefined, flag);
-    assert.equal(cardKey({ id: 'object/a' }, { file, flags: [flag] }), undefined, flag);
+    assert.equal(cardKey({ id: 'object/a', flags: [flag] }, { file, ...old }), undefined, flag);
+    assert.equal(cardKey({ id: 'object/a' }, { file, ...old, flags: [flag] }), undefined, flag);
   }
   assert.equal(baseOfKey('met/5-960.avif'), 'met/5');
   assert.ok(keyOfBase('met/5-960.avif', 'met/5') && !keyOfBase('met/5-960.avif', 'met/55'));
   // A flagged picture publishes nothing until the review list names who looked, and when.
   for (const flag of ['human-remains', 'image-withheld']) {
-    assert.deepEqual(publishedKeys({ file, flags: [flag] }), []);
-    assert.deepEqual(publishedKeys({ file, flags: [flag], x: { reviewed: { by: 'A reviewer' } } }), [], 'a mark without a day is none');
+    assert.deepEqual(publishedKeys({ file, ...old, flags: [flag] }), []);
+    assert.deepEqual(publishedKeys({ file, ...old, flags: [flag], x: { reviewed: { by: 'A reviewer' } } }), [], 'a mark without a day is none');
     assert.equal(waitsForReview({ flags: [flag], x: seen }), false);
   }
-  assert.deepEqual(publishedKeys({ file, flags: ['prophet-depiction'], x: seen }), [], 'no mark opens a depiction of a prophet');
+  assert.deepEqual(publishedKeys({ file, ...old, flags: ['prophet-depiction'], x: seen }), [], 'no mark opens a depiction of a prophet');
   // A model, a film and a sound publish their own file beside the still.
-  assert.deepEqual(publishedKeys({ file, play: { key: 'model/a1.glb', n: 5 } }), ['met/5-400.avif', 'met/5-960.avif', 'model/a1.glb']);
-  assert.deepEqual(publishedKeys({ play: { key: 'sound/a.m4a', n: 5 } }), ['sound/a.m4a']);
-  assert.deepEqual(publishedKeys({ file, play: { key: 'film/a.mp4', n: 5 }, flags: ['prophet-depiction'] }), []);
+  assert.deepEqual(publishedKeys({ file, ...old, play: { key: 'model/a1.glb', n: 5 } }), ['met/5-400.avif', 'met/5-960.avif', 'model/a1.glb']);
+  assert.deepEqual(publishedKeys({ kind: 'sound', play: { key: 'sound/a.m4a', n: 5 } }), ['sound/a.m4a']);
+  assert.deepEqual(publishedKeys({ file, ...old, play: { key: 'film/a.mp4', n: 5 }, flags: ['prophet-depiction'] }), []);
   assert.ok(!keyOfBase('model/a1.glb', 'model/a1'));
   assert.equal(baseOfKey('model/a1.glb'), 'model/a1.glb');
   assert.equal(baseOfKey('walters/10062-3-1920.avif'), 'walters/10062-3');

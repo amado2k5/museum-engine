@@ -10,8 +10,9 @@
 // the records of islam.museum are read-only copies.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prophetWords } from './flags.ts';
 import { ROOT } from '../../lib/paths.ts';
+import { isNeverFlag, pictureRule, type One, type PictureRule } from '../../safety/pictures/rule.ts';
+import { prophetWords } from './flags.ts';
 
 /** The classes whose records get pictures from the linker. */
 export const LINK_CLASSES = ['deity', 'event', 'group', 'holder', 'monument', 'object', 'person', 'place', 'state', 'topic', 'work'];
@@ -320,8 +321,18 @@ function withoutCopies<T extends { p: Picture }>(list: T[]): { kept: T[]; droppe
   return { kept, dropped: list.length - kept.length };
 }
 
-const neverShown = (t: { flags: string[] }) => t.flags.includes('no-depiction');
-const isHidden = (p: Picture) => p.flags.includes('prophet-depiction');
+/** What the linker asks of the rule of the pictures: is this picture never shown, and is this record closed. */
+type Asked = Pick<PictureRule, 'of' | 'closed'>;
+/**
+ * The rule over what the linker itself knows: the names, the categories and the flags of the pictures, and the names and the flags of the records. A
+ * caller that has the records of the museum gives the rule over them (`museumRule()` of tools/safety/pictures/read.ts), which knows the readers' lines and
+ * what each object shows.
+ */
+const ruleOfLinker = (pictures: readonly (Picture & { shows?: string[] })[], targets: readonly Target[]): Asked => pictureRule([
+  ...targets.map((t): One => ({ id: t.id, kind: t.cls, label: t.label, flags: t.flags })),
+  ...pictures.map((p): One => ({ id: p.id, label: commonsName(p.titles[0] ?? '').replace(/\.[A-Za-z0-9]+$/, ''), names: p.titles.slice(1).map((x) => ({ t: commonsName(x).replace(/\.[A-Za-z0-9]+$/, ''), lang: '', s: 0 })) as One['names'],
+    facts: p.categories.map((v) => ({ k: 'categories', v, s: 0 })), flags: p.flags, rel: (p.shows ?? []).map((id) => ['depicts', id, {}]) as One['rel'] })),
+]);
 const isRemains = (p: Picture) => p.flags.includes('human-remains');
 /** The larger picture first; the id decides between equal sizes, so the order never depends on the input order. */
 const bySize = (a: Picture, b: Picture) => b.pixels - a.pixels || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -442,20 +453,26 @@ function oneLeadEach(all: Found[], bump: (k: string) => void, left: { id: string
  * leads with its next one, and a record that has no other picture gets none (`oneLeadEach`).
  *
  * What is never linked, by hand neither:
- * - a picture flagged `prophet-depiction` (it has no file);
+ * - a picture that the rule of the pictures never shows: a flag `prophet-depiction` or `modern-dead`, a record that is never shown behind it, a word, a
+ *   refusal. The linker asks the rule and decides nothing by itself; `by` is the rule over the museum, where the caller has read it;
  * - a picture that Commons files as the back of a card or a print;
- * - any picture to a person flagged `no-depiction`;
+ * - any picture to a record that the rule closes (a person who is never shown, with or without the flag `no-depiction`);
  * - a picture that is the image statement of such a person, or stands in the Commons category of such a person,
  *   to any record at all: it may show the person, and no tool can tell;
  * - any picture to an event or a work whose own name is a scene of a prophet ("The Finding of Moses").
  * A picture flagged `human-remains` is never the lead picture: it comes after every other picture, and a record
  * that would have only such pictures gets none. The page shows it behind the notice, like every such picture.
  */
-export function linkPictures(pictures: Picture[], targets: Target[], refused: Refused[] = [], leads: Lead[] = [], plates: Plate[] = [], added: Added[] = [], media: Picture[] = []): LinkResult {
+export function linkPictures(pictures: Picture[], targets: Target[], refused: Refused[] = [], leads: Lead[] = [], plates: Plate[] = [], added: Added[] = [], media: Picture[] = [], by?: Asked): LinkResult {
   const stats: Record<string, number> = {};
   const bump = (k: string, n = 1) => { stats[k] = (stats[k] ?? 0) + n; };
   const left: { id: string; why: string }[] = [];
 
+  // The rule of the pictures says which picture is never shown and which record has none (tools/safety/pictures/rule.ts); the linker has no rule of its own.
+  const drawn = plates.map((x) => ({ ...x, titles: [x.title] }));
+  const rule = by ?? ruleOfLinker([...new Map([...media, ...drawn, ...pictures].map((p) => [p.id, p])).values()], targets);
+  const isHidden = (p: Pick<Picture, 'id' | 'flags'>) => rule.of(p.id).state === 'never' || p.flags.some(isNeverFlag);
+  const neverShown = (t: Pick<Target, 'id' | 'flags'>) => Boolean(rule.closed(t.id)) || t.flags.some(isNeverFlag);
   // The pictures that may show a person who is never shown.
   const neverTitles = new Set<string>();
   const neverCats = new Set<string>();
@@ -466,11 +483,12 @@ export function linkPictures(pictures: Picture[], targets: Target[], refused: Re
   }
 
   const byId = new Map<string, Picture>();
-  for (const p of [...media, ...plates.map((x) => ({ ...x, titles: [x.title] }))]) if (!isHidden(p)) byId.set(p.id, p);
+  for (const p of [...media, ...drawn]) if (!isHidden(p)) byId.set(p.id, p);
   const byTitle = new Map<string, Picture>();
   const byCat = new Map<string, Picture[]>();
   for (const p of [...pictures].sort((a, b) => (a.id < b.id ? -1 : 1))) {
-    if (isHidden(p)) { bump('picture flagged prophet-depiction: never linked'); continue; }
+    const flag = p.flags.find(isNeverFlag);
+    if (flag) { bump(`picture flagged ${flag}: never linked`); continue; }
     const titles = p.titles.map(commonsName);
     const cats = p.categories.map(commonsName);
     if (cats.some((c) => BACK.test(c))) { bump('picture of the back of a card or a print: never linked'); continue; }
@@ -480,6 +498,8 @@ export function linkPictures(pictures: Picture[], targets: Target[], refused: Re
       left.push({ id: p.id, why: `"${never}" is the image statement or the category of a person who is never shown` });
       continue;
     }
+    // Last, so that the picture of such a person is told by the statement or the category that gave it away.
+    if (isHidden(p)) { bump('picture that the rule of the pictures never shows: never linked'); left.push({ id: p.id, why: `the rule of the pictures never shows it: ${rule.of(p.id).says}` }); continue; }
     byId.set(p.id, p);
     for (const x of titles) if (!byTitle.has(x)) byTitle.set(x, p);
     for (const c of new Set(cats)) byCat.set(c, [...(byCat.get(c) ?? []), p]);
@@ -523,7 +543,7 @@ export function linkPictures(pictures: Picture[], targets: Target[], refused: Re
     if (!hand.length && !first.length && !others.length) {
       if (BY_NAME_ONLY.includes(t.cls) || t.own || neverShown(t) || ((t.cls === 'event' || t.cls === 'work') && prophetWords({ title: t.label }))) continue;
       const cat = t.commonscat && !wide && !but ? commonsName(t.commonscat) : undefined;
-      const fit = plates.filter((p) => !p.flags.length && !not.has(`${t.id} ${p.id}`));
+      const fit = plates.filter((p) => !p.flags.length && !isHidden(p) && !not.has(`${t.id} ${p.id}`));
       const shown = fit.filter((p) => p.shows.includes(t.id));
       const own = shown.length ? shown : fit.filter((p) => cat !== undefined && p.categories.some((c) => commonsName(c) === cat));
       if (!own.length) continue;
@@ -608,12 +628,12 @@ export function readLinks(dir = join(ROOT, LINK_DIR), name = LINK_DIR): LinkLine
 }
 
 /**
- * The problems of the link files themselves. Pure. `flagsOf` gives the flags of a record of a link class, or
+ * The problems of the link files themselves. Pure. `rule` is the rule over the museum. `flagsOf` gives the flags of a record of a link class, or
  * undefined when no such record exists; `picture` gives the flags of a media record, or undefined.
  */
 export function linkProblems(
   links: LinkLine[], flagsOf: (id: string) => string[] | undefined, picture: (id: string) => string[] | undefined,
-  refused: Refused[] = [], added: Added[] = [],
+  refused: Refused[] = [], added: Added[] = [], rule?: Asked,
 ): { file: string; line: number; message: string }[] {
   const out: { file: string; line: number; message: string }[] = [];
   const not = new Set(refused.filter((r) => r.img).map((r) => `${r.id} ${r.img}`));
@@ -635,6 +655,7 @@ export function linkProblems(
     const flags = flagsOf(l.id);
     if (!flags) bad('is not a record');
     else if (flags.includes('no-depiction')) bad('is a person who is never shown and has a picture link');
+    else if (rule?.closed(l.id)) bad('is never shown by the rule of the pictures and has a picture link');
     if (!l.img.length) bad('has a line and no picture');
     if (l.img.length > MAX_PICTURES) bad(`has ${l.img.length} pictures; the limit is ${MAX_PICTURES}`);
     if (new Set(l.img).size !== l.img.length) bad('names a picture twice');
@@ -649,7 +670,8 @@ export function linkProblems(
       const pf = picture(m);
       if (not.has(`${l.id} ${m}`)) bad(`the link to ${m} was refused after a look (${REFUSED_FILE})`);
       if (!pf) bad(`${m} is not a media record`);
-      else if (pf.includes('prophet-depiction')) bad(`${m} is flagged prophet-depiction`);
+      else if (pf.some(isNeverFlag)) bad(`${m} is flagged ${pf.find(isNeverFlag)}`);
+      else if (rule?.of(m).state === 'never') bad(`${m} is never shown by the rule of the pictures: ${rule.of(m).says}`);
       else if (i === 0 && pf.includes('human-remains')) bad(`the lead picture ${m} shows human remains`);
     });
   }

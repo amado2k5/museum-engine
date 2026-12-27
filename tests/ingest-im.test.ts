@@ -168,10 +168,10 @@ test('names: the languages and scripts of the museum, the types, and no mark of 
 test('influenced, site_of, built_by and parent_of stand on the other record, in the right direction', () => {
   const b = build({
     'place/a': { ...IN, relations: [rel('site_of', 'event/e')] }, 'event/e': { relations: [rel('occurred_at', 'building/m')] }, 'building/m': { ...IN, relations: [rel('built_by', 'person/father')] },
-    'person/father': { died: { edtf: '0900' }, relations: [rel('born_in', 'place/a'), rel('parent_of', 'person/son'), rel('influenced', 'person/son'), rel('influenced', 'person/away')] }, 'person/son': { died: { edtf: '0930' }, relations: [rel('born_in', 'place/a')] }, 'person/away': { died: { edtf: '0930' } },
+    'source/s': { type: 'book' }, 'person/father': { died: { edtf: '0900' }, relations: [rel('born_in', 'place/a'), rel('parent_of', 'person/son'), rel('influenced', 'person/son', { sources: ['source/s'] }), rel('influenced', 'person/away')] }, 'person/son': { died: { edtf: '0930' }, sources: ['source/s'], relations: [rel('born_in', 'place/a')] }, 'person/away': { died: { edtf: '0930' } },
   });
   assert.deepEqual(b.rec('event/e')?.rel, [['occurred_at', 'monument/m'], ['occurred_at', 'place/a']]);
-  assert.deepEqual(b.rec('person/son')?.rel, [['child_of', 'person/father'], ['influenced_by', 'person/father'], ['born_in', 'place/a']]);
+  assert.deepEqual(b.rec('person/son')?.rel, [['child_of', 'person/father', { s: 0 }], ['influenced_by', 'person/father', { s: 1 }], ['born_in', 'place/a', { s: 0 }]]);
   assert.ok(b.rec('person/father')?.rel?.some((e) => e[0] === 'built' && e[1] === 'monument/m'));
   assert.ok(!b.rec('person/father')?.rel?.some((e) => /child_of|influenced/.test(e[0])) && !b.rec('place/a')?.rel);
 });
@@ -240,10 +240,30 @@ test('a person who may be living loses kin, the day of birth, the dwelling and t
   assert.deepEqual([b.counts.living, b.rec('person/worked')?.x?.im], [2, { dates: { floruit: { words: '1261' } } }]);
 });
 
-test('an end before its start is copied as it is, and stands in the rows for islam.museum, with a year that the item does not have', () => {
-  const b = build({ 'place/a': IN, 'person/p': { born: { edtf: '1559' }, died: { edtf: '0632' }, external_ids: { wikidata: 'Q90000906' }, relations: [rel('born_in', 'place/a')] } }, { years: () => ({ born: [628, 630], died: [632] }) });
-  assert.deepEqual([b.rec('person/p')?.start?.y, b.rec('person/p')?.end?.y], [1559, 632]);
-  assert.deepEqual(b.suggestions, ['`person/p`: it ends in 632, before it begins in 1559', '`person/p`: its year of birth is 1559, and the item Q90000906 of Wikidata says 628 or 630']);
+test('a record that ends before it begins has neither date; the row for islam.museum has both, with their sources, beside a year that the item does not have', () => {
+  const life = { born: { edtf: '1559', note: 'A note on the birth.', sources: ['source/a'] }, died: { edtf: '0632', hijri: '0011' }, sources: ['source/b'], external_ids: { wikidata: 'Q90000906' }, relations: [rel('born_in', 'place/a')] };
+  const b = build({ 'place/a': IN, 'person/p': life }, { years: () => ({ born: [628, 630], died: [632] }) });
+  const r = b.rec('person/p')!;
+  assert.deepEqual([r.start, r.end, r.x, r.facts, b.counts.living], [undefined, undefined, undefined, undefined, 0]);
+  assert.deepEqual(b.suggestions, ['`person/p`: it ends in 632, before it begins in 1559, so neither date is in the copy. Begin: "1559" (source/a); end: "0632" (source/b); https://islam.museum/en/person/p/',
+    '`person/p`: its year of birth is 1559, and the item Q90000906 of Wikidata says 628 or 630']);
+  // In one year the month and the day decide, when both dates have them in one calendar; a coarser date is no contradiction.
+  const of = (born: string, died: string, more: object = {}) => build({ 'place/a': IN, 'person/p': { born: { edtf: born }, died: { edtf: died, ...more }, relations: [rel('born_in', 'place/a')] } }).rec('person/p')!.end?.y;
+  assert.deepEqual([of('0900-05-02', '0900-05-01'), of('0900-05', '0900-04-01'), of('0900-05-02', '0900'), of('0900-05-02', '0900-05-02'), of('0900-05-02', '0900-05-01', { calendar: 'julian' })], [undefined, undefined, 900, 900, 900]);
+  // Nobody knows then that it ended before 1900, so a caught name holds the record.
+  assert.deepEqual(build({ 'place/a': IN, 'person/p': { ...life, names: [{ lang: 'en', kind: 'alternate', value: 'Test Wall' }] } }).held.map((h) => h.id), ['person/p']);
+});
+
+test('made_in and commissioned are copied; influenced_by only with its source, which comes with it, and with its doubt', () => {
+  const by = (more: object) => ({ died: { edtf: '0930' }, sources: ['source/s'], relations: [rel('born_in', 'place/a'), rel('influenced_by', 'person/q', more)] });
+  const b = build({ 'source/s': { type: 'book' }, 'source/t': { type: 'book' }, 'place/a': { ...IN, sources: ['source/t'] }, 'building/m': IN, 'object/o': { relations: [rel('made_in', 'place/a')] }, 'person/q': { died: { edtf: '0900' }, relations: [rel('commissioned', 'building/m'), rel('born_in', 'place/a')] },
+    'person/yes': by({ sources: ['source/s'], confidence: 'low' }), 'person/no': by({}), 'person/other': by({ sources: ['source/t'] }),
+    'person/away': by({ sources: ['source/nowhere'] }), 'person/alone': { ...by({ sources: ['source/s'] }), sources: [] } });
+  assert.deepEqual([b.rec('object/o')?.rel, b.rec('person/q')?.rel?.[0]], [[['made_in', 'place/a']], ['commissioned', 'monument/m']]);
+  assert.deepEqual(b.rec('person/yes')?.rel?.[1], ['influenced_by', 'person/q', { cert: 'low', s: 1 }]);
+  assert.deepEqual([b.rec('person/other')?.rel?.[1], b.rec('person/other')?.src.map((s) => s.id)], [['influenced_by', 'person/q', { s: 2 }], ['source/islam-museum', 'source/s', 'source/t']], 'the source of the relation comes with it');
+  assert.deepEqual(['no', 'away', 'alone'].map((x) => b.rec(`person/${x}`)?.rel?.length), [1, 1, 1]);
+  assert.match(rows(b, /dropped/), /no source for it can be named, influenced_by: 3/);
 });
 
 test('a caught name is left out alone before 1900, and holds the whole record after', () => {

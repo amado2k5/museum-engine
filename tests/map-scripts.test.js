@@ -142,7 +142,7 @@ inBrowser('an answer: the still map goes, the land is drawn, and the list holds 
   const page = await open(t);
   assert.equal(await state(page), 'answer');
   assert.deepEqual(await page.$$eval('.map-still, #map-moving, .map-keys, .map-switches', (all) => all.map((e) => e.hidden)), [true, false, false, false, false]);
-  assert.deepEqual(await listed(page), ['/place/test-town-alpha/', '/place/test-town-beta/']);
+  assert.deepEqual(await listed(page), ['/place/test-town-alpha/', '/place/test-harbour/', '/place/test-town-beta/']);
   await page.waitForFunction(() => [...document.querySelectorAll('.leaflet-tile-loaded')].some((c) => c.getContext('2d').getImageData(256, 256, 1, 1).data[3] === 255));
   assert.equal(await page.evaluate('location.hash'), '', 'no address before the hand of the visitor');
 });
@@ -178,7 +178,7 @@ inBrowser('the address: a view, the form of the museum, a zoom outside the archi
   assert.equal(await zoom(far), 9, 'two zooms above the archive is the last');
   const anchor = await open(t, { hash: '#map-list' });
   assert.equal(await anchor.evaluate('location.hash'), '#map-list');
-  assert.equal((await listed(anchor)).length, 2);
+  assert.equal((await listed(anchor)).length, 3);
 });
 inBrowser('one group alone shows its steps 1 and 2 at every zoom, and loads its file once', async (t) => {
   let asked = 0;
@@ -355,7 +355,7 @@ inBrowser('lines that fail after the map is away do not write over its sentence'
 inBrowser('while a file of points is on its way, the list and the status speak of this view', async (t) => {
   let answer;
   const page = await open(t, { hash: '#7/7.1/4.1', routes: { '/map/old.json': (r) => { answer = () => r.continue(); } } });
-  assert.deepEqual(await listed(page), ['/place/test-town-alpha/']);
+  assert.deepEqual(await listed(page), ['/place/test-town-alpha/', '/place/test-harbour/']);
   await page.evaluate(() => { location.hash = '#8/3.3/6.5'; });
   await settled(page);
   const { count, loading } = await words(page);
@@ -369,7 +369,7 @@ inBrowser('some tiles that do not come are said', async (t) => {
   const page = await open(t, { hash: '#7/5/5', routes: { '/tiles/*': (r) => (r.request().headers().range?.startsWith('bytes=0-') || some++ ? r.continue() : gone(r)) } });
   await settled(page);
   const { count, 'land-off': off } = await words(page);
-  assert.deepEqual([await state(page), await status(page)], ['answer', `${say(count, 2)} ${off}`]);
+  assert.deepEqual([await state(page), await status(page)], ['answer', `${say(count, 3)} ${off}`]);
 });
 inBrowser('at most 1,200 points are drawn and 40 are listed, and the status says how many there are', async (t) => {
   const rows = Array.from({ length: 1500 }, (_, i) => [2 + (i % 50) / 10, 2 + Math.floor(i / 50) / 6, `place/p${i}`, `P${i}`, 'towns', 1, 50, null, null]);

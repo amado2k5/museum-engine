@@ -479,7 +479,8 @@ each describe a map page, and each in its own words.
    museum's own sentence says so.
 4. **A point has a sure position, or it is no point.** Every other place stands in the lists.
 5. **The address of a view stands behind the `#`**, as zoom, latitude and longitude. A museum may read a form of its own there.
-   So no server learns where a visitor looks.
+   So no server learns where a visitor looks. A page of the museum may link to such an address (27 December 2026): the check reads it with the
+   script of the map, because a list of allowed words would let a misspelt group pass or refuse a right one.
 6. **The visitor's hands come first.** The wheel zooms only when the map has the focus. One finger scrolls the page, two move
    the map. The keys work, and the same places stand as a list under the map. With reduced motion nothing glides.
 7. **No border is drawn.** The colours have no key for one, and the tools stop at such a key. Borders of a year are overlays, off at first, each

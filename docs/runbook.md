@@ -30,6 +30,9 @@ The deploy and media workflows ask this by themselves, plan-only runs included: 
 
 Media, then the graph, then the site. UAT is closed (E34): everything goes to production. Each step needs the one before it.
 
+The founder stopped every upload and deploy to UAT on 27 December 2026, previews included: "all uploads must be done only to R2 production
+bucket and production url". A plan-only run and a build on your own machine take the place of the preview.
+
 ### 1. The museum is ready in git
 
 - `museum.json` names the museum, the pin of the engine and the `floors`: `min_pages`, `max_writes`, `min_nodes`.
@@ -205,7 +208,7 @@ The site can be deployed while the database is empty; the smoke test then prints
 | `own-voice` | the labels of the museum's own records, `schema/own-voice.json` | a person gives another label or a settled name with its reason; `node .engine/tools/check/own-voice.ts` writes the list of those that wait |
 | `protected-folder` | the clean-up script of islam.museum on `main` | the founder; nothing in the museum |
 
-### 7. UAT
+### 7. UAT (closed since 27 December 2026; kept for the day the founder opens it again)
 
 **The founder closed UAT on 27 December 2026** (decision E34). Go on with step 8. A run of **Deploy UAT**, or of any workflow with the environment `uat`, stops
 at once and says so. Only a new decision opens it again, in one place: `closed_environments` in `registry/countries.json`. Then this holds:
@@ -542,7 +545,7 @@ wrong, write the case to the engineer of the engine and stop there.
    - "states no budget": `"budgets": { "fonts": <bytes> }` in `museum.json`, a little above what the heaviest page needs. A face that no page shows yet: `"used": "when a record needs it"` at that face in `site/design.json`.
    - "holds no built site": before the first build of a museum, `museum fonts:subset --whole` cuts the faces without pages. Cut again after the build. A build of some pages alone (`--only`) does not know all letters.
    - Another open branch that cut the typefaces conflicts in `site/fonts/` and `site/styles/fonts.css`. Merge `main`, take its files, and cut again; do not mend the files by hand.
-9. **The checks.** `museum addresses:lock`, `museum check`, `museum build`, `museum check:built`, `museum check:browser`, `museum publish:plan`. A new family of pages needs its row in `site/check-pages.json`, and `publish:plan` asks for
+9. **The checks.** `museum build`, `museum addresses:lock` (it reads the built site), `museum check`, `museum check:built`, `museum check:browser`, `museum publish:plan`. A new family of pages needs its row in `site/check-pages.json`, and `publish:plan` asks for
    `floors.max_writes` in `museum.json` (2000 in the museums of phase A).
    - `All <n> checks passed.` twice, and `Plan only: nothing was written.`
    - `painted`: the page paints another ground than `site/design.json` names. Change the style or the file, so that the two agree; nobody takes the check away. `"page": "ground2"` in the design is only for a museum whose design document says that the reading surface lies on the second ground.

@@ -12,6 +12,7 @@ files it touches.
 
 | Step | Id | Order | Needs | Model | Second reader |
 |---|---|---|---|---|---|
+| 1, first of all | E-15 | [The moving map in the browser](E-15-the-moving-map.md). **Every museum's map order needs it too.** Its step 2, a museum without a land, is built already | the shape of `derived/tiles/tiles.json`, which `contracts/maps.md` fixes; it may run beside E-09 | Opus | yes |
 | 1 | E-11, step 1 only | [The rule for CC BY-SA in the licence reader](E-11-inscriptions.md): **built** (decision E29); its second reader is still owed | nothing | Opus | yes |
 | 1 | E-13 | [The importer of museum objects](E-13-objects.md) | nothing | Sonnet | yes |
 | 1 | E-20 | [Doors to the eight country museums on islam.museum](E-20-doors-on-islam-museum.md) | nothing. Its pull request is in `amado2k5/islam-museum`, and the founder merges it | Sonnet | yes |
@@ -22,7 +23,6 @@ files it touches.
 | 3 | E-11, the rest | [Importer: inscriptions](E-11-inscriptions.md) | E-01 | Opus | yes |
 | 3 | E-12 | [Importer: routes](E-12-routes.md) | E-01 | Sonnet | yes |
 | 3 | E-09 | [Maps: the land under the atlas, the locator, the shapes](E-09-maps.md). **Every museum's map order needs it** | E-11, step 1 (built) | Opus | yes |
-| 3 | E-15 | [The moving map in the browser](E-15-the-moving-map.md). **Every museum's map order needs it too.** Its step 2, a museum without a land, is built already | the shape of `derived/tiles/tiles.json`, which `contracts/maps.md` fixes; it may run beside E-09 | Opus | yes |
 | 3 | E-06 | [The registry's missing identifiers](E-06-registry-identifiers.md) | E-01 | Sonnet | yes |
 | 4 | E-03 | [Importer: Wikidata](E-03-wikidata.md) | E-01, E-02 | Opus | yes |
 | 5 | E-07 | [People who appear in more than one museum](E-07-people-in-two-museums.md) | E-03, E-06, and the persons of two museums (each museum's own order 04) | Sonnet | yes |
@@ -61,6 +61,9 @@ Nothing here stops an order. Each line is something that only the founder can do
    not in `/Volumes/LaCie/<country>-museum-raw/`, send a message to `ground-work` through the mailbox
    (`/Volumes/LaCie/country-museums/messages/README.md`) and take another order. A single page opened to cite a fact
    needs no request; it is opened in Chrome, as the section "How a website is opened" below says.
+   **When a text is thin or information is missing, ask ChatGPT and Gemini, both, for more addresses, books and materials.** The founder
+   asks for it always (27 December 2026). Send the question only: nothing private, nothing of a private list, no name of a listed
+   organisation. An answer is a lead, never a source: titles and addresses can be invented, so open each one and read it first.
 6. **The rules of content bind every order.** They are in `docs/engineering/08-editorial-method.md`,
    `docs/engineering/03-data-and-ingest.md` (section 7) and the museum's `docs/engineering/05-editorial-frames.md`.
    The shortest form: every fact has a source; nothing is invented; only open licences are copied; no figurative
@@ -69,7 +72,8 @@ Nothing here stops an order. Each line is something that only the founder can do
    painful history as labelled perspectives without a verdict; the privacy of the living.
 7. **Sensitive orders end with a second reader.** Where an order says "second reader", a fresh agent that did not
    write the work, and has no stake in it, reads the result against the sources and the rules, and its findings
-   are checked against the files and repaired before the merge. The pull request names what it found. A
+   are checked against the files and repaired before the merge. The pull request names what it found. A page under a frame has two
+   readers, and its writer first answers the seven questions of `docs/engineering/08-editorial-method.md`, section 9a. A
    protective flag (never shown, human remains, contested, the modern dead) is never removed by the agent that would
    gain from its removal: an independent check does it. The engine holds the flags in a lock (`museum flags:lock`, the
    check `flags`): a flag leaves a record only with a line of two readers in `content/reviews/flags.json`, and neither

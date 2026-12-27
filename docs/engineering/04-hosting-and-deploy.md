@@ -217,6 +217,9 @@ The packs are plain tar files of the release `media-packs` of the museum's own r
 - **Both have a write budget**: `--max-writes`, else `floors.max_writes`. In `media.yml` each of the two uploads is held to it.
 - `--require-complete` writes nothing and fails when a file of the index is not in the bucket.
 - **The release must be public.** GitHub answers 404 for every file of a draft.
+- **Only the founder attaches a file to the release or publishes it.** For the archives of the map: `contracts/maps.md`, section 6b.
+- **`derived/tiles/tiles.json` must be there** for Media and for both deploys, also in a museum whose promise is `"atlas": false`: the
+  publisher stops without it. Order E-15, step 2, lets such a museum pass.
 
 ### 6c. The smoke test
 
@@ -241,7 +244,7 @@ makes the run red. There is no "if it exists": a museum without a part writes `f
 { "v": 1,
   "families": { "place": "/place/", "person": "/person/" },
   "search": ["/search/index.json"],
-  "atlas": { "page": "/atlas/", "index": "/atlas/index.json" },
+  "atlas": { "page": "/map/", "index": "/map/index.json" },
   "media": ["picture", "model", "film", "sound"],
   "texts": { "index": "/search/text/index.json", "word": "river" },
   "graph": { "record": "period/some-period" } }

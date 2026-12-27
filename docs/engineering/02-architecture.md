@@ -495,10 +495,16 @@ as a described figure with its source, never as invented characters.
 
 - **Locator** on every record with a position: an inline SVG drawn once per museum in the frame of `museum.json`,
   with one point. No script, no political line.
-- **The atlas**: Leaflet over a raster basemap drawn for the museum in both themes and stored as PMTiles
-  (Copernicus 30 m relief, ESA WorldCover, rivers and coast from Natural Earth and OpenStreetMap). Points load by
-  area. Boundaries are overlays, off by default, each with its source and date.
-- Without scripts the atlas page is the list of areas with their static maps.
+- **The moving map** (decision E30; `contracts/maps.md`, section 6a; order E-15): Leaflet over a raster basemap drawn for the
+  museum in both themes and stored as PMTiles (Copernicus 30 m relief, ESA WorldCover, rivers and coast from Natural Earth
+  and OpenStreetMap). It lies over the museum's still map, and only when the land, the index and the first points are there.
+  Points load by files that the museum cuts, none above 100 KB, and only records with a sure position are points.
+- **No border is drawn.** Boundaries are overlays, off by default, each with its source and date, and never from
+  OpenStreetMap. The museum's sentence on borders and the whole credit stand under the map.
+- **Without scripts**, without the archives, or in a museum that has no land yet, the page is the still map and the lists of the places.
+- The colours are in `site/map-styles.json` of each museum; the check `map-styles` (order E-09) compares them with `site/design.json`.
+- The archives are not in git. `derived/tiles/tiles.json` lists them; the founder brings them to the visitor (`docs/runbook.md`, step 4).
+- The page has a budget of its own: 75,000 bytes of compressed script.
 
 A museum decides what its maps look like and where they stand; the tile tools and the reader are the engine's.
 

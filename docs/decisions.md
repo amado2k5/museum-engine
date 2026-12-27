@@ -326,7 +326,7 @@ applies; this entry is the list.
 | Syria: the movement of Hama, 1982 | Not named: "an Islamist movement" | Syria's frames |
 | Syria: the head of state since 2025 | By office only, for as long as the list holds the group that led the offensive of 2024 | Syria's frames |
 | Sudan: the paramilitary force of the war since 2023 | Named, as the army is | Sudan's frames |
-| Sudan: the Islamist movement of 1989 and its chief thinker | Neither is named, and that person has no record | Sudan's frames |
+| Sudan: the Islamist movement of 1989 | Not named; a person who cannot be told without it has no record | Sudan's frames |
 | Indonesia: the armed Papuan independence movement | Not named | Indonesia's frames |
 | Algeria: the Islamist party that was legal from 1989 to 1992 | Named. The armed groups that followed are not | Algeria's frames |
 | Yemen since 2014 | "An armed movement from the northern highlands" and "the authorities in Sana'a". The attacks on ships in the Red Sea are told in one neutral sentence with UN sources | Yemen's frames |
@@ -447,6 +447,58 @@ automatic flag `contested` from Wikidata: a tool does not decide what is contest
 
 **To reverse.** Each point is one module or one key, named in the documents of its part. Point N cannot be reversed without the permission of the holders of the names. This decision was made by Claude Opus 5.6
 after the coordinator's specification; the founder has not looked at it.
+
+## E30. The look and the behaviour of the eight maps (27 December 2026)
+
+What was missing: the contract of the maps said how a museum builds its land, and nobody had said in which colours. The page
+that a visitor moves had no order at all: E-09 ends with two archives that no script reads. The eight museums' own documents
+each describe a map page, and each in its own words.
+
+**Decided.**
+
+1. **The colours of the eight maps are final.** Each museum has one file, `site/map-styles.json`, copied letter by letter
+   from the lead's design. Its `background` is the ground of the page, and its `point` is a colour that the museum has
+   already. The keys and the check `map-styles` are in `contracts/maps.md`, section 4.1. The idea of each:
+
+   | Museum | The land is |
+   |---|---|
+   | Turkey | a surveyor's sheet: cool grey, clear relief, turquoise water |
+   | Iraq | a clay tablet: almost no relief, rivers in lapis |
+   | Syria | limestone by day and basalt by night: olive farmland, grey-green water |
+   | Indonesia | the sea first: an indigo sea, pale islands, strong relief |
+   | Pakistan | a page of a manuscript: flat, thin blue rivers, farmland in a faint green |
+   | Yemen | relief first: the strongest shading of the eight, terraces in a clear green |
+   | Sudan | the Niles: sand without relief, dark broad rivers, a green strip, the wetland of the south |
+   | Algeria | shares of land: a white north, a tan desert, a firm line of the coast |
+
+2. **The engine gives the behaviour of the moving map and no look.** One reader for eight museums, order E-15: Leaflet and
+   PMTiles in exact versions, served by the museum itself. Nothing is asked of another host, ever.
+3. **The page is whole without it.** The museum's still map and its lists stand first. The moving map is laid over the still
+   one only when the land, the index and the first points are there. When one of them is not, the still map stays, and the
+   museum's own sentence says so.
+4. **A point has a sure position, or it is no point.** Every other place stands in the lists.
+5. **The address of a view stands behind the `#`**, as zoom, latitude and longitude. A museum may read a form of its own there.
+   So no server learns where a visitor looks.
+6. **The visitor's hands come first.** The wheel zooms only when the map has the focus. One finger scrolls the page, two move
+   the map. The keys work, and the same places stand as a list under the map. With reduced motion nothing glides.
+7. **No border is drawn.** The colours have no key for one, and the tools stop at such a key. Borders of a year are overlays, off at first, each
+   with its source and its date. OpenStreetMap draws a border by who controls the ground: it is no source for a border line
+   in any museum. The museum's sentence on borders and the whole credit stand under the map, always.
+8. **The map page has a budget of its own:** 75,000 bytes of compressed script, loaded on that page alone.
+
+**Why.** Eight maps of one colour would make eight museums look like one, and the ground of the map must be the ground of its
+page, or a box appears around the land. One reader is better than eight: Egypt's atlas taught its lessons on a live site (the
+page that jumped, filters named "undefined", an atlas without land), and they should be learned once. The land needs 57 KB of
+script, so it cannot stay inside a budget that is made for a page of text.
+
+**Set aside.** Tiles of a map service: another host would see each visitor, and it draws borders. A vector map in the browser: it needs a
+worker or far more script, and the page policy allows no worker. Colours that the engine works out from a museum's
+design: the lead looked at each of the eight. A question mark in the address (`?place=`), which the documents of Turkey and Pakistan have: it
+reaches the server. An open ring for a place whose position is rough, which Pakistan and Algeria ask for: a ring on a
+sharp map still says "here".
+
+**To reverse.** The colours: one file for each museum, and a new build of its two archives under new names. The reader: it is one module of the kit
+and two scripts, and without the call of the kit the page shows the still map. The lead made the choice of the colours; Claude Opus 5.6 wrote it down.
 
 ## E31. The second half of what the first slices asked, and the last repairs before the first version (26 December 2026)
 

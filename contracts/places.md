@@ -278,11 +278,40 @@ gates and mosques inside the city ("Dār al-Ḫilāfa", "Tall al-Maḫālī"), n
 
 **The chain for `in_area`.** P131 is "located in the administrative territorial entity". The importer goes up from the place:
 
-1. If the item itself is a unit of an area (`areas[].units` in `schema/areas.json`), that is its area. Stop.
+1. If the item itself is a unit of an area, that is its area. Stop. The table below says how the importer knows it.
 2. Else take its P131 statements. Drop the rank "deprecated". Drop each statement with an end (P582), and each with a start (P580) after the day of the harvest.
 3. If any of the rest is preferred, keep only the preferred ones.
 4. Go to each item that is left, and begin again at 1. Never visit an item twice. Stop after eight steps.
 5. All ways lead to one area: write it. They lead to two or more areas: write none, and list the place with the areas. They lead to none: write none, and count it.
+
+**The units of an area.** `areas[].units` of `schema/areas.json` holds two kinds of value, and both may stand in one list:
+
+| Value | What it is | How the importer gets the Q number |
+|---|---|---|
+| `Q` and digits | the Wikidata item of the unit | it is there |
+| anything else, for example `tn` | a key: the value `unit` of a row of `units` in `schema/admin.json` | `item` of that row (section 3.6) |
+
+```json
+{ "areas": [ { "id": "area/test-north", "order": 1, "label": "Test North", "units": [ "tn", "Q1000002" ] } ] }
+```
+
+Before it reads a place, the importer makes one table from Q number to area. It stops, and names the value and the area, when a key has no row in `units`, when two rows have that key, when its row has no `item`, or when
+one item stands in two areas, whether as a key, as a number or as both. A list that names nothing makes no table: then no place gets an `in_area`, and the report says so.
+
+**The nearest unit wins, at any level.** The list of an area may hold a province, and the list of another area one district of that province. The way goes up from the place and stops at the first unit that it meets: a town of that district
+belongs to the area of the district, every other town of the province to the area of the province. No rank of `levels` is asked.
+
+**One place that the chain puts into the wrong area,** or into none, says its own area by a row of `rels` in `schema/record-fixes.json`:
+
+```json
+{ "rels": [ { "wikidata": "Q1000001", "label": "Test Town Alpha", "pred": "in_area", "target": "area/test-north", "targetLabel": "Test North",
+              "alone": true, "src": { "id": "source/test-book", "loc": "p. 5" }, "says": "The words of the page that say it." } ] }
+```
+
+- `wikidata` and `label` are those of the stored file; `target` and `targetLabel` are the id and the label of the area. `src` names a source record with its page, and `says` what stands there.
+- `"alone": true` means: this relation stands in the place of every other `in_area` of the place, and the chain is not asked. In a row for `in_area` it must be there, because a place has one area.
+- The importer stops when a row finds no place, when a label is another one, when there is no such area, when a row for `in_area` has no `alone`, and when two rows name one place. For each row the report gives the area that the chain had found: a row that says the same as the chain is no longer needed, and it is listed.
+- Rows of `rels` with another `pred` are not read by this importer.
 
 So today's places use today's units. Konya has two statements: "Konya Province" from 1923, and "Konya vilayet" from 1867 to 1923. The second has an end, so only the first counts.
 A place whose statements have all ended gets no `in_area`. The position is never used instead. A former unit (kind `former-division`) follows
@@ -308,8 +337,12 @@ writes none of this from the harvest. A person writes two files, and the gate pu
 **The record of a unit.** A row of `units` in `schema/admin.json` may name it:
 
 ```json
-{ "unit_key": "unit", "levels": [ … ], "units": [ { "unit": "tn", "kind": "province", "name": "Test Province North", "record": "place/test-province-north" } ] }
+{ "unit_key": "unit", "levels": [ … ], "units": [ { "unit": "tn", "kind": "province", "name": "Test Province North", "item": "Q1000003", "record": "place/test-province-north" } ] }
 ```
+
+**The item of a unit.** `item` is the Wikidata id of the unit, `Q` and digits. A person or an order writes it, after a look at the label, the kind and the country of the item. The importer reads it for the chain of section 3.4, and needs it for every key that stands in
+`areas[].units`; a row without it is no fault as long as no area names its key. Two rows never have one `item`. It is no second name for `record`: `record` is the id of the page in this museum, and `item` is there before the first import has made any record.
+The check `schema` accepts the key and does not read it: a wrong `item` is found by the importer alone.
 
 The gate writes `x[<unit_key>] = <unit>` on that record. It stops when the record is not there after all steps, when its class is not `place`, when its `kind` is not the
 kind of the row, and when two rows name one record. `museum unit-lines` lists the rows without a `record`, with the places of the same name as proposals. A person or an order picks: a name is not a place.

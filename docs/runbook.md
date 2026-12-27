@@ -142,6 +142,19 @@ look for the keys of both lists in the media bucket and delete them there by han
 The packs and the tile archives are files of the release `media-packs` of the museum's repository. Publish the release:
 GitHub answers 404 for every file of a draft.
 
+**The two archives of the map** (`contracts/maps.md`, section 6b). The builder of the museum's map order hands over a folder, and
+the list `derived/tiles/tiles.json` is on `main`. The founder attaches the two files; nobody else does, because a file of a
+public release is public at once. For Syria, with the names that the hand-back gives:
+
+```sh
+gh release view media-packs --repo amado2k5/syria-museum --json isDraft,assets --jq '.isDraft, .assets[].name'
+gh release upload media-packs --repo amado2k5/syria-museum <folder>/light-<day>.pmtiles <folder>/dark-<day>.pmtiles
+gh release edit media-packs --repo amado2k5/syria-museum --draft=false      # only when the first line said true
+```
+
+When the first command says "release not found", make it first: `gh release create media-packs --repo amado2k5/syria-museum --draft
+--target main --title "Media packs" --notes "Pictures and map archives of the museum."` Never use `--clobber`: other bytes need another name.
+
 ### 5. Media
 
 Workflow **Media**, branch `main`, four runs:

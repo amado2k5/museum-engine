@@ -141,6 +141,7 @@ test('the links: a file name that only looks like the subject links nothing', ()
 test('the links: a class that gets pictures only by hand gets none by "depicts"', () => {
   assert.deepEqual(linked([pic('1', { depicts: ['Q9'] })], [target({ id: 'object/cup', cls: 'object', wikidata: 'Q9' })]), []);
   assert.deepEqual(linked([pic('1')], [target({ id: 'object/cup', cls: 'object' })], [{ id: 'object/cup', img: 'media/commons-1', why: 'x' }])[0]![2], ['hand']);
+  assert.deepEqual(linked([pic('1'), pic('2', { depicts: ['Q9'] })], [target({ id: 'object/cup', cls: 'object', wikidata: 'Q9' })], [{ id: 'object/cup', img: 'media/commons-1', why: 'x' }])[0]![1], ['media/commons-1']);
 });
 test('the links: a picture whose "depicts" names a record that is never shown goes to no page', () => {
   assert.deepEqual(linked([pic('1', { depicts: ['Q7', 'Q9'] })], [target({ wikidata: 'Q9' }), target({ id: 'person/one', cls: 'person', flags: ['no-depiction'], wikidata: 'Q7' })]), []);

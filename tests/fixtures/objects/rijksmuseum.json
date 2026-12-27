@@ -1,0 +1,19 @@
+{"_harvest": {"source": "rijksmuseum", "id": "TEST-1"}, "record": {
+ "id": "https://id.rijksmuseum.nl/90000003", "type": "HumanMadeObject",
+ "identified_by": [
+  {"type": "Identifier", "classified_as": [{"id": "http://vocab.getty.edu/aat/300312355"}], "content": "TEST-MP-1"},
+  {"type": "Name", "classified_as": [{"id": "http://vocab.getty.edu/aat/300404670"}], "content": "Verzonnen munt uit Testland", "language": [{"id": "http://vocab.getty.edu/aat/300388256"}]}
+ ],
+ "classified_as": [{"notation": [{"@language": "en", "@value": "coin"}, {"@language": "nl", "@value": "munt"}]}],
+ "made_of": {"notation": {"@language": "en", "@value": "gold (metal)"}},
+ "produced_by": {
+  "technique": [{"notation": [{"@language": "en", "@value": "striking"}]}],
+  "took_place_at": {"equivalent": [{"id": "http://www.wikidata.org/entity/Q90000001"}], "notation": "Testville"},
+  "timespan": {"begin_of_the_begin": "1678-01-01T00:00:00Z", "end_of_the_end": "1688-12-31T23:59:59Z",
+   "identified_by": [{"type": "Name", "content": "1678 - 1688", "language": [{"id": "http://vocab.getty.edu/aat/300388277"}]}]}},
+ "referred_to_by": [
+  {"classified_as": [{"id": "http://vocab.getty.edu/aat/300026687"}], "content": "On loan from a made-up society", "language": [{"id": "http://vocab.getty.edu/aat/300388277"}]},
+  {"classified_as": [{"id": "http://vocab.getty.edu/aat/300435430"}], "content": "diameter 1.3 cm x weight 0.55 g", "language": [{"id": "http://vocab.getty.edu/aat/300388277"}]}
+ ],
+ "equivalent": [{"id": "http://hdl.handle.net/10934/TEST.1"}]
+}}

@@ -49,9 +49,11 @@ The licence of a data file stands in its name, in `data/index.json` beside its s
 | What the engine does | How |
 |---|---|
 | `Terms` has a fourth value | `'cc0' \| 'by' \| 'by-sa' \| 'odbl'` |
-| `termsOf` of a record with a data source of the class `cc-by-sa` | `by-sa`. This is the safe default. A source counts as a data source when its kind says so, and, whatever its kind, when a text of the record (`x.text[]`, `x.texts[]`, `x.ds`) points to it with its `s` |
+| `termsOf` of a record with a data source of the class `cc-by-sa` | `by-sa`. This is the safe default. A source counts as a data source when its kind says so, and, whatever its kind, when a text of the record (`x.text[]`, `x.texts[]`, `x.ds`) points to it with its `s`. A source under CC BY-SA of any kind, a book too, also counts when a tool put its words on the record in another field (`desc`, `tie`, `x.summary`, a fact such as `translation`): `wordsOf` in `tools/ingest/lib/words-of.ts`. A record that names its writer (`prov.model`) has the museum's own sentences there, and marks a copied one with `x.ds` |
 | the same, when `x.facts_only` lists that source (`["source/edh"]`) | the source does not count for the terms. The importer writes this key on a record that takes nothing but facts from it |
-| the check of `x.facts_only` | `museum check` fails when a text of the record (`x.text[]`, `x.texts[]`, `x.ds`, `desc`) points with its `s` to a source of that list |
+| the check of `x.facts_only` | `museum check` fails when anything but a bare fact rests on a source of that list, in any field: texts, `desc`, `tie`, `x.summary` (its citations too), `x.chapter_lines`, notes of edges, dates and sources, a title, and every fact that is no number, no measure and not on the short list of literal facts in `words-of.ts` in at most 12 words. Words that do not say their source count as resting on each source of the record |
+| the version of a source under CC BY-SA | `x.terms` of the source says it ("CC BY-SA 4.0"). `museum check` fails when a record stands under a source that does not, and no page of a version is linked |
+| a copied description (`x.ds`) that asks for credit | stands on the page of the record, with its credit; rows of lists and the data for search engines leave it out |
 | a record with content under CC BY-SA **and** a data source under ODbL | the build stops and names both: the two licences cannot stand in one file |
 | another share-alike licence that has no rule | the build stops, as today |
 | `dataFiles` | a file of its own for each class and each exact licence: `<class>.cc-by-sa-4.0.jsonl.gz`, `<class>.cc-by-sa-3.0.jsonl.gz`. Nobody has to guess which record has which version |

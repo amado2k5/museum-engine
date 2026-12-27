@@ -8,8 +8,11 @@ import { pathToFileURL } from 'node:url';
 import { config } from '../tools/lib/config.mjs';
 import { ENGINE, ROOT } from '../tools/lib/paths.ts';
 import type { Ctx, Museum } from './kit/museum.ts';
+import { setApiRecords } from './lib/api-address.ts';
+import { apiIds } from './lib/api.ts';
 import { buildAssets } from './lib/assets.ts';
 import { fillingOf } from './lib/filling.ts';
+import { withFootLinks } from './lib/foot-links.ts';
 import { hasPage } from './lib/floor.ts';
 import { firstNames, guideFile, guides } from './lib/guides.ts';
 import { useStandsFor } from './lib/address.ts';
@@ -80,7 +83,9 @@ export async function build(o: BuildOptions = {}): Promise<{ pages: number; file
   buildAssets(museum, out);
   // From here on every page is written by the engine or the museum. A museum that is still being filled says so on each.
   const finish = fillingOf();
-  if (finish) out.finish = finish;
+  // Each page also leads to the open API at its foot, and the page of a record names the file of that record in its head.
+  out.finish = (path, html) => { const page = withFootLinks(path, html); return finish ? finish(path, page) : page; };
+  setApiRecords(apiIds(store).map((id) => store.byId.get(id)!).filter((r) => hasPage(store, r)));
   lap('assets');
 
   const counts: Record<string, number> = {};

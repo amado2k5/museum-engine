@@ -185,7 +185,8 @@ export function project(records: readonly Placed[], s: GraphSchema, budget: Size
       const type = s.types[predicate];
       if (!type) throw new Error(`${r.id}: "${predicate}" is no predicate of schema/predicates.json`);
       const props: Record<string, Value> = {};
-      for (const key of ['from', 'to', 'role'] as const) { const v = qualifier(q?.[key]); if (v !== undefined) props[key] = v; }
+      // `cert` and `note` go with the tie: without them a doubtful statement would come out of the graph as a fact.
+      for (const key of ['from', 'to', 'role', 'cert', 'note'] as const) { const v = qualifier(q?.[key]); if (v !== undefined) props[key] = v; }
       const h = hash([r.id, type, b, props]);
       if (!mine.has(h)) mine.set(h, { a: r.id, type, b, props: { ...props, h } });
     }

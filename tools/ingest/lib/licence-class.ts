@@ -8,24 +8,22 @@ import { ENGINE } from '../../lib/paths.ts';
 import { schema } from '../../lib/schema.ts';
 import { bareIgo, normaliseLicence, type Licence } from './licence.ts';
 import type { ManifestLine } from './manifest.ts';
+import { closes, foldStatement, pattern } from './statement.ts';
+
+export { closes, foldStatement };
 
 export type Copied = 'yes' | 'data' | 'fonts' | 'no';
 export type ClassRow = { engine: string; copied: Copied; reads: string[]; names?: string; names_what?: string; version?: boolean; law?: boolean; own_name?: string };
-type Table = { classes: Record<string, ClassRow>; no_known_restrictions: string; metadata: string; denied: string; closed: Record<string, string> };
+type Table = { classes: Record<string, ClassRow>; no_known_restrictions: string; metadata: string; not_the_picture: string; denied: string; closed: Record<string, string> };
 export const CLASS_TABLE = JSON.parse(readFileSync(join(ENGINE, 'schema', 'manifest-classes.json'), 'utf8')) as Table;
 
-const LETTERS: Record<string, string> = { 'ı': 'i', 'ی': 'ي', 'ى': 'ي', 'ے': 'ي', 'ک': 'ك', 'ہ': 'ه', 'ھ': 'ه', 'ە': 'ه', 'ۀ': 'ه', 'ں': 'ن', 'ۃ': 'ة' };
-/** Letters without accents, vowel marks and the tatweel, in one form for each letter. Upper and lower case stay. */
-const plainLetters = (s: string): string => s.normalize('NFKD').replace(/[\p{M}\u0640\u200b-\u200f\ufeff]/gu, '').replace(/[ıیىےکہھەۀںۃ]/g, (c) => LETTERS[c]!);
-/** The one form in which a statement is compared: İ, I, ı and i are one letter, and a hyphen, an apostrophe and a line end are a space. */
-export const foldStatement = (s: string): string => plainLetters(plainLetters(s).toLowerCase()).replace(/[\s_'"’‘`´“”«»\p{Pd}]+/gu, ' ').trim();
 /** The notice that the licence of Copernicus asks for, letter for letter (contracts/maps.md, section 3.0). */
 const NOTICE = (JSON.parse(readFileSync(join(ENGINE, 'schema', 'copernicus-notice.json'), 'utf8')) as { notice: string }).notice;
-const pattern = (p: string): RegExp => new RegExp(plainLetters(p), 'u');
 const NO_KNOWN = pattern(CLASS_TABLE.no_known_restrictions);
 const METADATA = pattern(CLASS_TABLE.metadata);
+/** The statement clears a text, or a work, and names the picture as something else ("CC0 1.0 for texts; photographs © the artist"). */
+const NOT_THE_PICTURE = pattern(CLASS_TABLE.not_the_picture);
 const DENIED = pattern(CLASS_TABLE.denied);
-const CLOSED = Object.values(CLASS_TABLE.closed).map(pattern);
 
 /** The scans of printed maps of the University of Texas: the maker of the map decides (contracts/maps.md, section 7a). */
 const PCL = JSON.parse(readFileSync(join(ENGINE, 'schema', 'pcl-maps.json'), 'utf8')) as { source: string; folder: string; maker_after: string; agencies: string[]; historical: string; closed: Record<string, string> };
@@ -63,9 +61,6 @@ export type Verdict = {
 };
 export type Doubt = 'no known restrictions' | 'public domain without a reason' | 'a licence of the metadata' | 'the class and the statement disagree' | 'the statement closes the work' | 'a class that the engine does not know' | 'a detail is missing' | 'IGO licence without a version' | 'a scan of a printed map';
 
-/** True when a statement closes the work, in any of the languages of the table. */
-export const closes = (statement: string): boolean => { const s = foldStatement(statement); return CLOSED.some((re) => re.test(s)); };
-
 /** The class of a line, and whether its file may be copied. `read` and `law` stand open for the tests. */
 export function classOfLine(
   line: Pick<ManifestLine, 'license' | 'license_class'> & Partial<Pick<ManifestLine, 'source' | 'local_path'>>, read: (statement: string) => Licence = normaliseLicence,
@@ -77,15 +72,15 @@ export function classOfLine(
     if (!line.license.includes(NOTICE)) return { cls: 'link-only', copied: 'no', look: 'the notice of Copernicus is missing or changed', sort: 'a detail is missing' };
     line = { ...line, license: line.license.replace(NOTICE, ' notice ') };
   }
+  let said = read(line.license);
+  const folded = foldStatement(line.license);
+  const metadata = METADATA.test(folded) || NOT_THE_PICTURE.test(folded) ? { metadata: true } : {};
+  const stop = (sort: Doubt, look: string, cls = 'link-only'): Verdict => ({ cls, copied: 'no', look, sort, ...metadata });
   // The library's own words are the same for every scan and close it. The founder accepted the series of the agencies of the United States, by their maker.
   if (line.source === PCL.source && (line.license_class === 'us-gov' || line.license_class === 'pd')) {
     const fault = pclFault({ ...line, local_path: line.local_path ?? '' });
-    return fault ? { cls: 'link-only', copied: 'no', look: `a scan of the University of Texas: ${fault}`, sort: 'a scan of a printed map' } : { cls: 'us-gov', copied: 'yes' };
+    return fault ? stop('a scan of a printed map', `a scan of the University of Texas: ${fault}`) : { cls: 'us-gov', copied: 'yes', ...metadata };
   }
-  let said = read(line.license);
-  const folded = foldStatement(line.license);
-  const metadata = METADATA.test(folded) ? { metadata: true } : {};
-  const stop = (sort: Doubt, look: string, cls = 'link-only'): Verdict => ({ cls, copied: 'no', look, sort, ...metadata });
   // Whatever the class of the line says.
   if (NO_KNOWN.test(folded) || said.cls === 'no-known-restrictions') return stop('no known restrictions', 'the holder knows of no restrictions, which is no licence', 'no-known-restrictions');
   const row = Object.hasOwn(CLASS_TABLE.classes, line.license_class) ? CLASS_TABLE.classes[line.license_class]! : undefined;

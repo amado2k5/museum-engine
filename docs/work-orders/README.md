@@ -13,9 +13,10 @@ files it touches.
 | Step | Id | Order | Needs | Model | Second reader |
 |---|---|---|---|---|---|
 | 1, first of all | E-15 | [The moving map in the browser](E-15-the-moving-map.md). **Every museum's map order needs it too.** Its step 2, a museum without a land, is built already | the shape of `derived/tiles/tiles.json`, which `contracts/maps.md` fixes; it may run beside E-09 | Opus | yes |
-| 1 | E-11, step 1 only | [The rule for CC BY-SA in the licence reader](E-11-inscriptions.md): **built** (decision E29); its second reader is still owed | nothing | Opus | yes |
+| 1 | E-11, step 1 only | [The rule for CC BY-SA in the licence reader](E-11-inscriptions.md): **built** (decision E29), read by a second reader, repaired (E37) | nothing | Opus | yes |
 | 1 | E-13 | [The importer of museum objects](E-13-objects.md) | nothing | Sonnet | yes |
 | 1 | E-20 | [Doors to the eight country museums on islam.museum](E-20-doors-on-islam-museum.md) | nothing. Its pull request is in `amado2k5/islam-museum`, and the founder merges it | Sonnet | yes |
+| 1 | E-21 | [The open API and the MCP server](E-21-open-api.md): built (decision E36); each museum places its page with its next version | nothing | Opus | yes |
 | 2 | E-01 | [Importer: places](E-01-places.md) | the manifest lines for `index/` | Opus | yes |
 | 2 | E-14 | [The importer of Wikimedia Commons and other pictures](E-14-commons.md) | E-13 | Sonnet | yes |
 | 3 | E-02 | [Importer: records of islam.museum](E-02-im.md) | E-01 | Opus | yes |

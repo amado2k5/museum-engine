@@ -207,7 +207,7 @@ export function takeOut(recs: ReadonlyMap<string, Rec>, gone: readonly LedgerLin
   return { changed, removed };
 }
 
-const PLACE = ['found_at', 'located_in', 'made_in', 'minted_at', 'occurred_at', 'signed_at', 'born_in', 'lived_in', 'worked_in', 'died_in', 'buried_in', 'founded_in', 'part_of'];
+const PLACE = ['found_at', 'located_in', 'made_in', 'minted_at', 'from_place', 'occurred_at', 'signed_at', 'born_in', 'lived_in', 'worked_in', 'died_in', 'buried_in', 'founded_in', 'part_of'];
 /** Where the address of a removed record leads: the page of its place, of its holder, or the list of its class. */
 export function heirOf(rec: Rec, alive: (id: string) => boolean): string {
   const ids = (p: string, cls: RegExp) => (rec.rel ?? []).filter((e) => e[0] === p && cls.test(e[1]) && alive(e[1])).map((e) => e[1]);

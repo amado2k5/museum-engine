@@ -66,11 +66,11 @@ test('the same records give the same bytes, in whatever order they come', () => 
 
 test('a row holds no source, no description, no picture and no media: only the properties that the schema names', () => {
   const r = rec('person/a', { desc: 'A description', img: ['media/m'], names: [{ t: 'اسم', lang: 'ar' }], facts: [{ k: 'k', v: 'v' }], ext: { wikidata: 'Q1' }, x: { a: 1 }, flags: ['contested'], own: 'im', start: { y: -30, note: 'a note' }, geo: [1.5, 2],
-    rel: [['related_to', 'person/b', { s: 0, cert: 'probable', from: 1, to: { y: 2 }, role: 'friend', by: 'text' }]] });
+    rel: [['related_to', 'person/b', { s: 0, cert: 'probable', from: 1, to: { y: 2 }, role: 'friend', note: 'the years are disputed', by: 'text' }]] });
   const p = project([r, rec('person/b')], ALL, FREE);
   assert.deepEqual(Object.keys(p.nodes[0]!.props), ['id', 'cls', 'kind', 'label', 'key', 'imp', 'start', 'lat', 'lon', 'own', 'h']);
   const { h: _h, ...edge } = p.rels[0]!.props;
-  assert.deepEqual(edge, { from: 1, to: 2, role: 'friend' });
+  assert.deepEqual(edge, { from: 1, to: 2, role: 'friend', cert: 'probable', note: 'the years are disputed' }, 'the doubt goes with the tie');
   for (const n of projectData().nodes) for (const k of Object.keys(n.props)) assert.ok(BASE.node.includes(k), k);
 });
 

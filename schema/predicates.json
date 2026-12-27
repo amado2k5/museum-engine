@@ -55,6 +55,7 @@
     "found_at": {"out": "Found at", "in": "Found here"},
     "made_in": {"out": "Made in", "in": "Made here"},
     "minted_at": {"out": "Minted at", "in": "Coins minted here"},
+    "from_place": {"out": "Comes from", "in": "Objects that come from here"},
     "excavated_by": {"out": "Excavated by", "in": "Excavated"},
     "dedicated_to": {"out": "Dedicated to", "in": "Dedications"},
     "occurred_at": {"out": "Took place at", "in": "Events here"},

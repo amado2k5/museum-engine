@@ -5,7 +5,8 @@
 //
 // The records of fixture/ingest/ (contracts/selected.md) are not written here: the import makes them. After a change of them
 // run `MUSEUM_ROOT=fixture MUSEUM_OWN_RAW=tests/fixtures/ingest/own node bin/museum.ts ingest --on 2026-12-27`, then this tool,
-// which adds their pictures to the index of the media.
+// which adds their pictures to the index of the media, and then the import once more, which puts the units and their lines on the records.
+// The step `places` reads the compact file: run tools/ingest/wikidata-compact.ts before it, with MUSEUM_WORK set to an empty folder.
 import { createHash } from 'node:crypto';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

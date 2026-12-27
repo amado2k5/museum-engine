@@ -23,12 +23,14 @@
    "unit": "tn",
    "kind": "province",
    "name": "Test Province North",
+   "item": "Q90000100",
    "record": "place/test-province-north"
   },
   {
    "unit": "ts",
    "kind": "province",
-   "name": "Test Province South"
+   "name": "Test Province South",
+   "item": "Q90000200"
   }
  ]
 }

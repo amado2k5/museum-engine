@@ -15,8 +15,8 @@
 //
 // What the gate leaves out it says, in reports/held.md, for a person. No report and no message says a blocked name.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { idsOf, loadFormer, lostIds, type Former } from '../../check/addresses.ts';
 import { readReviews, unreviewed } from '../../check/depiction.ts';
 import { rawLede } from '../../check/floor.ts';
@@ -46,7 +46,7 @@ import { imMarks, imFlags, loadMarks, NO_DEPICTION } from './no-depiction.ts';
 import { oddFact, outsideLife } from './odd-facts.ts';
 import { dressed, FRAMES, missingRows, ofList, openWords, readOwnWords, undressed, type OwnWords } from './own-words.ts';
 import { Registry } from './registry.ts';
-import { keepBlocked, lostLines, outsideRepository, privateCount, writeReport, type HeldRow, type PrivateRow } from './reports.ts';
+import { keepBlocked, lostLines, outsideRepository, privateCount, writeReport, type BlockedCase, type HeldRow, type PrivateRow } from './reports.ts';
 import { INDEXED, NameIndex } from './resolve.ts';
 import { Shards } from './shards.ts';
 import type { Rec } from './types.ts';
@@ -79,6 +79,8 @@ type Inner = {
   touched: Map<string, Set<string>>;
   /** The rows that were taken out of a report or of the screen because a private list could be read from them, by the place where they were to stand. */
   quiet: Map<string, Set<string>>;
+  /** Names that the hard block caught and that the importer left out of a record that stays, by step. */
+  cases: Map<string, BlockedCase[]>;
   /** The addresses that are closed: those of before this run (`closedBefore`), and those that it closes. */
   away: Set<string>;
   /** The lock of the protective flags with the published one, and its closed pairs as the run began (flags-lock.ts). None where the museum has no lock. */
@@ -99,6 +101,8 @@ export type RunOptions = {
   plan?: boolean;
   /** Where the count of blocked lines is written: outside the repository. */
   blockedReport?: string;
+  /** With a plan: a folder outside every repository for the reports and the planned records. */
+  planOut?: string;
   /** The names of all steps in their order, for the reports. */
   steps?: string[];
 };
@@ -150,12 +154,20 @@ export class ImportRun {
     this.steps = opts.steps ?? [];
     // First of all: without the private lists nothing is read, planned or written.
     const lists = readPrivateLists();
-    inners.set(this, { own: readOwnWords(), lists, hidden: new Map(), secret: new Set(), secretNames: new Set(), touched: new Map(), quiet: new Map(), away: new Set(), shards: Shards.load(), entries: [], byImporter: new Map(), former: loadFormer(), joins: new Map(), said: new Map(), blocked: new Map(), rows: [], refused: new Map(), done: new Set() });
+    inners.set(this, { own: readOwnWords(), lists, hidden: new Map(), secret: new Set(), secretNames: new Set(), touched: new Map(), quiet: new Map(), cases: new Map(), away: new Set(), shards: Shards.load(), entries: [], byImporter: new Map(), former: loadFormer(), joins: new Map(), said: new Map(), blocked: new Map(), rows: [], refused: new Map(), done: new Set() });
     setEntries(this, readLedger(LEDGER));
     if (inner(this).former.closed) inner(this).away = closedBefore(inner(this), this.published());
     inner(this).lock = lockBefore(inner(this));
     if (opts.on !== undefined && (!/^\d{4}-\d\d-\d\d$/.test(opts.on) || Number.isNaN(Date.parse(opts.on)) || new Date(opts.on).toISOString().slice(0, 10) !== opts.on)) throw new Error(`"${opts.on}" is no day: write it as 2026-12-27`);
     if (opts.blockedReport) outsideRepository(opts.blockedReport);
+    if (opts.planOut !== undefined) {
+      if (!this.plan) throw new Error('--plan-out goes with a plan (--plan)');
+      const at = resolve(opts.planOut);
+      outsideRepository(at);
+      // What an earlier plan wrote there goes first: two plans of one input give the same files.
+      if (existsSync(at)) { outsideRepository(join(at, 'reports')); for (const d of ['records', 'reports']) rmSync(join(at, d), { recursive: true, force: true }); }
+      mkdirSync(join(at, 'reports'), { recursive: true });
+    }
   }
 
   get on(): string {
@@ -166,6 +178,33 @@ export class ImportRun {
 
   /** The file outside the repository that the caller named for what may not be said inside. */
   get outside(): string | undefined { return this.#opts.blockedReport; }
+
+  /** Where this run writes its reports: nowhere for a plan without a folder of its own. */
+  get reports(): string | undefined { return !this.plan ? REPORTS : this.#opts.planOut === undefined ? undefined : join(resolve(this.#opts.planOut), 'reports'); }
+
+  /**
+   * A name that the hard block caught and that the importer left out of a record that stays (contracts/places.md, section 3.2). `what` is a Wikidata number or the id of a
+   * record; `item` is the number to write where the id itself holds a caught name. The case goes into the file outside the repository alone, by the numbers of the entries.
+   */
+  caught(step: string, what: string, entries: readonly number[], item?: string): void {
+    if (!entries.length) return;
+    const plain = (s: string | undefined): s is string => s !== undefined && !entriesOf({ id: s }).length;
+    const name = plain(what) ? what : plain(item) ? item : undefined;
+    if (!name || !(/^Q\d+$/.test(name) || /^[a-z]+\/[a-z0-9-]+$/.test(name))) throw new Error('a caught name is reported by a Wikidata number or by the id of a record, and what was given is neither, or holds the name itself');
+    const { cases } = inner(this), of = cases.get(step) ?? [];
+    cases.set(step, of);
+    of.push({ step, item: name, entries: [...new Set(entries)].sort((a, b) => a - b) });
+  }
+
+  /** Writes the records that a plan would write, one file for each class, into its folder outside the repository. */
+  writePlanned(ids: Iterable<string>): void {
+    if (this.#opts.planOut === undefined) return;
+    const dir = join(resolve(this.#opts.planOut), 'records'), view = inner(this).shards.view();
+    const by = new Map<string, string[]>();
+    for (const id of [...new Set(ids)].sort()) { const r = view.get(id); if (r) by.set(clsOf(id), [...(by.get(clsOf(id)) ?? []), recordLine(r) + '\n']); }
+    mkdirSync(dir, { recursive: true });
+    for (const [cls, lines] of by) writeFileSync(join(dir, `${cls}.jsonl`), lines.join(''));
+  }
 
   get harvest(): Harvest {
     if (!this.#harvest) {
@@ -243,7 +282,9 @@ export class ImportRun {
 
   /** Writes a report about the harvest itself. Like every report it goes through the hard block, row by row, and a row with a number of a private list is not in it. */
   report(file: string, title: string, about: string, rows: ReadonlyMap<string, readonly string[]>): void {
-    writeReport({ file: join(REPORTS, file), title, about, rows: new Map([...rows].map(([name, of]) => [name, openly(this, of, `${file}${name ? `, ${name}` : ''}`)])), order: [...rows.keys()], asGiven: true }, (h) => inner(this).rows.push(h));
+    // A plan says in the museum what the harvest is, and nothing of what it would do.
+    const dir = this.reports ?? (file === 'manifest.md' ? REPORTS : undefined);
+    if (dir) writeReport({ file: join(dir, file), title, about, rows: new Map([...rows].map(([name, of]) => [name, openly(this, of, `${file}${name ? `, ${name}` : ''}`)])), order: [...rows.keys()], asGiven: true }, (h) => inner(this).rows.push(h));
   }
   /**
    * Writes the report on the manifests. A path with a number of a private list is counted and never shown, not even in part: a gap in a row would say that something
@@ -255,9 +296,10 @@ export class ImportRun {
   }
   /** Keeps what the hard block held back, outside the repository. False: there is no place for it. */
   keepBlocked(): boolean {
-    const { blocked, rows, hidden, touched, quiet } = inner(this);
-    if (this.plan || (!this.#opts.blockedReport && !rows.length && ![...blocked.values()].some((b) => b.size) && ![...hidden.values()].some((h) => h.length) && !quiet.size)) return true;
-    return keepBlocked(this.#opts.on ?? '', blocked, rows, this.#opts.blockedReport, hidden, touched, quiet);
+    const { blocked, rows, hidden, touched, quiet, cases } = inner(this);
+    if (this.plan && this.#opts.planOut !== undefined) return keepBlocked(this.#opts.on ?? '', blocked, rows, this.#opts.blockedReport ?? join(resolve(this.#opts.planOut), 'blocked.json'), hidden, touched, quiet, cases, true);
+    if (this.plan || (![...cases.values()].some((c) => c.length) && !this.#opts.blockedReport && !rows.length && ![...blocked.values()].some((b) => b.size) && ![...hidden.values()].some((h) => h.length) && !quiet.size)) return true;
+    return keepBlocked(this.#opts.on ?? '', blocked, rows, this.#opts.blockedReport, hidden, touched, quiet, cases);
   }
 }
 
@@ -339,37 +381,45 @@ function block(run: ImportRun, step: string, what: string, hits: readonly number
   for (const n of hits) of.set(n, (of.get(n) ?? new Set()).add(what));
 }
 
+/** Writes the redirect table and the lock of the flags, where this run changed them: before the records. */
+function writeTables(run: ImportRun): void {
+  const { former, lock } = inner(run);
+  const text = JSON.stringify(former, null, 1) + '\n';
+  const file = join(ROOT, 'schema', 'former.json');
+  if (existsSync(file) ? JSON.stringify(JSON.parse(readFileSync(file, 'utf8')), null, 1) + '\n' !== text : Object.keys(former.former).length > 0 || former.closed) writeFileSync(file, text);
+  // The file is written only when a record was closed or came back: "museum flags:lock" writes everything else.
+  if (lock && JSON.stringify(parseLock(readText(FLAGS_LOCK)).lock) !== JSON.stringify(lock.now)) writeFileSync(join(ROOT, FLAGS_LOCK), lockText(lock.now));
+}
+
 /**
  * Writes what the steps so far changed. The redirect table comes before the records: a run that stops between the two loses no
  * address. The ledger, the reports and the count of what is missing are written with each step: a later step that stops leaves them true.
  */
 function writeRun(run: ImportRun, withdrawnRows: readonly string[], left = 0): void {
-  if (run.plan) return;
-  reopen(run);
-  const { shards, entries, former, said: saidOf, joins: joinsOf, rows, hidden } = inner(run);
+  const dir = run.reports;
+  if (!dir) return;
+  if (!run.plan) reopen(run);
+  const { shards, entries, said: saidOf, joins: joinsOf, rows, hidden } = inner(run);
   const plain = (of: ReadonlyMap<string, readonly string[]>, file: string) => new Map([...of].map(([step, r]) => [step, openly(run, r, `${file}, ${step}`)]));
   const [said, joins] = [plain(saidOf, 'held.md'), plain(joinsOf, 'joins.md')];
   withdrawnRows = openly(run, withdrawnRows, 'the report of what was taken back');
   // Everything that can stop the run is asked before the first byte is written.
-  const day = withdrawnRows.length || left ? run.on : '';
+  const day = withdrawnRows.length || left ? run.on || 'plan' : '';
   const held = (h: HeldRow) => void rows.push(h);
-  mkdirSync(REPORTS, { recursive: true });
-  const text = JSON.stringify(former, null, 1) + '\n';
-  const file = join(ROOT, 'schema', 'former.json');
-  if (existsSync(file) ? JSON.stringify(JSON.parse(readFileSync(file, 'utf8')), null, 1) + '\n' !== text : Object.keys(former.former).length > 0 || former.closed) writeFileSync(file, text);
-  // The file is written only when a record was closed or came back: "museum flags:lock" writes everything else.
-  const { lock } = inner(run);
-  if (lock && JSON.stringify(parseLock(readText(FLAGS_LOCK)).lock) !== JSON.stringify(lock.now)) writeFileSync(join(ROOT, FLAGS_LOCK), lockText(lock.now));
-  if (day) writeReport({ file: join(REPORTS, `withdrawn-${day}.md`), title: `Taken back on ${day}`, add: true, left, rows: new Map([['', withdrawnRows]]),
+  mkdirSync(dir, { recursive: true });
+  if (!run.plan) writeTables(run);
+  if (day) writeReport({ file: join(dir, `withdrawn-${day}.md`), title: day === 'plan' ? 'What this plan would take back' : `Taken back on ${day}`, add: true, left, rows: new Map([['', withdrawnRows]]),
     about: 'What the import took out, for the second reader. An account, a story or a list that names a removed record needs a person; `museum check` names it.' }, held);
-  shards.write(KEY);
-  if (entries.length || existsSync(LEDGER)) writeLedger(LEDGER, entries);
+  if (!run.plan) {
+    shards.write(KEY);
+    if (entries.length || existsSync(LEDGER)) writeLedger(LEDGER, entries);
+  }
   const order = run.steps.length ? [...run.steps, OPEN, PRIVATE] : [];
   const many = privateCount(hidden, run.steps, run.outside);
   const privately = many ? [`${many} record(s) are held back, in all steps and all lists together (docs/engineering/03-data-and-ingest.md, section 6a)`] : [];
-  if (joins.size) writeReport({ file: join(REPORTS, 'joins.md'), title: 'Joins that a name proposed, and what was compared', rows: joins, order }, held);
-  if (said.size) writeReport({ file: join(REPORTS, 'held.md'), title: 'What the gate left out, for a person', rows: new Map([...said, [OPEN, openly(run, shards.openRows(), `held.md, ${OPEN}`)], [PRIVATE, privately]]), order }, held);
-  writeFileSync(join(REPORTS, 'missing.json'), JSON.stringify({ v: 1, about: 'For each class, how many records have no date, no place, no picture, no licence and no second source. Written by "museum ingest".', classes: missing(shards.view()) }, null, 1) + '\n');
+  if (joins.size) writeReport({ file: join(dir, 'joins.md'), title: 'Joins that a name proposed, and what was compared', rows: joins, order }, held);
+  if (said.size) writeReport({ file: join(dir, 'held.md'), title: 'What the gate left out, for a person', rows: new Map([...said, [OPEN, openly(run, shards.openRows(), `held.md, ${OPEN}`)], [PRIVATE, privately]]), order }, held);
+  writeFileSync(join(dir, 'missing.json'), JSON.stringify({ v: 1, about: 'For each class, how many records have no date, no place, no picture, no licence and no second source. Written by "museum ingest".', classes: missing(shards.view()) }, null, 1) + '\n');
 }
 
 /** How many records of each class lack what a visitor asks for. */

@@ -102,7 +102,7 @@ test('two builds of Testland give the same bytes of the map', () => {
   const names = filesOf(join(a, 'map'));
   assert.deepEqual(names, ['first.json', 'index.html', 'index.json', 'lines/test-shires.json', 'old.json']);
   for (const f of names) assert.ok(readFileSync(join(a, 'map', f)).equals(readFileSync(join(b, 'map', f))), f);
-  assert.equal(JSON.parse(readFileSync(join(a, '_meta', 'build.json'), 'utf8')).page_families['map: points'], 4);
+  assert.equal(JSON.parse(readFileSync(join(a, '_meta', 'build.json'), 'utf8')).page_families['map: points'], 5);
   assert.match(readFileSync(join(a, 'about', 'licences', 'index.html'), 'utf8'), /href="\/assets\/vendor\/licences\.txt"/);
   // Links to views of the map: Testland's own pass, and each wrong one is found by its check.
   const good = tool(FIXTURE, 'check:built', '--dist', a, 'links', 'html', 'map');

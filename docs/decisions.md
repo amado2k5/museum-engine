@@ -653,3 +653,23 @@ in any case: its pages alone are more. That is a line in its `museum.json`.
 no longer copied until the class of the harvest is right), 2 withdrawn lines, and 2 notes of a catalogue. All 618 records keep their class, their terms and their data file.
 
 **To reverse.** The rules stand in `tools/ingest/lib/licence.ts`, `tools/ingest/lib/words-of.ts` and `site/lib/licence.ts`. This decision was made by Claude Opus 5.6; the founder has not looked at it.
+
+## E38. An import may remember which files were finished (27 December 2026)
+
+**Decided.** Where `MUSEUM_STATES` names a folder, an import remembers for 24 hours which harvested files it found finished, and does not ask the disk for them again. Without the variable nothing changes; CI does not set it.
+
+**Why.** A plan for Turkey asked a slow, shared disk for the sizes of 100,047 files and held the build lock for more than 13 minutes with 7 seconds of work. Each order makes three such runs.
+
+**What stays as strict.** Only "finished" is remembered, never a link, and only for the same size in the line and the same raw folder. Every other answer is asked again, and so is the folder of each file. Every file that is read is hashed as before.
+
+**One guard was extended.** The test that lists which files of the import may write to a disk (`tests/ingest-run.test.ts`) names `lib/states-memory.ts` too. It writes one file, and refuses a folder in a repository, so it has no way to a record.
+
+**What is given up.** A file that vanishes or changes its size within the limit still counts as finished for a step that never opens it. So the last import before a launch runs without the variable.
+
+**Set aside.**
+
+- One listing with sizes for each folder: `ls -ln` had not ended after 45 seconds where single questions took 37.6 (`docs/engineering/03-data-and-ingest.md`, section 3a).
+- A folder below `$MUSEUM_WORK`: the build image lies on the same slow disk. The tool refuses every folder below `/Volumes/`.
+- `--quick` in every run: it leaves the comparison out and does not say what waits.
+
+**To reverse.** Leave the variable out. To remove it: `tools/ingest/lib/states-memory.ts` and its uses in `harvest.ts`, `manifest.ts`, `manifest-report.ts` and `run.ts`. This decision was made by Claude Opus 5.6; the founder has not looked at it.

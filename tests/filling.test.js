@@ -24,6 +24,7 @@ const OPENING = { state: 'filling', since: '2026-12-27', decided_by: 'the founde
 const CLOSED = { ...OPENING, robots: 'closed' };
 const LINE = 'This museum is still being filled. What stands here has its sources.';
 const NOTE = /<p class="filling" role="note">[\s\S]*?<\/p>\n/;
+const LOW = /\n<p class="filling low" role="note">[\s\S]*?<\/p>/;
 
 const tmp = mkdtempSync(join(tmpdir(), 'filling-'));
 after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -63,11 +64,14 @@ test('every page says it once, just before <main>, and a museum without the fiel
     assert.ok(!a.includes('class="filling"'), f);
     assert.equal(b.split('class="filling"').length, 2, f);
     assert.match(b, /<p class="filling" role="note">[^\n]*<\/p>\n<main id="main"/, f);
-    assert.ok(NOTE.exec(b)[0].includes(LINE), f);
+    // Once before the content and once after it, for low screens; the sheet shows one of the two.
+    assert.equal(b.split('class="filling low"').length, 2, f);
+    assert.match(b, /<\/main>\n<p class="filling low" role="note">[^\n]*<\/p>/, f);
+    for (const note of [NOTE, LOW]) assert.ok(note.exec(b)[0].includes(LINE), f);
     // The page about the museum does not lead to itself; every other page leads to it.
-    assert.equal(NOTE.exec(b)[0].includes('<a href="/about/">About this museum</a>'), f !== 'about/index.html', f);
+    for (const note of [NOTE, LOW]) assert.equal(note.exec(b)[0].includes('<a href="/about/">About this museum</a>'), f !== 'about/index.html', f);
     // Nothing else of the page is another one: its head, its card and its text are the same.
-    assert.equal(b.replace(NOTE, ''), a, f);
+    assert.equal(b.replace(NOTE, '').replace(LOW, ''), a, f);
   }
 });
 

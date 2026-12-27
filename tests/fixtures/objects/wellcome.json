@@ -1,0 +1,3 @@
+{"locations": [{"license": {"id": "pdm"}}],
+ "source": {"id": "test0001", "title": "A made-up street in Testville", "genres": [{"label": "Prints"}],
+  "subjects": [{"label": "Streets", "concepts": [{"type": "Concept", "label": "Streets"}]}, {"label": "Testville", "concepts": [{"type": "Place", "label": "Testville"}]}]}}

@@ -1,0 +1,6 @@
+Record URL,identifier,objectName,nativeName,title,creditLine,description,placeName,culture,period,material,technique,iconography,dateMade,earlyDate,lateDate,human_remains,image_withheld
+https://collections.penn.museum/collections/object/1,99-1-1,Bowl,,Made-up Bowl,Test Expedition,,"Testland,Testville",,,Ceramic,,,1200 BCE,-1200,-1200,,
+https://collections.penn.museum/collections/object/2,99-1-2,Jar,,,Test Expedition,,"Testland,Testville",,,Ceramic,,,,,,,
+https://collections.penn.museum/collections/object/3,99-1-3,,,,Test Expedition,,"Testland,Testville",,,Ceramic,,,,,,,
+https://collections.penn.museum/collections/object/4,99-1-4,Skull,,,Test Expedition,,"Testland,Testville",,,Bone,,,,,,true,
+https://collections.penn.museum/collections/object/5,99-1-5,Bead,,,Test Expedition,From grave PG 12,"Testland,Testville",,,Stone,,,,,,,

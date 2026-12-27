@@ -14,11 +14,13 @@ export { closes, foldStatement };
 
 export type Copied = 'yes' | 'data' | 'fonts' | 'no';
 export type ClassRow = { engine: string; copied: Copied; reads: string[]; names?: string; names_what?: string; version?: boolean; law?: boolean; own_name?: string };
-type Table = { classes: Record<string, ClassRow>; no_known_restrictions: string; metadata: string; denied: string; closed: Record<string, string> };
+type Table = { classes: Record<string, ClassRow>; no_known_restrictions: string; metadata: string; not_the_picture: string; denied: string; closed: Record<string, string> };
 export const CLASS_TABLE = JSON.parse(readFileSync(join(ENGINE, 'schema', 'manifest-classes.json'), 'utf8')) as Table;
 
 const NO_KNOWN = pattern(CLASS_TABLE.no_known_restrictions);
 const METADATA = pattern(CLASS_TABLE.metadata);
+/** The statement clears a text, or a work, and names the picture as something else ("CC0 1.0 for texts; photographs © the artist"). */
+const NOT_THE_PICTURE = pattern(CLASS_TABLE.not_the_picture);
 const DENIED = pattern(CLASS_TABLE.denied);
 
 /** What a file is wanted for. */
@@ -43,7 +45,7 @@ export function classOfLine(
   if (line.license_class === 'withdrawn') return { cls: 'withdrawn', copied: 'no' };
   let said = read(line.license);
   const folded = foldStatement(line.license);
-  const metadata = METADATA.test(folded) ? { metadata: true } : {};
+  const metadata = METADATA.test(folded) || NOT_THE_PICTURE.test(folded) ? { metadata: true } : {};
   const stop = (sort: Doubt, look: string, cls = 'link-only'): Verdict => ({ cls, copied: 'no', look, sort, ...metadata });
   // Whatever the class of the line says.
   if (NO_KNOWN.test(folded) || said.cls === 'no-known-restrictions') return stop('no known restrictions', 'the holder knows of no restrictions, which is no licence', 'no-known-restrictions');

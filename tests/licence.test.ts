@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { licenceProblems } from '../tools/check/media.ts';
-import { COPY, DATA_ONLY, licenceDisagreements, normaliseLicence, ownLicenceFaults, statementsOf } from '../tools/ingest/lib/licence.ts';
+import { asksMore, COPY, DATA_ONLY, licenceDisagreements, normaliseLicence, ownLicenceFaults, statementsOf } from '../tools/ingest/lib/licence.ts';
 import { mergeSchema, schema } from '../tools/lib/schema.ts';
 
 const classes = schema('licences').classes as Record<string, { copy: boolean }>;
@@ -210,6 +210,11 @@ test('a line that forbids commercial use, or speaks of it without allowing it, i
   }
   for (const s of ['CC BY-SA 4.0. Alle Rechte vorbehalten', 'CC BY 4.0. Bütün hakları saklıdır']) assert.equal(says(s), 'read-only', s);
   assert.equal(says('CC BY-SA 4.0. Any use, also commercial'), 'cc-by-sa 4.0');
+});
+
+test('the holder of an object may ask for more than the licence line, and then its picture is not copied', () => {
+  for (const [line, holder, more] of [['CC BY 4.0', 'CC BY-SA 4.0', true], ['Public Domain Mark', 'cc-by-sa', true], ['CC0', 'cc-by', true], ['CC BY 4.0', 'CC BY 4.0 ShareAlike', true], ['CC BY-SA 4.0', 'CC BY-SA 3.0', true],
+    ['CC BY-SA 4.0', 'CC BY-SA 4.0', false], ['CC BY 4.0', 'cc-by', false], ['CC0', 'pdm', false], ['Public Domain Mark', 'cc-0', false], ['CC BY-SA 4.0', 'cc0', false]] as const) assert.equal(asksMore(normaliseLicence(line), holder), more, `${line} / ${holder}`);
 });
 
 test('the version is that of the licence beside which it stands', () => {

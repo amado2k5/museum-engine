@@ -172,6 +172,14 @@ export function normaliseLicence(raw: string | undefined | null): Licence {
   return done('unknown');
 }
 
+/** True when the holder's own words ask for more than the licence under which a file would be copied: credit, share-alike, or another version. A person looks at such a file. */
+export function asksMore(of: Licence, holder: string): boolean {
+  const said = normaliseLicence(holder);
+  if (asksShareAlike(holder) && of.cls !== 'cc-by-sa') return true;
+  if (said.cls === 'cc-by' && of.cls !== 'cc-by' && of.cls !== 'cc-by-sa') return true;
+  return said.cls === of.cls && Boolean(said.version && of.version && said.version !== of.version);
+}
+
 /** The numbers of all versions that a statement names: "CC BY-SA 4.0,3.0,2.5". */
 const versionsOf = (s: string): string[] => plain(s).match(/(?<![\d.])[1-4]\.\d(?!\d|\.\d)/g) ?? [];
 

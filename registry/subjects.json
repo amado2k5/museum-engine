@@ -1,6 +1,15 @@
 {
  "live": [
-  "egypt"
+  "algeria",
+  "egypt",
+  "indonesia",
+  "iraq",
+  "morocco",
+  "pakistan",
+  "sudan",
+  "syria",
+  "turkey",
+  "yemen"
  ],
  "subjects": [
   {

@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { PMTiles } from 'pmtiles';
 import { rangeOf, serveSite, standIns, stateOf, statesOf } from '../tools/check/browser.ts';
 import { scriptedParts, type Scripted } from '../tools/check/check-pages.ts';
-import { MAP_SCRIPTS, mapFaults, mapPartOfPage, mapScriptOf, packedBytes, type MapFacts } from '../tools/check/map.ts';
+import { MAP_SCRIPTS, mapFaults, lastZoom, mapPartOfPage, mapScriptOf, packedBytes, viewFault, type MapFacts } from '../tools/check/map.ts';
 import { join } from 'node:path';
 import { ENGINE } from '../tools/lib/paths.ts';
 
@@ -15,7 +15,7 @@ const HTML = `<div data-fills="map" data-tiles-light="/tiles/${LIGHT}" data-tile
 <p>The Sanjak &amp; its <b>borders</b>.</p><p>Sources: Land by <a href="https://x.example/">© OpenStreetMap contributors</a>, ODbL 1.0.</p><div class="map-lists"><a href="/place/a/">A</a></div><div id="map-list"></div></div>`;
 const point = (id: string, group = 'g', lat = 1, lon = 2) => [lat, lon, id, id, group, 2, 1, null, null];
 const INDEX = { v: 1, tiles: { light: `/tiles/${LIGHT}`, dark: `/tiles/${DARK}` }, first: '/map/first.json', files: [{ file: '/map/g.json', box: [0, 0, 5, 5], group: 'g' }] };
-const FILES: Record<string, unknown> = { '/map/index.json': INDEX, '/map/first.json': [], '/map/g.json': [point('place/a')], '/place/a/index.html': 'x', '/search/map.json': {}, '/assets/a.js': 'x' };
+const FILES: Record<string, unknown> = { '/map/index.json': INDEX, '/map/first.json': [point('place/a')], '/map/g.json': [point('place/a')], '/place/a/index.html': 'x', '/search/map.json': {}, '/assets/a.js': 'x' };
 const facts = (more: Partial<MapFacts> = {}, files: Record<string, unknown> = {}): MapFacts => {
   const all = { ...FILES, ...files };
   return { promises: { atlas: { page: '/map/', index: '/map/index.json' }, search: ['/search/map.json'] }, list: { v: 1, credit: 'Land by © OpenStreetMap contributors, ODbL 1.0.', archives: [LIGHT, DARK].map((name) => ({ name, sha256: '', bytes: 1 })) },
@@ -59,6 +59,10 @@ test('the index: another archive, a file that is missing, too large, outside its
   one(HTML, facts({}, { '/map/g.json': [point('place/a', 'h')] }), /holds the group "h", and the index says "g"/);
   one(HTML, facts({}, { '/map/first.json': [point('place/b')] }), /the point place\/b has no page/);
 });
+test('a map without a place of step 1: the smoke test would find it only after the deploy', () => {
+  one(HTML, facts({}, { '/map/first.json': [] }), /\/map\/first\.json holds no point.*step 1/);
+  one(HTML, facts({}, { '/map/first.json': '[\n]\n' }), /holds no point/);
+});
 test('a script of the map on another page', () => {
   one(HTML, facts({ others: [['/', 'loads /assets/vendor/leaflet.js']] }), /the page \/ loads \/assets\/vendor\/leaflet\.js/);
   assert.equal(mapScriptOf('<script defer src="/assets/vendor/pmtiles.js"></script>'), '/assets/vendor/pmtiles.js');
@@ -80,6 +84,17 @@ test('the budget: 75,000 compressed bytes pass, and one more does not', () => {
   assert.deepEqual(mapFaults(HTML, facts({}, read(size))), []);
   one(HTML, facts({}, read(size + 1)), /have 75001 bytes compressed; the most is 75000/);
 });
+
+const VIEWS = { index: { ...INDEX, frame: [0, 0, 10, 10], groups: [{ id: 'towns', label: 'Towns' }] } as never, lastZoom: 9, readAddress: (hash: string) => (hash === 'coast' ? { group: 'towns' } : hash === 'far' ? { view: [8, 50, 50] } : null) };
+test('a fragment on the page of the map: a view inside the frame and the zooms, and a form of the museum', () => {
+  for (const right of ['8/7.1/4.1', '0/0/0', '9/10/10', '8/7.1/4.1/towns', 'coast']) assert.equal(viewFault(right, VIEWS), undefined, right);
+  for (const wrong of ['tows', '8/7.1', '8/7.1/4.1/tows', '8/7.1/4.1/', '8/91/4', '']) assert.match(viewFault(wrong, VIEWS) ?? '', /is no view of the map/, wrong);
+  assert.match(viewFault('10/7.1/4.1', VIEWS)!, /asks for the zoom 10, and the map has the zooms 0 to 9/);
+  for (const out of ['8/10.1/4', '8/-0.1/4', '8/4/10.1', '8/4/-0.1']) assert.match(viewFault(out, VIEWS)!, /outside the frame of the map/, out);
+  assert.match(viewFault('far', VIEWS)!, /leads to 50, 50, outside the frame/, 'a view of the museum is held to the frame too');
+  assert.match(viewFault('coast', { ...VIEWS, readAddress: null })!, /is no view/);
+});
+test('the last zoom is two above the last one of the archives', () => assert.deepEqual([lastZoom([4, 7]), lastZoom([4, 12])], [9, 14]));
 
 const entry = { fills: 'map', page: '/map/#7/1/1', service: 'map', ready: 'x', region: 'x', empty: '/map/#9/9/9' } satisfies Scripted;
 test('the moving map has four states, and waits while the museum has no land; every other part counts', () => {

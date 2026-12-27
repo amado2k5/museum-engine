@@ -347,6 +347,22 @@ each importer from its contract without a decision of its own.
 
 Phase A writes the contracts that the thin slices use. The others are work orders.
 
+### 8a. The objects of open museum collections (order E-13, built 27 December 2026)
+
+`tools/ingest/objects.ts`, after `contracts/objects.md`. A museum turns it on with `ingest/objects.json` and a step in `ingest/order.json`.
+
+| Part | File | What it holds |
+|---|---|---|
+| Adapters | `lib/holders-read.ts` | one for each of the twelve holders: it reads fields and decides nothing. Also the one table of page addresses, each opened with two things |
+| Origin | `lib/object-origin.ts` | home, both, elsewhere or held; one edge to the nearest place that is named for certain; several places, doubt, wider lands and namesakes give none, and the words stay |
+| Date | `lib/holder-date.ts` | the words first, the holder's own numbers as the fence; several dates must agree. No year is guessed |
+| Words | `lib/holder-words.ts` | remains, prophets and Companions, modern dead, holy figures, words of a claim: English, French, Dutch, German |
+| Pictures | `lib/picture.ts`, `schema/no-pictures-from.json` | hosts that forbid it; an address that cannot be read is barred. The stricter of the licence line and the holder's own file wins |
+| Coins | `lib/coin-cap.ts` | at most 12 for each mint and period |
+
+**After each import** a person reads `ingest/reports/objects.md`: the place words without a row, places joined beside words that no list knows (a namesake?), dates that gave no year, records with a word of loot or of a claim, and what was held.
+Then `museum flags:lock`. Each rule has a test that fails when the rule is switched off (`tests/objects-rules.test.ts`).
+
 ## 9. The two import orders of each museum
 
 1. **The first import** takes what is there on the day phase B starts, whatever the state of the collection.

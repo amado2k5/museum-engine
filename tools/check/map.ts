@@ -12,6 +12,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { TILES } from '../../site/kit/atlas.ts';
+import { readHash } from '../../site/scripts/atlas.js';
+import { lastZoomOf } from '../../site/scripts/basemap.js';
 import { MOST_BYTES, type MapIndex, type MapPoint, type TileList } from '../../site/lib/map-points.ts';
 import { ROOT, type Problem } from './lib.ts';
 
@@ -117,9 +119,33 @@ export function mapFaults(html: string | undefined, o: MapFacts): string[] {
   const tiles = [index.tiles?.light, index.tiles?.dark];
   for (const n of names) if (!tiles.includes(`/tiles/${n}`)) out.push(`${atlas.index} does not name the archive /tiles/${n}`);
   out.push(...pointsFaults(index.first, o.read));
+  // The smoke test of a deploy asks for a point in this file, after everything was published; and the map would open on no place.
+  if (/^\s*\[\s*\]\s*$/.test(o.read(index.first)?.toString('utf8') ?? '')) out.push(`${index.first} holds no point, so the map opens without a place and the smoke test of a deploy fails: give the best known places step 1 in the option "cut" of mapPart`);
   for (const f of index.files ?? []) out.push(...pointsFaults(f.file, o.read, f));
   return out;
 }
+
+/** The museum's own reader of an address, as its file of site/scripts/ exports it (the option `address` of mapPart). */
+export type ReadAddress = (hash: string, index: MapIndex) => unknown;
+/** The file of the museum's own reader that the page of the map names, or undefined. */
+export const addressFileOf = (html: string): string | undefined => /<[a-z][^>]*\sdata-fills="map"[^>]*\sdata-address="([^"]+)"/.exec(html)?.[1];
+/**
+ * Asks of a fragment on the page of the map what the browser will ask: is it a view (`8/34.5/38.2`, `8/34.5/38.2/coast`), or a form that
+ * the museum's own reader knows? Gives undefined for a right one, else what is wrong with it. A view must lie in the frame of the
+ * index, and its zoom between 0 and `lastZoom`: the map would go to the nearest one that it has, and show another ground than the link says.
+ */
+export function viewFault(fragment: string, o: { index: MapIndex; readAddress: ReadAddress | null; lastZoom: number }): string | undefined {
+  const asked = readHash(fragment, o.readAddress, o.index);
+  if (!asked) return 'is no view of the map: neither <zoom>/<latitude>/<longitude>, with or without the id of a group, nor a form that the museum\'s own readAddress knows';
+  if (!asked.view) return undefined;
+  const [zoom, lat, lon] = asked.view;
+  const [w, s, e, n] = o.index.frame;
+  if (zoom < 0 || zoom > o.lastZoom) return `asks for the zoom ${zoom}, and the map has the zooms 0 to ${o.lastZoom}`;
+  if (lat < s || lat > n || lon < w || lon > e) return `leads to ${lat}, ${lon}, outside the frame of the map (${o.index.frame.join(', ')})`;
+  return undefined;
+}
+/** The last zoom of the map: `zooms` of ingest/maps.json gives the zooms of the archives (contracts/maps.md, section 9). */
+export const lastZoom = (zooms: readonly number[] = json<{ zooms?: number[] }>('ingest/maps.json')?.zooms ?? [4, 12]): number => lastZoomOf({ maxZoom: zooms[1]! });
 
 const json = <T>(file: string): T | undefined => (existsSync(join(ROOT, file)) ? JSON.parse(readFileSync(join(ROOT, file), 'utf8')) as T : undefined);
 /** The facts of this museum that stand in no built file. */

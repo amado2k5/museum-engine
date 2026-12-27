@@ -418,7 +418,7 @@ export function mapPart(ctx: Ctx, o: MapOptions): MapParts;
 - **No file is above 100,000 bytes.** The kit stops, names the file and its size, and the museum cuts finer. For `first`: give fewer places step 1. A row has about 90 bytes, so a file holds about 1,000 places.
 - Two builds give the same bytes: files by name, rows by rank and then by `id`.
 
-**The address of a view:** `#<zoom>/<lat>/<lon>`, for example `#8/34.5522/38.2695`. The zoom is that of Leaflet, so one address shows the same ground on every screen. The script writes it only after the visitor has moved the map, and it writes no entry into the history. The museum's own form is read by the file that `address` names. It exports one pure function that asks no network:
+**The address of a view:** `#<zoom>/<lat>/<lon>`, for example `#8/34.5522/38.2695`. The zoom is that of Leaflet, so one address shows the same ground on every screen. While one group alone is on, of two or more, its id stands behind the view: `#8/34.5522/38.2695/coast`. An id that is no group makes the whole address one that is not read. The script writes the address only after the visitor has moved the map or turned a switch of a group, and it writes no entry into the history. The museum's own form is read by the file that `address` names. It exports one pure function that asks no network:
 
 ```js
 /** `hash` without "#". null: this is no form of mine. */
@@ -427,7 +427,16 @@ export function readAddress(hash, index) { return { group: 'coast' }; }   // or 
 
 `group` switches the other groups off. While one group alone is on, of two or more, its files are loaded and its steps 1 and 2 are seen at every zoom. A form behind `?` is not possible: it would reach the server.
 
-**The words** are strings of the engine that a museum says in its own way in `site/strings/en.json`: `map.label`, `map.wait`, `map.off`, `map.part-off`, `map.count`, `map.count-most`, `map.none`, `map.groups`, `map.lines`, `map.list`, `map.to-list`, `map.close`, `map.credit`, `map.in`, `map.out`, `map.north`, `map.south`, `map.west`, `map.east`, `map.whole`.
+**A page may link to a view:** `/map/#8/34.5522/38.2695`, `/map/#8/34.5522/38.2695/coast`, or the museum's own form, `/map/#coast`. The checks `links` (from another page) and `html` (inside the page of the map) ask the built page what the browser will ask it, with `readHash` of `atlas.js`, the built index and the museum's own `readAddress`:
+
+- an id of the page passes, as on every page (`/map/#map-list`);
+- a view passes when its place lies in `frame` of the index and its zoom between 0 and the last of the map, which is two above the second number of `zooms` in `ingest/maps.json` (12 when it says nothing). A museum whose archives end elsewhere says so there;
+- the museum's own form passes when `readAddress` gives a group of the index, or a view inside the same bounds;
+- everything else is a fault, so a misspelt group or a group without a point is found.
+
+The check runs the file of `readAddress` in Node. So the file asks for no `document` when it is loaded; if it does, the check `map` says so. In a museum without a land there is no view to link to: the template prints such a link only when `hasMap()` is true. Without scripts the link opens the whole page.
+
+**The words** are strings of the engine that a museum says in its own way in `site/strings/en.json`: `map.label`, `map.wait`, `map.off`, `map.loading`, `map.part-off`, `map.land-off`, `map.lines-off`, `map.keys`, `map.count`, `map.count-most`, `map.none`, `map.groups`, `map.lines`, `map.list`, `map.to-list`, `map.close`, `map.credit`, `map.in`, `map.out`, `map.north`, `map.south`, `map.west`, `map.east`, `map.whole`.
 
 **The three states** (`data-fills="map"`, service `map` in `site/check-pages.json`): the places are there; this view holds none (`map.none`); the map did not load, and the still map stays (`map.off`).
 
@@ -435,6 +444,9 @@ export function readAddress(hash, index) { return { group: 'coast' }; }   // or 
 
 - The label of an overlay on its switch is the `name` in its file, and beside it stand its source and its licence.
 - The highest zoom of the map is two above the last zoom of the archive, on every screen. Below the first zoom of the archive its tiles are drawn smaller, so that a wide country is whole on a small phone.
+- `first` holds one point at least: the check `map` refuses an empty file, because the smoke test of a deploy would fail after the publication.
+- The land can fail after its header. When no tile came, the state is *away*; when some did not, the status says `map.land-off`.
+- `basemap.js` is named in the page, for the budget, and imported when the map starts, so that a missing or old copy ends as *away*.
 - The option `address` names a file of `site/scripts/`. The kit prints it as a script of the page, so it counts in the budget.
 - In a museum without a land the check `fills` and the browser check pass over an entry of the service `map`. Every other entry counts.
 
@@ -580,7 +592,7 @@ One overlay, `derived/geo/overlays/governorates-2017.json` (two points stand her
 | `notes` | `[]` | sentences for every map, plain text. The first is the museum's sentence on borders. The build of a museum with archives stops without one |
 | `no_points` | `[]` | kinds and flags of records whose point is never given to a map: `["kind:cemetery", "flag:human-remains"]` |
 
-An unknown key stops the tools. The build of the site reads three of these keys, `notes`, `no_points` and `overlays`, and none of the others.
+An unknown key stops the tools. The build of the site reads three of these keys, `notes`, `no_points` and `overlays`, and none of the others. The checks of the built site also read `zooms`: they hold a link to a view to it (section 6a).
 
 ## 10. The report
 

@@ -45,10 +45,11 @@ test('the page holds everything that a visitor needs, in its order, and no switc
   const at = order.map((x) => html.indexOf(x));
   assert.ok(at.every((x, i) => x > (at[i - 1] ?? 0)), at.join());
   assert.deepEqual([...html.matchAll(/data-act="(\w+)"/g)].map((m) => m[1]), ['in', 'out', 'north', 'south', 'west', 'east', 'whole']);
+  assert.match(html, /<div class="map-keys" role="group" aria-label="Move the map" hidden>/);
   assert.match(html, /data-lines="\/map\/lines\/test-shires\.json"> Shires of Testland, 2020<\/label> <span>Test Dataset, CC0 1\.0<\/span>/);
   assert.match(html, /<a href="https:\/\/www\.openstreetmap\.org\/copyright" rel="external">© OpenStreetMap contributors<\/a>, ODbL 1\.0/);
   assert.match(html, /data-point-light="#1a1a1a" data-point-dark="#ececec" data-ground-light="#ffffff" data-ground-dark="#16181c"/);
-  assert.deepEqual([...scripts.s.matchAll(/<script (defer|type="module") src="([^"]+)"/g)].map((m) => `${m[1]} ${m[2]}`), ['defer /assets/vendor/leaflet.js', 'defer /assets/vendor/pmtiles.js', 'type="module" /assets/own.js', 'type="module" /assets/atlas.js']);
+  assert.deepEqual([...scripts.s.matchAll(/<script (defer|type="module") src="([^"]+)"/g)].map((m) => `${m[1]} ${m[2]}`), ['defer /assets/vendor/leaflet.js', 'defer /assets/vendor/pmtiles.js', 'type="module" /assets/own.js', 'type="module" /assets/basemap.js', 'type="module" /assets/atlas.js']);
   assert.deepEqual(styles, ['/assets/vendor/leaflet.css', '/assets/atlas.css']);
   assert.deepEqual([...files.keys()].sort(), ['assets/atlas.css', 'assets/atlas.js', 'assets/basemap.js', 'assets/vendor/leaflet.css', 'assets/vendor/leaflet.js', 'assets/vendor/licences.txt', 'assets/vendor/pmtiles.js', 'map/first.json', 'map/index.json', 'map/lines/test-shires.json', 'map/towns.json']);
   assert.ok(![...files.values()].some((b) => b.includes('sourceMappingURL')));
@@ -103,6 +104,19 @@ test('two builds of Testland give the same bytes of the map', () => {
   for (const f of names) assert.ok(readFileSync(join(a, 'map', f)).equals(readFileSync(join(b, 'map', f))), f);
   assert.equal(JSON.parse(readFileSync(join(a, '_meta', 'build.json'), 'utf8')).page_families['map: points'], 4);
   assert.match(readFileSync(join(a, 'about', 'licences', 'index.html'), 'utf8'), /href="\/assets\/vendor\/licences\.txt"/);
+  // Links to views of the map: Testland's own pass, and each wrong one is found by its check.
+  const good = tool(FIXTURE, 'check:built', '--dist', a, 'links', 'html', 'map');
+  assert.equal(good.status, 0, good.stdout);
+  const put = (page: string, ...links: string[]) => { const at = join(a, page); writeFileSync(at, readFileSync(at, 'utf8').replace('</main>', `<p>${links.map((x) => `<a href="${x}">x</a>`).join(' ')}</p></main>`)); };
+  put('index.html', '/map/#8/7.1/4.1/old', '/map/#map-list', '/map/#tows', '/map/#8/60/4', '/map/#12/7/4', '/about/#towns', '/about/#8/7.1/4.1');
+  put('map/index.html', '#towns', '#9/7/4', '#villages');
+  const bad = tool(FIXTURE, 'check:built', '--dist', a, 'links', 'html');
+  const said = bad.stdout.split('\n').filter((l) => /a link to/.test(l)).map((l) => /a link to (?:the missing anchor )?"?([^",]+)/.exec(l)![1]);
+  assert.deepEqual(said, ['#villages', '/map/#tows', '/map/#8/60/4', '/map/#12/7/4', '/about/#towns', '/about/#8/7.1/4.1'], bad.stdout);
+  // A reader that needs a browser cannot be asked: the check says so, and the museum's own form is refused.
+  writeFileSync(join(a, 'assets', 'map-address.js'), 'document.title; export const readAddress = () => ({ group: "towns" });');
+  const broken = tool(FIXTURE, 'check:built', '--dist', a, 'map');
+  assert.match(broken.stdout, /map-address\.js cannot be read outside a browser/);
 });
 test('Testland without its land is whole and green: no script, no style and no file of the map', () => {
   const root = join(ENGINE, `.testland-${process.pid}`); // beside the engine, because site/museum.ts of Testland imports the reference theme by its path

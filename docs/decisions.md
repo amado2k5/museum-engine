@@ -479,7 +479,8 @@ each describe a map page, and each in its own words.
    museum's own sentence says so.
 4. **A point has a sure position, or it is no point.** Every other place stands in the lists.
 5. **The address of a view stands behind the `#`**, as zoom, latitude and longitude. A museum may read a form of its own there.
-   So no server learns where a visitor looks.
+   So no server learns where a visitor looks. A page of the museum may link to such an address (27 December 2026): the check reads it with the
+   script of the map, because a list of allowed words would let a misspelt group pass or refuse a right one.
 6. **The visitor's hands come first.** The wheel zooms only when the map has the focus. One finger scrolls the page, two move
    the map. The keys work, and the same places stand as a list under the map. With reduced motion nothing glides.
 7. **No border is drawn.** The colours have no key for one, and the tools stop at such a key. Borders of a year are overlays, off at first, each
@@ -593,3 +594,18 @@ new deploy, point 1 of E32 (preview addresses only).
 
 **To reverse.** For one museum: take `opening` out of its `museum.json`. The next deploy needs a launch check without an open point, and announces every page.
 To keep crawlers away until then: `"robots": "closed"`. For UAT: the line in `registry/countries.json`.
+
+## E35. Objects of open collections: what the importer says, and what it holds back (27 December 2026)
+
+**The question.** The second reader of order E-13 found that the importer said more than the holders do, and seven questions were open.
+
+**Decided** (the session eight-countries; the answers stand in `docs/work-orders/QUESTIONS.md`).
+
+- The importer never says more than the holder. It does not choose among several places or dates: it takes what all of them say, or makes no edge and no date, and the words stay in the fact.
+- Provenance, earlier owners and a holder's mark of the National Socialist era are facts. A word of loot or of a claim is reported for a person. Names of donors stay out; makers wait for an order of their own.
+- No machine address is shown as a holder's page. A page is built from a number only where the pattern was opened with two things.
+- The stricter of the licence line and the holder's own file decides on a picture. Figures of saints, angels and with a halo wait for two readers, because the words seldom say whom they show.
+
+**Why.** Eight museums take thousands of records from it: one wrong rule is a thousand wrong statements.
+
+**To reverse.** Each rule stands in one place (`docs/engineering/03-data-and-ingest.md`, section 8a) and in `contracts/objects.md`.

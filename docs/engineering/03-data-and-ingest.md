@@ -175,7 +175,8 @@ museum, and `museum ingest` runs it. A step runs only when the steps before it h
 
 1. Base lists: the periods, the areas and the holders that the museum writes by hand, each with its sources.
 2. Places: `museum ingest places`, after `node tools/ingest/wikidata-compact.ts` (contracts/places.md).
-3. islam.museum's records, copied read-only (`own: "im"`), with their flags (`imFlags`).
+3. islam.museum's records, copied read-only (`own: "im"`), by `museum ingest im` (contracts/im.md, section 8b here). The flag `no-depiction` comes from their marks
+   (`imMarks`) and from the frozen list `schema/never-shown-names.json`; `imFlags` gives `image-withheld` only should a record carry that key, and today none does.
 4. Wikidata: persons, states, events, works; through the name guard.
 5. Objects: the open collections of museums.
 6. Media: Wikimedia Commons and the holders' pictures; through the licence gate.

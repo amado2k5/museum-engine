@@ -175,5 +175,8 @@ export function flagBeforeRules(rec: Record<string, unknown>, marks: Marks = loa
   if (listed || personMark(rec as unknown as Rec, marks)) rec.flags = [...flags, NO_DEPICTION].sort();
 }
 
-/** The flags that islam.museum gives through a field of its own: `image_withheld` on a record of any class. */
+/**
+ * The flag `image-withheld` for a record with the key `image_withheld`. No record of islam.museum has that key (commit dd36d8908e1), and it is not the source of who is never
+ * shown: that is the frozen list schema/never-shown-names.json, which the gate asks. Should a record carry the key one day, the flag comes with it.
+ */
 export const imFlags = (im: Record<string, unknown>): string[] => (im.image_withheld ? ['image-withheld'] : []);

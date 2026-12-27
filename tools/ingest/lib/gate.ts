@@ -838,10 +838,11 @@ export class Gate {
     for (const [id, { rec, opts }] of [...this.#pending]) {
       const cls = clsOf(id);
       if (rec.own || /^(?:media|source|period|area)$/.test(cls) || inner(this.run).shards.shardOf(id) === this.#shard) continue;
-      // The files of the record itself must hold its identifiers.
+      // The files of the record itself must hold its identifiers. A number that leads to this same record joins it to nothing (`join` passes over it),
+      // so no file is unpacked for it: a step of places has one such number for each of its records.
       const files = [...new Set([...(opts.reads ?? []), ...(opts.lines?.flat() ?? [])])];
       const ext = Object.fromEntries(Object.entries(rec.ext ?? {}).filter(([list, n]) => this.registry.lookup([`${list}:${n}`]) !== undefined).map(([list, n]) =>
-        [list, { id: String(n), line: files.find((f) => f !== undefined && this.#proves(list, { id: String(n), line: f }, [rec.label]) === undefined) ?? '' }]));
+        [list, { id: String(n), line: this.registry.lookup([`${list}:${n}`]) === id ? '' : files.find((f) => f !== undefined && this.#proves(list, { id: String(n), line: f }, [rec.label]) === undefined) ?? '' }]));
       const other = this.join(`\`${id}\``, { name: rec.label, start: rec.start, end: rec.end, desc: rec.desc, ext }, [cls], id);
       if (!other) continue;
       this.hold(`\`${id}\``, `not written: the museum has it as \`${other}\``);

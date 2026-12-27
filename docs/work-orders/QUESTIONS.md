@@ -25,6 +25,7 @@ Form of a question:
 | 2026-12-27 | E-13 | Chicago and Wellcome files give no page of the holder | Fable | 27 December 2026 |
 | 2026-12-27 | E-13 | `Probably made in` of the Met with a country and a city | Fable | 27 December 2026 |
 | 2026-12-27 | E-13 | The graph's hand-read statements do not hold `from_place` yet | a person | 27 December 2026 |
+| 2026-12-27 | E-01 | A place whose only names are in Arabic letters: is it a record? | Fable | |
 
 ## 27 December 2026 · E-15 · May a page link to a view of the moving map?
 
@@ -116,3 +117,10 @@ such a description. In both cases one line in `LICENSE-CONTENT.md` that names `s
 **What the work does meanwhile.** `REL_TYPES` holds `FROM_PLACE`. `statements.json` is not changed, so one test fails until a person has read the texts: "every statement is, word for word, the one that a person has read".
 
 **Answer.** Answered by the session eight-countries, 27 December 2026. Accepted. The second reader of the order, an AI model, read the four texts as Cypher and found the change right and safe; `tests/graph/statements.json` is changed exactly as option (a) says. Still open: whether `from_place` belongs in `PROVENANCE_TYPES`.
+
+## 2026-12-27 · E-01 · A place whose only names are in Arabic letters: is it a record?
+
+**The case.** `contracts/places.md`, section 3: `label` comes from `en`, "mul", the English title or a kept language in Latin letters, and "without any: no record, counted". Section 4.2 counts 1,706 records for Iraq under rule A. The two do not fit. In the harvest of Iraq 1,794 places pass the floor; 1,351 of them have a label in Latin letters. Of the other 443, 433 have names in Arabic letters alone (276 in Arabic only, the rest in Kurdish or in both), and 10 have no kept name. Among the 433 are 248 mountains, 70 villages, 43 subdistricts, 31 towns and 11 cities; 335 stand on the list of what must not be missed, and 282 have a position. The order asks for 1,450 to 1,960 records. The numbers of the other museums in section 4.2 may be too high in the same way.
+**The options.** (a) No record, as section 3 says; the report counts them, and the expected number becomes 1,351. (b) The label is the Arabic or Kurdish name in its own letters. Then the pages, the slugs and the search of a museum in English need a rule for such a label. (c) A label by a stated table of transliteration, marked as made by the museum. Arabic script writes few vowels, so such a spelling is often wrong. (d) The English name of a joined source: the list of Iraq's divisions has one for each unit, which would bring back some of the 45 units, with a source.
+**What the work does meanwhile.** (a), the stricter reading. No spelling is invented. The recommendation is (d) for the units, in a later pull request, and (a) for the rest until a source names them.
+**Answer.**

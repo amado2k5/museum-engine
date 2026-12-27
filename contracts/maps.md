@@ -433,6 +433,18 @@ export function readAddress(hash, index) { return { group: 'coast' }; }   // or 
 
 **Look.** The museum's sheet gives four custom properties to `.map-part`: `--map-text` (names and lines of the overlays), `--map-face` (the interface face), `--map-size` (the size of the names, at least 12 px) and `--map-room` (the height of the map). The colours of the points and of the ring come from `site/map-styles.json`, so they cannot differ from the land.
 
+**What the museum promises.** `site/promises.json` says what the smoke test of a deploy asks for (`tools/deploy/smoke-parts.mjs` reads it for `smoke.mjs`). When the moving map stands, the key `atlas` has exactly this form, with these two keys:
+
+```json
+"atlas": { "page": "/map/", "index": "/map/index.json" }
+```
+
+- The archives are not named there: the test takes them from `derived/tiles/tiles.json`. It asks for the page, the index, `first` and the first of `files`, and by a range request for the first 16,384 and the last 1,024 bytes of **every** archive of the list.
+- **`"atlas": false` means that nobody asks.** With it, a deploy is green although the map does not load. So the pull request that brings `derived/tiles/tiles.json` sets `atlas` too, and the check `map` fails when only one of the two is there.
+- **`/search/map.json` goes out of `search`** in the pull request with which the museum stops writing that file. Else the smoke test asks for a file that is not there, and the deploy is red after it was published. A museum that still writes the file for something else keeps the line.
+- `about` of the file is a sentence for people. Where it says that the museum has no atlas, it is corrected in the same pull request.
+- A museum without a land keeps `"atlas": false`.
+
 ## 6b. How the archives reach the visitor
 
 The archives are not in git. They travel as the packs of the pictures do: as files of the release `media-packs` of the museum's own repository, from there into the bucket.

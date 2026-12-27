@@ -63,8 +63,28 @@ function igo(l: string): { bare: boolean; version?: string } {
  */
 export const bareIgo = (statement: string): boolean => igo(plain(statement)).bare;
 
-/** "Official text of a law": the words by which a source says that it holds the law itself. */
-const LAW_TEXT = /\bofficial (?:\w+ )?texts? of (?:a |an |the )?(?:\w+ ){0,3}?(?:laws?|constitution|decrees?|treat(?:y|ies)|conventions?|statutes?|codes?|acts?)\b|\btextes? officiels? (?:de |du |d )(?:la |une? |l )?(?:lois?|constitution|decrets?|traites?|conventions?|codes?)\b/;
+/** "Official text of a law": the words by which a source says that it holds the law itself, wherever they stand in the statement. */
+const LAW_WORDS = 'laws?|constitutions?|decrees?|treat(?:y|ies)|conventions?|statutes?|codes?|acts?|lois?|decrets?|traites?';
+const LAW_TEXT = new RegExp(`\\bofficial (?:\\w+ )?texts? of (?:a |an |the )?(?:\\w+ ){0,3}?(?:${LAW_WORDS})\\b|\\btextes? officiels? (?:de |du |d |des )(?:la |une? |l )?(?:\\w+ ){0,3}?(?:${LAW_WORDS})\\b`);
+/**
+ * The statement is that phrase and nothing else: the language, the law with its number, its state, its subject and its day, the gazette, and the law that leaves it free.
+ * "English version of the official text", "by Jane Doe", "with commentary" and "not the official text" are the words of somebody else, or of nobody, and are not copied.
+ */
+const LAW_TEXT_ALONE = ((): RegExp => {
+  const language = '(?:(?:arabic|armenian|chinese|dutch|english|french|german|hebrew|indonesian|italian|kurdish|ottoman|persian|portuguese|russian|spanish|syriac|turkish|urdu) )?';
+  const day = '(?:\\d{1,2}(?:st|nd|rd|th|er)? )?(?:(?:january|february|march|april|may|june|july|august|september|october|november|december|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre) )?\\d{1,4}(?:[ .]\\d{1,4}){0,2}';
+  const number = '(?:(?:no|nr|number|n°|n)\\.? ?)?\\d[\\d .]*';
+  const state = '(?:of|de|du|des|d) (?:the |la |l )?[a-z]+(?: [a-z]+){0,3}';
+  const gazette = `(?:the )?(?:official (?:gazette|journal|bulletin)|(?:journal|bulletin) officiel|state gazette)(?: ${state})?(?:,? ${number})?(?:,? (?:of )?${day})?`;
+  const free = `(?:excluded|exempt|exempted) (?:from (?:protection|copyright) )?(?:by|under) (?:the )?(?:[a-z]+ ){0,2}law(?: ${number})?(?: ${state})?(?:,? art(?:icle)?\\.? \\d+)?`;
+  const law = `(?:\\w+ ){0,3}?(?:${LAW_WORDS})(?: ${number})?(?:,? (?:of )?${day})?(?: ${state})?(?: on [a-z]+(?: [a-z]+){0,5})?(?:,? (?:of )?${day})?`;
+  const core = `(?:official ${language}texts? of (?:a |an |the )?|textes? officiels? (?:de |du |d |des )(?:la |une? |l )?)${law}`;
+  const made = `(?:(?:the )?official ${language}translation of (?:the )?|(?:la )?traduction officielle (?:de |du |d )(?:la |l )?)`;
+  return new RegExp(`^(?:the )?(?:${made})?${core}(?:,? (?:as )?published in ${gazette})?(?: ?\\((?:${gazette}|${number}|${day})\\))?(?:[,;] ${free})?\\.?$`);
+})();
+/** Words that no such statement has, though a free place of it could hold one: a denial, another version, a person who worked on it. */
+const NOT_THE_LAW = /\b(?:not|non|never|nor|pas|unofficial|un official|semi official|versions?|renderings?|renditions?|editions?|edited|editors?|by|par|por|von|oleh|with|avec|mit|con|annot\w*|comment\w*|kommentar\w*|notes?|introduction|preface|summar(?:y|ies)|resumes?|extracts?|excerpts?|abridged|adapt\w*|paraphras\w*|transcri\w*|draft|private|translat\w*|traduc\w*|traduit\w*|tradu\w*|ubersetz\w*|uebersetz\w*|vertal\w*|terjemah\w*|ceviri\w*|cevir\w*|tercume\w*)\b/;
+const OFFICIAL_TRANSLATION = /\bofficial (?:\w+ )?translations?\b|\btraductions? officielles?\b/g;
 
 /** What a statement says of the rights, as a class. */
 export function normaliseLicence(raw: string | undefined | null): Licence {
@@ -94,8 +114,12 @@ export function normaliseLicence(raw: string | undefined | null): Licence {
   if (/\bcc ?by ?sa|\blicen[cs]es by sa\b|\b(?:attribution|paternite) share ?alike|\b(?:attribution|paternite) partage (?:dans les memes conditions|a l identique)/.test(l)) return done('cc-by-sa', ver);
   if (/\bcc ?by\b|\blicen[cs]es by\b|creative commons (?:attribution|paternite)\b|\b(?:attribution|paternite) \d/.test(l)) return done('cc-by', ver);
   if (/\bogl\b|open government licen[cs]e|open parliament licen[cs]e/.test(l)) return done('ogl', ver);
-  // The text of a law as a state published it. A translation of it is a work of whoever made it, unless the state made that too.
-  if (LAW_TEXT.test(l)) return done(/\btranslat|\btraduct|\btraduit|\bterjemah|\bceviri/.test(l.replace(/\bofficial (?:\w+ )?translations?\b|\btraductions? officielles?\b/g, ' ')) ? 'read-only' : 'law-text');
+  // The text of a law as a state published it, and nothing beside it. A translation of it is a work of whoever made it, unless the state made that too.
+  if (LAW_TEXT.test(l)) {
+    const more = l.replace(OFFICIAL_TRANSLATION, ' ');
+    if (/\btranslat|\btraduct|\btraduit|\bterjemah|\bceviri/.test(more)) return done('read-only');
+    return done(LAW_TEXT_ALONE.test(l) && !NOT_THE_LAW.test(more.replace(/\b((?:excluded|exempt(?:ed)?) (?:from \w+ )?)by /g, '$1')) ? 'law-text' : 'unknown');
+  }
   if (/official document|excluded (?:from protection )?by (?:the )?[a-z ]{0,30}law|treaty text/.test(l)) return done('official');
   if (OPEN_ATTRIBUTION.test(l)) return done('open-attribution');
   if (/public domain|publicdomain mark|domaine public|^pd(?=$|[,.;:]| \()|\bpdm\b|pd-free|\bgov work\b|\b(?:united states|us|federal) government work\b|^government work\b|\bpd (?:old|us|usgov|art|mark|self|author|user|ineligible|textlogo|shape|expired)\b/.test(rest)) return done('pd');

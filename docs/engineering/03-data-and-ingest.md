@@ -113,7 +113,7 @@ for a person.
 | `cc-by-sa` | `cc-by-sa` | yes | The same licence is stated on the museum's page of that file |
 | `us-gov` | `us-gov` | yes | A work of the United States government; the statement must name that government |
 | `official` | `official` | yes, when the museum's schema names the law | A free work of another government |
-| `official`, with the statement "Official text of a law" (a law, a decree, a constitution, a treaty) | `law-text` | yes, when the museum's schema names the law | Only the text as a state published it. An official translation, which the state made, has the class too; the translation of a private person is read and cited, and never copied |
+| `official`, with the statement "Official text of a law" (a law, a decree, a constitution, a treaty) | `law-text` | yes, when the museum's schema names the law | Only the text as a state published it, and only when the statement is this phrase and nothing else: with the language, the number, the state, the subject and the day of the law, and the gazette. "English version of", "by <a name>", "with commentary", "edition" or "not" make it `unknown`. An official translation, which the state made, has the class too; the translation of a private person is read and cited, and never copied |
 | `odbl` | `odbl` | data only | Map data, with share-alike kept; never a picture or a text |
 | `copernicus` | `copernicus` | data only | Terrain; the exact credit line stands on every map made from it |
 | `ofl` | `ofl` | fonts only | |

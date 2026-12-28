@@ -27,6 +27,8 @@ export type KeepRules = {
   keep: Set<string>;
   /** The Wikidata importer supplies the two lists of people and the museum's importance and privacy rules. */
   living?: { named: ReadonlySet<string>; important: ReadonlySet<string>; bornFrom: number; longAgo: RegExp };
+  /** Offices held by a person who passed the first selection. */
+  heldOffices?: ReadonlySet<string>;
   personDesc: RegExp;
   personOccupation: RegExp;
   eventDesc: RegExp;
@@ -112,6 +114,9 @@ export function verdict(e: WdEntity, r: KeepRules): Verdict {
     }
     const occ = ids(e, 'P106').map((q) => r.labelOf(q) ?? '').join(' | ');
     if (!r.keep.has(e.q) && (r.personOccupation.test(occ) || r.personDesc.test(e.den ?? ''))) return out('another reason', 'skip: caution (the description of a person)');
+  }
+  if (cls === 'topic' && kind === 'office' && r.heldOffices && !r.heldOffices.has(e.q)) {
+    return out('another reason', 'skip: office without a kept holder');
   }
   if (cls === 'event' && !r.keep.has(e.q) && r.eventDesc.test(e.den ?? '')) return out('another reason', 'skip: caution (the description of an event)');
   if (r.sensitive.some((p) => ids(e, p).some((q) => r.blockedRefs.has(q)))) return out('the content-safety block', 'skip: content-safety (linked to a listed organisation)');

@@ -12,6 +12,7 @@ const TYPES: Record<string, { cls: string; kind: string } | 'skip'> = {
   Q90000003: { cls: 'monument', kind: 'mosque' },
   Q90000004: { cls: 'place', kind: 'lake' },
   Q90000005: 'skip',
+  Q90000006: { cls: 'topic', kind: 'office' },
 };
 const rules = (over: Partial<KeepRules> = {}): KeepRules => ({
   classify: (e) => {
@@ -175,4 +176,13 @@ test('Wikidata keeps a possibly living person only with a list entry or sufficie
   living.named.add(person().q);
   assert.equal(kept(), true);
   assert.equal(kept({ sl: {} }), false);
+});
+
+test('an office needs a kept holder in the Wikidata pass', () => {
+  const office = entity('Q90000006');
+  const heldOffices = new Set<string>();
+  const r = rules({ heldOffices });
+  assert.equal(verdict(office, r).keep, false);
+  heldOffices.add(office.q);
+  assert.equal(verdict(office, r).keep, true);
 });

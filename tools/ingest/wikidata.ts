@@ -4,14 +4,14 @@ import { join } from 'node:path';
 import { ROOT } from '../lib/paths.ts';
 import { museumSchema, schema } from '../lib/schema.ts';
 import { nameRows, rowFaults, texts, type Row } from './lib/places-build.ts';
-import { best, ids, needQualifiers, quals, val, type WdEntity } from './lib/wd.ts';
+import { best, ids, needQualifiers, quals, unitOf, val, type WdEntity } from './lib/wd.ts';
 import { verdict, type KeepRules } from './lib/leftout.ts';
 import { blockReader, namesIn, type BlockReader, type NameLanguages } from './lib/names-in.ts';
 import { chapterForDate, firstDatedYear, shortDate } from './lib/chronology.ts';
 import type { DateV, Fact, Rel } from './lib/types.ts';
 import { dateOf, officeDates, officeStatements, ruleReader, withoutBareRepeats } from './lib/rule.ts';
 import { parentMark } from './lib/kinship.ts';
-import type { valueReader } from './lib/values.ts';
+import { isNoGenre, type valueReader } from './lib/values.ts';
 import type { Registry } from './lib/registry.ts';
 import { slugify } from './lib/slug.ts';
 
@@ -247,4 +247,33 @@ export function offices(e: WdEntity, id: string, addresses: ReadonlyMap<string, 
     if (v && !facts.some((f) => f.k === kind && f.v === v)) facts.push({ k: kind, v, s: 0 });
   }
   return { rel, facts, missing };
+}
+
+export function recordFacts({ entity: e, cls }: Candidate, id: string, labelOf: KeepRules['labelOf'], values: Reader) {
+  const fields = {
+    P106: 'occupation', P136: 'genre', P186: 'material', P149: 'style', P1435: 'heritage status',
+    P166: 'award', P27: 'citizenship', ...(cls === 'work' ? { P407: 'language', P364: 'language' } : { P1412: 'language' }),
+  };
+  const facts: Fact[] = [];
+  const missing: string[] = [];
+  for (const [prop, key] of Object.entries(fields)) {
+    for (const claim of best(e, prop)) {
+      const q = val<unknown>(claim);
+      if (typeof q !== 'string' || !/^Q[1-9]\d*$/.test(q)) continue;
+      const label = labelOf(q);
+      if (!label || /^Q\d+$/.test(label)) { missing.push(q); continue; }
+      if (blockReader(label).length || (key === 'genre' && isNoGenre(label))) continue;
+      const v = key === 'occupation' ? values.read(key, label, id) : label;
+      if (v && !facts.some((f) => f.k === key && f.v === v)) facts.push({ k: key, v, s: 0 });
+    }
+  }
+  for (const claim of best(e, 'P2048')) {
+    const v = val<unknown>(claim);
+    const unit = unitOf(claim);
+    if (typeof v === 'number' && Number.isFinite(v) && v > 0 && 'u' in unit) {
+      facts.push({ k: 'height', v, u: unit.u, s: 0 });
+      break;
+    }
+  }
+  return { facts, missing };
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addresses, existingItems, offices, readSettings, recordDates, recordNames, relations, select } from '../tools/ingest/wikidata.ts';
+import { addresses, existingItems, offices, readSettings, recordDates, recordFacts, recordNames, relations, select } from '../tools/ingest/wikidata.ts';
 import { ruleReader } from '../tools/ingest/lib/rule.ts';
 import { valueReader, valuesFile } from '../tools/ingest/lib/values.ts';
 import { Registry } from '../tools/ingest/lib/registry.ts';
@@ -130,4 +130,18 @@ test('a ruled state is distinct from an ordinary office, and dated claims replac
     ['ruler_of', 'state/test', { from: 847, to: 861, ordinal: 10, s: 0 }],
     ['held_office', 'topic/office', { s: 0 }],
   ]);
+});
+
+test('missing and unread fact values are reported without printing a Wikidata number', () => {
+  const a = person('Q90000001', 12, {
+    P106: ['Q90000002'], P166: ['Q90000003'], P186: ['Q90000004'],
+    P2048: [{ v: 2, u: 'Q11573' }],
+  });
+  const values = valueReader(valuesFile());
+  const labels = new Map([['Q90000002', 'An unread occupation'], ['Q90000004', 'Stone']]);
+  const result = recordFacts(selection([a]).selected[0]!, 'person/test', (q) => labels.get(q), values);
+  assert.deepEqual(result.missing, ['Q90000003']);
+  assert.deepEqual(result.facts, [{ k: 'material', v: 'Stone', s: 0 }, { k: 'height', v: 2, u: 'm', s: 0 }]);
+  assert.equal(values.missing().length, 1);
+  assert.throws(() => values.done(), /An unread occupation/);
 });

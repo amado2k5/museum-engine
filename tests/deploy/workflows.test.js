@@ -237,6 +237,7 @@ test('a Python package is installed with an exact version and its hash, from the
   const installs = Object.entries({ ...EVERY, ...CALLERS }).flatMap(([file, text]) => bare(text).split('\n').filter((line) => /\bpip3?"? install\b|\bpipx\b|\buv\b/.test(line)).map((line) => [file, line.trim()]));
   assert.deepEqual(installs, [
     ['engine-ci.yml', '"$RUNNER_TEMP/fonts/bin/pip" install --quiet --require-hashes --only-binary :all: -r tools/fonts/ci-requirements.txt'],
+    ['engine-ci.yml', '"$RUNNER_TEMP/maps/bin/pip" install --quiet --require-hashes --only-binary :all: -r tests/maps/ci-requirements.txt'],
     ['neo4j-check.yml', '"$RUNNER_TEMP/venv/bin/pip" install --quiet --require-hashes --only-binary :all: -r .engine/tools/deploy/neo4j-requirements.txt'],
   ]);
   const lines = readFileSync(new URL('../../tools/deploy/neo4j-requirements.txt', import.meta.url), 'utf8').split('\n').filter((line) => line && !line.startsWith('#'));
@@ -246,6 +247,16 @@ test('a Python package is installed with an exact version and its hash, from the
   const rows = (file) => readFileSync(new URL(`../../tools/fonts/${file}`, import.meta.url), 'utf8').split('\n').filter((line) => line && !line.startsWith('#'));
   assert.deepEqual(rows('ci-requirements.txt').map((line) => line.split(' ')[0]), rows('requirements.txt'));
   for (const line of rows('ci-requirements.txt')) assert.match(line, /^[a-z0-9]+==\d+(\.\d+)+( --hash=sha256:[0-9a-f]{64})+$/);
+  // The packages of the map tools: every version in the head of a tool or of its test is the one that the CI installs, and each has its hashes.
+  const maps = readFileSync(new URL('../maps/ci-requirements.txt', import.meta.url), 'utf8').split('\n').filter((line) => line && !line.startsWith('#'));
+  for (const line of maps) assert.match(line, /^[a-z0-9-]+==\d+(\.\d+)+( --hash=sha256:[0-9a-f]{64})+$/);
+  const pinned = maps.map((line) => line.split(' ')[0]);
+  for (const file of ['../maps/test_maps.py', '../../tools/maps/build-basemap.py', '../../tools/maps/build-geo.py', '../../tools/maps/build-locator.py']) {
+    const head = /^# dependencies = \[\n([\s\S]*?)^# \]$/m.exec(readFileSync(new URL(file, import.meta.url), 'utf8'));
+    const wanted = [...(head?.[1] ?? '').matchAll(/^# {3}"([^"]+)",$/gm)].map((m) => m[1]);
+    assert.ok(wanted.length > 0, file);
+    for (const one of wanted) assert.ok(pinned.includes(one), `${file}: ${one}`);
+  }
 });
 
 test('the first step lets only the owner or an admin go on, with the same script everywhere', () => {

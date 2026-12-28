@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addresses, existingItems, readSettings, select } from '../tools/ingest/wikidata.ts';
+import { addresses, existingItems, readSettings, recordNames, select } from '../tools/ingest/wikidata.ts';
 import { Registry } from '../tools/ingest/lib/registry.ts';
 import { keepRules } from '../tools/ingest/lib/leftout.ts';
 import type { WdEntity } from '../tools/ingest/lib/wd.ts';
@@ -62,4 +62,17 @@ test('a copied record owns its address and is not written a second time', () => 
   });
   assert.equal(result.selected.length, 0);
   assert.equal(result.reused.get(a.q), 'person/previous');
+});
+
+test('an old record can lose an alias, but a recent one or a caught label is held', () => {
+  const a = person('Q90000001', 12);
+  a.al = { en: ['Other Name', 'Test Wall', 'Another Name'] };
+  const candidate = selection([a]).selected[0]!;
+  const reader = (s: string) => s === 'Test Wall' ? [4] : [];
+  const read = (last?: number) => recordNames(candidate, { en: ['Latn'] }, { en: 1, other: 0 }, last, reader);
+  assert.deepEqual(read(1850).names, [{ t: 'Other Name', lang: 'en', type: 'variant', s: 0 }]);
+  assert.deepEqual(read(1950), { caught: [4] });
+  assert.deepEqual(read(), { caught: [4] });
+  a.en = 'Test Wall';
+  assert.deepEqual(read(1850), { caught: [4] });
 });

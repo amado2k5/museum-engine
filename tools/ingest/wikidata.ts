@@ -3,10 +3,10 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from '../lib/paths.ts';
 import { museumSchema, schema } from '../lib/schema.ts';
-import { rowFaults, type Row } from './lib/places-build.ts';
+import { nameRows, rowFaults, texts, type Row } from './lib/places-build.ts';
 import { ids, needQualifiers, type WdEntity } from './lib/wd.ts';
 import { verdict, type KeepRules } from './lib/leftout.ts';
-import { blockReader } from './lib/names-in.ts';
+import { blockReader, namesIn, type BlockReader, type NameLanguages } from './lib/names-in.ts';
 import { dateOf } from './lib/rule.ts';
 import type { Registry } from './lib/registry.ts';
 import { slugify } from './lib/slug.ts';
@@ -133,4 +133,24 @@ export function addresses(selected: Candidate[], mint: (cls: string, slugs: stri
     idsByItem.set(entity.q, mint(cls, [...safe, number], ['wikidata:' + entity.q]));
   }
   return idsByItem;
+}
+
+/** A caught name is never passed through as text. Only its entry number reaches the held report. */
+export function recordNames(candidate: Candidate, languages: NameLanguages, limits: WikidataSettings['aliases'], last?: number, reader: BlockReader = blockReader) {
+  const { entity: e, cls } = candidate;
+  const found = namesIn({
+    labels: { ...e.l, en: e.en ?? '' }, aliases: e.al ?? {},
+    more: [...texts(e, 'P1448'), ...texts(e, 'P1705')], languages, cls, last, reader,
+  });
+  const caught = found.caught;
+  if (!found.label || found.label.from !== 'en' || found.hold) return { caught };
+  const names = nameRows(e, found);
+  const counts = { en: 0, other: 0 };
+  for (const { t, lang } of found.aliases) {
+    const key = lang === 'en' ? 'en' : 'other';
+    if (counts[key] >= limits[key] || t === found.label.t || names.some((n) => n.t === t && n.lang === lang)) continue;
+    names.push({ t, lang, type: 'variant', s: 0 });
+    counts[key]++;
+  }
+  return { label: found.label.t, names, caught };
 }

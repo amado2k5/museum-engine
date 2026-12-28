@@ -183,7 +183,7 @@ export function floorOf(e: WdEntity, kind: string, o: { settings: Pick<PlaceSett
   return out;
 }
 
-const texts = (e: WdEntity, p: string): { t: string; lang: string; ended: boolean }[] => (e.c[p] ?? []).flatMap((s) => { const v = val<{ mt?: string; l?: string }>(s); return v?.mt && v.l ? [{ t: v.mt.normalize('NFC').replace(/\s+/g, ' ').trim(), lang: v.l === 'mul' ? 'en' : v.l, ended: quals(s).P582 !== undefined }] : []; });
+export const texts = (e: WdEntity, p: string): { t: string; lang: string; ended: boolean }[] => (e.c[p] ?? []).flatMap((s) => { const v = val<{ mt?: string; l?: string }>(s); return v?.mt && v.l ? [{ t: v.mt.normalize('NFC').replace(/\s+/g, ' ').trim(), lang: v.l === 'mul' ? 'en' : v.l, ended: quals(s).P582 !== undefined }] : []; });
 
 /** The rows of `names` but for the aliases and the gazetteers. Pure. */
 export function nameRows(e: WdEntity, found: NamesFound): Name[] {

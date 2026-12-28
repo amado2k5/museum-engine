@@ -62,8 +62,9 @@ In a box around each country lie 147 places of Turkey, 289 of Iraq and 201 of Sy
 ### 3.1 Itiner-e: from segments to a road
 
 1. Take the segments with the type "Main Road". Group them by `name`. **Only main roads become records.** Secondary roads are a layer of the map (section 3.5).
+   Within one group keep the lowest id of a repeated survey. Both segments must agree on author, certainty, period, itinerary, bibliography, country and place ids. Every corresponding vertex, in either direction, must be within 20 cm. The report lists both ids.
 2. **A road belongs to the museum in whose borders of today most of its length lies.** So leave the group out when less than half of its length lies in the country (`in_country`, `_lengthInKm`), and list it with its share: the other museum has the record, and this museum links to it. When no country has half, a person gives it to the one with the most.
-3. Put the segments in order: begin with the first, and always add the one whose end lies nearest to an end of the line, turned round when needed. A gap of more than 2 km: the road does not make one line. Hold it.
+3. Put the segments in order: begin with the first, and always add the one whose end lies nearest to an end of the line, turned round when needed. A gap of more than 2 km: the road does not make one line. Hold it. A smaller gap allows ordering. Measure the length and the distance to a stop only on the segments themselves.
 4. Direction: from the place that the name says first. When the stop whose name fits the first part of the name (`normName`, each half of a name with "/") lies at the end, turn the line round. When neither end fits, keep the order in which the smallest `id` comes first.
 5. Collect the `pleiadesPlaces` of all segments, each once. Leave out names that begin with "Untitled". Measure from each to the nearest point of the line. Keep it when the distance is 2 km or less.
 6. Order the stops by where that nearest point lies on the line.
@@ -94,15 +95,15 @@ Measured with this rule, before step 7:
 | `start` | section 3.3 | counted |
 | `end` | nothing: nobody says when a road ended | – |
 | `stops[]` | section 3.4 | – |
-| `rel` | nothing. `stops` holds the places; the build shows the road on their pages. `in_period` comes from the date | – |
+| `rel` | nothing. `stops` holds the places. The page of a place does not list its roads yet: the build reads edges alone (QUESTIONS.md, E-12). `in_period` comes from the date | – |
 | `facts` | `length` (`"u": "km"`, whole kilometres of the line); `kind of road` ("main road"); `certainty`; `built under`; `ancient itinerary`; `literature` | the fact is absent |
 | `ext` | `itiner-e`: the smallest `id` of its segments | – |
 | `src` | `{ "id": "source/itiner-e", "loc": "segments 23629, 23630, 23631, 23632", "url": "https://itiner-e.org/", "at" }` | – |
 | `x.segments` | the ids in the order of the line | – |
-| `x.conjectured` | `true` when a segment of the road is "Conjectured" or "Hypothetical"; the page then says: "A part of this line is a scholar's reconstruction." | absent: every segment is certain |
+| `x.conjectured` | `true` when a segment of the road is not "Certain" (also when the data says nothing of it); the page then says: "A part of this line is a scholar's reconstruction.", and, when no part of it is certain, "This line is a scholar's reconstruction." | absent: every segment is certain |
 | `imp` | 2 | – |
 
-`certainty`: when all segments say the same, that word. Otherwise the share of each, by length: "certain 34%, conjectured 66%". It must be printed: most lines are a scholar's best guess.
+`certainty`: when all segments say the same, that word. Otherwise the share of each, by length: "certain 34%, conjectured 66%". A share is never printed as 0% or 100%: "under 1%", "over 99%". It must be printed: most lines are a scholar's best guess.
 
 `literature`: the short names as they stand, divided by ", ". They are no sources of the museum, because nobody opened these books.
 
@@ -118,18 +119,24 @@ Measured with this rule, before step 7:
 | `null` | no `start` |
 | any other form | no `start`; listed |
 
+When the data dates some segments of a road and not others, the note of `start` also says "the source gives no date for a part of the road" (8 roads of Turkey). The space before the bracket is part of the form: "Numerian(283-284 CE)" is listed and not read.
+
 `lowerDate` and `upperDate` are never read. The date is that of the **building of the Roman road**. A track on the same line can be older; a writer may say so with a source.
 
 ### 3.4 Stops
 
 - A place of the museum: `{ "id": "place/palmyra", "s": 0 }`. Join by `gate.join` with `{ "name": <the name as the file has it>, "ext": { "pleiades": { "id": "668331", "line": "datasets/itiner-e/route-segments-syria.ndjson" } } }`, classes `place` and `monument`. The file holds the number beside the name, so the gate can prove it.
 - No such place in the museum: a named point, `{ "t": "Helela", "geo": [34.7787, 38.733], "s": 0 }`. `geo` is `[latitude, longitude]`; the file has longitude first. For a name with "/", `t` is its first part. "Adada?" keeps its question mark: the place is doubtful.
-- A name alone never joins.
+- A name alone never joins. The join is asked only where the museum has a place with the number.
+- Two stops in a row at one place are one.
+- A road whose two stops or more are places of the museum has its page: a stop at a place ties it to the country as an edge to a place does. A road with fewer has no page of its own (the floor) and stands in the lists.
 
 ### 3.5 The line on the map
 
 The record holds **no line**: it has no key for one. A second tool, `tools/maps/route-lines.ts`, reads `x.segments` of the finished records and the harvest, and writes `derived/geo/routes.geojson` for the atlas:
 one `LineString` for each segment with `route` (the id of the record), `certainty`, and at the head `source`, `licence` ("CC BY 4.0") and `credit`. The line is made simpler by at most 100 m and has five decimals. **A conjectured or hypothetical segment is drawn broken, a certain one whole**, and the legend says so.
+
+`node tools/maps/route-lines.ts` writes the file, after `museum ingest`, with the same `MUSEUM_ROOT` and `MUSEUM_RAW`. The head has `source` (`source/itiner-e`), `licence` and `credit` (the credit of the manifest line, else its statement, word for word). The moving map draws the lines only when `ingest/maps.json` has `"routes": { "asked_in": "<where the museum asks>", "secondary": false }`: off until the visitor turns them on.
 The same file holds the secondary segments of the country as a layer without records: `"layer": "secondary"`, `name`, `certainty`, and no `route`. Nothing links to them. A map shows this layer only when the museum's map order asks for it (`contracts/maps.md`, section 5).
 The page of a road works without the map: it is the list of its stops.
 
@@ -256,10 +263,16 @@ The importer makes no such record. al-Thurayya would give 113,584 m over seven p
 
 `to`: a road that no country holds by half, and the museum that gets it: `{ "<name>": "turkey" }`. An unknown key stops the step.
 
+**The licence.** A line that is not of an open licence gives no road. The record of `source/itiner-e` in `schema/sources.json` must have the class of the line: the terms of the open data follow the source record, so data under ODbL or CC BY-SA keeps its terms. Otherwise the step stops.
+
+A file that is there and cannot be read today stops the step: it gives all its roads, so an empty answer would take them away.
+
 ## 10. Its report
 
 Counted: segments read; roads made; how many have a conjectured part; roads without a sentence (`desc`); segments of the secondary layer; left out, by reason of section 3.1; roads without a date; stops joined and stops that are only points.
 Listed for a person: roads that belong to another museum, with the share of each; roads that do not make one line; the places that most roads name and the museum does not have (candidates for the gazetteer); names without two ends; forms of a date that were not read.
+
+**Measured with the built importer on the files alone** (27 December 2026, before any join): Syria 45 roads, 20 dated; Turkey 195, 141 dated; Iraq 0. The differences to the table of section 3.1 (47 and 204) are step 7: in 2 roads of Syria and 10 of Turkey the two stops lie less than 2 km apart and count as one. Palmyra–Soura and Iconium–Ankyra come out as in section 8.
 
 ## 11. What differs
 

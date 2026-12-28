@@ -238,7 +238,10 @@ test('a framed record of an importer gets its frame, and the flag below-floor un
 test('an imported record under a frame keeps the flag until its two readers have a line, and their line holds after the flag is gone', (t) => {
   const m = new TestMuseum(t);
   const order = m.json<{ steps: object[] }>('ingest/order.json');
-  m.steps(...(order.steps.slice(1) as Parameters<TestMuseum['steps']>), m.partial('people', [{ rec: { id: 'person/test-framed', kind: 'ruler', label: 'Test Framed', tie: 'A made-up tie.', rel: [['related_to', 'place/test-village-gamma']], src: [{ id: 'source/test-dataset', loc: 'framed' }] } as unknown as Rec }], { all: true, whole: true }));
+  const steps = order.steps.slice(1) as Parameters<TestMuseum['steps']>;
+  const later = steps.findIndex((x) => (x as { stage?: string }).stage === 'routes'); // the order of the stages is fixed
+  steps.splice(later < 0 ? steps.length : later, 0, m.partial('people', [{ rec: { id: 'person/test-framed', kind: 'ruler', label: 'Test Framed', tie: 'A made-up tie.', rel: [['related_to', 'place/test-village-gamma']], src: [{ id: 'source/test-dataset', loc: 'framed' }] } as unknown as Rec }], { all: true, whole: true }));
+  m.steps(...steps);
   const file = 'schema/perspectives.json';
   const p = m.json<{ frames: Record<string, object> }>(file);
   p.frames['person/test-framed'] = { ...p.frames['event/test-expulsion']!, frame: 'test-framed' };

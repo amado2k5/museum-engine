@@ -35,7 +35,7 @@ export type Importer = {
   inputs(reading: Reading, step: Step): string[] | Promise<string[]>;
   run(run: ImportRun, step: Step): StepResult[] | Promise<StepResult[]>;
 };
-const ENGINE_IMPORTERS: Record<string, string> = { base: 'base.ts', selected: 'selected.ts', places: 'places.ts', im: 'im.ts', wikidata: 'wikidata.ts', objects: 'objects.ts', commons: 'commons.ts' };
+const ENGINE_IMPORTERS: Record<string, string> = { base: 'base.ts', selected: 'selected.ts', places: 'places.ts', im: 'im.ts', wikidata: 'wikidata.ts', objects: 'objects.ts', commons: 'commons.ts', routes: 'routes.ts' };
 
 export const ORDER = 'ingest/order.json';
 /** The steps of an order, or a stop that names every mistake. Pure. */

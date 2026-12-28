@@ -224,3 +224,24 @@ such a description. In both cases one line in `LICENSE-CONTENT.md` that names `s
 ## 2026-12-28 · E-01 · Iraq trial count
 
 The original range of 1,450 to 1,960 was measured before E41. On the same 90 parts and settings, the old count of pages gives 1,596 records in Iraq. The current count gives 1,327. All 269 removed records have pages only in the five excluded editions. The remaining 192 unlabelled candidates are listed for a reader. The two current plans are identical. The original 1,000-place ranking was reproduced from the harvest. A new ranking needs a separate review before it replaces that list.
+
+## 2026-12-27 · E-12 · Morocco's roads have another form
+
+**The case.** Morocco's class `route` holds 28 stretches with a field `passes`. `contracts/routes.md` makes a road with `stops`. No field of the two is the same for the order of the places.
+**The options.** (a) keep the contract; whoever compares the roads of the museums maps `passes` to `stops`. (b) give one form both names.
+**What the work does meanwhile.** (a): the form of the contract.
+**Answer.**
+
+## 2026-12-27 · E-12 · A road with fewer than two places of the museum has no page
+
+**The case.** The floor asks for two connections (`floors.connections`). A named point is none. So a road with one joined place, or none, has no page of its own, only a row in the lists; its stops are then nowhere to be read. Palmyra–Soura is such a road as long as the museum has Palmyra alone.
+**The options.** (a) leave it: the places come with the museum's places, or a sentence of the museum gives the road an account. (b) a road with its stops is enough to read, and always has a page.
+**What the work does meanwhile.** (a).
+**Answer.**
+
+## 2026-12-27 · E-12 · The page of a place does not show its roads
+
+**The case.** The contract said that the build shows a road on the pages of its stops. It does not: `site/lib/store.ts` builds the ties of a record from `rel` alone. The order asks for an importer and a map tool, no new group on a place page.
+**The options.** (a) a later change of the engine: a group "Roads through this place" from `stops`. (b) the road page alone lists the places.
+**What the work does meanwhile.** (b). The road page links to each place.
+**Answer.**

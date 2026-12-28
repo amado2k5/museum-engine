@@ -83,20 +83,20 @@
    "no_second_source": 10
   },
   "route": {
-   "records": 1,
-   "no_date": 0,
+   "records": 3,
+   "no_date": 1,
    "no_place": 0,
-   "no_picture": 1,
+   "no_picture": 3,
    "no_licence": 0,
-   "no_second_source": 1
+   "no_second_source": 3
   },
   "source": {
-   "records": 9,
-   "no_date": 9,
-   "no_place": 9,
-   "no_picture": 9,
+   "records": 10,
+   "no_date": 10,
+   "no_place": 10,
+   "no_picture": 10,
    "no_licence": 0,
-   "no_second_source": 9
+   "no_second_source": 10
   },
   "state": {
    "records": 2,

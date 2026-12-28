@@ -455,6 +455,16 @@ A record that ends before it begins loses both dates here, and its row in `im-su
 
 For the tests, `tests/lib/im-repo.ts` makes a small islam.museum from `tests/fixtures/ingest/im/`, always with the same commit. After a change there run `node tests/lib/im-repo.ts`, write the commit into `fixture/ingest/im.json`, and make the fixture again (`tests/lib/fixture.ts`) with `IM_REPO` set.
 
+### 8d. The Roman roads (order E-12, built 27 December 2026)
+
+`tools/ingest/routes.ts` reads one file, `datasets/itiner-e/route-segments-<country>.ndjson`; the rules of the line stand in `tools/ingest/lib/road.ts` (pure). The contract is `contracts/routes.md`.
+
+- **A stop is a place only by its Pleiades number**, which the file holds beside the name. So the step comes after `places`. Every other stop is a named point.
+- **The doubt goes with the road:** the fact `certainty` with the share of each word, `x.conjectured`, a sentence on the page, a note on a date that holds for a part alone, and broken lines on the map.
+- **al-Thurayya is not asked for.** A test proves it.
+- **The line of a road is in no record.** `tools/maps/route-lines.ts` writes `derived/geo/routes.geojson` from `x.segments` and the harvest; run it again after every import that changed a road.
+- **A file of identifiers is read once.** The gate used to parse the file again for every join by an identifier; a road has many, and Turkey's file has 13 MB. It now keeps the parsed values for the step and finds an identifier by an index (`lib/identifiers.ts`).
+
 ## 9. The two import orders of each museum
 
 1. **The first import** takes what is there on the day phase B starts, whatever the state of the collection.

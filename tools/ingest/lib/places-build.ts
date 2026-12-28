@@ -29,6 +29,14 @@ const KEYS = new Set(['v', 'about', 'floor', 'max_records', 'expect', 'nature_wi
 const Q = /^Q[1-9]\d*$/;
 export const UNITS_OF_IRAQ = 'iraq-admin-divisions';
 
+/** The same named rows are used by places and the Wikidata importer. */
+export function rowFaults(k: string, rows: unknown, n = 3): string[] {
+  if (!Array.isArray(rows) || rows.some((r) => !Array.isArray(r) || r.length !== n || !Q.test(String(r[0])) || r.some((x) => typeof x !== 'string' || !x.trim()))) {
+    return [`"${k}" holds rows [${n === 3 ? '"Q…", "the label in the data", "the reason"' : '"Q…", "the reason"'}]`];
+  }
+  return new Set(rows.map((r) => r[0])).size === rows.length ? [] : [`"${k}" names one item twice`];
+}
+
 /** What is wrong with the settings, but for `name_languages`, which names-in.ts reads. Pure. */
 export function settingFaults(s: PlaceSettings): string[] {
   if (!s || typeof s !== 'object' || s.v !== 1) return ['it is { "v": 1, … } (contracts/places.md, section 8)'];
@@ -42,11 +50,8 @@ export function settingFaults(s: PlaceSettings): string[] {
   if (typeof s.pleiades_only !== 'boolean') out.push('"pleiades_only" is true or false');
   for (const k of ['pleiades', 'thurayya', 'same_name'] as const) if (!positive(s.join_km?.[k])) out.push(`"join_km": "${k}" is a number of kilometres`);
   if (s.units !== null && s.units !== UNITS_OF_IRAQ) out.push(`"units" is null or "${UNITS_OF_IRAQ}"`);
-  for (const [k, n] of [['hold_types', 2], ['contested', 3], ['keep', 3], ['leave_out', 3]] as const) {
-    const rows: unknown = s[k];
-    if (!Array.isArray(rows) || rows.some((r) => !Array.isArray(r) || r.length !== n || !Q.test(String(r[0])) || r.some((x) => typeof x !== 'string' || !x.trim()))) out.push(`"${k}" holds rows [${n === 3 ? '"Q…", "the label in the data", "the reason"' : '"Q…", "the reason"'}]`);
-    else if (new Set(rows.map((r) => r[0])).size !== rows.length) out.push(`"${k}" names one item twice`);
-  }
+  out.push(...rowFaults('hold_types', s.hold_types, 2));
+  for (const key of ['contested', 'keep', 'leave_out'] as const) out.push(...rowFaults(key, s[key]));
   return out;
 }
 
@@ -178,7 +183,7 @@ export function floorOf(e: WdEntity, kind: string, o: { settings: Pick<PlaceSett
   return out;
 }
 
-const texts = (e: WdEntity, p: string): { t: string; lang: string; ended: boolean }[] => (e.c[p] ?? []).flatMap((s) => { const v = val<{ mt?: string; l?: string }>(s); return v?.mt && v.l ? [{ t: v.mt.normalize('NFC').replace(/\s+/g, ' ').trim(), lang: v.l === 'mul' ? 'en' : v.l, ended: quals(s).P582 !== undefined }] : []; });
+export const texts = (e: WdEntity, p: string): { t: string; lang: string; ended: boolean }[] => (e.c[p] ?? []).flatMap((s) => { const v = val<{ mt?: string; l?: string }>(s); return v?.mt && v.l ? [{ t: v.mt.normalize('NFC').replace(/\s+/g, ' ').trim(), lang: v.l === 'mul' ? 'en' : v.l, ended: quals(s).P582 !== undefined }] : []; });
 
 /** The rows of `names` but for the aliases and the gazetteers. Pure. */
 export function nameRows(e: WdEntity, found: NamesFound): Name[] {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { LISTS, addresses, describe, existingItems, formerArea, identifiers, offices, protectLiving, readSettings, recordDates, recordFacts, recordNames, relations, select } from '../tools/ingest/wikidata.ts';
+import { LISTS, addresses, describe, existingItems, formerArea, identifiers, offices, protectLiving, readSettings, recordDates, recordFacts, recordNames, relations, select, suggestionsForCopy } from '../tools/ingest/wikidata.ts';
 import { ruleReader } from '../tools/ingest/lib/rule.ts';
 import { valueReader, valuesFile } from '../tools/ingest/lib/values.ts';
 import { readFileSync } from 'node:fs';
@@ -68,6 +68,23 @@ test('a copied record owns its address and is not written a second time', () => 
   });
   assert.equal(result.selected.length, 0);
   assert.equal(result.reused.get(a.q), 'person/previous');
+});
+
+test('only missing statements about a historical copy are suggested', () => {
+  const item = person('Q90000001', 12, { P22: ['Q90000002'], P25: ['Q90000003'], P39: ['Q90000004'] });
+  const rec: Rec = {
+    id: 'person/test', kind: 'person', label: 'Test', src: [], prov: { by: 'ingest/im', v: 1 },
+    end: { y: 900, p: 'year' }, rel: [['child_of', 'person/parent']],
+  };
+  const addresses = new Map([['Q90000002', 'person/parent']]);
+  const suggest = (copy: Rec) => suggestionsForCopy(item, copy, addresses, ruleReader(), () => undefined, 1900);
+  assert.deepEqual(suggest(rec), [
+    '`person/test` | child of Q90000003 | Q90000001, P25',
+    '`person/test` | held the office Q90000004 | Q90000001, P39',
+  ]);
+  assert.deepEqual(suggest({ ...rec, end: undefined }), []);
+  assert.deepEqual(suggest({ ...rec, prov: { by: 'ingest/wikidata', v: 1 } }), []);
+  assert.equal(rec.rel?.length, 1);
 });
 
 test('an old record can lose an alias, but a recent one or a caught label is held', () => {

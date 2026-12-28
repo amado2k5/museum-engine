@@ -109,7 +109,10 @@ export function select(entities: Iterable<WdEntity>, { settings, rules, heldType
     const valid = verdict(entity, policy);
     if (!valid.keep) { omitted.set(q, valid.reason); continue; }
     if (ids(entity, 'P31').some((t) => heldTypes.has(t))) { omitted.set(q, 'held type'); continue; }
-    if (valid.cls === 'place' && valid.kind !== 'former-division') continue;
+    if (valid.cls === 'place' && valid.kind !== 'former-division') {
+      if (!existing.has(q)) omitted.set(q, 'place handled by the places importer');
+      continue;
+    }
     if (valid.kind === 'former-division' && !entity.en) { omitted.set(q, 'no English label'); continue; }
     const existingId = existing.get(q);
     if (existingId) { reused.set(q, existingId); continue; }
@@ -393,14 +396,40 @@ export function listItems(text: string): Set<string> {
   return numbers;
 }
 
-const counts = (items: Iterable<string>): string[] => {
+/** The copied record stays read-only. Only report statements about people known to be deceased. */
+export function suggestionsForCopy(e: WdEntity, rec: Rec, addresses: ReadonlyMap<string, string>, rules: Rules, labelOf: KeepRules['labelOf'], bornFrom: number): string[] {
+  if (rec.prov?.by !== 'ingest/im' || !rec.id.startsWith('person/')) return [];
+  if (!rec.end && (!rec.start || rec.start.y >= bornFrom)) return [];
+  const rows: string[] = [];
+  const add = (statement: string, property: string) => rows.push(`\`${rec.id}\` | ${statement} | ${e.q}, ${property}`);
+  for (const prop of ['P22', 'P25']) {
+    for (const q of ids(e, prop)) {
+      if (rec.rel?.some(([pred, id]) => pred === 'child_of' && id === addresses.get(q))) continue;
+      const label = labelOf(q);
+      add(`child of ${q}${label ? ` (${label})` : ''}`, prop);
+    }
+  }
+  for (const claim of withoutBareRepeats(officeStatements(e, rules.about))) {
+    const { office, from, to, at } = claim;
+    const target = rules.isRule(claim) ? rules.byQ.get(office)?.id : addresses.get(office);
+    const label = labelOf(office);
+    if (rec.rel?.some(([pred, id, dates]) => (pred === 'held_office' || pred === 'ruler_of') && id === target
+      && (from === undefined || dates?.from === from) && (to === undefined || dates?.to === to) && (at === undefined || dates?.at === at))) continue;
+    if (from === undefined && to === undefined && at === undefined && rec.facts?.some((f) => f.k === 'office' && f.v === label)) continue;
+    const years = [from !== undefined ? `from ${from}` : '', to !== undefined ? `to ${to}` : '', at !== undefined ? `in ${at}` : ''].filter(Boolean);
+    add(['held the office', label ?? office, ...years].join(' '), 'P39');
+  }
+  return rows;
+}
+
+const counts = (items: Iterable<string>, mostFirst = false): string[] => {
   const result = new Map<string, number>();
   for (const item of items) result.set(item, (result.get(item) ?? 0) + 1);
-  return [...result].sort(([a], [b]) => a.localeCompare(b)).map(([k, n]) => `${k}: ${n}`);
+  return [...result].sort(([a, n], [b, m]) => (mostFirst ? m - n : 0) || a.localeCompare(b)).map(([k, n]) => `${k}: ${n}`);
 };
 
 export const importer: Importer = {
-  v: 1,
+  v: 2,
   inputs({ run, fileText }) {
     const paths = [...partLines(run.harvest).keys(), ...LISTS];
     return [fileText(WIKIDATA), fileText('ingest/places.json'), fileText('museum.json'), String(COMPACT_V),
@@ -462,7 +491,11 @@ export const importer: Importer = {
       const dates = recordDates(candidate, rule.about);
       const names = recordNames(candidate, places.name_languages, settings.aliases, dates.last);
       if (names.caught.length) run.caught(step.name, e.q, names.caught);
-      if (!names.label) { rejected.push(e.q); continue; }
+      if (!names.label) {
+        rejected.push(e.q);
+        omitted.set(e.q, 'label held by the name guard');
+        continue;
+      }
       if (dates.reversed) reversed.push(id);
       const { facts, missing: absent } = recordFacts(candidate, id, rules.labelOf, values);
       missing.push(...absent);
@@ -503,24 +536,54 @@ export const importer: Importer = {
       rankByHand(rec);
       const words = [e.en, ...ids(e, 'P31').map(rules.labelOf), ...ids(e, 'P106').map(rules.labelOf)].filter((w): w is string => !!w);
       if (gate.add(rec, { lines: [[e.f!]], raw: [e.den, e.dar].filter((w): w is string => !!w), words: words.map((name) => ({ name })) })) made.push(rec);
+      else omitted.set(e.q, 'held by the import gate');
     }
     if (!run.plan) values.done();
     const result = gate.finish();
     const available = new Set([...existing.keys(), ...made.map((r) => r.ext!.wikidata!)]);
+    const suggestions: string[] = [];
+    for (const [q, id] of reused) {
+      const item = byItem.get(q), copy = run.record(id);
+      if (!copy || !item || possiblyLiving(item, rules, rules.living)) continue;
+      suggestions.push(...suggestionsForCopy(item, copy, byNumber, rule, rules.labelOf, living.born_from));
+    }
+    run.report('im-suggestions.md', 'What this museum would tell islam.museum', 'A copied record is never corrected here: a mistake is corrected at islam.museum and copied again. Nobody has judged these rows yet; the source beside each shows what differs.', new Map([['Found by the importer wikidata', suggestions.sort()]]), ['Found by the importer im', 'Found by the importer wikidata']);
+    const byClass = new Map<string, Rec[]>();
+    for (const rec of made) {
+      const cls = rec.id.split('/')[0]!;
+      if (!byClass.has(cls)) byClass.set(cls, []);
+      byClass.get(cls)!.push(rec);
+    }
+    const gaps = [...byClass].sort(([a], [b]) => a.localeCompare(b)).map(([cls, records]) => {
+      const without = (has: (r: Rec) => boolean) => records.filter((r) => !has(r)).length;
+      const places = new Set(['born_in', 'died_in', 'located_in', 'occurred_at', 'worked_in', 'lived_in', 'in_area', 'found_at', 'founded_in']);
+      return `${cls}: no date ${without((r) => !!(r.start || r.end))}, no place ${without((r) => !!r.geo || !!r.rel?.some(([p]) => places.has(p)))}, no description ${without((r) => !!r.desc)}, no second source ${without((r) => r.src.length > 1)}`;
+    });
+    const reigns = made.flatMap((rec) => (rec.rel ?? []).filter(([pred]) => pred === 'ruler_of'));
+    const undated = reigns.filter(([, , dates]) => !dates?.from && !dates?.to && !dates?.fromd && !dates?.tod && !dates?.at && !dates?.atd);
+    const unknown = all.filter((e) => omitted.get(e.q)?.includes('no mapped type')).flatMap((e) => ids(e, 'P31'));
+    const held = all.filter((e) => omitted.get(e.q) === 'held type').flatMap((e) => ids(e, 'P31').filter((q) => heldTypes.has(q)));
     const report = new Map<string, string[]>([
       ['Records by class', counts(made.map((r) => r.id.split('/')[0]!))],
       ['Records by kind', counts(made.map((r) => r.kind))],
       ['Items left out', counts(omitted.values())],
       ['Existing records', [String(reused.size)]],
-      ['People who may be living', [`kept: ${livingCount.length}`]],
+      ['Missing fields by class', gaps],
+      ['Types in no table', counts(unknown, true).slice(0, 100)],
+      ['Held types', counts(held, true)],
+      ['People who may be living', [`kept: ${livingCount.length}`, `left out by the living-person rule: ${[...omitted.values()].filter((reason) => reason.includes('may be living')).length}`]],
+      ['Reigns', [`with dates: ${reigns.length - undated.length}`, `without dates: ${undated.length}`]],
+      ['Former divisions', [`made: ${made.filter((r) => r.kind === 'former-division').length}`, `without a reference: ${[...omitted.values()].filter((reason) => reason === 'former division without a reference').length}`]],
+      ['Image references', [`P18: ${made.filter((r) => r.x?.p18).length}`, `Commons categories: ${made.filter((r) => r.x?.commonscat).length}`]],
+      ['Suggestions for islam.museum', [String(suggestions.length)]],
       ['Contradictory dates', reversed],
       ['Held names', [String(rejected.length)]],
-      ['Missing labels', counts(missing)],
+      ['Missing labels', counts(missing, true)],
       ['Values awaiting a reading', values.missing()],
     ]);
     for (const [path, rows] of lists) {
       const missing = [...rows].filter((q) => !available.has(q));
-      report.set(path, [`${rows.size - missing.length} of ${rows.size} have a record`, ...missing.slice(0, 50).map((q) => `${q}: ${omitted.get(q) ?? 'no record'}`)]);
+      report.set(path, [`${rows.size - missing.length} of ${rows.size} have a record`, ...missing.slice(0, 50).map((q) => `${q}: ${omitted.get(q) ?? 'item absent from the usable harvest'}`)]);
     }
     run.report('wikidata.md', 'Wikidata records', 'Written by the importer of Wikidata (contracts/wikidata.md, section 9).', report);
     return [result];

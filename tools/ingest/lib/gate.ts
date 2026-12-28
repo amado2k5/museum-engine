@@ -286,10 +286,10 @@ export class ImportRun {
   }
 
   /** Writes a report about the harvest itself. Like every report it goes through the hard block, row by row, and a row with a number of a private list is not in it. */
-  report(file: string, title: string, about: string, rows: ReadonlyMap<string, readonly string[]>): void {
+  report(file: string, title: string, about: string, rows: ReadonlyMap<string, readonly string[]>, order: readonly string[] = [...rows.keys()]): void {
     // A plan says in the museum what the harvest is, and nothing of what it would do.
     const dir = this.reports ?? (file === 'manifest.md' ? REPORTS : undefined);
-    if (dir) writeReport({ file: join(dir, file), title, about, rows: new Map([...rows].map(([name, of]) => [name, openly(this, of, `${file}${name ? `, ${name}` : ''}`)])), order: [...rows.keys()], asGiven: true }, (h) => inner(this).rows.push(h));
+    if (dir) writeReport({ file: join(dir, file), title, about, rows: new Map([...rows].map(([name, of]) => [name, openly(this, of, `${file}${name ? `, ${name}` : ''}`)])), order, asGiven: true }, (h) => inner(this).rows.push(h));
   }
   /**
    * Writes a report that a tool reads: one JSON line for each row. It passes the hard block and the private lists as `report` does, but a line that one of them catches is left

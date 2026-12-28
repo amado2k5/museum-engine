@@ -1,6 +1,10 @@
 // Prose: Markdown with citation markers. A marker `{cite:<source-slug> <locator>}` becomes a numbered note that
 // points to the list of sources at the end of the page.
 import MarkdownIt from 'markdown-it';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { ROOT } from '../../tools/lib/paths.ts';
+import type { LeafMap } from '../../tools/cite/leaves.ts';
 import { directLink } from './address.ts';
 import { date } from './dates.ts';
 import { FORMULA, honorify, newHonState, SIGN } from './honorific.ts';
@@ -72,14 +76,15 @@ function markText(escaped: string): string {
   return out + markScripts(escaped.slice(last));
 }
 
-/**
- * A locator in words. The page of a book marker is the page of the scan, counted from 1, and not the printed
- * number, so the words say so: "v.2 p.64" gives "volume 2, page 64 of the
- * scan". Any other locator (an object number, a Wikidata id) is shown as it is.
- */
-export function locWords(loc: string): string {
+// The scan link still uses the leaf. A printed page needs evidence from the page data.
+const leafFile = join(ROOT, 'derived', 'leaves.json');
+const printedPages: LeafMap = existsSync(leafFile) ? JSON.parse(readFileSync(leafFile, 'utf8')) : {};
+
+export function locWords(loc: string, source?: string, pages: LeafMap = printedPages): string {
   const m = /^(?:v\.(\S+))?\s*(?:p\.(\d+))?$/.exec(loc.trim());
   if (!m || (!m[1] && !m[2])) return loc;
+  const printed = source && m[2] ? pages[source]?.[m[1] ?? '']?.[m[2]] : undefined;
+  if (printed) return m[1] ? t('src.volumePrintedPage', m[1], printed) : t('src.printedPage', printed);
   return m[1] && m[2] ? t('src.volumePage', m[1], m[2]) : m[1] ? t('src.volume', m[1]) : t('src.page', m[2]!);
 }
 
@@ -119,7 +124,7 @@ function withCites(html: string, notes: Notes, leaves?: Leaves): string {
     if (part) return notes.mark({ ...part, ...(part.url || leaf ? { url: part.url ?? leaf } : {}) }).s;
     // Only a marker of prose is reworded: the locator of a record can be a printed page, and stays as it is.
     // The text of an e-book has no pages: the note says so, because its address opens the book and not a passage.
-    const words = locator ? locWords(locator) : leaf?.startsWith('https://www.gutenberg.org/') ? t('rec.note.ebook') : '';
+    const words = locator ? locWords(locator, `source/${slug}`) : leaf?.startsWith('https://www.gutenberg.org/') ? t('rec.note.ebook') : '';
     return notes.mark({ id: `source/${slug}`, ...(words ? { loc: words } : {}), ...(leaf ? { url: leaf } : {}) }).s;
   });
 }

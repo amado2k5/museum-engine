@@ -35,7 +35,7 @@ export type Importer = {
   inputs(reading: Reading, step: Step): string[] | Promise<string[]>;
   run(run: ImportRun, step: Step): StepResult[] | Promise<StepResult[]>;
 };
-const ENGINE_IMPORTERS: Record<string, string> = { base: 'base.ts', selected: 'selected.ts', places: 'places.ts', im: 'im.ts', wikidata: 'wikidata.ts', objects: 'objects.ts', commons: 'commons.ts', routes: 'routes.ts' };
+const ENGINE_IMPORTERS: Record<string, string> = { base: 'base.ts', selected: 'selected.ts', places: 'places.ts', im: 'im.ts', wikidata: 'wikidata.ts', objects: 'objects.ts', commons: 'commons.ts', routes: 'routes.ts', library: 'library.ts' };
 
 export const ORDER = 'ingest/order.json';
 /** The steps of an order, or a stop that names every mistake. Pure. */
@@ -140,6 +140,7 @@ export async function ingest({ on, plan = false, quick = false, blockedReport, p
   }
   // After the steps: the alt texts, the records of the units and their lines, on whichever record they belong to.
   const own = run.settle(stamps.length === steps.length);
+  run.writeWorkTexts();
   if (planOut !== undefined) run.writePlanned([...planned, ...own.written]);
   if (own.written.length) print(`the museum's own words: ${own.written.length} record(s) ${plan ? 'to write' : 'written'}`);
   if (plan) for (const id of own.written) print(`  write  ${id}`);

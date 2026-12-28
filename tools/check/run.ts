@@ -23,6 +23,7 @@ import { gapsCheck } from './gaps.ts';
 import { graphCheck } from './graph.ts';
 import { honorificsCheck } from './honorifics.ts';
 import { hygiene } from './hygiene.ts';
+import { pageNotice, titlePages } from './title-pages.ts';
 import { LAUNCH, mayWait } from './launch.ts';
 import type { Check, Problem } from './lib.ts';
 import { openLines, readAgain } from './lost.ts';
@@ -48,11 +49,11 @@ export type CheckSet = 'sources' | 'built' | 'launch';
 /** Fast checks first, so that a defect is reported in seconds. */
 export const CHECKS: Record<CheckSet, Check[]> = {
   sources: [hygiene, encoding, enginePinCheck, ownDesignCheck, safetyCheck, privateListsCheck, honorificsCheck, quranCheck, idsCheck, addressesCheck, gapsCheck, closedCheck,
-    schemaCheck, sourcesCheck, valuesCheck, rawCheck, livesCheck, licences, originalsCheck, depictionCheck, flagsCheck, reviewed, cites, accounts, writtenCheck, textlinks, doclinks,
+    schemaCheck, sourcesCheck, valuesCheck, rawCheck, livesCheck, licences, originalsCheck, depictionCheck, flagsCheck, reviewed, cites, pageNotice, accounts, writtenCheck, textlinks, doclinks,
     contrastCheck, mapStylesCheck, fingerprintCheck, scriptsCheck, positionsCheck, heightsCheck, floorCheck, ledesCheck, claimsCheck, classPathsCheck, registryCheck, ownVoiceCheck,
     framesCheck, secondReaderCheck, graphCheck],
   built: [...BUILT, apiCheck, writtenBuiltCheck, paintedCheck, fontsCheck, searchCheck, textCheck],
-  launch: LAUNCH,
+  launch: [...LAUNCH, titlePages],
 };
 
 /** Runs the checks of one set, or the named ones of it, and prints the result. Returns the exit code: 0 passed, 1 failed, 2 no such check. */

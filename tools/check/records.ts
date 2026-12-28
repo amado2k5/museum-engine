@@ -13,7 +13,8 @@ import { recordLine } from '../ingest/lib/jsonl.ts';
 import { isSlug } from '../ingest/lib/slug.ts';
 import { CLASSES, type Rec } from '../ingest/lib/types.ts';
 import { ENGINE } from '../lib/paths.ts';
-import { schema } from '../lib/schema.ts';
+import { museumSchema, schema } from '../lib/schema.ts';
+import { officialLawFaults } from '../ingest/lib/official-law.ts';
 import { ROOT, type Check, type Problem } from './lib.ts';
 
 const DATA = join(ROOT, 'data');
@@ -115,19 +116,9 @@ export function entityProblems(entities: { wikidata: string; label: string }[], 
 }
 
 /** What a museum adds to the licence class `official` in its own schema/licences.json: the law that takes such a text out of copyright, and where to read it. */
-export type OfficialClass = { law?: unknown; law_source?: unknown };
-/**
- * What is missing when a museum copies material as `official`. Whether an official text is free is a question of the law of
- * one country, so the engine cannot answer it for eight. `sources` are the ids of the records of sources. Pure.
- */
-export function officialFaults(used: readonly string[], cls: OfficialClass, sources: ReadonlySet<string>): string[] {
+export function officialFaults(used: readonly string[], law: unknown, sources: ReadonlySet<string>): string[] {
   if (!used.length) return [];
-  const who = `${used.length} record${used.length > 1 ? 's have' : ' has'} the licence class "official" or "law-text" (first: ${used[0]})`;
-  const out: string[] = [];
-  if (typeof cls.law !== 'string' || !cls.law.trim()) out.push(`${who}, and the museum names no law: write classes.official.law in its own schema/licences.json (the law and its article)`);
-  const from = cls.law_source;
-  if (typeof from !== 'string' || !(/^https:\/\/[^\s/]+\.[^\s]+$/.test(from) || sources.has(from))) out.push(`${who}, and classes.official.law_source of the museum's schema/licences.json is neither an https address nor a record of a source`);
-  return out;
+  return officialLawFaults(law, sources).map((fault) => `${used.length} official record(s), first ${used[0]}: ${fault}`);
 }
 
 export const schemaCheck: Check = {
@@ -199,7 +190,7 @@ export const schemaCheck: Check = {
       if (listedIds.has(rec.id)) listedPeople.set(rec.id, { label: rec.label, ext: rec.ext, flags: rec.flags });
       if (rec.ext?.wikidata && entityIds.has(rec.ext.wikidata)) ofEntities.push({ id: rec.id, ext: rec.ext, flags: rec.flags });
     });
-    for (const message of officialFaults(official, (licences.official ?? {}) as OfficialClass, new Set([...ids].filter((id) => id.startsWith('source/'))))) problems.push({ file: 'schema/licences.json', message });
+    for (const message of officialFaults(official, museumSchema('official-law', null), new Set([...ids].filter((id) => id.startsWith('source/'))))) problems.push({ file: 'schema/official-law.json', message });
     for (const message of listedProblems(listed, listedPeople)) problems.push({ file: 'schema/no-depiction.json', message });
     for (const message of entityProblems(entities, ofEntities)) problems.push({ file: 'schema/no-depiction.json', message });
     return problems;

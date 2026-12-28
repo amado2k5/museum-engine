@@ -10,7 +10,7 @@
  * the material and "example of"). The check `graph` and tests/workers/graph-worker.test.js fail if they differ.
  */
 export const REL_TYPES = Object.freeze([
-  'LOCATED_IN', 'PART_OF', 'UNDER_STATE', 'IN_REIGN_OF', 'FOLLOWS', 'SUCCESSOR_OF', 'RULER_OF',
+  'LOCATED_IN', 'EDITION_OF', 'PART_OF', 'UNDER_STATE', 'IN_REIGN_OF', 'FOLLOWS', 'SUCCESSOR_OF', 'RULER_OF',
   'HELD_OFFICE', 'CAPITAL_OF', 'HAD_CAPITAL', 'ROSE_IN', 'SEAT_AT', 'REACHED',
   'MEMBER_OF', 'OF_PEOPLE', 'OF_ORDER', 'CHILD_OF', 'SPOUSE_OF', 'SIBLING_OF', 'RELATIVE_OF', 'BORN_IN', 'DIED_IN',
   'BURIED_IN', 'LIVED_IN', 'WORKED_IN', 'TRAVELLED_TO', 'EDUCATED_AT', 'STUDENT_OF', 'TEACHER_OF', 'INFLUENCED_BY',

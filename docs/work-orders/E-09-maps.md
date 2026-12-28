@@ -18,8 +18,8 @@ under the atlas, and a small map on every page of a place, with scripts and with
 
 - `contracts/maps.md`: **the whole file. It decides everything.** This order only says in which sequence to build it.
 - `docs/engineering/02-architecture.md`, section 10 (maps); `docs/engineering/04-hosting-and-deploy.md`, section 6b (tiles are never deleted; a name never means other bytes); `docs/runbook.md`, "R2 writes are shared".
-- `/Volumes/country-build/reference/egypt-museum/tools/maps/` and `docs/engineering/07-maps.md` there: the pattern. Read-only.
-- `docs/engineering/05-editorial-frames.md` of Syria's museum repository: what a map may show.
+- `/Volumes/country-build/reference/egypt-museum/tools/maps/` and `/Volumes/country-build/reference/egypt-museum/docs/engineering/07-maps.md`: the pattern. Read-only.
+- `/Volumes/country-build/repos/syria-museum/docs/engineering/05-editorial-frames.md`: what a map may show.
 - `tools/ingest/lib/licence-class.ts` (`classOfLine`), `tools/maps/tile-list.mjs`, `tools/deploy/publish-tiles.mjs`.
 
 ## Inputs

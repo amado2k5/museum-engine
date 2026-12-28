@@ -350,7 +350,7 @@ test('OCHA gives a position for a pair that passes the three tests, as numbers a
     ocha: new Map([['ocha-test', { path: 'ocha.xlsx', source: 'source/ocha-testland', points: pointsByCode([table], new Set(['C1', 'C2', 'C3', 'C4', 'C6'])) }]]) });
   assert.deepEqual([1, 2, 3, 4, 5, 6].map((n) => b.of(n)!.rec.geo), [[1.12346, 5.5], undefined, undefined, undefined, undefined, [9.5, 9.5]]);
   const r = b.of(1)!.rec;
-  assert.deepEqual([r.geop, r.ext!.ocha, r.x, r.src[1]], ['approx', 'C1', { s: { geo: 1, ext: { wikidata: 0, ocha: 1 } } }, { id: 'source/ocha-testland', loc: 'C1', url: 'https://data.example/ocha', at: '2026-12-26' }]);
+  assert.deepEqual([r.geop, r.ext!.ocha, r.x, r.src[1]], ['approx', 'C1', { facts_only: ['source/ocha-testland'], s: { geo: 1, ext: { wikidata: 0, ocha: 1 } } }, { id: 'source/ocha-testland', loc: 'C1', url: 'https://data.example/ocha', at: '2026-12-26' }]);
   assert.ok(!JSON.stringify([b.places, [...b.report]]).includes('Strangename'));
   assert.match(rowsOf(b, /^Joins that were refused/), /OCHA C5 .*no such code/);
   assert.match(rowsOf(b, /^Positions from OCHA/), /taken: 1\npairs that do not pass the three tests: 3/);

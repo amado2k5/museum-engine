@@ -220,7 +220,8 @@ export const importer: Importer = {
       // Its own step still publishes the curated record, even when that step runs later.
       const existing = run.record(p.rec.id);
       if (existing?.prov.by.startsWith('ingest/selected-') && p.item && existing.ext?.wikidata === p.item) {
-        selected.push(`${p.item}: ${existing.id}`);
+        const reason = existing.rel?.some(([key]) => key === 'in_area') ? '' : '; its selected record gives its own position and no in_area relation';
+        selected.push(`${p.item}: ${existing.id}${reason}`);
         continue;
       }
       gate.add(p.rec, { lines: p.lines, raw: p.raw });

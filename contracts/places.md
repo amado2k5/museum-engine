@@ -631,6 +631,9 @@ section pass the engine's writer (`recordLine`). The builder's run decides the f
 
 ## 9. Its report
 
+The section **Places without an area** lists the address and reason for each place that has no area: abroad, a chain that reaches no area or several, or a Pleiades record with no Wikidata chain. The selected list identifies its own records without an area separately.
+
+
 `ingest/reports/places.md`, beside the reports that the gate writes:
 
 - records by kind and by rule (a to f, abroad, Pleiades only); items left out, by kind and reason;

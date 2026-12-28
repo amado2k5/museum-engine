@@ -233,6 +233,10 @@ test('in_area: a chain of three steps, an ended statement beside a present one, 
   assert.deepEqual([1, 2, 3, 4, 5, 6].map((n) => areaOf(b, n)), [NORTH, NORTH, NORTH, undefined, undefined, undefined]);
   assert.match(rowsOf(b, /lead to two areas/), /Q90000006 "F": area\/test-north, area\/test-south/);
   assert.deepEqual([b.counts.withArea, b.counts.withoutArea, b.counts.twoAreas], [3, 3, 1]);
+  const missing = rowsOf(b, /^Places without an area/);
+  assert.match(missing, /place\/d: the chain reaches no unit/);
+  assert.match(missing, /place\/e: the chain reaches no unit/);
+  assert.match(missing, /place\/f: the chain leads to more than one area/);
 });
 
 test('the nearest unit wins: a district of another area than its province', () => {

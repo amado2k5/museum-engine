@@ -430,6 +430,7 @@ export function buildPlaces(input: PlacesInput): PlacesBuilt {
 
   // The records.
   const [aliasRows, dateRows, twoRows, ownRows, countryRows, latinRows]: string[][] = [[], [], [], [], [], []];
+  const noArea: string[] = [];
   const none = { unit: 0, name: 0, edges: 0, population: 0, unitOfHeight: 0 };
   let [heightSourced, heightPlain] = [0, 0];
   const places = work.map((w): BuiltPlace => {
@@ -491,12 +492,18 @@ export function buildPlaces(input: PlacesInput): PlacesBuilt {
         rel.push(['in_area', said.target, { s: src.length - 1 }]);
         ownRows.push(`${e.q} "${label}": ${said.target}; the chain gives ${chain.join(', ') || 'none'}${chain.length === 1 && chain[0] === said.target ? ': the row is no longer needed' : ''}`);
       } else if (chain.length === 1) rel.push(['in_area', chain[0]!, { s: 0 }]);
-      if (said || chain.length === 1) counts.withArea++; else counts.withoutArea++;
+      if (said || chain.length === 1) counts.withArea++;
+      else {
+        counts.withoutArea++;
+        const reason = chain.length ? 'the chain leads to more than one area' : 'the chain reaches no unit of an area';
+        noArea.push(`${idOf.get(e.q)}: ${reason}`);
+      }
       if (!said && chain.length > 1) { counts.twoAreas++; twoRows.push(`${e.q} "${label}": ${chain.join(', ')}`); }
     }
 
     const facts: NonNullable<Rec['facts']> = [];
     if (w.abroad) {
+      noArea.push(`${idOf.get(e.q)}: abroad, named by another record`);
       const of = [...new Set(best(e, 'P17').filter((s) => quals(s).P582 === undefined).map((s) => String(val(s))))];
       const name = of.length === 1 ? labels.get(of[0]!)?.en : undefined;
       if (name && free(name)) facts.push({ k: 'country', v: name, s: 0 });
@@ -553,6 +560,7 @@ export function buildPlaces(input: PlacesInput): PlacesBuilt {
       places.push({ lines: [input.pleiades.lines], raw: p.description ? [p.description] : [], caught: [...caught], rec: {
         id: address([l, `${l}-ancient-place`, `${l}-pleiades-${p.id}`], `pleiades-${p.id}`, [`pleiades:${p.id}`]), kind: 'ancient-place', label: p.title, ...(names.length ? { names } : {}), geo: p.geo, geop: rough ? 'approx' : 'exact', ext: { pleiades: p.id },
         ...(rough ? { flags: ['rough-position'] } : {}), src: [{ id: 'source/pleiades', loc: p.id, url: `https://pleiades.stoa.org/places/${p.id}`, at: input.dayOf(input.pleiades.lines[0]!) }], prov: { by: 'ingest/places', v: 1 }, imp: 3 } as Rec });
+      noArea.push(`${places.at(-1)!.rec.id}: Pleiades alone, without a Wikidata unit chain`);
       counts.pleiadesOnly++;
       counts.kinds['ancient-place'] = (counts.kinds['ancient-place'] ?? 0) + 1;
     }
@@ -593,6 +601,7 @@ export function buildPlaces(input: PlacesInput): PlacesBuilt {
   say('Types without a label', [...unlisted.keys()].filter((t) => !labels.get(t)?.en).sort(byNumber).slice(0, TOP).map((t) => `${t}: ${unlisted.get(t)}`));
   say('Held types', [...held.keys()].map((t) => `${t}: ${heldCount.get(t) ?? 0}`));
   say('Points withheld by the museum', heldPoints);
+  say('Places without an area', noArea.sort());
   say('What is missing', [`without a position: ${counts.withoutPosition}`, `without a name beside the label: ${none.name}`, `without a unit: ${none.unit}`, `in the country without an area: ${counts.withoutArea}`, `relations to a place without a record: ${none.edges}`, `a population without a year, left out: ${none.population}`]);
   say('Heights', [`from Wikidata with a source: ${heightSourced}`, `from Wikidata without a source: ${heightPlain}`, `none: ${work.length - heightSourced - heightPlain}`, `with a unit that the table does not have: ${none.unitOfHeight}`]);
   if (!input.table.size) say('Areas', ['schema/areas.json names no unit, so no place has an area']);

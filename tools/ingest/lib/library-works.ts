@@ -93,6 +93,7 @@ export function works(gate: Gate, files: ManifestLine[], missing: string[]): Map
   const paths = new Map(files.map((l) => [l.local_path, l]));
   const sources = { 'syriac-corpus': 'source/syriac-corpus', ebl: 'source/ebl-fragments', dharma: 'source/dharma-nusantara-philology' };
   const read = (path: string) => gate.usable(path) && gate.licence(path, 'text').copy ? gate.look(path)?.toString('utf8') : undefined;
+  const linkedWorks = new Map<string, string[]>();
   for (const line of files) {
     if (!Object.hasOwn(sources, line.source) || line.local_path.endsWith('.txt')) continue;
     const source = sources[line.source as keyof typeof sources];
@@ -120,6 +121,12 @@ export function works(gate: Gate, files: ManifestLine[], missing: string[]): Map
         ...(work.facts.length ? { facts: work.facts } : {}), x: { ...(work.scripture ? { scripture: true } : {}) },
       };
       if (work.scripture) missing.push(id + ': scripture');
+      const number = work.ext['syriaca-work'];
+      if (number) {
+        const editions = linkedWorks.get(number) ?? [];
+        editions.push(id);
+        linkedWorks.set(number, editions);
+      }
       const filename = 'texts/work/' + id.split('/')[1] + '.' + work.lang + '.json';
       const credit = dataset.facts?.find((f) => f.k === 'publisher')?.v ?? dataset.label;
       const content: WorkText = { v: 1, work: id, lang: work.lang, form: work.form, licence: line.license, credit: String(credit), url: line.source_url, parts: work.parts };
@@ -130,6 +137,9 @@ export function works(gate: Gate, files: ManifestLine[], missing: string[]): Map
       } else missing.push(id + ': missing text or language');
       if (gate.add(rec, { lines: [[line.local_path, ...(plain ? [plainPath] : [])]], raw: [work.author ?? '', line.source_url] }) && rec.x!.texts) texts.set(filename, content);
     }
+  }
+  for (const [number, editions] of linkedWorks) {
+    if (editions.length > 1) missing.push('Perhaps the same work ' + number + ': ' + editions.join(' | '));
   }
   return texts;
 }

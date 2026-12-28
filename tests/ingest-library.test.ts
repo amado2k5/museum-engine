@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanCreator, cleanTitle, decodeEntities, langCodes, mainTitle, parseVolume, parseYear, restriction } from '../tools/ingest/lib/library.ts';
-import { readSettings } from '../tools/ingest/library.ts';
+import { titleMatches } from '../tools/ingest/lib/library-titles.ts';
+import { readSettings, similarBooks } from '../tools/ingest/library.ts';
 import { marc, frus, pmc, words } from '../tools/ingest/lib/library-metadata.ts';
 import { TestMuseum } from './lib/ingest-museum.ts';
 
@@ -37,11 +38,15 @@ test('a scan is imported once and a repeat run keeps its address', (t) => {
   m.harvest('harvest_manifest-books.jsonl',
     m.file('books-public-domain/archive-org/trial-book/_meta.json', JSON.stringify({ metadata: { title: 'A test volume', date: '1907', creator: 'Test Writer' } }), data),
     m.file('books-public-domain/archive-org/trial-book/trial-book.pdf', 'dummy file', { ...data, kind: 'pdf' }));
+  const page = { scan: 'ia:trial-book', file: 'books-public-domain/archive-org/trial-book/trial-book.pdf', leaf: 2,
+    text: 'A test volume', by: 'Reader', on: '2026-12-28' };
+  m.write('ingest/title-pages.jsonl', JSON.stringify(page) + '\n');
   const first = m.ingest();
   assert.equal(first.code, 0, first.text);
   const book = m.record('source/a-test-volume');
   assert.equal(book?.ext?.ia, 'trial-book');
   assert.equal(book?.start?.y, 1907);
+  assert.deepEqual(book?.x?.title_page, { v: '1', leaf: 2, text: page.text, by: 'Reader' });
   const next = m.ingest();
   assert.equal(next.code, 0, next.text);
   assert.deepEqual(m.record('source/a-test-volume'), book);
@@ -84,3 +89,16 @@ test('copyright statement limits use', () => assert.equal(restriction('Protected
 test('a missing rights note grants no new classification', () => assert.equal(restriction(undefined), undefined));
 test('empty dataset identifiers are rejected', () => assert.throws(() => readSettings('{"v":1,"datasets":[" "]}'), /list of names/));
 test('an incorrect settings version fails before import', () => assert.throws(() => readSettings('{"v":2}'), /version 1/));
+
+test('matching titles in distinct volumes are reported without joining their records', () => {
+  const book = { kind: 'book', title: 'A history of Iraq', number: '1', paths: ['a'], volumes: [], page: 'https://example.org/a' };
+  assert.deepEqual(similarBooks([book, { ...book, kind: 'article', paths: ['b'] }]), []);
+  assert.deepEqual(similarBooks([book, { ...book, author: 'Another author', number: '2', paths: ['c'] }]), ['a | c']);
+});
+
+test('a title page may repeat a shortened or accented catalogue title', () => {
+  assert.ok(titleMatches('Samarra : Aufnahmen und Untersuchungen', 'SAMARRA'));
+  assert.ok(titleMatches('A history of Baghdad', 'History of Baghdad and its people'));
+  assert.ok(!titleMatches('A history of Baghdad', 'The flowers of Paris'));
+  assert.ok(!titleMatches('A history of Baghdad', ''));
+});

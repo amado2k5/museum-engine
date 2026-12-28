@@ -5,9 +5,10 @@ import { pageCounts } from './lib/library-index.ts';
 import { ROOT } from '../lib/paths.ts';
 import { editionYear } from '../../site/lib/edition.ts';
 import { Gate, type ImportRun } from './lib/gate.ts';
-import { cleanCreator, cleanTitle, groupScans, langCodes, mainTitle, type Scan } from './lib/library.ts';
+import { cleanCreator, cleanTitle, groupScans, langCodes, mainTitle, titleKey, type Scan } from './lib/library.ts';
 import { frus, marc, pmc, value as text, words as strings } from './lib/library-metadata.ts';
 import { imprint } from './lib/imprint.ts';
+import { applyTitlePages } from './lib/library-titles.ts';
 import { works } from './lib/library-works.ts';
 import { slugify } from './lib/slug.ts';
 import type { Fact, Rec } from './lib/types.ts';
@@ -57,6 +58,20 @@ type Book = {
   page: string; key?: string; number: string; paths: string[]; volumes: Volume[]; titleAr?: string;
   facts?: Fact[]; extra?: Record<string, unknown>;
 };
+
+// A similar title warrants a comparison, never a new join.
+export function similarBooks(books: Book[]): string[] {
+  const titles = new Map<string, string[]>();
+  for (const book of books) {
+    if (book.kind !== 'book') continue;
+    const key = titleKey(cleanTitle(book.title));
+    if (!key) continue;
+    const paths = titles.get(key) ?? [];
+    paths.push(book.paths[0]!);
+    titles.set(key, paths);
+  }
+  return [...titles.values()].filter((paths) => paths.length > 1).map((paths) => paths.join(' | ')).sort();
+}
 
 function give(gate: Gate, settings: Settings, book: Book, missing: string[]): boolean {
   const label = mainTitle(cleanTitle(book.title));
@@ -366,6 +381,8 @@ export const importer: Importer = {
     books.push(...electronic(gate, lines.filter((l) => l.source === 'gutenberg' || l.source === 'sefaria'), missing));
     const titleFile = join(ROOT, 'ingest/article-titles.jsonl');
     if (existsSync(titleFile)) books.push(...firstPages(gate, lines, readFileSync(titleFile, 'utf8'), books, missing));
+    const pages = join(ROOT, 'ingest/title-pages.jsonl');
+    if (existsSync(pages)) applyTitlePages(readFileSync(pages, 'utf8'), books, missing);
     const made = books.filter((book) => give(gate, settings, book, missing));
     const texts = works(gate, lines.filter((l) => ['ebl', 'dharma', 'syriac-corpus'].includes(l.source)), missing);
     const result = gate.finish();
@@ -373,7 +390,11 @@ export const importer: Importer = {
     run.report('library.md', 'Library sources', 'Written by the library importer.', new Map([
       ['Records', [String(made.length)]], ['Work texts', [String(texts.size)]], ['Volumes', [String(made.reduce((n, b) => n + b.volumes.length, 0))]],
       ['Source families', [...new Set(made.map((b) => b.key ?? 'article'))].sort().map((key) => key + ': ' + made.filter((b) => (b.key ?? 'article') === key).length)],
-      ['Without a confirmed title page', made.filter((b) => b.volumes.length && !b.extra?.title_page).map((b) => b.paths[0]!)],
+      ['Perhaps the same book', similarBooks(made)],
+      ['Without an author', made.filter((b) => !b.author).map((b) => b.paths[0]!)],
+      ['Without a year', made.filter((b) => !imprint(b.when, editionYear()).start).map((b) => b.paths[0]!)],
+      ['Without a printed page', made.filter((b) => b.volumes.length && !b.volumes.some((v) => v.printed)).map((b) => b.paths[0]!)],
+      ['Without a confirmed title page', made.filter((b) => !b.extra?.title_page).map((b) => b.paths[0]!)],
       ['Without a page index', made.filter((b) => b.volumes.length && !b.volumes.some((v) => v.n)).map((b) => b.paths[0]!)],
       ['Restricted ACO volumes', [String(made.filter((b) => b.key === 'aco' && b.extra?.limits).reduce((n, b) => n + b.volumes.length, 0))]],
       ['Article titles reviewed', made.filter((b) => b.extra?.title_from).map((b) => b.paths[0] + ': ' + b.extra!.title_from)],

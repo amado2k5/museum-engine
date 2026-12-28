@@ -86,6 +86,7 @@ Classes: person → person, event → event, building → monument, polity → s
 `KIND` in `/Volumes/egypt-build/egypt-museum/tools/ingest/islam-museum.ts`, line 41. Take it over as it is. A kind that is in no table stops the run.
 
 The chosen records cite 773 (Turkey), 506 (Iraq), 494 (Syria) and 311 (Indonesia) different sources. Every one has a record at islam.museum.
+The source record links to the work when it supplies an HTTP or HTTPS address. Otherwise its page is the public catalogue entry at islam.museum. That entry identifies the citation and can lack a link to a scan or a full imprint. The source row keeps the original identifier and the revision in both cases.
 
 ### 3.1 Dates
 

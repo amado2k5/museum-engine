@@ -207,12 +207,14 @@ test('sources: at most twelve beside islam.museum, each statement names its own,
   assert.deepEqual([a.src.length, a.src[0]?.at, a.rel, a.x?.s], [13, 'a'.repeat(11), [['part_of', 'place/b', { s: 4 }]], { desc: 0, tie: 0, geo: 0, ext: 0 }]);
   assert.deepEqual(sourceFaults(a, new Set(['source/islam-museum', ...many])), []);
   assert.equal(b.rec('source/s1'), undefined);
+  assert.equal(b.rec('source/s0')?.page, 'https://test.example/');
   assert.deepEqual([b.rec('source/s0')?.kind, b.rec('source/s0')?.facts], ['web-page', undefined], 'the day on which a page was read is no year of the page');
 });
 
 test('the words of islam.museum are its own: a book that it cites gives the fact, and its unknown licence does not close the record', () => {
   const b = build({ 'source/s': { type: 'book' }, 'place/a': IN, 'person/p': { died: { edtf: '0900', status: 'tradition', note: 'Thirteen words stand in this note so that it counts as a text here.', sources: ['source/s'] }, sources: ['source/s'], relations: [rel('born_in', 'place/a', { start: { edtf: '0850', status: 'debated' }, sources: ['source/s'] })] } });
   const r = b.rec('person/p')!, known = new Map<string, Rec>([['source/s', b.rec('source/s')!], ['source/islam-museum', { id: 'source/islam-museum', kind: 'reference', lic: 'cc-by-sa', x: { terms: 'CC BY-SA 4.0' }, src: [] } as unknown as Rec]]);
+  assert.equal(b.rec('source/s')?.page, 'https://islam.museum/en/source/s/');
   assert.deepEqual([r.end?.s, r.rel?.[0]?.[2]?.s, r.x?.s], [1, 1, { tie: 0, ext: 0, im: 0, notes: 0 }]);
   assert.deepEqual([closedFaults(r, known), sourceFaults(r, new Set(known.keys()))], [[], []]);
   assert.deepEqual([numbers(r).x?.s, numbers(r, (n) => (n ? 0 : undefined)).x], [r.x?.s, undefined], 'the ledger keeps the numbers');

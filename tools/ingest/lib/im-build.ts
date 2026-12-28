@@ -315,7 +315,10 @@ export function buildIm(input: ImInput): ImResult {
     const sensitive = strings(r.sensitivity), disputed = Array.isArray(r.perspectives) && r.perspectives.length > 0;
     let desc: string | undefined;
     if (alive) desc = lineOfWork(facts.filter((f) => f.k === 'occupation').map((f) => String(f.v)));
-    else if (!disputed) desc = firstSentence(plain((r.summary as { en?: unknown } | undefined)?.en)) || undefined;
+    else if (!disputed) {
+      const summary = plain((r.summary as { en?: unknown } | undefined)?.en);
+      if (!/^draft card for\b/i.test(summary)) desc = firstSentence(summary) || undefined;
+    }
     if (desc && !free(desc)) desc = undefined;
     if (!alive && work) { const w: KeptNote = { ...(work.v ? { words: [work.v.p === 'circa' ? `about ${work.v.y}` : String(work.v.y), work.v.note].filter(Boolean).join('; ') } : {}), ...work.kept }; if (Object.keys(w).length) kept.floruit = w; }
     for (const [k, n] of Object.entries(kept)) if (n.note && !free(n.note)) { delete n.note; delete n.lang; if (!Object.keys(n).length) delete kept[k]; }

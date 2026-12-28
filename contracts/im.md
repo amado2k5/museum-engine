@@ -183,6 +183,8 @@ The polities were found with the lists `states` and `also_states` of the ground 
 1. The importer hands the whole YAML record to the gate as `im`. The gate gives `no-depiction` (`imMarks`: a prophet, a Companion, the household of the Prophet Muhammad).
 2. `imFlags` asks for the key `image_withheld`. **No record of this commit has that key**, and it is not the source. The engine's source for pictures that are never shown is its frozen list `schema/never-shown-names.json`, taken from islam.museum at one commit (point 5). The gate asks that list. Order E-02 corrects the engine's documents where they name the key.
 3. `sensitivity`: "contested" and "polemical" → the flag `contested`; "human-remains" → `human-remains`; "figurative-prophet" → `no-depiction`; "violence" and "mature" → only into `x.im`. Among the chosen records: contested 3, 18, 10, 0; polemical 2, 5, 1, 0; mature 0, 1, 0, 0.
+A summary beginning with “Draft card for” is an editorial note. The record keeps its sources and its tie, but has no description from that note.
+
 4. A record with `perspectives` (2, 19, 11, 0) is about a dispute. Its first sentence can give one side. So its `desc` is left out, and a writer is asked, with the link.
 5. `schema/never-shown-names.json` was made from the same commit (702 persons, 2,153 names). When `ingest/im.json` names a newer commit, that file is made again first, with `tools/safety/never-shown/build.ts`. The importer stops when the two commits differ.
 6. A flag is never taken away by this importer.

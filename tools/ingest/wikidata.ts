@@ -4,7 +4,11 @@ import { join } from 'node:path';
 import { ROOT } from '../lib/paths.ts';
 import { museumSchema, schema } from '../lib/schema.ts';
 import { rowFaults, type Row } from './lib/places-build.ts';
-import { needQualifiers } from './lib/wd.ts';
+import { ids, needQualifiers, type WdEntity } from './lib/wd.ts';
+import { verdict, type KeepRules } from './lib/leftout.ts';
+import { blockReader } from './lib/names-in.ts';
+import { dateOf } from './lib/rule.ts';
+import { slugify } from './lib/slug.ts';
 
 export const WIKIDATA = 'ingest/wikidata.json';
 export const LISTS = ['states-and-dynasties', 'rulers-by-state', 'people-top-1500', 'buildings-and-sites-top-800', 'events-top-800', 'works-top-500']
@@ -45,4 +49,76 @@ export function checkInputs(): void {
     else museumSchema(name);
   }
   needQualifiers(QUALIFIERS);
+}
+
+type Candidate = { entity: WdEntity; cls: string; kind: string; imp: 1 | 2 | 3 };
+type Selection = {
+  settings: WikidataSettings;
+  rules: KeepRules;
+  heldTypes: ReadonlySet<string>;
+  existing: ReadonlyMap<string, string>;
+};
+
+/** First decide which people survive. A discarded person cannot bring in an office. */
+export function select(entities: Iterable<WdEntity>, { settings, rules, heldTypes, existing }: Selection) {
+  const rows = new Map<string, Row>();
+  for (const key of ROWS) for (const row of settings[key]) {
+    const other = rows.get(row[0]);
+    if (other && other[1] !== row[1]) throw new Error(`${WIKIDATA}: conflicting labels for ${row[0]}`);
+    rows.set(row[0], row);
+  }
+  const seen = new Set<string>();
+  const heldOffices = new Set<string>();
+  const candidates: Candidate[] = [];
+  const omitted = new Map<string, string>();
+  const policy = {
+    ...rules,
+    keep: new Set([...rules.keep, ...settings.keep.map(([q]) => q)]),
+    out: new Map([...rules.out, ...settings.leave_out.map(([q, , reason]) => [q, reason] as const)]),
+  };
+  for (const entity of entities) {
+    const { q, nsl } = entity;
+    const row = rows.get(q);
+    if (row) {
+      seen.add(q);
+      if (![entity.en, entity.ar, ...Object.values(entity.l ?? {})].includes(row[1])) throw new Error(`${WIKIDATA}: ${q} has a different label in the stored file`);
+    }
+    const valid = verdict(entity, policy);
+    if (!valid.keep) { omitted.set(q, valid.reason); continue; }
+    if (ids(entity, 'P31').some((t) => heldTypes.has(t))) { omitted.set(q, 'held type'); continue; }
+    if (valid.cls === 'place' && valid.kind !== 'former-division') continue;
+    if (existing.has(q)) continue;
+    if (valid.cls === 'person') for (const office of ids(entity, 'P39')) heldOffices.add(office);
+    const imp = nsl >= 40 ? 1 : nsl >= 10 ? 2 : 3;
+    candidates.push({ entity, cls: valid.cls, kind: valid.kind, imp });
+  }
+  for (const q of rows.keys()) if (!seen.has(q)) throw new Error(`${WIKIDATA}: ${q} is not in the stored file`);
+  const selected = candidates.filter(({ entity, kind }) => {
+    if (kind !== 'office') return true;
+    const result = verdict(entity, { ...policy, heldOffices });
+    if (!result.keep) omitted.set(entity.q, result.reason);
+    return result.keep;
+  });
+  selected.sort((a, b) => a.imp - b.imp || b.entity.nsl - a.entity.nsl || Number(a.entity.q.slice(1)) - Number(b.entity.q.slice(1)));
+  return { selected, omitted };
+}
+
+/** Reserve each address once, in the same order even if the parts were read in another order. */
+export function addresses(selected: Candidate[], mint: (cls: string, slugs: string[], keys: string[]) => string) {
+  const idsByItem = new Map<string, string>();
+  for (const { entity, cls, kind } of selected) {
+    const slug = slugify(entity.en ?? '');
+    const suffixes: string[] = [];
+    if (cls === 'person') {
+      const born = dateOf(entity, new Set(), 'P569')?.y;
+      const died = dateOf(entity, new Set(), 'P570')?.y;
+      if (born !== undefined) suffixes.push(String(born));
+      if (died !== undefined) suffixes.push('d-' + died);
+    } else suffixes.push(kind);
+    const number = entity.q.toLowerCase();
+    const slugs = slug ? [slug, ...suffixes.map((s) => slug + '-' + s), slug + '-' + number] : [];
+    const safe = slugs.filter((s) => !blockReader(cls + '/' + s).length && !blockReader(s.replace(/-/g, ' ')).length);
+    idsByItem.set(entity.q, mint(cls, [...safe, number], ['wikidata:' + entity.q]));
+  }
+  return idsByItem;
 }

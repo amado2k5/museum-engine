@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readSettings } from '../tools/ingest/wikidata.ts';
+import { addresses, readSettings, select } from '../tools/ingest/wikidata.ts';
+import { Registry } from '../tools/ingest/lib/registry.ts';
+import { keepRules } from '../tools/ingest/lib/leftout.ts';
+import type { WdEntity } from '../tools/ingest/lib/wd.ts';
 
 const settings = {
   v: 1, max_records: 80000, aliases: { en: 8, other: 4 }, imp: [40, 10],
@@ -18,4 +21,33 @@ test('Wikidata settings retain named editorial decisions and reject ambiguous ro
   assert.throws(() => read({ living_needs: [] }), /living_needs/);
   assert.throws(() => read({ max_records: 0 }), /max_records/);
   assert.throws(() => read({ unknown: true }), /unknown key/);
+});
+
+
+const person = (q: string, nsl: number, c: WdEntity['c'] = {}): WdEntity => ({
+  q, nsl, en: 'Test Writer', sl: { en: 'Test Writer' }, c: { P31: ['Q5'], ...c },
+});
+const selection = (entities: WdEntity[], change: object = {}) => select(entities, {
+  rules: keepRules(new Map(), entities), settings: readSettings(JSON.stringify({ ...settings, ...change })),
+  heldTypes: new Set(), existing: new Map(),
+});
+
+test('the better known person gets the first address, with a year for a namesake', () => {
+  const a = person('Q90000001', 12, { P569: [{ t: '+1800-01-01', p: 9 }] });
+  const b = person('Q90000002', 19);
+  const registry = Registry.fromRecords([]);
+  const { selected } = selection([a, b]);
+  assert.deepEqual(selected.map((c) => c.entity.q), [b.q, a.q]);
+  const ids = addresses(selected, registry.mint.bind(registry));
+  assert.equal(ids.get(b.q), 'person/test-writer');
+  assert.equal(ids.get(a.q), 'person/test-writer-1800');
+  assert.throws(() => selection([a], { contested: [[a.q, 'Another name', 'Reason']] }), /different label/);
+});
+
+test('only a selected person can bring an office into the plan', () => {
+  const office = { ...person('Q90000003', 4), en: 'Test Office', c: { P31: ['Q4164871'] } };
+  const a = person('Q90000001', 12, { P39: [office.q] });
+  assert.equal(selection([office]).selected.length, 0);
+  assert.equal(selection([office, a]).selected.length, 2);
+  assert.equal(selection([office, a], { leave_out: [[a.q, a.en, 'Reason']] }).selected.length, 0);
 });

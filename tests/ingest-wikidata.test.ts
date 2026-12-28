@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addresses, existingItems, readSettings, recordNames, select } from '../tools/ingest/wikidata.ts';
+import { addresses, existingItems, readSettings, recordDates, recordNames, select } from '../tools/ingest/wikidata.ts';
 import { Registry } from '../tools/ingest/lib/registry.ts';
 import { keepRules } from '../tools/ingest/lib/leftout.ts';
 import type { WdEntity } from '../tools/ingest/lib/wd.ts';
@@ -75,4 +75,20 @@ test('an old record can lose an alias, but a recent one or a caught label is hel
   assert.deepEqual(read(), { caught: [4] });
   a.en = 'Test Wall';
   assert.deepEqual(read(1850), { caught: [4] });
+});
+
+test('dates use precision, rank and qualifiers without turning work into a life span', () => {
+  const date = (y: number, p = 9) => ({ t: '+' + y + '-04-02T00:00:00Z', p });
+  const read = (c: WdEntity['c']) => recordDates(selection([person('Q90000001', 12, c)]).selected[0]!, new Set(['Q90000099']));
+  assert.deepEqual([11, 10, 9, 8, 7, 6].map((p) => read({ P569: [date(1800, p)] }).start?.p), ['day', 'month', 'year', 'decade', 'century', 'millennium']);
+  assert.equal(read({ P569: [{ v: date(1800), q: { P1480: 'Q90000099' } }] }).start?.p, 'circa');
+  assert.match(read({ P569: [date(1800), date(1801)] }).start!.note!, /1801/);
+  const bad = read({ P569: [date(1900)], P570: [date(1800)] });
+  assert.equal(bad.reversed, true);
+  assert.equal(bad.start, undefined);
+  assert.equal(bad.end, undefined);
+  const active = read({ P2031: [date(1880)], P2032: [date(1890)] });
+  assert.equal(active.start, undefined);
+  assert.equal(active.end, undefined);
+  assert.equal(active.facts[0]?.v, '1880–1890');
 });

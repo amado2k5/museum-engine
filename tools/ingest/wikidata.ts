@@ -7,6 +7,8 @@ import { nameRows, rowFaults, texts, type Row } from './lib/places-build.ts';
 import { ids, needQualifiers, type WdEntity } from './lib/wd.ts';
 import { verdict, type KeepRules } from './lib/leftout.ts';
 import { blockReader, namesIn, type BlockReader, type NameLanguages } from './lib/names-in.ts';
+import { firstDatedYear, shortDate } from './lib/chronology.ts';
+import type { DateV, Fact } from './lib/types.ts';
 import { dateOf } from './lib/rule.ts';
 import type { Registry } from './lib/registry.ts';
 import { slugify } from './lib/slug.ts';
@@ -153,4 +155,21 @@ export function recordNames(candidate: Candidate, languages: NameLanguages, limi
     counts[key]++;
   }
   return { label: found.label.t, names, caught };
+}
+
+export function recordDates({ entity: e, cls }: Candidate, about: Set<string>) {
+  const start = cls === 'person' ? dateOf(e, about, 'P569') : cls === 'work' ? dateOf(e, about, 'P577', 'P571') : dateOf(e, about, 'P571', 'P580', 'P585');
+  const end = cls === 'person' ? dateOf(e, about, 'P570') : cls === 'work' ? undefined : dateOf(e, about, 'P576', 'P582');
+  const facts: Fact[] = [];
+  if (cls === 'person' && !start && !end) {
+    const active = ['P2031', 'P2032', 'P1317'].map((p) => dateOf(e, about, p)).filter((d): d is DateV => !!d);
+    const words = [...new Set(active.map(shortDate))];
+    if (words.length) facts.push({ k: 'active', v: words.join('–'), s: 0 });
+  }
+  const last = end?.y ?? (cls === 'event' ? start?.y : undefined);
+  const reversed = !!start && !!end && (start.y > end.y || (start.y === end.y && ((start.m ?? 1) > (end.m ?? 12) || (start.m === end.m && (start.d ?? 1) > (end.d ?? 31)))));
+  if (reversed) return { start: undefined, end: undefined, last: undefined, reversed, facts };
+  const dated = (date: DateV): DateV => date.y < firstDatedYear() && ['day', 'month', 'year'].includes(date.p ?? 'year')
+    ? { y: date.y, p: 'circa', ...(date.note ? { note: date.note } : {}), s: 0 } : { ...date, s: 0 };
+  return { ...(start ? { start: dated(start) } : {}), ...(end ? { end: dated(end) } : {}), last, reversed, facts };
 }

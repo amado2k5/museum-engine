@@ -3,6 +3,8 @@
 Importer: `tools/ingest/inscriptions.ts`. In `ingest/order.json`: `{ "name": "inscriptions", "run": "inscriptions", "stage": "inscriptions" }`.
 The stage `inscriptions` is new and comes after `library`, as the last one. E-11 adds it to `STAGES` in `tools/ingest/run.ts` and amends `docs/engineering/03-data-and-ingest.md`, section 6, and the line on the order in `02-architecture.md`.
 
+**Built** on 27 December 2026 (work order E-11, decision E44) for Palmyra, IAph, EDH and DHARMA. Oracc and eCUT wait: section 11, point 2. What the build found is written into the sections below; section 12 lists the changes.
+
 It makes one `object` for each inscription, with its text in its own script, its date, its place of finding and its edition.
 
 All counts were measured on 26 December 2026 from the manifest lines (the latest line of a path wins) and from the files that are named. The harvest was still growing.
@@ -102,7 +104,7 @@ The file has **no text** of any inscription. `_record.json` gives the DOI 10.528
 | `rs type="objectType"`, `rs type="material"` | "lintel", "white marble" | absent: no fact |
 | `div n="date"//date` with `notBefore`, `notAfter` | "-0033", "-0001", text "Late first century B.C." | 1,477 files have the numbers. The others have only words such as "Unknown" |
 | `div type="edition"/@lang` | "grc" 1,495, "la" 4, none 1 | 5 files have no edition |
-| `div type="translation"` | "C. Julius Zoilos, priest of the god Aphrodite, …" | 673 are real. "No translation yet (2007)", "No translation possible.", "No words discernible.", "...", "None" mean: there is none |
+| `div type="translation"` | "C. Julius Zoilos, priest of the god Aphrodite, …" | 1,013 are real (counted again by the build; 492 say in some way that there is none). "No translation yet (2007)", "No translation possible.", "No words discernible.", "...", "None" mean: there is none |
 | `rs type="found"` | "Temple/Church: lying in the atrium" | – |
 | `rs type="lastLocation"` | "Findspot (1980)" | – |
 | `rs type="invNo"` | an inventory number | in 597 files |
@@ -145,6 +147,7 @@ The EpiDoc file has the same data with English words for the types. No inscripti
 "N. 24. River stone from Kambang Purun, at Palembang (ca. 8th c. CE)", "Charter of Kasugihan, 829 Śaka (907-11-18 CE)", "Samalagi ([824 Ś], 902-10-29)". 119 titles have no number that looks like a date.
 `div type="edition"/@xml:lang`: "kaw-Latn" 193, "san-Latn" 65, "omy-Latn" 21, "osn-Latn" 14, none 18. The text is a transliteration; the script of the stone is never given. 11 editions are empty.
 `div type="translation"` has text in 205 files (English 207 parts, Dutch 6, Indonesian 2).
+**16 parts carry `source="bib:…"`**: the file took them from a printed book. The licence of the file does not reach the rights in that book, so they are not copied, and are listed. A few others hold only the word "TRANSLATION" or a sign. So 198 files give a translation.
 
 ### 2.5 Oracc: `texts/oracc/<project>.zip`
 
@@ -195,10 +198,10 @@ A dimension with a minus sign is written without the sign, under another key: `h
 The label says what it is, where, and its number, so that two hundred epitaphs from Ephesus can be told apart.
 
 - EDH: `<Type of text> from <place> (<hd_nr>)`: "Epitaph from Palmyra (HD044000)". Type from the table below; none: "Inscription". A "?" is dropped from the label and kept in the fact. ", bei" becomes "from near". No ancient name: the modern one. None: "Inscription (HD…)".
-- Palmyra: `<Object type> with a <language> inscription, <building> (<number>)`: "Statue base with a Palmyrene inscription, Temple of Nabu (PAT 9)". No building: "…, Palmyra". No type or "unknown fragment": "Fragment with a …".
+- Palmyra: `<Object type> with a <language> inscription, <building> (<number>)`: "Statue base with a Palmyrene inscription, Temple of Nabu (PAT 9)". No building: "…, Palmyra". "unknown fragment": "Fragment with a …". No type (4 rows): "Palmyrene inscription, Palmyra (…)", because the table does not call them fragments.
   Languages: "Palmyrene", "Greek", "Greek and Palmyrene", "Latin", "Latin, Greek and Palmyrene", "Latin and Greek", "Latin and Palmyrene".
 - IAph: the title. When two are the same, add the number: "(IAph 1.2)" for `iAph010002`.
-- DHARMA: the title without its number at the start and without the brackets at the end: "River stone from Kambang Purun, at Palembang".
+- DHARMA: the title without its number at the start and without a bracket at the end that holds a date or a number of a list; "(no. 17)" and "(a)" stay. Two equal titles get their numbers. Example: "River stone from Kambang Purun, at Palembang".
 - Oracc and eCUT: `designation`.
 
 EDH's codes, with the English word of EDH's own files:
@@ -257,6 +260,8 @@ A word that is in no table gives no fact and is listed. It is never translated b
 | DHARMA | only "829 Śaka" or "[824 Ś]" | `dateFromSakaYear(829)`: `{ "y": 907, "p": "circa", "note": "829 Śaka, which is 907 or 908" }`, and the fact `date on the stone` "829 Śaka" |
 | Oracc | `period` "Middle Babylonian" | no date. A fact `period`; `in_period` only through a table in the settings |
 
+**A date that is not wholly understood gives none**, and its words stay as the fact `date`: two dates of two texts on one stone (40 of IAph, 3 of DHARMA), a first year after the last (5 of IAph), a year 0, "in or after 968 Śaka", words without numbers. All are listed.
+
 **The Śaka year.** `dateFromSakaYear` is a new function of `lib/chronology.ts`, beside `dateFromHijriYear` and in its form. The year of the common era is the Śaka year and 78, or one more: the Śaka year begins in spring. The stated year and its calendar are kept in the note and in the fact. The converted span is made by the function, and is never typed by a person or a model. It takes 1 to 1900 and refuses the rest. When the title also gives the full day of the common era, that day is the date.
 
 **Do not give a title of DHARMA to `readSpan`.** It reads "829 Śaka (907-11-18 CE)" as the years 907 to 911. Write the two patterns yourself.
@@ -269,10 +274,12 @@ A word that is in no table gives no fact and is listed. It is never translated b
 - EDH: `atext`. Divide it at " // ". A part with Greek letters is `grc`, a part with Latin letters `la`. Another script: `und`, and listed. Keep the editor's signs: `[ ]` lost and restored, `( )` an abbreviation written out. Drop nothing. " / " stays: a template makes the lines.
 - IAph: the text of `div type="edition"`: `<lb>` gives " / "; `<supplied>` stands in `[ ]`; `<ex>` in `( )`; `<unclear>` without a sign; `<gap>` gives "[…]"; all other marks are dropped. `<space>` gives one space. White space is made one space.
 - DHARMA: the same rule; `role` "transliteration"; `lang` as the file has it ("omy-Latn").
+- IAph and DHARMA, what the build added: each part that the edition divides (a face, a fragment, a second text) is an item of its own. `/` without spaces: the word goes on in the next line. `⟨ ⟩`: never on the stone (`<supplied reason="omitted">`, a `<corr>` that stands alone). `[[ ]]`: erased or struck out (`<del>`); EDH writes the same signs. A fact `signs in the text` says what the double brackets and `⟨ ⟩` mean.
+  Of `<choice>` the word on the stone stands, never the editor's correction. A note, a heading, "Blank" and "Illegible." are the editor's words and no text. Of two readings (`<app>`) the last one from the stone itself stands.
 - Oracc: the `frag` of each word, with a space between; `role` "transliteration"; `lang` the most frequent language.
 - Palmyra: no text.
 
-A translation stands there **only when the edition has one under the same open licence**: IAph 673 and DHARMA 205 files. A text that says there is none counts as none. The museum may write its own translation later, as a text of its own.
+A translation stands there **only when the edition has one under the same open licence**: IAph 1,013 and DHARMA 198 files. A text that says there is none counts as none. The museum may write its own translation later, as a text of its own.
 Nothing is translated, corrected or completed by the importer or by a model.
 
 ### 3.6 Oracc: which projects, which text
@@ -300,8 +307,11 @@ A row without a number (25 at Palmyra) gets no record and is listed: a row numbe
 
 1. EDH: `gate.join` with `{ "name": <fo_antik as written>, "ext": { "pleiades": { "id", "line": "datasets/edh/edh_data_text.csv" } } }`. The gate's reader `jsonOf` reads JSON only: the work order adds tables. The place must have `ext.pleiades`, which the step `places` gives.
 2. IAph and Palmyra: each data set is about one site. The settings name the place (`place/aphrodisias`, `place/palmyra`). The importer checks that the place has the Pleiades number of the settings.
-3. DHARMA and Oracc: the place is words only. `ingest/inscription-places.json`, written by a person, maps the words to a place, with a source. DHARMA without a line there: the record is written without a place and listed.
+3. DHARMA and Oracc: the place is words only. `ingest/inscription-places.json`, written by a person, maps the words to a place, with a source (its form: section 8). The words must stand in the title as whole words; the words of two places give none. DHARMA without a line there: the record is written without a place and listed.
 4. A name alone never joins. `fo_modern` never joins.
+5. **A doubt travels with the edge**, in its `note`, in the words of the edition: ", bei" (near), "?", "unknown", "probably", "Stray find", "3 km west of the city". `found_at` without a note is a statement that the edition makes without a doubt.
+6. ", aus" (from) is `from_place`: the stone comes from there, and the edition does not say that it was found there. "A - B, inter" lies between two places: no edge, only the point.
+7. IAph has 24 stones of other villages, of collections, or without a tie to the city, and Palmyra 4 of Qaryatein and Qasr al-Hayr: a record without a place, listed. The words stand in `schema/inscriptions.json` (`in_city`, `elsewhere`).
 
 **The country.** `land` is not trusted. A row with a point is in the country when the point lies in the shape of `schema/geo/`, or not more than 5 km outside it. Measured without the 5 km: Turkey 1,179 inside, 20 outside (coast towns such as Side and Kyme), 124 without a point; Syria 213, 65 and 16.
 **The rows outside are counted by place and not imported**: the place lies outside the borders of today. 43 of them are Berytus (Beirut, in Lebanon). `keep` is only for a row whose point is wrong and whose place lies in the country. A row without a point is written when its place is joined; else it is listed.
@@ -384,6 +394,14 @@ Line: `datasets/edh/epidoc/HD044000.xml`, class `cc-by-sa`, statement "CC BY-SA 
 
 An unknown key stops the step.
 
+`ingest/inscription-places.json`, for the titles of DHARMA. A museum without the file has no row, and its records stand without a place and are listed:
+
+```json
+{ "v": 1, "places": [ { "words": "Kota Kapur", "place": "place/kota-kapur", "from": "source/…", "loc": "p. 12", "note": "a doubt, in a few words" } ] }
+```
+
+`place` is an id of the museum, or `"out"` for a place outside the country (no record). `from` is the source that says where the place is: a row without one is refused. It becomes a second row of `src`, and the edge rests on it.
+
 ## 9. Its report
 
 Counted for each source: rows, records, held (by reason), without a date, a place, a text, a translation, an object type. Rows by language.
@@ -405,7 +423,7 @@ The 5 km at the coast let some of the 20 and 65 rows in again. How many rows wit
 | Country | Syria | Turkey | Turkey, Iraq, Syria | Indonesia | Iraq, Syria |
 | File | Excel | zip of XML | table, XML | XML | zip of JSON |
 | Text | none | yes, with signs | yes, with signs | transliteration | transliteration |
-| Translation | none | 673 | none | 205 | not checked: section 3.6 |
+| Translation | none | 1,013 | none | 198 | not checked: section 3.6 |
 | Date | two years | numbers and words | two years | in the title | a period |
 | Place | the settings | the settings | Pleiades | words | words |
 | Year 0 | means "not known" | does not occur | does not occur | – | – |
@@ -415,3 +433,15 @@ The 5 km at the coast let some of the 20 and 65 rows in again. How many rows wit
 Only what waits for somebody else. Everything else is decided above.
 
 1. **Waits for the ground work: a source for inscriptions of the Islamic era.** The search runs. No Arabic, Ottoman or Persian inscription is in any source of the four countries, and none from Aceh. Konya has 18 rows of EDH, all Roman. Until a source exists, these inscriptions are a writer's work in **each museum's library order**, from cited books: one record for each, with its text only when the book is open.
+2. **Waits for an answer: Oracc and eCUT** (`docs/work-orders/QUESTIONS.md`, 27 December 2026). Section 3.6, rule 6, says: over 20,000 texts in one country, stop and report. Iraq has 155,488. eCUT has no P number at all, so rule 2 gives no record. The step counts the archives and names them in its report.
+
+## 12. What the build changed in this contract
+
+| Section | Change | Why |
+|---|---|---|
+| 2.2, 3.5 | 1,013 translations of IAph, not 673 | counted file by file; every file without one was read |
+| 2.4, 3.5 | 16 translations of DHARMA are held | they come from printed books |
+| 3.3 | no type is no "fragment" | a label must not say what the table does not |
+| 3.5 | `⟨ ⟩`, `[[ ]]`, `/`, one item for each part | a visitor must see which letters are the editor's |
+| 5 | notes on edges, `from_place`, "between", other villages | a doubt of the edition must reach the page |
+| 8 | the form of `ingest/inscription-places.json` | it was named and not described |

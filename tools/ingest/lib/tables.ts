@@ -1,31 +1,7 @@
 // Small readers of the containers in which the gazetteers of the harvest come: a zip with a table in it, a workbook (.xlsx), the table of a
 // shapefile (.dbf). Each takes the bytes that the gate has compared with their line, and gives the rows as text. They read what these files
-// hold and no more: no formula, no date format, no encryption. A CSV is read by holders-read.ts, a tar archive by tar.ts. Pure.
-import { inflateRawSync } from 'node:zlib';
-
-/** The files of a zip archive by their names, each unpacked when it is asked for. */
-export function zipFiles(bytes: Buffer): Map<string, () => Buffer> {
-  // The end record stands in the last 64 KB, before a comment.
-  let end = -1;
-  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) if (bytes.readUInt32LE(i) === 0x06054b50) { end = i; break; }
-  if (end < 0) throw new Error('is no zip archive');
-  const out = new Map<string, () => Buffer>();
-  let at = bytes.readUInt32LE(end + 16);
-  for (let n = bytes.readUInt16LE(end + 10); n > 0; n--) {
-    if (bytes.readUInt32LE(at) !== 0x02014b50) throw new Error('is a zip archive with a broken list');
-    const [method, size, name, extra, note, start] = [bytes.readUInt16LE(at + 10), bytes.readUInt32LE(at + 20), bytes.readUInt16LE(at + 28), bytes.readUInt16LE(at + 30), bytes.readUInt16LE(at + 32), bytes.readUInt32LE(at + 42)];
-    const file = bytes.toString('utf8', at + 46, at + 46 + name);
-    out.set(file, () => {
-      const from = start + 30 + bytes.readUInt16LE(start + 26) + bytes.readUInt16LE(start + 28);
-      const data = bytes.subarray(from, from + size);
-      if (method === 0) return Buffer.from(data);
-      if (method === 8) return inflateRawSync(data);
-      throw new Error(`${file}: packed by a method that is not read (${method})`);
-    });
-    at += 46 + name + extra + note;
-  }
-  return out;
-}
+// hold and no more: no formula, no date format. A zip archive is opened by zip.ts, a CSV is read by holders-read.ts, a tar archive by tar.ts. Pure.
+import { zipFiles } from './zip.ts';
 
 const unXml = (s: string): string => s.replace(/&(?:#x([0-9a-f]+)|#(\d+)|(amp|lt|gt|quot|apos));/gi, (_, hex: string, dec: string, name: string) => (name ? { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }[name.toLowerCase()]! : String.fromCodePoint(hex ? parseInt(hex, 16) : Number(dec))));
 const textOf = (xml: string): string => [...xml.replace(/<rPh\b[\s\S]*?<\/rPh>/g, '').matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((m) => unXml(m[1]!)).join('');

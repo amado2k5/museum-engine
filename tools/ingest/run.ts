@@ -17,7 +17,7 @@ import { privateCheck } from '../safety/private/check.ts';
 import { waysOf } from './lib/ways.ts';
 
 /** The order of section 6. The flags and the odd facts are no steps: the gate applies them to every record that it writes. */
-export const STAGES = ['base', 'places', 'im', 'wikidata', 'objects', 'media', 'routes', 'library'] as const;
+export const STAGES = ['base', 'places', 'im', 'wikidata', 'objects', 'media', 'routes', 'library', 'inscriptions'] as const;
 export type Step = {
   name: string;
   /** An importer of the engine by its name, or a file of the museum (`tools/ingest/oracc.ts`). */
@@ -35,7 +35,7 @@ export type Importer = {
   inputs(reading: Reading, step: Step): string[] | Promise<string[]>;
   run(run: ImportRun, step: Step): StepResult[] | Promise<StepResult[]>;
 };
-const ENGINE_IMPORTERS: Record<string, string> = { base: 'base.ts', selected: 'selected.ts', places: 'places.ts', im: 'im.ts', wikidata: 'wikidata.ts', objects: 'objects.ts', commons: 'commons.ts', routes: 'routes.ts', library: 'library.ts' };
+const ENGINE_IMPORTERS: Record<string, string> = { base: 'base.ts', selected: 'selected.ts', places: 'places.ts', im: 'im.ts', wikidata: 'wikidata.ts', objects: 'objects.ts', commons: 'commons.ts', routes: 'routes.ts', library: 'library.ts', inscriptions: 'inscriptions.ts' };
 
 export const ORDER = 'ingest/order.json';
 /** The steps of an order, or a stop that names every mistake. Pure. */

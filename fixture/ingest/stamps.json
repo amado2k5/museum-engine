@@ -4,33 +4,38 @@
  "steps": [
   {
    "name": "base",
-   "inputs": "6e152567ed6193935da8ea432cf29bf8bae041119e2f29f02027dad7d6ab3dac",
+   "inputs": "a5bcf620f57a7572d493c8d2136438b42a9550373d17f6c6fe315978ffd8a372",
    "after": ""
   },
   {
    "name": "places",
-   "inputs": "bf84804114ce9a3aadf287c2dc9b6e31e6fb35e06d81252a545b6837b9156165",
-   "after": "b73536a7ae7affbf1319cc736e327d753948c9013534a6cef553fa78e29577ef"
+   "inputs": "d5541c4e3848d0f2bf1c294c0255b442a63890869495b272089a8f292a7d7166",
+   "after": "50ff9d6432289d9868b080b97818c18c9485b0636d9fcaea56319a50f12104d2"
   },
   {
    "name": "im",
-   "inputs": "156696f5d7c1990f61e829f26dd348972f50fbab6c3d83fb8a2d72691d7222da",
-   "after": "b57a9396223e71a85f8dbd4e9962b337df94d5d0834e19d9b5cb07f6b7dab254"
+   "inputs": "00890f0d070e1e3f706242198e9c0f40ade7167dba212af35506a49eb43ae885",
+   "after": "aaba9810a9cf67e4832078dcef41305a9165b99bddc9c56b68d66aba95bc1a7e"
   },
   {
    "name": "wikidata",
-   "inputs": "b65c3788589b396ae71191844171ade70d8d3832de0ea6f22ff3ec81c2d5792f",
-   "after": "f527e731097b417ad1f87bfb7b5196338181aa1a548405522ff688ab46c6da01"
+   "inputs": "25dab3a640460fc7afae9a8353f4a73d335bad618d259900978787352a53c17e",
+   "after": "2200bd578c3323a603c8cb676d2b39b7f3a10e133ff5670533e766d03e54ee35"
   },
   {
    "name": "first-objects",
-   "inputs": "586e1f99f2e915b778adf1238ce8964ace7023e37ac3cecc64902838aa4193a4",
-   "after": "1a1e4ffa949212e58c6ac87b0b657fd2f575da861760286af4b09f4406503c66"
+   "inputs": "f3cb9912a7b192d2c707ec8d1a9b018ebd33358b94c97fcf8dc613ffa2e08e0d",
+   "after": "103ca2c3c53c426acf43f2021706c0e0c07f724e5e162191fb035b77dc23d2de"
   },
   {
    "name": "routes",
-   "inputs": "29ca4deaf710fbb455faca7d69fdc8847ceec503c6b37f1459eaaf55a091d5ba",
-   "after": "17a73dce25117a58b5881c8b9f2fc2204d70c9c7450a40f397eaf44ba47c65dc"
+   "inputs": "12b4c755f6196f06b08b83d93fb8a3966be6b789d1084b0123fe2054b9712d72",
+   "after": "2e51f3e848c550c0327231ce8fcbd267e2f8cb6f315fcded99a9656f63f458b1"
+  },
+  {
+   "name": "inscriptions",
+   "inputs": "06738350c547551f16708791d70613c791c833edca6860fdb0fe24f52599d0e6",
+   "after": "103e17da6b21b109180d9df6bfd8df333479b56d4d38d9986edd98fe9d86f5ac"
   }
  ]
 }

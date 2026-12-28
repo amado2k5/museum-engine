@@ -74,6 +74,16 @@
    "terms": "CC BY-SA 4.0",
    "url": "https://islam.museum/",
    "publisher": "islam.museum"
+  },
+  {
+   "id": "source/dharma-nusantara",
+   "kind": "dataset",
+   "label": "Test Edition of Charters",
+   "desc": "A made-up edition in the shape of a real one",
+   "lic": "cc-by-sa",
+   "terms": "CC BY-SA 4.0",
+   "url": "https://charters.example/",
+   "publisher": "Test Publisher"
   }
  ]
 }

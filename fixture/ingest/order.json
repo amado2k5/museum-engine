@@ -31,6 +31,11 @@
    "name": "routes",
    "run": "routes",
    "stage": "routes"
+  },
+  {
+   "name": "inscriptions",
+   "run": "inscriptions",
+   "stage": "inscriptions"
   }
  ]
 }

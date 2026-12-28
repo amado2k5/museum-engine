@@ -199,10 +199,10 @@ export function figureParts(store: Pick<Store, 'byId' | 'schema'>, mediaId: stri
   return { state: 'shown', image, full: src(f.w.at(-1)!), ...(play ? { player: play } : {}), ...caption };
 }
 
-/** The texts of an inscription, each with its credit and the licence of its edition beside it, as CC BY and CC BY-SA ask. */
+/** The texts of an inscription, each with its credit and the licence of its edition beside it, as CC BY and CC BY-SA ask. In an edition or a transliteration "/" is the end of a line on the stone. */
 export function textsOfStone(texts: RecordView['texts']): Raw | '' {
   if (!texts.length) return '';
-  return h`${texts.map((x) => h`<figure class="m-text"><p class="m-text-role">${x.title}</p><blockquote>${x.text.split('\n').map((l) => h`<p>${name(l, x.lang)}</p>`)}</blockquote><figcaption class="credit">${t('rec.text.by', x.credit)}${x.licence ? h`, ${x.licence.url ? h`<a href="${x.licence.url}" rel="external license">${x.licence.label}</a>` : x.licence.label}` : ''}${cites(x.note)}</figcaption></figure>`)}`;
+  return h`${texts.map((x) => h`<figure class="m-text"><p class="m-text-role">${x.title}</p><blockquote>${x.text.split(x.role === 'translation' ? '\n' : /\s*[/\n]\s*/).filter(Boolean).map((l) => h`<p>${name(l, x.lang)}</p>`)}</blockquote><figcaption class="credit">${t('rec.text.by', x.credit)}${x.licence ? h`, ${x.licence.url ? h`<a href="${x.licence.url}" rel="external license">${x.licence.label}</a>` : x.licence.label}` : ''}${cites(x.note)}</figcaption></figure>`)}`;
 }
 
 /**

@@ -20,7 +20,10 @@ test('the smoke test of a deploy passes on the build of Testland', async (t) => 
   // Each data file says its licence in words too, and a licence that asks to share alike stands in the name of its file.
   const files = JSON.parse(readFileSync(join(dist, 'data', 'index.json'), 'utf8')).files;
   const words = readFileSync(join(dist, 'data', 'LICENCES.txt'), 'utf8');
-  for (const f of files) assert.ok(words.includes(`${f.file.slice(6)}: ${f.licence}\n${f.credit.map((c) => `  credit: ${c.name}, ${c.licence}`).join('')}`), f.file);
+  for (const f of files) {
+    const credit = f.credit.map((c) => `  credit: ${c.name}${c.licence ? `, ${c.licence}` : ''}${c.page ? `, ${c.page}` : ''}`).join('\n');
+    assert.ok(words.includes(`${f.file.slice(6)}: ${f.licence}\n${credit}${credit ? '\n' : ''}`), f.file);
+  }
   assert.ok(files.some((f) => f.file === '/data/object.cc-by-sa-4.0.jsonl.gz' && f.licence === 'CC BY-SA 4.0'));
   // The media index of Testland names files that do not exist. The preview cards are the ones that a page names.
   const index = join(FIXTURE, 'derived', 'media');

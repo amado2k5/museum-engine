@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { deflateRawSync } from 'node:zlib';
+import { zipOf as zip } from './lib/zip-made.ts';
 import { namesIn, languageFaults, type BlockReader } from '../tools/ingest/lib/names-in.ts';
 import { currentUnits, settingFaults, type PleiadesPlace, type PlacesInput } from '../tools/ingest/lib/places-build.ts';
 import { pointsByCode, tablesIn } from '../tools/ingest/lib/tables.ts';
@@ -20,20 +20,6 @@ const q = (n: number): string => `Q${90000000 + n}`;
 const town = (n: number, label: string, more: Made = {}) => place(n, T.town, label, more);
 const village = (n: number, label: string, more: Made = {}) => place(n, T.village, label, more);
 const person = (n: number, c: Made['c']) => item(q(n), { l: { en: `Test Person ${n}` }, c: { P31: [T.human], ...c } });
-/** A zip archive of these files, packed. */
-function zip(files: Record<string, string | Buffer>): Buffer {
-  const [parts, list]: Buffer[][] = [[], []];
-  let at = 0;
-  for (const [name, content] of Object.entries(files)) {
-    const data = deflateRawSync(content), local = Buffer.alloc(30), entry = Buffer.alloc(46);
-    local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(name.length, 26);
-    entry.writeUInt32LE(0x02014b50, 0); entry.writeUInt16LE(8, 10); entry.writeUInt32LE(data.length, 20); entry.writeUInt16LE(name.length, 28); entry.writeUInt32LE(at, 42);
-    parts.push(local, Buffer.from(name), data); list.push(entry, Buffer.from(name)); at += 30 + name.length + data.length;
-  }
-  const end = Buffer.alloc(22);
-  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(Object.keys(files).length, 10); end.writeUInt32LE(at, 16);
-  return Buffer.concat([...parts, ...list, end]);
-}
 const YEAR = (y: number) => ({ t: `${y < 0 ? '-' : '+'}${String(Math.abs(y)).padStart(4, '0')}-00-00` });
 
 // ---- Names ------------------------------------------------------------------------------------------------------------------------------

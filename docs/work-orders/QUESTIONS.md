@@ -33,6 +33,8 @@ Form of a question:
 | 2026-12-27 | E-13 | The graph's hand-read statements do not hold `from_place` yet | a person | 27 December 2026 |
 | 2026-12-27 | E-01 | A place whose only names are in Arabic letters: is it a record? | Fable | 27 December 2026 |
 | 2026-12-27 | E-01 | Do pages that a program made say that a place is known? | Fable | 27 December 2026 |
+| 27 December 2026 | E-11 | Iraq has 155,488 texts in Oracc, and the contract stops at 20,000 | Fable | |
+| 27 December 2026 | E-11 | The content-safety rule holds one Old Javanese charter (entry 18) | a person | |
 
 ## 27 December 2026 · E-15 · May a page link to a view of the moving map?
 
@@ -244,4 +246,27 @@ The original range of 1,450 to 1,960 was measured before E41. On the same 90 par
 **The case.** The contract said that the build shows a road on the pages of its stops. It does not: `site/lib/store.ts` builds the ties of a record from `rel` alone. The order asks for an importer and a map tool, no new group on a place page.
 **The options.** (a) a later change of the engine: a group "Roads through this place" from `stops`. (b) the road page alone lists the places.
 **What the work does meanwhile.** (b). The road page links to each place.
+**Answer.**
+
+## 27 December 2026 · E-11 · Iraq has 155,488 texts in Oracc, and the contract stops at 20,000
+
+**The case.** `contracts/inscriptions.md`, section 3.6, rule 6, says to count the P numbers with a find-spot in each country before the reader is written, and to stop over 20,000. Counted on 27 December 2026 from the archives (P numbers, each once):
+
+| | Archives | With an open statement | P numbers | Naming a place | In the country | In more than one project |
+|---|---|---|---|---|---|---|
+| Syria | 11 | 11 | 2,150 | 2,078 | about 1,800 | 379 |
+| Iraq | 197 | 197 (`epsd2-literary` is held all the same) | 201,306 | 160,422 | 155,488 by a word pattern; 108,039 of them with a text, 9,606 with a translation named | 133,595 |
+| Turkey (eCUT) | 1 | its statement says CC0, the manifest line CC BY-SA 3.0: the stricter one wins | **0** (769 Q numbers, 336 X) | – | – | – |
+
+The graph of one museum may take 170,000 records (`limits` in `derived/graph-plan.json`); the pages of so many texts were never measured.
+**The options.** (a) Syria alone: about 1,800 records, with a table of about a dozen place words. (b) Also Iraq, with a cap: the 9,606 texts with a translation, or fewer (royal inscriptions first). A page without a translation says little to a visitor.
+(c) All of Iraq: the pages, the search and the graph would need another design. (d) For eCUT a rule of its own: rule 2 (a Q number is no object) leaves out all of its texts. Whether each of its Q numbers is one stone was not checked.
+**What the work does meanwhile.** The stricter reading: no text of Oracc or eCUT is read. The step counts the archives and says so in its report. The other four editions do not depend on it. The builder would take (a) now and (b) with the 9,606.
+**Answer.**
+
+## 27 December 2026 · E-11 · The content-safety rule holds one Old Javanese charter (entry 18)
+
+**The case.** One inscription of DHARMA has a word in its text and its translation that entry 18 of the list matches. The gate holds the record back, as it must. It stands in the blocked report by its number alone.
+**The options.** (a) It stays held: one record of 311. (b) A person who may read the list adds an exception for this one record, in the form that the list has for exceptions.
+**What the work does meanwhile.** The stricter reading, (a).
 **Answer.**

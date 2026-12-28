@@ -15,18 +15,18 @@ const CUP = 'objects/cup.json', PICTURE = 'pictures/cup.png', NEXT = ['--on', '2
 const later = (more: object = {}) => ({ timestamp_utc: '2026-12-27T10:00:00Z', ...more });
 
 test('the first import gives the committed records, byte for byte, and a second run does nothing', (t) => {
-  const m = new TestMuseum(t, { places: true, im: true, wikidata: true });
+  const m = new TestMuseum(t, { places: true, im: true, wikidata: true, inscriptions: true });
   const plan = m.ingest(['--plan']);
   assert.equal(plan.code, 0, plan.text);
   assert.match(plan.text, /write {2}object\/test-cup/);
   assert.ok(!m.has('ingest/ledger') && !m.record('object/test-cup'), 'a plan writes nothing');
   const first = m.ingest();
   assert.equal(first.code, 0, first.text);
-  for (const f of ['data/object/selected-first-00.jsonl', 'data/media/selected-first-00.jsonl', 'data/place/places-00.jsonl', 'data/person/im-00.jsonl', 'data/person/wikidata-00.jsonl', 'data/event/im-00.jsonl', 'data/place/im-00.jsonl', 'data/source/im-00.jsonl', 'ingest/reports/im.md', 'ingest/reports/places.md', 'ingest/ledger/test-collection.jsonl', 'ingest/ledger/wikidata.jsonl', 'ingest/reports/joins.md', 'ingest/reports/missing.json']) assert.equal(m.read(f), readFileSync(join(ENGINE, 'fixture', f), 'utf8'), f);
+  for (const f of ['data/object/selected-first-00.jsonl', 'data/media/selected-first-00.jsonl', 'data/object/inscriptions-00.jsonl', 'ingest/reports/inscriptions.md', 'data/place/places-00.jsonl', 'data/person/im-00.jsonl', 'data/person/wikidata-00.jsonl', 'data/event/im-00.jsonl', 'data/place/im-00.jsonl', 'data/source/im-00.jsonl', 'ingest/reports/im.md', 'ingest/reports/places.md', 'ingest/ledger/test-collection.jsonl', 'ingest/ledger/wikidata.jsonl', 'ingest/reports/joins.md', 'ingest/reports/missing.json']) assert.equal(m.read(f), readFileSync(join(ENGINE, 'fixture', f), 'utf8'), f);
   const before = m.snapshot();
   const second = m.ingest(NEXT);
   assert.equal(second.code, 0, second.text);
-  assert.match(second.text, /base: nothing new\nplaces: nothing new\nim: nothing new\nwikidata: nothing new\nfirst-objects: nothing new/);
+  assert.match(second.text, /base: nothing new\nplaces: nothing new\nim: nothing new\nwikidata: nothing new\nfirst-objects: nothing new\nroutes: nothing new\ninscriptions: nothing new/);
   assert.deepEqual(m.snapshot(), before);
 });
 
@@ -232,6 +232,8 @@ test('the order of the stages is fixed', () => {
   const step = (name: string, stage: string, more: object = {}) => ({ name, run: 'base', stage, ...more });
   assert.equal(readOrder({ steps: [step('a', 'base'), step('b', 'objects'), step('c', 'objects')] }).length, 3);
   assert.throws(() => readOrder({ steps: [step('a', 'objects'), step('b', 'places')] }), /order of the stages is fixed/);
+  assert.equal(readOrder({ steps: [step('a', 'library'), step('b', 'inscriptions')] }).length, 2);
+  assert.throws(() => readOrder({ steps: [step('a', 'inscriptions'), step('b', 'library')] }), /"b" is of the stage library, which comes before inscriptions/);
   assert.throws(() => readOrder({ steps: [step('a', 'flags')] }), /"stage" is one of/);
   assert.throws(() => readOrder({ steps: [step('a', 'base', { run: '../x.ts' })] }), /"run" is one of/);
   assert.throws(() => readOrder({ steps: [step('a', 'base', { run: 'selected' })] }), /"list" names a file/);

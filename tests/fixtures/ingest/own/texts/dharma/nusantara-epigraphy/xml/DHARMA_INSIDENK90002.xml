@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TEI xmlns="http://www.tei-c.org/ns/1.0" xml:lang="eng"><teiHeader><fileDesc><titleStmt><title>Test stone (ca. 8th c. CE)</title>
+<respStmt><resp>intellectual authorship of edition</resp><persName><forename>Test</forename> <surname>Editor</surname></persName></respStmt></titleStmt>
+<publicationStmt><availability><licence target="https://creativecommons.org/licenses/by-sa/4.0/"><p>CC BY-SA 4.0</p></licence></availability></publicationStmt></fileDesc></teiHeader>
+<text><body><div type="edition" xml:lang="omy-Latn"><p><lb n="1"/>testa <del rend="corrected">tes</del> testam</p></div>
+<div type="translation"><p>TRANSLATION</p></div></body></text></TEI>

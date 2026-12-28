@@ -27,16 +27,17 @@ export class TestMuseum {
   /**
    * `fresh`: as before the first import. The lines of the museum's own manifest become a harvest, whose files a test can change.
    * `places`: with the step of that name and its small harvest (tests/lib/places-harvest.ts); a fresh museum has it only when a test asks.
+   * `inscriptions`: with that step and its two made-up editions.
    * `im`: with the step of that name, which reads a made-up islam.museum (tests/lib/im-repo.ts); it needs the places.
    */
-  constructor(t: { after(f: () => void): void }, { fresh = true, places = !fresh, im = !fresh, wikidata = !fresh }: { fresh?: boolean; places?: boolean; im?: boolean; wikidata?: boolean } = {}) {
+  constructor(t: { after(f: () => void): void }, { fresh = true, places = !fresh, im = !fresh, wikidata = !fresh, inscriptions = !fresh }: { fresh?: boolean; places?: boolean; im?: boolean; wikidata?: boolean; inscriptions?: boolean } = {}) {
     t.after(() => rmSync(this.dir, { recursive: true, force: true }));
     cpSync(join(ENGINE, 'fixture'), this.root, { recursive: true, filter: (f) => !f.startsWith(join(ENGINE, 'fixture', 'dist')) });
     cpSync(join(ENGINE, 'tests', 'fixtures', 'private'), this.private, { recursive: true });
     // The test museum shows the reference theme, which its site/museum.ts names beside its own folder.
     symlinkSync(join(ENGINE, 'site'), join(this.dir, 'site'));
     if (fresh) {
-      for (const f of ['ingest/ledger', 'ingest/reports', 'ingest/stamps.json', 'data/object/selected-first-00.jsonl', 'data/media/selected-first-00.jsonl']) rmSync(join(this.root, f), { recursive: true });
+      for (const f of ['ingest/ledger', 'ingest/reports', 'ingest/stamps.json', 'data/object/selected-first-00.jsonl', 'data/media/selected-first-00.jsonl', 'data/object/inscriptions-00.jsonl']) rmSync(join(this.root, f), { recursive: true });
       cpSync(OWN, this.raw, { recursive: true });
       rmSync(join(this.root, 'data/place/places-00.jsonl'));
       rmSync(join(this.root, 'data/person/wikidata-00.jsonl'), { force: true });
@@ -56,6 +57,13 @@ export class TestMuseum {
         rmSync(join(this.root, 'ingest/places.json'));
         const order = this.json<{ steps: { name: string }[] }>('ingest/order.json');
         this.write('ingest/order.json', { ...order, steps: order.steps.filter((s) => s.name !== 'places') });
+      }
+      if (!inscriptions) {
+        rmSync(join(this.raw, 'texts'), { recursive: true });
+        lines = lines.split('\n').filter((l) => !l.includes('"texts/dharma/')).join('\n');
+        rmSync(join(this.root, 'ingest/inscriptions.json'));
+        const order = this.json<{ steps: { name: string }[] }>('ingest/order.json');
+        this.write('ingest/order.json', { ...order, steps: order.steps.filter((s) => s.name !== 'inscriptions') });
       }
       rmSync(join(this.root, 'ingest/own-manifest.jsonl'));
       mkdirSync(join(this.raw, 'manifests'));

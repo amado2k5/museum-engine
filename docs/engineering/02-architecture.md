@@ -735,7 +735,7 @@ read their settings from the museum's `ingest/*.json`. Importers of sources that
 texts for Syria) live in `tools/ingest/` of that museum and use the same gate.
 
 The order of the first run decides who gets the plain slug: base lists → places → islam.museum's records →
-Wikidata → objects → media → routes → library. `ingest/order.json` names the stage of each step, and another order is refused.
+Wikidata → objects → media → routes → library → inscriptions. `ingest/order.json` names the stage of each step, and another order is refused.
 
 ## 15. What a copied engine carries without the old country's name
 

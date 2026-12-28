@@ -1,14 +1,16 @@
 // Reading an identifier in a file of the harvest. No identifier is typed: it counts when the file has it, and when the name that
 // stands beside it there is the name that is meant (docs/engineering/03-data-and-ingest.md, section 7). Pure.
 import { gunzipSync } from 'node:zlib';
+import { readCsv } from './holders-read.ts';
 import { normName } from './resolve.ts';
 
-/** The JSON values in a file of the harvest: one for .json, one for each line for .jsonl, both also gzipped. */
+/** The JSON values in a file of the harvest: one for .json, one for each line for .jsonl, one for each row of a table (.csv, by its heads), all also gzipped. */
 export function jsonOf(path: string, bytes: Buffer): unknown[] {
   try {
     const text = (path.endsWith('.gz') ? gunzipSync(bytes) : bytes).toString('utf8');
     const name = path.replace(/\.gz$/, '');
     if (name.endsWith('.json')) return [JSON.parse(text)];
+    if (name.endsWith('.csv')) return readCsv(text);
     if (/\.(?:jsonl|ndjson)$/.test(name)) return text.split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l) as unknown);
   } catch { /* A file that is not what its name says holds nothing to read. */ }
   return [];

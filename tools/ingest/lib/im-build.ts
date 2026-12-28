@@ -5,7 +5,7 @@
 import { wordsOf } from './words-of.ts';
 import { slugify, isSlug } from './slug.ts';
 import { firstSentence } from './sentence.ts';
-import { languageOf, nearYear, readDate, saysDate, type KeptNote, type ReadDate } from './im-dates.ts';
+import { languageOf, nearYear, readDate, saysDate, unverifiedLifeDate, type KeptNote, type ReadDate } from './im-dates.ts';
 import { HOME, imSource, shortOf, type ImRec, type ImSettings } from './im-read.ts';
 import { lineOfWork } from './living.ts';
 import { blockReader, namesIn, type BlockReader, type NameLanguages } from './names-in.ts';
@@ -124,9 +124,11 @@ const add = (o: Record<string, number>, k: string): void => { o[k] = (o[k] ?? 0)
 
 /** True when a person can be alive: no death, and born in or after `from`, or with no date at all (contracts/im.md, section 5). A year in which somebody was at work counts as a date. */
 export function canBeLiving(r: ImRec, from: number): boolean {
-  if (clsOf(r.id) !== 'person' || saysDate(r.died) || (r.died && typeof r.died === 'object')) return false;
+  if (clsOf(r.id) !== 'person') return false;
+  if (r.died && typeof r.died === 'object' && !unverifiedLifeDate(r.died, r.summary)) return false;
   const year = (v: unknown): number | undefined => { const d = readDate(v); return d?.v?.y ?? nearYear((v as { hijri?: unknown } | undefined)?.hijri); };
-  const y = year(r.born) ?? year(r.floruit);
+  const birth = unverifiedLifeDate(r.born, r.summary) ? undefined : year(r.born);
+  const y = birth ?? year(r.floruit);
   return y === undefined || y >= from;
 }
 
@@ -267,6 +269,13 @@ export function buildIm(input: ImInput): ImResult {
     const [a, b] = DATES[cls]!;
     const span = (v: unknown): [unknown, unknown] => (v && typeof v === 'object' && ('start' in v || 'end' in v) ? [(v as { start?: unknown }).start, (v as { end?: unknown }).end] : [v, undefined]);
     const first = span(r[a]), given = { start: first[0], end: b ? span(r[b])[0] : first[1] };
+    if (cls === 'person') {
+      for (const k of ['start', 'end'] as const) {
+        if (!unverifiedLifeDate(given[k], r.summary)) continue;
+        dateRows.push(`\`${r.id}\`, ${k}: unverified date from the automated enrichment pass`);
+        given[k] = undefined;
+      }
+    }
     const dates: { start?: DateV; end?: DateV } = {}, kept: Record<string, KeptNote> = {};
     const facts: NonNullable<Rec['facts']> = [];
     for (const k of ['start', 'end'] as const) {

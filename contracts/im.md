@@ -97,6 +97,7 @@ The chosen records cite 773 (Turkey), 506 (Iraq), 494 (Syria) and 311 (Indonesia
 6. `calendar` is copied. `hijri` goes into the note: "AH 604". Without `edtf`, `hijri` alone gives **no** year. The fact `date` keeps it ("died AH 604"), and the record counts as undated. A person with a Hijri year of death is dead.
 7. `status` "legend", "tradition" or "debated" goes into the note in plain words: "by tradition". So does all else that makes a date less sure: `derived: true` is "a converted date", `?` is "uncertain", and a `precision` that is coarser than the date is "known to the decade"; a day or month that `precision` does not vouch for is not copied. The note of islam.museum itself, often in Arabic, goes to `x.im.dates`.
 8. Anything else: no date, listed.
+9. For a person's birth or death, follow the source museum's `scripts/build-graph.ts`. A note containing `Date-enrichment pass` without a citation needs a year in the person's own summary. Match the CE year or the corresponding Hijri year within one year, including Arabic and Persian digits. List each unverified date in the report and omit it from the copy, date comparisons and the living-person decision.
 
 ### 3.2 Relations
 

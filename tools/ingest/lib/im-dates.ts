@@ -50,6 +50,25 @@ export const plainNote = (v: unknown): string => (typeof v === 'string' ? v.repl
 export const languageOf = (t: string): string => ((t.match(/\p{Script=Arabic}/gu)?.length ?? 0) > (t.match(/\p{Script=Latin}/gu)?.length ?? 0) ? 'ar' : 'en');
 
 const isDate = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/** Match the birth and death check in islam.museum's scripts/build-graph.ts. A year repeated in
+ * the person's own summary counts, including a Hijri year within one year of the conversion. */
+export function unverifiedLifeDate(date: unknown, summary: unknown): boolean {
+  if (!isDate(date) || !String(date.note ?? '').includes('Date-enrichment pass')) return false;
+  if (Array.isArray(date.sources) && date.sources.length) return false;
+  const year = /^0*(\d+)/.exec(String(date.edtf ?? ''));
+  if (!year || !isDate(summary)) return true;
+  const ce = Number(year[1]);
+  const ah = Math.round((ce - 622) * 1.0307);
+  for (const text of Object.values(summary)) {
+    const digits = String(text).replace(/[٠-٩۰-۹]/g, (c) => String(c.charCodeAt(0) - (c <= '٩' ? 0x660 : 0x6f0)));
+    for (const value of digits.match(/\d{2,4}/g) ?? []) {
+      const n = Number(value);
+      if (n === ce || (ah > 0 && Math.abs(ah - n) <= 1)) return false;
+    }
+  }
+  return true;
+}
 /** True when a field says anything of a date, also when it gives no year. */
 export const saysDate = (v: unknown): boolean => isDate(v) && ['edtf', 'hijri', 'note'].some((k) => String(v[k] ?? '').trim() !== '');
 

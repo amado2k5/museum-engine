@@ -231,6 +231,22 @@ test('contested; a record with several positions has no first sentence and waits
   assert.match(rows(b, /writer/), /event\/e/);
 });
 
+test('a generated life date needs a citation or a year in the person’s summary', () => {
+  const date = { edtf: '1207~', derived: true, note: 'Date-enrichment pass; source: a book' };
+  const relations = [rel('lived_in', 'place/a')];
+  const b = build({
+    'place/a': IN,
+    'person/held': { born: date, died: { ...date, edtf: '1280' }, relations },
+    'person/ce': { born: date, summary: { en: 'Born in 1207.' }, relations },
+    'person/ah': { born: date, summary: { ar: 'ولد سنة ٦٠٤' }, relations },
+    'person/cited': { born: { ...date, sources: ['source/book'] }, relations },
+  });
+  const held = b.rec('person/held')!;
+  assert.deepEqual([held.start, held.end, held.x, held.rel], [undefined, undefined, undefined, undefined]);
+  assert.equal(b.counts.living, 1);
+  for (const id of ['ce', 'ah', 'cited']) assert.equal(b.rec('person/' + id)?.start?.y, 1207);
+});
+
 test('a person who may be living loses kin, the day of birth, the dwelling and the sentence, and keeps the work', () => {
   const life = { born: { edtf: '1960-05-06', hijri: '1379-11-09', note: 'A note with the day.' }, roles: ['writer'], summary: { en: 'A long sentence about a person who lives today.' } };
   const b = build({ 'place/a': IN, 'person/p': { ...life, relations: [rel('lived_in', 'place/a'), rel('born_in', 'place/a'), rel('child_of', 'person/q')] }, 'person/q': { died: { edtf: '1990' }, relations: [rel('born_in', 'place/a'), rel('parent_of', 'person/p')] }, 'person/nothing': { relations: [rel('lived_in', 'place/a')] }, 'person/worked': { floruit: { edtf: '1261' }, relations: [rel('lived_in', 'place/a')] } });

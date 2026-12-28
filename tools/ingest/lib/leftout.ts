@@ -4,7 +4,8 @@
 import { join } from 'node:path';
 import { findBlocked } from '../../safety/blocked.ts';
 import { country } from '../../lib/config.mjs';
-import { classify, ids, isSite, moreEntities, val, type WdEntity, type WdLabel } from './wd.ts';
+import { best, classify, ids, isSite, moreEntities, quals, val, type WdEntity, type WdLabel, type WdTime } from './wd.ts';
+import { dateFromWikidata } from './chronology.ts';
 import { museumSchema, schema } from '../../lib/schema.ts';
 
 /** The reasons, in the words of the brief of the report. */
@@ -24,6 +25,12 @@ export type KeepRules = {
   asked: Set<string>;
   /** The museum's own caution (schema/caution.json). */
   keep: Set<string>;
+  /** The Wikidata importer supplies the two lists of people and the museum's importance and privacy rules. */
+  living?: { named: ReadonlySet<string>; important: ReadonlySet<string>; bornFrom: number; longAgo: RegExp };
+  /** Offices held by a person who passed the first selection. */
+  heldOffices?: ReadonlySet<string>;
+  /** The second article language for people, alongside English. */
+  personLanguage?: 'ar' | 'tr';
   personDesc: RegExp;
   personOccupation: RegExp;
   eventDesc: RegExp;
@@ -63,6 +70,29 @@ export function substance(e: WdEntity): boolean {
 
 const out = (why: Why, reason: string): Verdict => ({ keep: false, why, reason });
 
+/** A missing or unknown date of death gives no evidence that the person has died. */
+export function possiblyLiving(e: WdEntity, r: KeepRules, living: NonNullable<KeepRules['living']>): boolean {
+  const years = (property: string) => best(e, property).flatMap((claim) => {
+    const year = dateFromWikidata(val<WdTime>(claim))?.y;
+    return year === undefined ? [] : [year];
+  });
+  if (years('P570').length) return false;
+  const births = years('P569');
+  if (births.length) return Math.max(...births) >= living.bornFrom;
+  const work = ['P2031', 'P2032', 'P1317'].flatMap(years);
+  for (const office of best(e, 'P39')) {
+    const q = quals(office);
+    for (const key of ['P580', 'P582']) {
+      const year = dateFromWikidata(q[key] as WdTime | undefined)?.y;
+      if (year !== undefined) work.push(year);
+    }
+  }
+  if (work.length && Math.max(...work) < 1900) return false;
+  const labels = [...ids(e, 'P106'), ...ids(e, 'P39')].map(r.labelOf);
+  const words = [e.den, ...labels].join(' ');
+  return !living.longAgo.test(words) && !/\b(?:1[0-8]\d\d|[1-9]\d\d)\b/.test(words);
+}
+
 /**
  * Whether the Wikidata tool keeps a stored entity, and the class and kind it gets. An entity of the class `place`
  * is "kept" here: the places tool decides about it. The order of the tests is the order of the tool; the words of
@@ -80,9 +110,15 @@ export function verdict(e: WdEntity, r: KeepRules): Verdict {
   // An entity that schema/wikidata-more.json asks for has a record already, or a page that needs one.
   if (r.thin.has(kind) && !r.asked.has(e.q) && !substance(e) && !(cls === 'monument' && isSite(e))) return out('another reason', `skip: thin ${kind}`);
   if (cls === 'person') {
-    if (!(e.sl.en || e.sl.ar || e.c.P39 || e.c.P97 || r.asked.has(e.q))) return out('another reason', 'skip: person with no article and no office');
+    if (!(e.sl.en || e.sl[r.personLanguage ?? 'ar'] || e.c.P39 || e.c.P97 || (!r.living && r.asked.has(e.q)))) return out('another reason', 'skip: person with no article and no office');
+    if (r.living && e.nsl < 10 && !r.living.named.has(e.q) && !r.living.important.has(e.q) && possiblyLiving(e, r, r.living)) {
+      return out('another reason', 'skip: a person who may be living with neither a list entry nor sufficient importance');
+    }
     const occ = ids(e, 'P106').map((q) => r.labelOf(q) ?? '').join(' | ');
     if (!r.keep.has(e.q) && (r.personOccupation.test(occ) || r.personDesc.test(e.den ?? ''))) return out('another reason', 'skip: caution (the description of a person)');
+  }
+  if (cls === 'topic' && kind === 'office' && r.heldOffices && !r.heldOffices.has(e.q)) {
+    return out('another reason', 'skip: office without a kept holder');
   }
   if (cls === 'event' && !r.keep.has(e.q) && r.eventDesc.test(e.den ?? '')) return out('another reason', 'skip: caution (the description of an event)');
   if (r.sensitive.some((p) => ids(e, p).some((q) => r.blockedRefs.has(q)))) return out('the content-safety block', 'skip: content-safety (linked to a listed organisation)');

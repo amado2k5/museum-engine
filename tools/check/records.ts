@@ -3,17 +3,18 @@
 import { forbiddenTies } from '../ingest/lib/living.ts';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { closedFault, closedSources, dataSources } from '../../site/lib/licence.ts';
+import { closedFault, closedSources, dataSources, ochaPosition } from '../../site/lib/licence.ts';
 import type { R, Store } from '../../site/lib/store.ts';
 import { licenceDisagreements, normaliseLicence } from '../ingest/lib/licence.ts';
 import { sourceRecordFaults } from './source-records.ts';
 import { unflaggedProphet } from '../ingest/lib/no-depiction.ts';
-import { wordsOf } from '../ingest/lib/words-of.ts';
+import { imCredit, wordsOf } from '../ingest/lib/words-of.ts';
 import { recordLine } from '../ingest/lib/jsonl.ts';
 import { isSlug } from '../ingest/lib/slug.ts';
 import { CLASSES, type Rec } from '../ingest/lib/types.ts';
 import { ENGINE } from '../lib/paths.ts';
-import { schema } from '../lib/schema.ts';
+import { museumSchema, schema } from '../lib/schema.ts';
+import { officialLawFaults } from '../ingest/lib/official-law.ts';
 import { ROOT, type Check, type Problem } from './lib.ts';
 
 const DATA = join(ROOT, 'data');
@@ -115,19 +116,9 @@ export function entityProblems(entities: { wikidata: string; label: string }[], 
 }
 
 /** What a museum adds to the licence class `official` in its own schema/licences.json: the law that takes such a text out of copyright, and where to read it. */
-export type OfficialClass = { law?: unknown; law_source?: unknown };
-/**
- * What is missing when a museum copies material as `official`. Whether an official text is free is a question of the law of
- * one country, so the engine cannot answer it for eight. `sources` are the ids of the records of sources. Pure.
- */
-export function officialFaults(used: readonly string[], cls: OfficialClass, sources: ReadonlySet<string>): string[] {
+export function officialFaults(used: readonly string[], law: unknown, sources: ReadonlySet<string>): string[] {
   if (!used.length) return [];
-  const who = `${used.length} record${used.length > 1 ? 's have' : ' has'} the licence class "official" or "law-text" (first: ${used[0]})`;
-  const out: string[] = [];
-  if (typeof cls.law !== 'string' || !cls.law.trim()) out.push(`${who}, and the museum names no law: write classes.official.law in its own schema/licences.json (the law and its article)`);
-  const from = cls.law_source;
-  if (typeof from !== 'string' || !(/^https:\/\/[^\s/]+\.[^\s]+$/.test(from) || sources.has(from))) out.push(`${who}, and classes.official.law_source of the museum's schema/licences.json is neither an https address nor a record of a source`);
-  return out;
+  return officialLawFaults(law, sources).map((fault) => `${used.length} official record(s), first ${used[0]}: ${fault}`);
 }
 
 export const schemaCheck: Check = {
@@ -199,7 +190,7 @@ export const schemaCheck: Check = {
       if (listedIds.has(rec.id)) listedPeople.set(rec.id, { label: rec.label, ext: rec.ext, flags: rec.flags });
       if (rec.ext?.wikidata && entityIds.has(rec.ext.wikidata)) ofEntities.push({ id: rec.id, ext: rec.ext, flags: rec.flags });
     });
-    for (const message of officialFaults(official, (licences.official ?? {}) as OfficialClass, new Set([...ids].filter((id) => id.startsWith('source/'))))) problems.push({ file: 'schema/licences.json', message });
+    for (const message of officialFaults(official, museumSchema('official-law', null), new Set([...ids].filter((id) => id.startsWith('source/'))))) problems.push({ file: 'schema/official-law.json', message });
     for (const message of listedProblems(listed, listedPeople)) problems.push({ file: 'schema/no-depiction.json', message });
     for (const message of entityProblems(entities, ofEntities)) problems.push({ file: 'schema/no-depiction.json', message });
     return problems;
@@ -286,12 +277,15 @@ export function sourceFaults(rec: Rec, known: ReadonlySet<string>): string[] {
   // Who wrote the words, where that is not the source of the fact (tools/ingest/lib/words-of.ts). To say it is free; to say it wrongly is a fault.
   const noted = Boolean(rec.start?.note || rec.end?.note || rec.rel?.some((e) => e[2]?.note));
   for (const [k, there] of [['notes', noted], ['im', rec.x?.im !== undefined]] as const) if (at[k] !== undefined) { if (there) field(at[k], `the words of "${k}"`); else out.push(`${rec.id}: x.s names a source for "${k}", which the record does not have`); }
+  for (const k of ['notes', 'im']) if (at[k] !== undefined && !imCredit(rec, at[k])) {
+    out.push(`${rec.id}: x.s.${k} requires the original islam.museum citation at source 0 on an ingest/im copy`);
+  }
   if (lines && typeof lines === 'object') field(at.chapter_lines, 'the lines of the chapters', Object.keys(lines));
   return out;
 }
 
 /**
- * `x.facts_only` lists the sources under CC BY-SA from which a record takes facts alone, so that they do not count for the terms of its data file
+ * `x.facts_only` lists the sources under CC BY-SA or the approved OCHA gazetteers from which a record takes facts alone, so that they do not count for the terms of its data file
  * (contracts/inscriptions.md, section 1a). Any words of such a source in the record make the list false, in whatever field they stand (`wordsOf`). `licence` gives the class of a source. Pure.
  */
 export function factsOnlyFaults(rec: Rec, licence: (id: string) => string | undefined): string[] {
@@ -301,7 +295,7 @@ export function factsOnlyFaults(rec: Rec, licence: (id: string) => string | unde
   const out: string[] = [];
   for (const id of only as string[]) {
     if (!rec.src.some((s) => s.id === id)) out.push(`${rec.id}: x.facts_only names ${id}, which is no source of the record`);
-    else if (licence(id) !== 'cc-by-sa') out.push(`${rec.id}: x.facts_only names ${id}, which is not under CC BY-SA: the key is for such sources alone`);
+    else if (licence(id) !== 'cc-by-sa' && !ochaPosition(rec as unknown as R, id, licence(id))) out.push(`${rec.id}: x.facts_only names ${id}, which is not under CC BY-SA: only a documented OCHA position may also use this key`);
   }
   for (const w of wordsOf(rec)) for (const id of w.sources) if (only.includes(id)) out.push(`${rec.id}: ${w.what} rests on ${id}, and x.facts_only says that the record takes facts alone from it`);
   return out;

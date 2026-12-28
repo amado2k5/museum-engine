@@ -5,8 +5,10 @@
   "im": "im",
   "inscriptions": "inscriptions",
   "places": "places",
+  "routes": "routes",
   "schema": "base",
-  "selected-first": "first-objects"
+  "selected-first": "first-objects",
+  "wikidata": "wikidata"
  },
  "heirs": {},
  "open": {

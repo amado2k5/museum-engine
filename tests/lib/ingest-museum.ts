@@ -30,7 +30,7 @@ export class TestMuseum {
    * `inscriptions`: with that step and its two made-up editions.
    * `im`: with the step of that name, which reads a made-up islam.museum (tests/lib/im-repo.ts); it needs the places.
    */
-  constructor(t: { after(f: () => void): void }, { fresh = true, places = !fresh, im = !fresh, inscriptions = !fresh }: { fresh?: boolean; places?: boolean; im?: boolean; inscriptions?: boolean } = {}) {
+  constructor(t: { after(f: () => void): void }, { fresh = true, places = !fresh, im = !fresh, wikidata = !fresh, inscriptions = !fresh }: { fresh?: boolean; places?: boolean; im?: boolean; wikidata?: boolean; inscriptions?: boolean } = {}) {
     t.after(() => rmSync(this.dir, { recursive: true, force: true }));
     cpSync(join(ENGINE, 'fixture'), this.root, { recursive: true, filter: (f) => !f.startsWith(join(ENGINE, 'fixture', 'dist')) });
     cpSync(join(ENGINE, 'tests', 'fixtures', 'private'), this.private, { recursive: true });
@@ -40,12 +40,16 @@ export class TestMuseum {
       for (const f of ['ingest/ledger', 'ingest/reports', 'ingest/stamps.json', 'data/object/selected-first-00.jsonl', 'data/media/selected-first-00.jsonl', 'data/object/inscriptions-00.jsonl']) rmSync(join(this.root, f), { recursive: true });
       cpSync(OWN, this.raw, { recursive: true });
       rmSync(join(this.root, 'data/place/places-00.jsonl'));
+      rmSync(join(this.root, 'data/person/wikidata-00.jsonl'), { force: true });
       for (const cls of ['event', 'person', 'place', 'source']) rmSync(join(this.root, `data/${cls}/im-00.jsonl`));
       if (!im) {
         for (const f of ['ingest/im.json', 'schema/geo']) rmSync(join(this.root, f), { recursive: true });
         const order = this.json<{ steps: { name: string }[] }>('ingest/order.json');
         this.write('ingest/order.json', { ...order, steps: order.steps.filter((s) => s.name !== 'im') });
       }
+      // A fresh test opts into the Wikidata step with its own lists and entities.
+      const steps = this.json<{ steps: { name: string }[] }>('ingest/order.json').steps;
+      if (!wikidata) this.write('ingest/order.json', { steps: steps.filter((s) => s.name !== 'wikidata') });
       let lines = this.read('ingest/own-manifest.jsonl');
       if (!places) {
         for (const p of ['wikidata/entities', 'index']) rmSync(join(this.raw, p), { recursive: true });

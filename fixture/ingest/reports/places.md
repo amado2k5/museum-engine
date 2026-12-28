@@ -13,6 +13,7 @@ Written by the importer of places (contracts/places.md, section 9). A name in it
 - a: 1
 - b: 1
 - d: 1
+- e: 1
 
 ## Records by kind
 

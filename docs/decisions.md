@@ -720,7 +720,43 @@ of a slug, and is still refused, because it is not in the registry.
 
 **To reverse.** Only while no museum has a hyphen: put `[a-z]+` back in the three places. This decision was made by Claude Opus 5.6, by the rules that the owner of the engine set.
 
-## E41. An inscription says what is the stone's and what is the editor's (27 December 2026)
+## E41. A page that a program made does not say that a place is known (27 December 2026)
+
+**Decided.** The Wikipedias in Cebuano, Swedish, Waray, Dutch and Egyptian Arabic do not count when the importer of places weighs a place. They do not count towards the five Wikipedias of a natural feature (rule f). A place of the list of what must
+not be missed whose pages are all in these five does not pass by that list (rule d). A place of the list without any page still passes. This holds for all eight museums (`contracts/places.md`, section 4.2).
+
+**Why.** Programs made most of the pages about places in these Wikipedias, from GeoNames. In Iraq 1,794 places passed the floor. 275 of them passed only by rule d and had pages only in these five. All 275 are mountains, from rank 653 to rank 1,000 of
+the list, and 242 of them had no label in Latin letters. Thirty were looked at, chosen by chance: each has a page in Egyptian Arabic and one in Cebuano, none has a picture, and none has a description that says more than "mountain in Iraq".
+
+**What stays.** Their points and names may be used by a map. A spelling that these languages share may give the label of a place that passes otherwise, as the last step (section 3.8 of the contract), and the record says "spelling as at Wikidata".
+
+**What is given up.** A mountain that people do know, and that only these five describe, has no record until another source names it.
+
+**To reverse.** Empty `PROGRAM_WIKIPEDIAS` in `tools/ingest/wikidata-compact.ts` and make the compact file again. This decision was made by Claude, in the session eight-countries; the founder has not looked at it.
+
+## E42. A place without a Latin label takes a published spelling, never an invented one (27 December 2026)
+
+**Decided.** A place that passes the floor but has no label in Latin letters does not automatically vanish, and the museum never transliterates it by a table. The importer looks for a spelling that a source of the harvest published, in the order of `contracts/places.md`, section 3.8: first a join by number (the Iraqi list of units, Natural Earth, Pleiades), then the same name in its own letters at the same spot and of the same sort, then a French label at Wikidata, and last one shared spelling in the Wikipedias whose pages a program made. OpenStreetMap and OCHA give no name. What still has none stays out and stands in `places-without-a-label.md` for a person or a later tool.
+
+**Why.** In Iraq hundreds of places that pass the floor have names in Arabic or Kurdish letters alone. Inventing a Latin spelling would make facts up; dropping every one would lose cities and units that published gazetteers name.
+
+**What stays as strict.** No name joins two places by itself: a point, a sort and a one-to-one answer are needed unless a number of the source already joins them. Every candidate passes the hard block, and the record says in `x.label_from` where the spelling came from. A Wikidata spelling of the last step is marked "spelling as at Wikidata"; the museum does not say that people use it.
+
+**What is given up.** Places without such a published spelling still have no record, even when they pass the floor. The report keeps their numbers, names, kinds and points for a person.
+
+**To reverse.** Take section 3.8 out of `contracts/places.md`, and `tools/ingest/lib/latin-names.ts` with its use in `tools/ingest/lib/places-build.ts`. This decision was made by Claude, in the session eight-countries; the founder has not looked at it.
+
+## E43. Roads: a stop ties, and the page says how much is guessed (27 December 2026)
+
+**Decided** (order E-12, by Claude Sonnet 5.6; the founder has not looked at it).
+
+- A stop at a place of the museum ties a road to the country as an edge to a place does (`site/lib/floor.ts`). A road holds its places in `stops` and has no edges, so without this no imported road could have a page. The number of connections that a page needs is unchanged.
+- A road of which no part is certain says "This line is a scholar's reconstruction.", not "A part of this line": the second says less doubt than the source has.
+- A date that holds for some segments alone says so in its note.
+
+**Why.** A doubt goes with the fact. **To reverse.** The lines stand in `site/lib/floor.ts`, `site/kit/views.ts` and `tools/ingest/lib/road.ts`.
+
+## E44. An inscription says what is the stone's and what is the editor's (27 December 2026)
 
 **Decided.** Order E-11 built `tools/ingest/inscriptions.ts` after `contracts/inscriptions.md`. What the contract left open was decided on the way, each time on the stricter side.
 

@@ -2,6 +2,7 @@
   "about": "Every predicate an edge may use. `out` is how the edge reads on the page of its subject, `in` how it reads on the page of its target. Edges are stored once, on the subject; the build computes the other direction. An edge with `sym` reads the same in both directions, and the page shows the two directions as one list. Names are shared with islam.museum where the meaning is the same. `rose_in`, `seat_at` and `reached` say where a power rose, where it sat and what it reached.",
   "predicates": {
     "located_in": {"out": "Located in", "in": "Contains"},
+    "edition_of": {"out": "Edition of", "in": "Editions"},
     "part_of": {"out": "Part of", "in": "Has part"},
     "in_area": {"out": "Area", "in": "Places and records of this area"},
     "in_period": {"out": "Chapter", "in": "In this chapter"},
@@ -12,6 +13,7 @@
     "ruler_of": {"out": "Ruler of", "in": "Rulers"},
     "held_office": {"out": "Office held", "in": "Holders of this office"},
     "capital_of": {"out": "Capital of", "in": "Capital"},
+    "had_capital": {"out": "Capital", "in": "Capital of"},
     "rose_in": {"out": "Rose in", "in": "Powers that rose here"},
     "seat_at": {"out": "Seat", "in": "Seat of"},
     "reached": {"out": "Reached", "in": "Reached by"},

@@ -275,8 +275,7 @@ Each rule names the engine module that holds it. An importer that does not call 
 - **An object is harvested and filed by the place it comes from**, not by the place of the museum that holds it. A
   colonial provenance is told as the holder states it; a tool never calls an object a gift, a purchase or a find
   unless the holder's record does.
-- **A scan carries its title page.** A book or an article has the picture or the text of its title page in the
-  record of the source, and a citation names the printed page number, not the number of the picture.
+- **A scan carries its title page.** A book or an article has the picture or the text of its title page in the record of the source. The marker of a citation counts the leaf, because the leaf opens the scan. The reader sees the printed page where the page data gives it, and otherwise the words 'leaf n of the scan'; a printed page is never guessed. A citation of a scan whose title page is not confirmed, or that no page index can check, waits: `museum check` counts it, `museum check:launch` fails on it.
 - **What is missing is counted.** Each import writes `ingest/reports/missing.json`: for each class, how many
   records have no date, no place, no picture, no licence, no second source.
 - **Honorifics are not typed** into names; the engine sets them from the flags. **Qur'an text is never typed:**
@@ -456,14 +455,24 @@ A record that ends before it begins loses both dates here, and its row in `im-su
 
 For the tests, `tests/lib/im-repo.ts` makes a small islam.museum from `tests/fixtures/ingest/im/`, always with the same commit. After a change there run `node tests/lib/im-repo.ts`, write the commit into `fixture/ingest/im.json`, and make the fixture again (`tests/lib/fixture.ts`) with `IM_REPO` set.
 
-### 8d. Inscriptions (order E-11, built 27 December 2026)
+### 8d. The Roman roads (order E-12, built 27 December 2026)
+
+`tools/ingest/routes.ts` reads one file, `datasets/itiner-e/route-segments-<country>.ndjson`; the rules of the line stand in `tools/ingest/lib/road.ts` (pure). The contract is `contracts/routes.md`.
+
+- **A stop is a place only by its Pleiades number**, which the file holds beside the name. So the step comes after `places`. Every other stop is a named point.
+- **The doubt goes with the road:** the fact `certainty` with the share of each word, `x.conjectured`, a sentence on the page, a note on a date that holds for a part alone, and broken lines on the map.
+- **al-Thurayya is not asked for.** A test proves it.
+- **The line of a road is in no record.** `tools/maps/route-lines.ts` writes `derived/geo/routes.geojson` from `x.segments` and the harvest; run it again after every import that changed a road.
+- **A file of identifiers is read once.** The gate used to parse the file again for every join by an identifier; a road has many, and Turkey's file has 13 MB. It now keeps the parsed values for the step and finds an identifier by an index (`lib/identifiers.ts`).
+
+### 8e. Inscriptions (order E-11, built 27 December 2026)
 
 `tools/ingest/inscriptions.ts`, after `contracts/inscriptions.md`: one object for each inscription of the open editions, with its text. A museum turns it on with `ingest/inscriptions.json` and a step of the stage `inscriptions`, after `places`.
 It needs the record of each edition in `schema/sources.json` with its exact `terms` (IAph "CC BY 2.5", EDH and DHARMA "CC BY-SA 4.0"), and for EDH the outline `schema/geo/units-<level>.json`. It stops before it writes, and names what is missing.
 
 | Part | File | What it holds |
 |---|---|---|
-| Files | `lib/zip.ts`, `lib/table.ts`, `lib/xml-lite.ts` | an archive with a limit for each entry, a table by the names of its columns, XML without its `DOCTYPE` |
+| Files | `lib/zip.ts`, `lib/table.ts`, `lib/inscription-xml.ts` | an archive with a limit for each entry, a table by the names of its columns, XML without its `DOCTYPE` |
 | Readers | `lib/inscriptions-read.ts` | a row or a file becomes one `Stone`, in the words of the edition. They decide nothing about the museum |
 | Text | `lib/inscription-text.ts` | from the marks of the edition to signs: `[ ]` lost, `( )` written out, `⟨ ⟩` never on the stone, `[[ ]]` erased, `/` a new line |
 | Dates | `lib/inscription-dates.ts` | a date only from a statement that is wholly understood; else its words stay as a fact |

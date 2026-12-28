@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { builtStore, claimElements, claimProblems, claimValues, figureOf, holdingWords, typedFigures } from '../tools/check/claims.ts';
+import { builtStore, claimElements, claimProblems, sourceTitles, claimValues, figureOf, holdingWords, typedFigures } from '../tools/check/claims.ts';
 import { coloursIn, surfaceProblems, undeclaredColours, type Design } from '../tools/check/contrast.ts';
 import { candidates, missingFlags } from '../tools/check/depiction.ts';
 import { belowFloor, rawLede } from '../tools/check/floor.ts';
@@ -13,7 +13,7 @@ import { CHECKS } from '../tools/check/run.ts';
 import { CALENDARS, dateProblem, officialFaults, sourceFaults } from '../tools/check/records.ts';
 import { sourceRecordFaults } from '../tools/check/source-records.ts';
 import type { Rec } from '../tools/ingest/lib/types.ts';
-import { mergeSchema, schema } from '../tools/lib/schema.ts';
+import { mergeSchema, museumSchema, schema } from '../tools/lib/schema.ts';
 import { hasString } from '../site/lib/strings.ts';
 import { standsAbove } from '../site/lib/floor.ts';
 
@@ -29,6 +29,13 @@ test('claims: a figure that the museum says of itself is counted, and never type
   // A page about the museum may hold no figure without the mark.
   assert.match(claimProblems('<main><p>We hold 40 records.</p></main>', values, strict).join(), /without data-claim/);
   assert.deepEqual(claimProblems('<main><p>We hold <b data-claim="records">1,234</b> records.</p></main>', values, strict), []);
+});
+
+test('a source title in the catalogue is distinct from a count of holdings', () => {
+  const labels = new Map([['source/test', 'Volume 2 part 1']]);
+  const html = '<a href="/source/test/">Volume 2 part 1</a> <a href="/source/test/">2 records</a>';
+  assert.equal(sourceTitles(html, labels), '  <a href="/source/test/">2 records</a>');
+  assert.equal(sourceTitles('<a href="/source/other/">Volume 2 part 1</a>', labels), '<a href="/source/other/">Volume 2 part 1</a>');
 });
 
 test('claims: a figure is read through the markup that stands inside its element', () => {
@@ -391,14 +398,14 @@ test('schema: a date names only a calendar that the engine can show', () => {
 });
 
 test('schema: a museum that copies official texts names the law and its source', () => {
-  const law = { law: 'Test Law 1, article 2', law_source: 'https://law.example/1' };
-  assert.deepEqual(officialFaults([], {}, new Set()), []);
-  assert.equal(officialFaults(['work/x'], schema<{ classes: Record<string, object> }>('licences').classes.official!, new Set()).length, 2, 'the base list of the engine names no law');
-  assert.deepEqual(officialFaults(['work/x'], law, new Set()), []);
-  assert.deepEqual(officialFaults(['work/x'], { ...law, law_source: 'source/law' }, new Set(['source/law'])), []);
-  assert.match(officialFaults(['work/x'], { ...law, law: ' ' }, new Set()).join(), /names no law/);
-  assert.match(officialFaults(['work/x'], { ...law, law_source: 'source/law' }, new Set()).join(), /neither an https address nor a record/);
-  // The museum adds the two keys to the base class; it does not write the class again.
-  const own = mergeSchema<{ classes: Record<string, object> }>('licences', schema('licences'), { classes: { official: law } });
-  assert.deepEqual(officialFaults(['work/x'], own.classes.official!, new Set()), []);
+  const law = museumSchema('official-law');
+  const sources = new Set(['source/test-book']);
+  assert.deepEqual(officialFaults([], null, sources), []);
+  assert.match(officialFaults(['work/x'], null, sources).join(), /missing/);
+  assert.deepEqual(officialFaults(['work/x'], law, sources), []);
+  for (const key of ['law', 'article', 'says', 'source', 'page', 'url']) {
+    assert.match(officialFaults(['work/x'], { ...law, [key]: ' ' }, sources).join(), /missing/);
+  }
+  assert.match(officialFaults(['work/x'], law, new Set()).join(), /source record/);
+  assert.match(officialFaults(['work/x'], { ...law, url: 'http://example.org' }, sources).join(), /HTTPS/);
 });

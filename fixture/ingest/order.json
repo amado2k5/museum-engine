@@ -17,10 +17,20 @@
    "stage": "im"
   },
   {
+   "name": "wikidata",
+   "run": "wikidata",
+   "stage": "wikidata"
+  },
+  {
    "name": "first-objects",
    "run": "selected",
    "stage": "objects",
    "list": "first"
+  },
+  {
+   "name": "routes",
+   "run": "routes",
+   "stage": "routes"
   },
   {
    "name": "inscriptions",

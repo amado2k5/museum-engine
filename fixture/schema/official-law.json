@@ -1,0 +1,9 @@
+{
+ "v": 1,
+ "law": "Testland Law 1",
+ "article": "2",
+ "says": "The text of a law may be copied.",
+ "source": "source/test-book",
+ "page": "1",
+ "url": "https://book.example/"
+}

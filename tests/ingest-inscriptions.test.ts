@@ -9,7 +9,7 @@ import { dharmaDate, edhDate, iaphDate, palmyraDate } from '../tools/ingest/lib/
 import { saysNone, scriptOf, stoneParts, translationText } from '../tools/ingest/lib/inscription-text.ts';
 import { dharmaLabel, dharmaLicence, DHARMA_LICENCE, edhSpot, factsOf, iaphLicence, readDharma, readEdh, readIaph, readPalmyra, type Stone, type Words } from '../tools/ingest/lib/inscriptions-read.ts';
 import type { Rec } from '../tools/ingest/lib/types.ts';
-import { readXml } from '../tools/ingest/lib/xml-lite.ts';
+import { readXml } from '../tools/ingest/lib/inscription-xml.ts';
 import { termsOf } from '../site/lib/licence.ts';
 import { load } from '../site/lib/store.ts';
 import { BLOCKED, findBlocked } from '../tools/safety/blocked.ts';

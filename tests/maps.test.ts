@@ -42,13 +42,10 @@ test('the colours of the test museum pass, and the check stands among the checks
   assert.equal(names[names.indexOf('contrast') + 1], 'map-styles');
 });
 
-// Syria's dark ground was made lighter after its colours of the map were decided (its decision D14), and its file still fades into the former
-// one. The files are final, so no order repairs that: the question stands in docs/work-orders/QUESTIONS.md. This row goes with its answer.
-const WAITS: Record<string, string[]> = { 'syria.json': ['dark: "background" is #212325, and the surface "ground" of site/design.json is #574A3F'] };
-test('the decided colours of the eight museums pass with their designs, but for the one fault that waits for an answer', () => {
+test('the decided colours of the eight museums pass with their designs', () => {
   const files = readdirSync(join(ENGINE, 'tests', 'fixtures', 'maps', 'styles')).filter((f) => !f.startsWith('.'));
   assert.equal(files.length, 8);
-  for (const f of files) assert.deepEqual(mapStyleFaults(json('tests', 'fixtures', 'maps', 'styles', f), json('registry', 'designs', f)), WAITS[f] ?? [], f);
+  for (const f of files) assert.deepEqual(mapStyleFaults(json('tests', 'fixtures', 'maps', 'styles', f), json('registry', 'designs', f)), [], f);
 });
 
 test('rule 1: every key is there and no other, and a border has a sentence of its own', () => {

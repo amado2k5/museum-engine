@@ -18,6 +18,7 @@ harvest with 500 items. A *P number* is a property of an item (P625 is the posit
 | `pleiades` | `file` | the gazetteer of ancient places, a dump of the whole world | 4 | 4 | 4 | 0 |
 | `al-thurayya` | `file` | a gazetteer of the early Islamic world, one archive | 1 | 1 | 1 | 0 |
 | `iraq-admin-divisions` | `file` | governorates, districts and subdistricts of Iraq | 0 | 488 | 0 | 0 |
+| `natural-earth` | `file` | populated places of the world, for a published Latin name by a Wikidata or GeoNames number (section 3.8) | 1 file used | 1 file used | 1 file used | 1 file used |
 | `hdx`, licence "CC BY-IGO" | `dataset-file` | places with a code and a position, from the UN office OCHA (section 2.6) | 0 | 3 files used | 1 file used | 0 |
 | `index` (asked for, not there yet) | `index` | the three lists of the ground work, below | – | – | – | – |
 
@@ -28,7 +29,7 @@ harvest with 500 items. A *P number* is a property of an item (P625 is the posit
 | `hdx`, licence ODbL (OpenStreetMap) | ODbL is data for a map layer only. A position from OpenStreetMap never goes into a record |
 | `awmc` | ODbL, for the same reason |
 | `geoboundaries` | Shapes of areas, not places. They belong to the contract of the map (E-09), which makes `schema/geo/` of the museum |
-| `natural-earth`, `pcl-maps` | Shapes and scans of maps, not places: `contracts/maps.md` |
+| `pcl-maps` | Scans of maps, not places: `contracts/maps.md` |
 | `syriaca` | Its records of places belong to the text importers. A link by identifier can be added later |
 
 **The files of `index/`.** The importer asks for them with `want`, like for any other file. On 26 December 2026 they had no manifest line in
@@ -82,7 +83,9 @@ position off the Earth is dropped; positions have five decimals. Add:
 3. Two new keys: `l` (labels by language) and `al` (aliases by language), **only** for the languages of section 3.2. `en`, `ar`, `aen` and `aar` stay, because the shared library reads them. P18 and P373 stay too: the importer writes them as identifiers in `x` (section 3).
 4. For P2044 a mark `r: 1` on a statement with a reference that is more than "imported from" a Wikipedia (P143): section 3.7 asks it. No reference itself is kept.
 5. A new key `f`: the path of the part file. It becomes the manifest line of the record.
-6. Items of `wikidata/entities-extra/` too. An item that stands in two files is taken from the file whose `modified` is newer.
+6. A new key `npl`: how many Wikipedias have a page, without the five of section 4.2 whose pages a program made. `nsl` counts them all.
+7. A new key `la`: the labels in Latin letters in languages outside section 3.2, only for an item that has no name in Latin letters in a language that is kept (section 3.8).
+8. Items of `wikidata/entities-extra/` too. An item that stands in two files is taken from the file whose `modified` is newer.
 
 ### 2.3 Pleiades
 
@@ -130,7 +133,7 @@ by "consonant skeleton" does not count. The position itself is read from OCHA's 
 manifest line of that file. When the code is not in the file, there is no position, and the case is listed.
 
 **The licence.** *Decided by the founder on 26 December 2026; it replaces the lead's earlier ruling.* "CC BY-IGO" without a version is **not** read as CC BY 3.0 IGO, because some bodies of the United Nations use non-commercial licences. The engine reads such a line as the class
-`unknown`: facts and a link, nothing copied. The report counts it under "IGO licence without a version". A position is a fact, so a joined place may take the numbers of its position from OCHA, one by one, and the source record leads to OCHA's page on HDX (`source_url` of the line). No name, no text
+`unknown`: facts and a link, nothing copied. The report counts it under "IGO licence without a version". The record identifies the gazetteer in `x.facts_only`. The code, the position and the source row must agree. A position is a fact, so a joined place may take the numbers of its position from OCHA, one by one, and the source record leads to OCHA's page on HDX (`source_url` of the line). No name, no text
 and no list of OCHA is copied, no file of it is given to a visitor, and the record states no open licence for it. The source record keeps the words after "source:" and "organisation:" as the name of the holder. The first list of Iraq names OpenStreetMap among its own sources; the source record says so. Rows that the ground work took from OpenStreetMap itself (`hotosm-…`) are never used.
 
 How many lines say "CC BY-IGO" without a version, all of them from `hdx` (26 December 2026): Turkey 0, Iraq 27, Syria 23, Indonesia 34. This importer uses 3 of Iraq and 1 of Syria. A line that names "CC BY 3.0 IGO" in full stays open.
@@ -149,7 +152,7 @@ How many lines say "CC BY-IGO" without a version, all of them from `hdx` (26 Dec
 | `facts` | `population` with `at` (the year of P585), `elevation` with `u` "m" (without a sourced number at Wikidata: section 3.7) | none. A population without a year is left out |
 | `ext` | `wikidata`, `pleiades`, `geonames`; `thurayya`, `iq-admin` and `ocha` after a join (section 5) | none |
 | `x.p18`, `x.commonscat` | P18 and P373, as identifiers only, by the rule of `contracts/wikidata.md`, section 3.7 | none |
-| `src` | row 0 `source/wikidata`; then `source/pleiades`, `source/al-thurayya`, `source/iraq-admin-divisions`, `source/ocha-iraq`, `source/ocha-syria` where a statement rests on it. `s` on every name, fact, date and relation names the row | – |
+| `src` | row 0 `source/wikidata`; then `source/pleiades`, `source/al-thurayya`, `source/iraq-admin-divisions`, `source/natural-earth`, `source/ocha-iraq`, `source/ocha-syria` where a statement rests on it. `s` on every name, fact, date and relation names the row | – |
 | `imp` | 40 or more Wikipedias: 1. 10 to 39: 2. Else 3 | 3 |
 | `img` | nothing. Pictures come from the media importer | – |
 
@@ -379,7 +382,7 @@ Yemen's museum is built on height, and Wikidata has a height for few of its plac
 
 **The licence.** The class `copernicus` is open as data alone, and only with the notice of `contracts/maps.md`, section 3.0. A height that was read and rounded is changed data: the record of the source carries the sentences of articles 6(b) and 6(c) as its credit, for each size of squares that was used (`contracts/maps.md`, section 3.1). The page of the licences and the file of the places in `data/index.json` print them.
 
-**The command, the output and the check.** The tool is not built yet: order E-01, step 18, builds it when E-09, step 5, is merged.
+**The command, the output and the check.** The model uses the approved squares in the plan. For points on an edge the check uses the same half-cell offset as the raster reader.
 
 ```sh
 museum ingest --on <day>                                            # first: the places and their points
@@ -394,6 +397,26 @@ museum ingest --on <day>                                            # puts the h
 - **The check** `heights` of `museum check` needs no raster. It fails when a row names a record that is not there; when `geo` is not the point of the record today (the place moved: read it again); when the point does not lie in the square that the row names; when `m` is no multiple of 10 or lies outside -450 to 8,900; and when a record says "from the height model" and has no row, or the row has another number.
 - **In the report `places.md`**: the counts of the last line, and each place whose sourced number at Wikidata lies more than 100 m from the model, for a person. Nothing is corrected by it: often the point is wrong, and not the height.
 - **What it needs of the ground work**: the squares of the country, with their manifest lines, in the raw folder of the museum. Yemen's had none on 26 December 2026. Without them the tool stops, names the folder that it looked in, and writes nothing.
+
+### 3.8 A place whose names are in no Latin letters
+
+Many places have a label only in Arabic letters: in Iraq 443 of the 1,794 that pass the floor as it was first written. A record needs a label in Latin letters. **No spelling
+is made by the museum**, and no city is missing for want of a label. The label is a name that somebody published, taken in this order (`tools/ingest/lib/latin-names.ts`; decision E42):
+
+1. **A number leads to it.** The entry of the national list of units that section 5 joins; Natural Earth, by the number of Wikidata or GeoNames; the title at Pleiades, by P1584. Then the English alias of the item, if it has exactly one.
+2. **The name and the place lead to it.** An entry whose name in its own letters is the same, of the same sort (a settlement, or a unit of the same level), within 5 km. One entry
+   for the place, and one place for the entry; else no join, and the case is listed. al-Thurayya gives its metropoles, capitals, towns and villages.
+3. **A French label at Wikidata.**
+4. **The last step: the labels at Wikidata in Dutch, Swedish, Cebuano and Waray**, when two of them at least are there and all that are there are the same. A program wrote most of these pages from GeoNames.
+   The record says "spelling as at Wikidata". No text of the museum says that people use this name.
+5. **Without any the place stays out.** It stands in `ingest/reports/places-without-a-label.md`: after the first line each row is one line of JSON with the Wikidata number, the names, the kind, the point, whether it is on the list
+   of what must not be missed, the GeoNames number, and the spellings in other languages. Cities come first, then units. A person looks for a published name.
+
+The same letters means: after the forms that only a keyboard or a language makes different are one (the kaf and ya of Persian, the h of Urdu and Kurdish, the forms of alif, the Cyrillic ё), and without vowel signs. A letter for a sound
+of its own (پ چ ژ گ ڕ ۆ й) stays another letter.
+
+Every such name passes the hard block first; a caught one gives way to the next step. The record says where its label comes from, in `x.label_from`: `{ "source": "source/…", "loc": "…" }`, with that source in `src`, or
+`{ "source": "source/wikidata", "lang": "sv", "note": "spelling as at Wikidata" }`. Names of OpenStreetMap are not used: they would take the record under the ODbL. The lists of OCHA are not used: their licence has no version.
 
 ## 4. Which places become records
 
@@ -441,9 +464,12 @@ of these is true:**
 - **a.** It is an administrative unit: province, governorate, regency, district or subdistrict.
 - **b.** Its kind is `city`, `town`, `ancient-city` or `former-settlement`.
 - **c.** It has a Pleiades identifier (P1584).
-- **d.** It is on the list `must-not-miss/places-top-1000.json`.
+- **d.** It is on the list `must-not-miss/places-top-1000.json`, and its pages are not all in the five Wikipedias named below.
 - **e.** An item that will be a record names it: a birth, a death, a place of a monument, an event or an object, a capital.
-- **f.** It is a natural feature with an English or Arabic article and five or more Wikipedias.
+- **f.** It is a natural feature with an English or Arabic article and five or more Wikipedias, without the five named below.
+
+**Pages that a program made say nothing about a place.** In the Wikipedias in Cebuano, Swedish, Waray, Dutch and Egyptian Arabic most pages about places were made by a program (`PROGRAM_WIKIPEDIAS`). They do not count for f, and a place of the list whose
+pages are all in these five does not pass by d. A place of the list without any page still passes. Points and names of such places may be used by a map. The decision is E41 in `docs/decisions.md`.
 
 **This is rule A, and it is the rule for all eight museums.** It stands in `ingest/places.json` as `"floor": "A"`. No museum changes it without a decision in its
 `decisions.md`. The other value is "C": rule A, and every settlement with a position.
@@ -467,6 +493,8 @@ importer `wikidata` uses. So the two agree without waiting for each other.
 | places abroad, under e | 637 | 253 | 287 | 2 |
 | rule C: A, and every settlement with a position | 46,019 | 2,007 | 4,333 | 89,215 |
 | rule B: every place with a label and a position | 56,772 | 8,174 | 8,317 | 167,136 |
+
+The counts in this table predate decision E41. The Iraq trial on 28 December 2026 produced 1,327 domestic records. With the old page counts on the same inputs it produced 1,596. The difference is 269 places whose only pages were in the five excluded editions. Another 192 candidates lacked a published Latin label and are listed separately.
 
 The counts for **e** used the ground work's compact file and the engine's type table without the museum's rows. The true number will
 differ a little. A run that gives more than 15 percent more or less than rule A stops and says so (`expect` in the settings).
@@ -598,13 +626,18 @@ section pass the engine's writer (`recordLine`). The builder's run decides the f
 - `expect.records`: Turkey 4901, Iraq 1706, Syria 1433, Indonesia 10018, before places abroad and Pleiades-only places.
 
 - `name_languages`: the language, and the scripts in which it is kept (section 3.2). The example is shortened. The importers `im` and `wikidata` read it too. The run stops when a language of `museum.json` is not in it.
+- `hold_points` (optional): rows `["Q…", "reason"]` or `["pleiades:…", "reason"]` for a place from Pleiades alone. The place and its joins stay. The point, its precision, its source index and any rough-position flag are left out after the joins. The report gives the point and the reason. A duplicate, a missing place or a place without a point stops the run.
 - `hold_types`: rows `["Q…", "reason"]`. For Syria: Q582706, "waits for the frame page".
 
 ## 9. Its report
 
+The section **Places without an area** lists the address and reason for each place that has no area: abroad, a chain that reaches no area or several, or a Pleiades record with no Wikidata chain. The selected list identifies its own records without an area separately.
+
+
 `ingest/reports/places.md`, beside the reports that the gate writes:
 
 - records by kind and by rule (a to f, abroad, Pleiades only); items left out, by kind and reason;
+- labels from a published spelling, each with its source (section 3.8), and how many places have none: those stand in `places-without-a-label.md`;
 - types that are in no table, with their counts, the largest first;
 - records without a position, without a name in a language of the country, without a unit, without an area; places whose chain leads to two areas;
 - heights: from Wikidata with a source, from the height model, from Wikidata without a source, none (section 3.7);

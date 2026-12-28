@@ -1,0 +1,8 @@
+{
+ "v": 1,
+ "about": "The settings of the roads of Testland (contracts/routes.md, section 9).",
+ "near_km": 2,
+ "gap_km": 2,
+ "min_stops": 2,
+ "to": {}
+}

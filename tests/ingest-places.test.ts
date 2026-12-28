@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { zipOf as zip } from './lib/zip-made.ts';
 import { namesIn, languageFaults, type BlockReader } from '../tools/ingest/lib/names-in.ts';
 import { currentUnits, settingFaults, type PleiadesPlace, type PlacesInput } from '../tools/ingest/lib/places-build.ts';
 import { pointsByCode, tablesIn } from '../tools/ingest/lib/tables.ts';
@@ -13,7 +14,6 @@ import { areaByItem } from '../tools/lib/units.ts';
 import { compactItem } from '../tools/ingest/wikidata-compact.ts';
 import { ENGINE, TestMuseum } from './lib/ingest-museum.ts';
 import { build, item, LAND, LANGUAGES, OTHER, packed, PART, place, rowsOf, SETTINGS, T, type Made } from './lib/places.ts';
-import { zipOf as zip } from './lib/zip-made.ts';
 
 const DISTRICT = 'Q90000910', PROVINCE = 'Q90000911', SUBDISTRICT = 'Q90000912', GOVERNORATE = 'Q90000913';
 const q = (n: number): string => `Q${90000000 + n}`;
@@ -28,7 +28,7 @@ test('a label under "mul" alone is the label; an item without a label is no reco
   const b = build([item(q(1), { l: { mul: 'Test Port' }, c: { P31: [T.town], P17: [LAND] } }), item(q(2), { c: { P31: [T.town], P17: [LAND] } })]);
   assert.equal(b.of(1)!.rec.label, 'Test Port');
   assert.equal(b.of(2), undefined);
-  assert.match(rowsOf(b, /left out, by kind/), /town: no label in Latin letters: 1/);
+  assert.match(rowsOf(b, /left out, by kind/), /town: no name in Latin letters: 1/);
 });
 
 test('without an English label the title of the article is taken without its brackets, then a label in another language, which is listed', () => {
@@ -155,6 +155,19 @@ test('a type that is held gives no record, and the report has its number and the
   assert.ok(!JSON.stringify([...b.report]).includes('Held Town'));
 });
 
+test('hold_points keeps the place and its sources but withholds a disputed point', () => {
+  const items = [town(1, 'A Town', { c: { P625: [[1.5, 2.5]] } })];
+  const settings = { hold_points: [[q(1), 'the point is shared']] as [string, string][] };
+  const result = build(items, { settings });
+  const rec = result.of(1)!.rec;
+  assert.equal(rec.geo, undefined);
+  assert.equal(rec.geop, undefined);
+  assert.equal(rec.src[0]!.loc, q(1));
+  assert.equal(result.counts.withoutPosition, 1);
+  assert.match(rowsOf(result, /^Points withheld/), /the point is shared/);
+  assert.throws(() => build([town(1, 'A Town')], { settings }), /has no point/);
+});
+
 test('keep, leave_out and contested name an item with its label; another label stops the run', () => {
   const items = [village(1, 'A Village'), town(2, 'B Town'), town(3, 'C Town')];
   const b = build(items, { settings: { keep: [[q(1), 'A Village', 'a test']], leave_out: [[q(2), 'B Town', 'a test']], contested: [[q(3), 'C Town', 'a test']] } });
@@ -206,6 +219,10 @@ test('in_area: a chain of three steps, an ended statement beside a present one, 
   assert.deepEqual([1, 2, 3, 4, 5, 6].map((n) => areaOf(b, n)), [NORTH, NORTH, NORTH, undefined, undefined, undefined]);
   assert.match(rowsOf(b, /lead to two areas/), /Q90000006 "F": area\/test-north, area\/test-south/);
   assert.deepEqual([b.counts.withArea, b.counts.withoutArea, b.counts.twoAreas], [3, 3, 1]);
+  const missing = rowsOf(b, /^Places without an area/);
+  assert.match(missing, /place\/d: the chain reaches no unit/);
+  assert.match(missing, /place\/e: the chain reaches no unit/);
+  assert.match(missing, /place\/f: the chain leads to more than one area/);
 });
 
 test('the nearest unit wins: a district of another area than its province', () => {
@@ -248,7 +265,7 @@ test('the newest population with a year, the height with a source, and the ident
     town(2, 'B Town', { wikis: 41, c: { P1082: [300], P2044: [9], P18: ['Same.jpg'] } })]);
   const a = b.of(1)!;
   assert.deepEqual(a.rec.facts, [{ k: 'population', v: 200, at: '2010', s: 0 }, { k: 'elevation', v: 7, u: 'm', s: 0 }]);
-  assert.deepEqual([a.rec.ext, a.rec.x, a.rec.imp, a.rec.desc, a.raw], [{ wikidata: q(1), geonames: '55' }, { p18: 'Same.jpg', commonscat: 'A Town' }, 2, undefined, ['A town of somebody']]);
+  assert.deepEqual([a.rec.ext, a.rec.x, a.rec.imp, a.rec.desc, a.raw], [{ wikidata: q(1), geonames: '55' }, { sourced_elevation: true, p18: 'Same.jpg', commonscat: 'A Town' }, 2, undefined, ['A town of somebody']]);
   assert.deepEqual([b.of(2)!.rec.facts, b.of(2)!.rec.x, b.of(2)!.rec.imp, b.places.length], [undefined, { p18: 'Same.jpg' }, 1, 2]);
 });
 
@@ -293,6 +310,17 @@ test('a place that Pleiades alone has needs the outline; one with the name of a 
   assert.match(rowsOf(b, /within 3 km/), /Pleiades 22 "A Town" and `place\/a-town`/);
 });
 
+test('a selected site prevents a second Pleiades place only within the same-name distance', () => {
+  const b = build([], {
+    outline: { inside: () => true, away: () => 0 },
+    selected: [{ id: 'place/harbour', label: 'Harbour', geo: [1.5, 1.5] }],
+    pleiades: pleiades([ancient('21', 'Harbour', [1.51, 1.51]), ancient('22', 'Harbour', [5.5, 5.5])]),
+  });
+  assert.equal(b.counts.pleiadesOnly, 1);
+  assert.equal(b.of('22')!.rec.kind, 'ancient-place');
+  assert.match(rowsOf(b, /within 3 km/), /Pleiades 21 "Harbour" and `place\/harbour`/);
+});
+
 test('al-Thurayya joins by the Arabic name and the point together, one to one', () => {
   const at = (n: number, label: string, ar: string, geo: [number, number]) => town(n, label, { l: { ar }, c: { P625: [geo] } });
   const b = build([at(1, 'A', 'ألفا', [1.5, 1.5]), at(2, 'B', 'بيتا', [2.5, 2.5]), at(3, 'C', 'جاما', [3.5, 3.5]), at(4, 'D', 'جاما', [3.52, 3.5])], { thurayya: { path: 'thurayya.tar.gz', places: [
@@ -319,7 +347,7 @@ test('OCHA gives a position for a pair that passes the three tests, as numbers a
     ocha: new Map([['ocha-test', { path: 'ocha.xlsx', source: 'source/ocha-testland', points: pointsByCode([table], new Set(['C1', 'C2', 'C3', 'C4', 'C6'])) }]]) });
   assert.deepEqual([1, 2, 3, 4, 5, 6].map((n) => b.of(n)!.rec.geo), [[1.12346, 5.5], undefined, undefined, undefined, undefined, [9.5, 9.5]]);
   const r = b.of(1)!.rec;
-  assert.deepEqual([r.geop, r.ext!.ocha, r.x, r.src[1]], ['approx', 'C1', { s: { geo: 1, ext: { wikidata: 0, ocha: 1 } } }, { id: 'source/ocha-testland', loc: 'C1', url: 'https://data.example/ocha', at: '2026-12-26' }]);
+  assert.deepEqual([r.geop, r.ext!.ocha, r.x, r.src[1]], ['approx', 'C1', { facts_only: ['source/ocha-testland'], s: { geo: 1, ext: { wikidata: 0, ocha: 1 } } }, { id: 'source/ocha-testland', loc: 'C1', url: 'https://data.example/ocha', at: '2026-12-26' }]);
   assert.ok(!JSON.stringify([b.places, [...b.report]]).includes('Strangename'));
   assert.match(rowsOf(b, /^Joins that were refused/), /OCHA C5 .*no such code/);
   assert.match(rowsOf(b, /^Positions from OCHA/), /taken: 1\npairs that do not pass the three tests: 3/);
@@ -349,6 +377,29 @@ test('a workbook and the table of a shapefile in a zip are read, and a file of a
 const NEXT = ['--on', '2026-12-28'], FIRST = { name: 'first-objects', run: 'selected', stage: 'objects', list: 'first' };
 /** Every file below a folder, with its text. */
 const below = (dir: string): Record<string, string> => Object.fromEntries((existsSync(dir) ? readdirSync(dir, { recursive: true, withFileTypes: true }) : []).filter((f) => f.isFile()).map((f) => { const p = join(f.parentPath, f.name); return [p.slice(dir.length + 1), readFileSync(p, 'utf8')] as const; }).sort());
+
+test('a place already in a later selected list keeps its curated record and address', (t) => {
+  const m = new TestMuseum(t, { places: true });
+  const order = m.json<{ steps: { name: string }[] }>('ingest/order.json');
+  m.write('ingest/order.json', { steps: order.steps.filter((s) => s.name !== 'places') });
+  m.list((list) => list.records.push({
+    id: 'place/test-harbour', kind: 'town', label: 'Test Harbour', imp: 1,
+    ext: { wikidata: { id: 'Q90000102', line: PART } },
+    src: [{ id: 'source/wikidata', line: PART }],
+  }));
+  const first = m.ingest();
+  assert.equal(first.code, 0, first.text);
+  const selected = m.record('place/test-harbour');
+  assert.equal(selected?.prov.by, 'ingest/selected-first');
+  m.write('ingest/order.json', order);
+  const second = m.ingest(NEXT);
+  assert.equal(second.code, 0, second.text);
+  assert.deepEqual(m.record('place/test-harbour'), selected);
+  assert.match(m.read('ingest/reports/places.md'), /Places already in a selected list/);
+  const before = m.snapshot();
+  assert.equal(m.ingest(NEXT).code, 0);
+  assert.deepEqual(m.snapshot(), before);
+});
 
 test('an import makes the places, a second one changes nothing, and an item that is gone takes its record with it', (t) => {
   const m = new TestMuseum(t, { places: true });

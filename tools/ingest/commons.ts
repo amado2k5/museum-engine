@@ -10,7 +10,7 @@ import { ROOT } from '../lib/paths.ts';
 import { mustRead } from '../safety/pictures/read.ts';
 import { engineLists, pictureRule } from '../safety/pictures/rule.ts';
 import { isListed, readPrivateLists } from '../safety/private/lists.ts';
-import { aiMade, authorOf, authorUnknown, clip, commonsLicence, commonsMediaRecord, plain, rawCategories, type Sidecar } from './lib/commons-media.ts';
+import { aiMade, asksForMaker, authorOf, authorUnknown, clip, commonsLicence, commonsMediaRecord, makerToName, plain, rawCategories, type Sidecar } from './lib/commons-media.ts';
 import { wordPattern } from './lib/commons-places.ts';
 import { englishTitle } from './lib/english-titles.ts';
 import { Gate, type ImportRun, type StepResult } from './lib/gate.ts';
@@ -19,20 +19,23 @@ import { readJsonl } from './lib/jsonl.ts';
 import { classOfLine, mayCopy } from './lib/licence-class.ts';
 import { readLedger } from './lib/ledger.ts';
 import type { ManifestLine } from './lib/manifest.ts';
-import { harvestStarted, PD_GROUPS, unknownReasons, type PdGroup } from './lib/pd-reason.ts';
+import { harvestStarted, PD_GROUPS, templateNames, unknownReasons, type PdGroup } from './lib/pd-reason.ts';
+import { heldMark, panoramaOf, PHOTOGRAPH_GROUP_NAMES, PHOTOGRAPH_GROUPS, photographSidecar, type PhotographGroup } from './lib/photograph.ts';
 import { licenceFact, pictureBarred, pictureFile, type Read } from './lib/picture.ts';
-import { GROUP_NAMES, GROUPS, groupsOf, waitingGroups, wordsOfSidecar, type Marks, type Queued, type Readers, type Words } from './lib/picture-queue.ts';
+import { GROUP_NAMES, GROUPS, groupsOf, linesAbout, SHOWN, textChanged, textOf, waitingGroups, wordsOfSidecar, type Marks, type Queued, type Readers, type Released, type Words } from './lib/picture-queue.ts';
 import { records } from './lib/picture-targets.ts';
 import { LINK_CLASSES, readLinks } from './lib/pictures.ts';
-import { ReadOnce } from './lib/read-once.ts';
+import { ReadOnce, sidecarTexts } from './lib/read-once.ts';
 import { slugify } from './lib/slug.ts';
 import type { Fact, Rec } from './lib/types.ts';
 import type { Importer } from './run.ts';
 
-const V = 1;
+const V = 2;
 export const SETTINGS_FILE = 'ingest/commons.json';
 export const QUEUE = 'commons-queue.jsonl';
 export const HELD = 'commons-licence.jsonl';
+/** What the readers let out of the queue, with the hash of the words that stood beside each picture: a changed text asks again. */
+export const RELEASED = 'commons-released.jsonl';
 const COMMONS = 'wikimedia-commons';
 export const SOURCES = [COMMONS, 'nasa', 'esa', 'dvids', 'gertrude-bell', 'awm'] as const;
 export type Source = (typeof SOURCES)[number];
@@ -40,7 +43,7 @@ export type Source = (typeof SOURCES)[number];
 const STATUS = process.env.MUSEUM_HARVEST_STATUS ?? '/Volumes/LaCie/country-museums/HARVEST-STATUS.md';
 
 export type Settings = {
-  sources: Source[]; leave_out_sets: string[]; group_a_sets: string[]; not_the_country: string[];
+  sources: Source[]; leave_out_sets: string[]; group_a_sets: string[]; group_d_sets: string[]; not_the_country: string[];
   depicts: { id: string; to: string; why: string }[]; labels: { path: string; label: string; credit?: string }[];
 };
 /** Section 11 of the contract. */
@@ -50,10 +53,10 @@ export function readSettings(text: string): Settings {
   let s: Partial<Settings> & { v?: number };
   try { s = JSON.parse(text) as Settings; } catch (e) { return stop((e as Error).message); }
   if (s.v !== 1) stop('"v" is 1');
-  const known = ['v', 'sources', 'leave_out_sets', 'group_a_sets', 'not_the_country', 'depicts', 'labels'];
+  const known = ['v', 'sources', 'leave_out_sets', 'group_a_sets', 'group_d_sets', 'not_the_country', 'depicts', 'labels'];
   const other = Object.keys(s).filter((k) => !known.includes(k));
   if (other.length) stop(`no such key: ${other.join(', ')}`);
-  const words = (k: 'leave_out_sets' | 'group_a_sets' | 'not_the_country'): string[] => { const v = s[k] ?? []; return Array.isArray(v) && v.every((x) => typeof x === 'string' && x.trim()) ? v : stop(`"${k}" is a list of words`); };
+  const words = (k: 'leave_out_sets' | 'group_a_sets' | 'group_d_sets' | 'not_the_country'): string[] => { const v = s[k] ?? []; return Array.isArray(v) && v.every((x) => typeof x === 'string' && x.trim()) ? v : stop(`"${k}" is a list of words`); };
   const sources = s.sources ?? SOURCES.filter((x) => x !== 'dvids');
   if (!Array.isArray(sources)) stop('"sources" is a list');
   const unknown = sources.filter((x) => !SOURCES.includes(x));
@@ -62,7 +65,7 @@ export function readSettings(text: string): Settings {
   const text_ = (v: unknown): boolean => typeof v === 'string' && v.trim() !== '';
   if (!Array.isArray(depicts) || !depicts.every((d) => /^media\/(?:nasa|esa|dvids|bell|awm)-/.test(d?.id ?? '') && /^[a-z]+\/[a-z0-9-]+$/.test(d.to ?? '') && text_(d.why))) stop('a row of "depicts" is { "id", "to", "why" }, for a picture that is not of Commons');
   if (!Array.isArray(labels) || !labels.every((l) => text_(l?.path) && text_(l.label) && (l.credit === undefined || text_(l.credit)))) stop('a row of "labels" is { "path", "label", "credit" }');
-  return { sources, leave_out_sets: words('leave_out_sets'), group_a_sets: words('group_a_sets'), not_the_country: words('not_the_country'), depicts, labels };
+  return { sources, leave_out_sets: words('leave_out_sets'), group_a_sets: words('group_a_sets'), group_d_sets: words('group_d_sets'), not_the_country: words('not_the_country'), depicts, labels };
 }
 
 // ── The lines of the harvest. ─────────────────────────────────────────────────────────────────────────────
@@ -135,11 +138,11 @@ class Report {
 }
 
 /** One line of the queue (section 8). `saw` is added by tools/media/look.ts. */
-export type QueueRow = { id: string; group: string[]; word: string; title: string; date: string; description: string; categories: string[]; page: string; original: string; sha256: string; class: string; set: string; licence: string; saw?: string };
-/** One line of the list of the files whose public domain has no accepted reason (section 4, rule 2). */
-export type HeldLine = { id: string; group: PdGroup; categories: string[]; title: string; page: string; original: string; set: string };
+export type QueueRow = { id: string; group: string[]; word: string; title: string; date: string; description: string; categories: string[]; page: string; original: string; sha256: string; class: string; set: string; licence: string; /** The picture was let out before, and the words beside it have changed since. */ again?: string; saw?: string };
+/** One line of the list of the files that a doubt about the licence holds (section 4): a public domain without an accepted reason, or a doubt about the photograph. */
+export type HeldLine = { id: string; group: PdGroup | PhotographGroup; /** The name or the word that holds it. */ word?: string; categories: string[]; title: string; page: string; original: string; set: string };
 
-type Ctx = { run: ImportRun; gate: Gate; settings: Settings; source: Source; report: Report; same: ReadonlySet<string>; once: ReadOnce; readers: Readers; queue: QueueRow[]; held: HeldLine[]; saw: ReadonlyMap<string, string>; waits: Map<string, number>; linked: ReadonlySet<string>; started: boolean; /** Names of templates that may be a reason, and are on no list. */ unknown: Map<string, number>; /** The numbers that no file of the repository may hold. */ secret: (q: string) => boolean; /** The Wikidata items of the records that are never shown, with the flag that says so. */ never: ReadonlyMap<string, string> };
+type Ctx = { run: ImportRun; gate: Gate; settings: Settings; source: Source; report: Report; same: ReadonlySet<string>; once: ReadOnce; readers: Readers; queue: QueueRow[]; held: HeldLine[]; saw: ReadonlyMap<string, { saw: string; text: string }>; released: Map<string, Released>; waits: Map<string, number>; linked: ReadonlySet<string>; started: boolean; /** Names of templates that may be a reason, and are on no list. */ unknown: Map<string, number>; /** The numbers that no file of the repository may hold. */ secret: (q: string) => boolean; /** The Wikidata items of the records that are never shown, with the flag that says so. */ never: ReadonlyMap<string, string> };
 
 /** The size and the file of a picture. An original is read once: the record of a line that did not change, or the note of an earlier run, spares it. */
 async function fileOf(c: Ctx, id: string, path: string): Promise<{ file: NonNullable<Rec['file']> } | { why: string } | undefined> {
@@ -179,11 +182,18 @@ function passes(c: Ctx, id: string, path: string, w: Words, marks: Marks, more: 
   const all = groupsOf(w, marks);
   for (const g of all) report.count(`group ${g.group} (${GROUP_NAMES[g.group]})`);
   if (all.length) report.count('in a group of the queue');
-  const waits: Queued[] = waitingGroups(all, id, c.readers);
-  if (!waits.length) { if (all.length) report.count('let out of the queue by the readers'); return true; }
-  const line = gate.line(path);
-  const saw = c.saw.get(`${id} ${line.sha256.toLowerCase()}`);
-  c.queue.push({ id, group: waits.map((g) => g.group), word: waits.map((g) => g.word).join('; '), title: w.title, date: w.date ?? '', description: clip(w.description ?? '', 600), categories: [...(w.categories ?? [])], page: more.page, original: path, sha256: line.sha256.toLowerCase(), class: line.license_class, set: more.set, licence: more.licence, ...(saw ? { saw } : {}) });
+  if (!all.length) return true;
+  const line = gate.line(path), sha256 = line.sha256.toLowerCase();
+  const text = textOf(w), lines = linesAbout(id, c.readers), queued = c.saw.get(`${id} ${sha256}`);
+  // What the readers answered for: the words of the queue row that they had before them, or those of the day on which the picture was let out.
+  const before = c.released.get(id);
+  const was = before?.sha256 === sha256 ? before : queued && lines ? { id, sha256, ...queued, lines } : undefined;
+  const saw = queued?.saw ?? was?.saw;
+  let waits: Queued[] = waitingGroups(all, id, c.readers, saw);
+  const again = textChanged(was, text, lines);
+  if (again) { waits = all; c.released.set(id, was!); report.count('asked again: the words beside a picture have changed since the look'); }
+  if (!waits.length) { report.count('let out of the queue by the readers'); if (saw && lines) c.released.set(id, { id, sha256, saw, text, lines }); return true; }
+  c.queue.push({ id, group: waits.map((g) => g.group), word: waits.map((g) => g.word).join('; '), title: w.title, date: w.date ?? '', description: clip(w.description ?? '', SHOWN), categories: [...(w.categories ?? [])], page: more.page, original: path, sha256, class: line.license_class, set: more.set, licence: more.licence, ...(again ? { again: 'the words beside it have changed since the look: a reader writes a new line' } : {}), ...(saw ? { saw } : {}) });
   bump(c.waits, more.set);
   return false;
 }
@@ -198,7 +208,7 @@ function again(c: Ctx, id: string, item: Item): boolean {
   return c.gate.add({ ...old, x }, { lines: [[item.path, ...(item.beside ? [item.beside] : [])]] });
 }
 
-const HOLDER = /metropolitan museum|cleveland museum of art|rijksmuseum|m(?:ü|u|ue)nzkabinett|princeton university art|walters art|art institute of chicago|minneapolis institute|national gallery of art|smithsonian|penn museum|wellcome/i;
+const HOLDER = /metropolitan museum|cleveland museum of art|rijksmuseum|m(?:ü|u|ue)nzkabinett|princeton university art|walters art|art institute of chicago|minneapolis institute|national gallery of art|smithsonian|penn museum|wellcome|classical numismatic group|\bcng\b|cngcoins/i;
 
 // ── Commons. ──────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -219,18 +229,24 @@ async function commons(c: Ctx, item: Item): Promise<void> {
   const read = gate.reason(path, beside, { started: c.started, ...(kept ? { kept } : {}) });
   if (!read) { if (!again(c, id, item)) report.count('not finished: the file or its sidecar is away'); return; }
   const s = read.sidecar;
-  if (!kept) c.once.keepText(gate.line(beside), read.bytes.toString('utf8'));
+  if (!kept?.equals(read.bytes)) c.once.keepText(gate.line(beside), read.bytes.toString('utf8'));
   const title = plain(s.title).replace(/^File:/i, '');
   if (plain(s.license) !== line.license.replace(/\s+/g, ' ').trim()) { report.count('held: the sidecar and the line state different licences'); gate.hold(`\`${id}\``, `not written: the line says "${line.license}", and the sidecar "${plain(s.license)}"`); return; }
+  // A file that somebody wants deleted, or whose licence somebody disputes, waits until Commons has decided; one that Commons marks as without freedom of panorama waits too.
+  const names = templateNames(s.templates ?? gate.line(beside).templates ?? line.templates), all = [...rawCategories(s), ...names];
+  const hold = (group: HeldLine['group'], word?: string): void => {
+    report.count(PHOTOGRAPH_GROUPS.includes(group as PhotographGroup) ? `held: ${PHOTOGRAPH_GROUP_NAMES[group as PhotographGroup]}` : `public domain, held: ${group}`);
+    if (!PHOTOGRAPH_GROUPS.includes(group as PhotographGroup)) report.count(`public domain, held: ${group} (lines)`, item.lines.length);
+    c.held.push({ id, group, ...(word ? { word } : {}), categories: [...rawCategories(s), ...names.filter((t) => /^(?:PD[- ]|CC[- ]BY|GFDL)/i.test(t))], title, page: s.description_url ?? '', original: path, set });
+  };
+  for (const where of panoramaOf(names)) report.count(`files with a template of the freedom of panorama: ${where}`);
+  const held = heldMark(rawCategories(s), names);
+  if (held) { hold(held.group, held.word); return; }
   if (read.pd) {
     const { words, reason, group, signal, templates } = read.pd;
     report.count(signal ? 'public domain: the templates were read' : 'public domain: the templates are not there yet');
     if (signal) for (const n of unknownReasons(templates)) bump(c.unknown, n);
-    if (!words) {
-      report.count(`public domain, held: ${group}`); report.count(`public domain, held: ${group} (lines)`, item.lines.length);
-      c.held.push({ id, group: group!, categories: [...rawCategories(s), ...templates.filter((t) => /^PD[- ]/.test(t))], title, page: s.description_url ?? '', original: path, set });
-      return;
-    }
+    if (!words) { hold(group!, read.pd.word); return; }
     report.count(`public domain, copied: ${reason}`); report.count(`public domain, copied: ${reason} (lines)`, item.lines.length);
   }
   const by = read.by && !('out' in read.by) ? read.by.name : undefined;
@@ -245,28 +261,37 @@ async function commons(c: Ctx, item: Item): Promise<void> {
   }
   const lic = gate.licence(path, 'picture');
   if (!lic.copy) { report.count(`refused by the gate: ${lic.sort ?? 'its class is not copied'}`); if (/licence ouverte/i.test(line.license)) report.list('"Licence Ouverte", which waits for the founder', `\`${id}\`: ${title}`); return; }
-  const second = commonsLicence(s, undefined, by);
+  // Where the photograph of a free work has a licence of its own, the record takes that one and names the photographer.
+  const photograph = read.pd?.photograph;
+  const file = photograph ? photographSidecar(s, photograph, all) : s;
+  if (!file || (asksForMaker(file) && !makerToName(file))) { hold('maker'); return; }
+  if (photograph) report.count(`two licences: the work is free, and the photograph has ${photograph.name}`);
+  const second = commonsLicence(file, undefined, by);
   if (!second.copy) { report.count('refused by the second reading of the sidecar'); gate.hold(`\`${id}\``, `not written: ${second.why}`); return; }
   const ai = aiMade(s);
   if (ai) { report.count('made or changed by artificial intelligence'); report.list('made or changed by artificial intelligence', `\`${id}\`: "${ai}", ${title}`); return; }
-  const licence = read.pd?.words ? reasonWords(read.pd.words, rawCategories(s)) : second.name;
+  const free = read.pd?.words ? reasonWords(read.pd.words, rawCategories(s)) : undefined;
+  const licence = photograph || !free ? second.name : free;
   const w = wordsOfSidecar(s);
   const inA = c.settings.group_a_sets.find((x) => item.lines.some((l) => setOf(l.local_path) === x));
-  const marks: Marks = { ...(inA ? { wholeSetInA: `the set ${inA}` } : {}), ...(item.lines.some((l) => l.human_remains === true || l.sensitive === 'human-remains') ? { remains: 'the mark of the harvest' } : {}) };
+  const inD = c.settings.group_d_sets.find((x) => item.lines.some((l) => setOf(l.local_path) === x));
+  const marks: Marks = { ...(inA ? { wholeSetInA: `the set ${inA}` } : {}), ...(inD ? { wholeSetInD: `the set ${inD}` } : {}), ...(item.lines.some((l) => l.human_remains === true || l.sensitive === 'human-remains') ? { remains: 'the mark of the harvest' } : {}) };
   // The file's own statement "depicts" counts as a word does: a record that is never shown closes the picture until a person has looked.
   const stated = typeof s.depicts === 'string' ? s.depicts.split('|').map((q) => q.trim()).filter((q) => /^Q[1-9]\d*$/.test(q)) : [];
   const shows = stated.map((q) => c.never.get(q)).filter((flag) => flag !== undefined);
   if (shows.length) marks[shows.includes('modern-dead') ? 'dead' : 'holy'] = 'its statement "depicts" names a record that is never shown';
-  const provisional = commonsMediaRecord({ ...s, set }, { base: '', w: [], ow: 0, oh: 0, fmt: '' }, gate.dayOf(path), (flags) => run.review.apply(id, flags), undefined, by);
+  const provisional = commonsMediaRecord({ ...file, set }, { base: '', w: [], ow: 0, oh: 0, fmt: '' }, gate.dayOf(path), (flags) => run.review.apply(id, flags), undefined, by);
   if ('why' in provisional) { report.count('no record: its sidecar lacks what a record needs'); gate.hold(`\`${id}\``, `not written: ${provisional.why}`); return; }
   if (!passes(c, id, path, w, { ...ruled(c, { ...provisional.rec, prov: { by: gate.by, v: V } }), ...marks }, { page: s.description_url ?? '', set, licence })) return;
   const got = await fileOf(c, id, path);
   if (!got) { if (!again(c, id, item)) report.count('not finished: the file or its sidecar is away'); return; }
   if ('why' in got) { report.count('pictures too small or unreadable'); gate.hold(`\`${id}\``, `\`${path}\` ${got.why}`); return; }
-  const made = commonsMediaRecord({ ...s, set }, got.file as Required<NonNullable<Rec['file']>>, gate.dayOf(path), (flags) => run.review.apply(id, flags), undefined, by);
+  const made = commonsMediaRecord({ ...file, set }, got.file as Required<NonNullable<Rec['file']>>, gate.dayOf(path), (flags) => run.review.apply(id, flags), undefined, by);
   if ('why' in made) { report.count('no record: its sidecar lacks what a record needs'); gate.hold(`\`${id}\``, `not written: ${made.why}`); return; }
   const { rec } = made;
   for (const f of rec.facts!) if (f.k === 'licence') f.v = licence;
+  // Both sides are kept: the licence of the photograph above, and why the work in it is free.
+  if (photograph) rec.facts!.push({ k: 'the work that it shows', v: clip(free!, 300), s: 0 });
   // A number of a private list never enters the repository, and nothing says which it was.
   const depicts = [...new Set(stated)].filter((q) => !c.secret(q));
   rec.x = { ...rec.x, original: path, ...(depicts.length ? { depicts } : {}) };
@@ -426,8 +451,9 @@ export const importer: Importer = {
     const looks = new Map(mustRead(readReviews()).looks.map((l) => [l.id, l]));
     const linked = new Set(readLinks().flatMap((l) => l.img));
     // A hash that the tool of the looking copies wrote stays while the picture is the same.
-    const saw = new Map(jsonLines<QueueRow>(QUEUE).flatMap((r) => (r.saw ? [[`${r.id} ${r.sha256}`, r.saw] as const] : [])));
-    const once = new ReadOnce('commons-read');
+    const saw = new Map(jsonLines<QueueRow>(QUEUE).flatMap((r) => (r.saw ? [[`${r.id} ${r.sha256}`, { saw: r.saw, text: textOf(r) }] as const] : [])));
+    const released = new Map(jsonLines<Released>(RELEASED).map((r) => [r.id, r]));
+    const once = new ReadOnce('commons-read', undefined, lines.get(COMMONS)?.items.length ? sidecarTexts(run.harvest.parts.map((p) => p.raw)) : []);
     const started = harvestStarted(statusText(), country().slug);
     const never = new Map<string, string>();
     if (lines.has(COMMONS)) for (const cls of LINK_CLASSES) for (const r of records(cls, '', ['"no-depiction"', '"prophet-depiction"', '"modern-dead"'])) {
@@ -442,7 +468,7 @@ export const importer: Importer = {
       const gate = new Gate(run, { by: `ingest/commons-${source}`, v: V, step: step.name, shard: `commons-${source}`, whole: true });
       const compared = gate.want(pathsOf(items));
       const report = new Report(of.counts);
-      const c: Ctx = { run, gate, settings, source, report, same: new Set(compared.same), once, readers: { review: run.review, looks, by: gate.by }, queue, held, saw, waits: new Map(), linked, started, unknown: new Map(), secret: (q) => isListed(q, lists), never };
+      const c: Ctx = { run, gate, settings, source, report, same: new Set(compared.same), once, readers: { review: run.review, looks, by: gate.by }, queue, held, saw, released, waits: new Map(), linked, started, unknown: new Map(), secret: (q) => isListed(q, lists), never };
       for (const row of of.apart) { report.count('held: its lines state different licences'); gate.hold(row, 'not written: the lines of one file state different licences'); }
       const given = new Set<string>();
       const before = held.length;
@@ -454,6 +480,8 @@ export const importer: Importer = {
       }
       for (const [set, n] of [...c.waits].sort(([a], [b]) => (a < b ? -1 : 1))) gate.hold(`set \`${set}\``, `${n} pictures wait for the picture review of the museum (ingest/reports/${QUEUE})`);
       for (const g of PD_GROUPS) { const n = held.slice(before).filter((h) => h.group === g).length; if (n) gate.hold(`public domain, group \`${g}\``, `${n} files name no reason that the engine accepts (ingest/reports/${HELD})`); }
+      for (const g of PHOTOGRAPH_GROUPS) { const n = held.slice(before).filter((h) => h.group === g).length; if (n) gate.hold(`the licence, group \`${g}\``, `${n} files: ${PHOTOGRAPH_GROUP_NAMES[g]} (ingest/reports/${HELD})`); }
+      if (source === COMMONS && once.given) report.count('texts of sidecars that the raw folder gives in one file', once.given);
       if (c.unknown.size) for (const [name, n] of [...c.unknown].sort(([a, x], [b, y]) => y - x || (a < b ? -1 : 1))) report.list('names of templates that are on no list, on files that say "Public domain"', `${name}: ${n}`);
       // A plan writes no report: the screen gets the counts.
       if (run.plan) for (const row of report.rows()) gate.hold(`count, ${source}`, row);
@@ -463,6 +491,7 @@ export const importer: Importer = {
     const byId = <T extends { id: string }>(rows: T[]): T[] => rows.sort((a, b) => (a.id < b.id ? -1 : 1));
     run.reportLines(QUEUE, byId(queue));
     run.reportLines(HELD, byId(held));
+    run.reportLines(RELEASED, byId([...released.values()]));
     run.report('commons.md', 'The pictures of Wikimedia Commons and of other holders', 'Written by `museum ingest` (contracts/commons.md, section 12). Each list shows at most 50 rows, and the number of all.', parts);
     return results;
   },

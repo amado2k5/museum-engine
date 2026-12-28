@@ -15,7 +15,7 @@ import { outsideRepository } from './lib/reports.ts';
 import { COMPACT_V, partLines, type CompactMeta } from './lib/compact.ts';
 import { Harvest } from './lib/harvest.ts';
 import { textLines, readFileOf, WrongFile } from './lib/manifest.ts';
-import { nameLanguages, type NameLanguages } from './lib/names-in.ts';
+import { inScript, nameLanguages, type NameLanguages } from './lib/names-in.ts';
 import { labelsOf, type WdEntity } from './lib/wd.ts';
 
 // Properties kept. The comment says what they are for.
@@ -70,6 +70,9 @@ function value(s: Snak): unknown {
 /** A sitelink of a Wikipedia ends in "wiki"; these do too and are none. */
 const NO_WIKIPEDIA = /^(?:commons|species|wikidata|meta|mediawiki|sources|incubator|outreach|wikimania|wikifunctions|foundation)wiki$/;
 
+/** Wikipedias whose pages about places were mostly made by a program from GeoNames: a page there does not say that a place is known (contracts/places.md, section 4.2). */
+export const PROGRAM_WIKIPEDIAS: ReadonlySet<string> = new Set(['cebwiki', 'svwiki', 'warwiki', 'nlwiki', 'arzwiki']);
+
 /** One item of the harvest as a line of the compact file. Pure. */
 export function compactItem(e: RawItem, file: string, languages: NameLanguages): WdEntity {
   const c: Record<string, unknown[]> = {};
@@ -100,15 +103,20 @@ export function compactItem(e: RawItem, file: string, languages: NameLanguages):
     if (first.length + rest.length) c[p] = [...first, ...rest];
   }
   const sl = e.sitelinks ?? {};
+  const pages = Object.keys(sl).filter((k) => k.endsWith('wiki') && !NO_WIKIPEDIA.test(k));
   const kept = ['mul', ...Object.keys(languages)];
   const l = Object.fromEntries(kept.flatMap((k) => (e.labels?.[k]?.value ? [[k, e.labels[k]!.value]] : [])));
   const al = Object.fromEntries(kept.flatMap((k) => (e.aliases?.[k]?.length ? [[k, e.aliases[k]!.map((a) => a.value)]] : [])));
+  // A place without a name in Latin letters may take a published spelling from another language (contracts/places.md, section 3.8).
+  const latin = (t: string | undefined): boolean => t !== undefined && inScript(t, ['Latn']);
+  const bare = !latin(sl.enwiki?.title) && !kept.some((k) => latin(l[k]));
+  const la = bare ? Object.fromEntries(Object.entries(e.labels ?? {}).filter(([, x]) => latin(x.value)).map(([k, x]) => [k, x.value]).sort(([a], [b]) => (a! < b! ? -1 : 1))) : {};
   const aliases = (k: string): string[] | undefined => { const of = e.aliases?.[k]?.map((a) => a.value); return of?.length ? of : undefined; };
   return {
     q: e.id, f: file, ...labelsOf(e.labels, sl.enwiki?.title), den: e.descriptions?.en?.value, dar: e.descriptions?.ar?.value, aen: aliases('en'), aar: aliases('ar'),
-    ...(Object.keys(l).length ? { l } : {}), ...(Object.keys(al).length ? { al } : {}),
-    sl: { en: sl.enwiki?.title, ar: sl.arwiki?.title, commons: sl.commonswiki?.title },
-    nsl: Object.keys(sl).filter((k) => k.endsWith('wiki') && !NO_WIKIPEDIA.test(k)).length, c,
+    ...(Object.keys(l).length ? { l } : {}), ...(Object.keys(al).length ? { al } : {}), ...(Object.keys(la).length ? { la } : {}),
+    sl: { en: sl.enwiki?.title, ar: sl.arwiki?.title, tr: languages.tr ? sl.trwiki?.title : undefined, commons: sl.commonswiki?.title },
+    nsl: pages.length, npl: pages.filter((k) => !PROGRAM_WIKIPEDIAS.has(k)).length, c,
   };
 }
 
@@ -156,7 +164,7 @@ export function writeCompact({ harvest, work, languages, say = () => {} }: { har
     renameSync(`${file}.next`, `${file}.tmp`);
   }
   renameSync(`${file}.tmp`, file);
-  const meta: CompactMeta = { v: COMPACT_V, about: 'What wikidata-compact.ts made compact.jsonl of. The importers compare the parts with the manifests of today.', quals: [...QUALIFIERS], name_languages: languages, items, parts };
+  const meta: CompactMeta = { v: COMPACT_V, about: 'What wikidata-compact.ts made compact.jsonl of. The importers compare the parts with the manifests of today.', quals: [...QUALIFIERS], name_languages: languages, ...(languages.tr ? { turkish_sitelinks: true } : {}), items, parts };
   writeFileSync(join(dir, 'compact.meta.json'), JSON.stringify(meta, null, 1) + '\n');
   return meta;
 }

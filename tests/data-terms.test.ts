@@ -217,3 +217,21 @@ test('the line of the terms is true for every combination, and is built from par
     assert.equal(dataTermsLine(store([...SOURCES, ...EDITIONS, ...on.map((k) => kinds[k]!)])), `${['Data: CC0', ...on.map((k) => says[k])].join('; ')}.`);
   }
 });
+
+test('a linked OCHA position is a fact only when its code and coordinates have the same source', () => {
+  const id = 'source/ocha-iraq';
+  const point: Rec = {
+    id: 'place/test', kind: 'village', label: 'Village', geo: [33, 44], geop: 'approx',
+    ext: { ocha: 'C1' }, src: [{ id: 'source/other' }, { id, loc: 'C1' }],
+    x: { facts_only: [id], s: { geo: 1, ext: { ocha: 1 } } }, prov: { by: 'ingest/places', v: 1 },
+  };
+  const licence = () => 'link-only';
+  assert.deepEqual(factsOnlyFaults(point, licence), []);
+  const records = store([{ id, kind: 'dataset', lic: 'link-only' }, point]);
+  assert.deepEqual(dataSources(records, records.byId.get(point.id)!), []);
+  assert.ok(factsOnlyFaults({ ...point, ext: { ocha: 'C2' } }, licence).length);
+  assert.ok(factsOnlyFaults({ ...point, x: { ...point.x, s: { geo: 0, ext: { ocha: 1 } } } }, licence).length);
+  assert.ok(factsOnlyFaults({ ...point, names: [{ t: 'Copied', lang: 'en', s: 1 }] }, licence).length);
+  assert.ok(factsOnlyFaults({ ...point, id: 'object/test' }, licence).length);
+  assert.ok(factsOnlyFaults(point, () => 'withdrawn').length);
+});

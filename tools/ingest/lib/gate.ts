@@ -39,7 +39,8 @@ import { recordLine, takeShardKey } from './jsonl.ts';
 import { closed, compare, numbers, opened, readLedger, redirects, rowKey, sameThing, statementHash, takeOut, withoutRecords, writeLedger, type Compared, type Entry, type LedgerLine, type State } from './ledger.ts';
 import { rawCategories, type Sidecar } from './commons-media.ts';
 import { classOfLine, linkOnly, mayCopy, type Use, type Verdict } from './licence-class.ts';
-import { institutionReason, pdGroup, pdReason, templateNames, type InstitutionReason, type PdGroup, type PdReason } from './pd-reason.ts';
+import { institutionReason, pdGroup, pdReason, releasedByName, templateNames, type InstitutionReason, type PdGroup, type PdReason } from './pd-reason.ts';
+import { photographLicence, thingAlone, type PhotographLicence } from './photograph.ts';
 import { forbiddenTies } from './living.ts';
 import { manifestRows } from './manifest-report.ts';
 import { pathKey, readFileOf, type ManifestLine } from './manifest.ts';
@@ -201,6 +202,32 @@ export class ImportRun {
     of.push({ step, item: name, entries: [...new Set(entries)].sort((a, b) => a - b) });
   }
 
+  // A work text is published only if the final record still names it and the complete
+  // file passes the private-list check. Plans keep the files under their own output.
+  readonly #workTexts = new Map<string, { work: string; json: string }>();
+
+  stageWorkText(file: string, data: { work: string }): void {
+    if (!/^texts\/work\/[a-z0-9-]+\.[A-Za-z0-9-]+\.json$/.test(file)) throw new Error('invalid work file path');
+    const json = JSON.stringify(data) + '\n';
+    if (!openRows(this, [json]).length) throw new Error('a work text needs private-list review');
+    this.#workTexts.set(file, { work: data.work, json });
+  }
+
+  writeWorkTexts(): void {
+    const root = this.plan ? this.#opts.planOut : ROOT;
+    if (!root) return;
+    const view = inner(this).shards.view();
+    for (const [file, { work, json }] of this.#workTexts) {
+      const rec = view.get(work);
+      const texts = rec?.x?.texts as { file?: string }[] | undefined;
+      if (!texts?.some((t) => t.file === file)) continue;
+      if (!openRows(this, [json]).length) throw new Error('a work text needs private-list review');
+      const target = join(root, file);
+      mkdirSync(join(root, 'texts', 'work'), { recursive: true });
+      if (!existsSync(target) || readFileSync(target, 'utf8') !== json) writeFileSync(target, json);
+    }
+  }
+
   /** Writes the records that a plan would write, one file for each class, into its folder outside the repository. */
   writePlanned(ids: Iterable<string>): void {
     if (this.#opts.planOut === undefined) return;
@@ -224,6 +251,10 @@ export class ImportRun {
 
   /** A copy of a record as it is written today. */
   record(id: string): Rec | undefined { return inner(this).shards.seen(id); }
+  /** Places supplied by selected lists, including lists later in the order on a repeat import. */
+  selectedPlaces(): Rec[] {
+    return [...inner(this).shards.view().values()].filter((r) => r.id.startsWith('place/') && r.prov.by.startsWith('ingest/selected-'));
+  }
   /** What was held back for a person in a step, for the screen. */
   held(step: string): readonly string[] { return openly(this, inner(this).said.get(step) ?? [], `held.md, ${step}`); }
   /** What waits for a record that is not there. */
@@ -286,10 +317,10 @@ export class ImportRun {
   }
 
   /** Writes a report about the harvest itself. Like every report it goes through the hard block, row by row, and a row with a number of a private list is not in it. */
-  report(file: string, title: string, about: string, rows: ReadonlyMap<string, readonly string[]>): void {
+  report(file: string, title: string, about: string, rows: ReadonlyMap<string, readonly string[]>, order: readonly string[] = [...rows.keys()]): void {
     // A plan says in the museum what the harvest is, and nothing of what it would do.
     const dir = this.reports ?? (file === 'manifest.md' ? REPORTS : undefined);
-    if (dir) writeReport({ file: join(dir, file), title, about, rows: new Map([...rows].map(([name, of]) => [name, openly(this, of, `${file}${name ? `, ${name}` : ''}`)])), order: [...rows.keys()], asGiven: true }, (h) => inner(this).rows.push(h));
+    if (dir) writeReport({ file: join(dir, file), title, about, rows: new Map([...rows].map(([name, of]) => [name, openly(this, of, `${file}${name ? `, ${name}` : ''}`)])), order, asGiven: true }, (h) => inner(this).rows.push(h));
   }
   /**
    * Writes a report that a tool reads: one JSON line for each row. It passes the hard block and the private lists as `report` does, but a line that one of them catches is left
@@ -520,7 +551,7 @@ export type SidecarRead = {
   sidecar: Sidecar;
   /** The bytes, whose hash is that of the line. */
   bytes: Buffer;
-  pd?: { words?: string[]; reason?: PdReason['reason']; group?: PdGroup; /** The templates of the page could be read. */ signal: boolean; templates: string[] };
+  pd?: { words?: string[]; reason?: PdReason['reason']; /** The photograph has a licence of its own, and the verdict is that one. */ photograph?: PhotographLicence; group?: PdGroup | 'photograph' | 'other-licence'; /** The word for which it waits. */ word?: string; /** The templates of the page could be read. */ signal: boolean; templates: string[] };
   by?: InstitutionReason;
 };
 
@@ -628,6 +659,9 @@ export class Gate {
    * decides: a bare "Public domain" is copied when the names of the categories, and of the templates where the harvest has them, hold a reason of the closed list; "No
    * restrictions" (of the classes `unknown` and `nkcr`, as the harvest has it) when a public institution of the closed list says it of a work before 1930. Without a reason nothing is kept, and `licence` refuses as before.
    *
+   * A file whose names give the photograph a licence of its own gets the verdict of that licence, and never "public domain". One whose reason speaks of a coin, a statue or another thing
+   * that is not flat, and that says nothing of the photograph, gets none (photograph.ts).
+   *
    * `started`: the ground work has started on the country, so the key `templates` of a line means what it says. `kept`: the bytes of the sidecar as an earlier run read
    * them; they count only with the hash of the line. Nothing when the sidecar cannot be read today; a picture that was imported by its reason before keeps it then.
    */
@@ -639,7 +673,11 @@ export class Gate {
     const bytes = same ? kept : this.look(sidecar);
     if (!bytes) {
       const was = this.#was(picture);
-      if (was && (pd || none) && was.class === line.license_class && was.statement === statementHash(line.license) && was.sha256 === line.sha256.toLowerCase()) this.#verdicts.set(key, { cls: 'pd', copied: 'yes' });
+      if (was && (pd || none) && was.class === line.license_class && was.statement === statementHash(line.license) && was.sha256 === line.sha256.toLowerCase()) {
+        // The photograph of a free work can have a licence of its own: the record that is there says which.
+        const lic = was.made.map((id) => inner(this.run).shards.recs.get(id)?.lic).find((l) => l !== undefined);
+        this.#verdicts.set(key, { cls: ['cc-by', 'cc-by-sa', 'cc0'].includes(lic ?? '') ? lic! : 'pd', copied: 'yes' });
+      }
       return undefined;
     }
     let read: Sidecar;
@@ -656,7 +694,18 @@ export class Gate {
     const templates = signal ? templateNames(read.templates ?? beside.templates ?? line.templates) : [];
     const found = pdReason([...categories, ...templates]);
     if (found) {
-      this.#verdicts.set(key, classOfLine(line, undefined, undefined, found));
+      // The reason may be that of the thing in the picture alone. What can only close is read from every name that is there, with the signal or without it.
+      const names = [...categories, ...templateNames(read.templates ?? beside.templates ?? line.templates)];
+      const photograph = photographLicence(names);
+      if (photograph && 'hold' in photograph) return { sidecar: read, bytes, pd: { group: 'other-licence', word: photograph.hold, signal, templates } };
+      const thing = photograph || releasedByName(names) ? undefined : thingAlone(read, names);
+      if (thing) return { sidecar: read, bytes, pd: { group: 'photograph', word: thing, signal, templates } };
+      const verdict = classOfLine(line, undefined, undefined, found);
+      if (photograph) {
+        this.#verdicts.set(key, mayCopy(verdict, 'picture') ? { cls: photograph.cls, version: photograph.version, copied: 'yes' } : verdict);
+        return { sidecar: read, bytes, pd: { words: found.words, reason: found.reason, photograph, signal, templates } };
+      }
+      this.#verdicts.set(key, verdict);
       if (beside.license_class === 'pd' && one(beside.license) === statement) this.#verdicts.set(pathKey(sidecar), classOfLine(beside, undefined, undefined, found));
     }
     return { sidecar: read, bytes, pd: { ...(found ? { words: found.words, reason: found.reason } : { group: pdGroup([...categories, ...templates]) }), signal, templates } };

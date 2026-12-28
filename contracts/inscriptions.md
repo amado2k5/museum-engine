@@ -3,7 +3,7 @@
 Importer: `tools/ingest/inscriptions.ts`. In `ingest/order.json`: `{ "name": "inscriptions", "run": "inscriptions", "stage": "inscriptions" }`.
 The stage `inscriptions` is new and comes after `library`, as the last one. E-11 adds it to `STAGES` in `tools/ingest/run.ts` and amends `docs/engineering/03-data-and-ingest.md`, section 6, and the line on the order in `02-architecture.md`.
 
-**Built** on 27 December 2026 (work order E-11, decision E41) for Palmyra, IAph, EDH and DHARMA. Oracc and eCUT wait: section 11, point 2. What the build found is written into the sections below; section 12 lists the changes.
+**Built** on 27 December 2026 (work order E-11, decision E44) for Palmyra, IAph, EDH and DHARMA. Oracc and eCUT wait: section 11, point 2. What the build found is written into the sections below; section 12 lists the changes.
 
 It makes one `object` for each inscription, with its text in its own script, its date, its place of finding and its edition.
 

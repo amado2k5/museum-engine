@@ -6,7 +6,7 @@ import { saysNone, scriptOf, stoneParts, translationText, type StonePart } from 
 import { slugify } from './slug.ts';
 import type { Row } from './table.ts';
 import type { Fact } from './types.ts';
-import { all, readXml, textOf, type Xml } from './xml-lite.ts';
+import { all, readXml, textOf, type Xml } from './inscription-xml.ts';
 
 export type Text = { role: 'edition' | 'transliteration' | 'translation'; lang: string; t: string; by?: string };
 /** What an edition says of the place of finding, by the certainty of its words. */

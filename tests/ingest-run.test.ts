@@ -15,18 +15,18 @@ const CUP = 'objects/cup.json', PICTURE = 'pictures/cup.png', NEXT = ['--on', '2
 const later = (more: object = {}) => ({ timestamp_utc: '2026-12-27T10:00:00Z', ...more });
 
 test('the first import gives the committed records, byte for byte, and a second run does nothing', (t) => {
-  const m = new TestMuseum(t, { places: true, im: true, inscriptions: true });
+  const m = new TestMuseum(t, { places: true, im: true, wikidata: true, inscriptions: true });
   const plan = m.ingest(['--plan']);
   assert.equal(plan.code, 0, plan.text);
   assert.match(plan.text, /write {2}object\/test-cup/);
   assert.ok(!m.has('ingest/ledger') && !m.record('object/test-cup'), 'a plan writes nothing');
   const first = m.ingest();
   assert.equal(first.code, 0, first.text);
-  for (const f of ['data/object/selected-first-00.jsonl', 'data/media/selected-first-00.jsonl', 'data/object/inscriptions-00.jsonl', 'ingest/reports/inscriptions.md', 'data/place/places-00.jsonl', 'data/person/im-00.jsonl', 'data/event/im-00.jsonl', 'data/place/im-00.jsonl', 'data/source/im-00.jsonl', 'ingest/reports/im.md', 'ingest/reports/places.md', 'ingest/ledger/test-collection.jsonl', 'ingest/ledger/wikidata.jsonl', 'ingest/reports/joins.md', 'ingest/reports/missing.json']) assert.equal(m.read(f), readFileSync(join(ENGINE, 'fixture', f), 'utf8'), f);
+  for (const f of ['data/object/selected-first-00.jsonl', 'data/media/selected-first-00.jsonl', 'data/object/inscriptions-00.jsonl', 'ingest/reports/inscriptions.md', 'data/place/places-00.jsonl', 'data/person/im-00.jsonl', 'data/person/wikidata-00.jsonl', 'data/event/im-00.jsonl', 'data/place/im-00.jsonl', 'data/source/im-00.jsonl', 'ingest/reports/im.md', 'ingest/reports/places.md', 'ingest/ledger/test-collection.jsonl', 'ingest/ledger/wikidata.jsonl', 'ingest/reports/joins.md', 'ingest/reports/missing.json']) assert.equal(m.read(f), readFileSync(join(ENGINE, 'fixture', f), 'utf8'), f);
   const before = m.snapshot();
   const second = m.ingest(NEXT);
   assert.equal(second.code, 0, second.text);
-  assert.match(second.text, /base: nothing new\nplaces: nothing new\nim: nothing new\nfirst-objects: nothing new\ninscriptions: nothing new/);
+  assert.match(second.text, /base: nothing new\nplaces: nothing new\nim: nothing new\nwikidata: nothing new\nfirst-objects: nothing new\ninscriptions: nothing new/);
   assert.deepEqual(m.snapshot(), before);
 });
 
@@ -65,8 +65,8 @@ test('a changed file is imported again and its record keeps its id', (t) => {
   assert.equal(m.record('object/test-cup')!.src[0]!.url, 'https://collection.example/new/7');
   assert.equal(m.record('object/test-cup')!.src[0]!.at, '2026-12-27');
   const now = m.ledger();
-  assert.deepEqual(now.map((l) => l.on), ['2026-12-28', '2026-12-27', '2026-12-27'], 'only the changed line has a new day');
-  assert.notEqual(now[0]!.sha256, old[0]!.sha256);
+  assert.deepEqual(now.map((l) => l.on), ['2026-12-27', '2026-12-28', '2026-12-27', '2026-12-27'], 'only the changed line has a new day; the first is the line of the roads');
+  assert.notEqual(now[1]!.sha256, old[1]!.sha256);
 });
 
 test('a withdrawn line takes its statements with it, and the record that has another source stays', (t) => {
@@ -292,7 +292,7 @@ test('no tool of the import has a way to the shard writer but the gate', async (
   // and Python; its one file lies in the work folder and outside every repository: ingest-im.test.ts), and the tools that a person runs by hand on files that are no records of an import
   // (the compact file of Wikidata goes into the work folder, and never into a repository). What `museum ingest commons` read (lib/read-once.ts) lies outside every repository, and
   // the linker of the pictures (pictures.ts) writes derived/pictures/ and one report, and no record: both are proven in commons.test.ts.
-  const own = ['content-ids.ts', 'former.ts', 'honorifics.ts', 'lib/gate.ts', 'lib/im-read.ts', 'lib/jsonl.ts', 'lib/ledger.ts', 'lib/manifest.ts', 'lib/read-once.ts', 'lib/reports.ts', 'lib/shards.ts', 'lib/states-memory.ts', 'lib/ways.ts', 'pictures.ts', 'quran-grams.ts', 'retidy.ts', 'run.ts', 'wikidata-compact.ts'];
+  const own = ['content-ids.ts', 'former.ts', 'honorifics.ts', 'lib/gate.ts', 'lib/im-read.ts', 'lib/jsonl.ts', 'lib/ledger.ts', 'lib/library-index.ts', 'lib/manifest.ts', 'lib/read-once.ts', 'lib/reports.ts', 'lib/shards.ts', 'lib/states-memory.ts', 'lib/ways.ts', 'pictures.ts', 'quran-grams.ts', 'retidy.ts', 'run.ts', 'wikidata-compact.ts'];
   const found = (readdirSync(dir, { recursive: true }) as string[]).filter((f) => f.endsWith('.ts') && waysIn(readFileSync(join(dir, f), 'utf8')).length).sort();
   assert.deepEqual(found, own);
   for (const text of ["import { writeShards } from 'x'", "const { takeShardKey: k } = m", "import * as fs from 'node:fs'", "import fs from 'fs'", "import { writeFileSync as w } from 'node:fs'", "import { rm } from 'node:fs/promises'", "await import('node:fs')", 'await import(name)', "await import('a' + b)",

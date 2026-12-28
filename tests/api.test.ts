@@ -12,7 +12,7 @@ import { IM_TEXT_LICENCE, licenceName, termsOf } from '../site/lib/licence.ts';
 import { load as loadStore } from '../site/lib/store.ts';
 import { fromPack, PACKS, packOf } from '../workers/site/src/route.js';
 import { closedFaults } from '../tools/check/records.ts';
-import { apiFaults, type Built } from '../tools/check/api.ts';
+import { apiFaults, packedRecords, type Built } from '../tools/check/api.ts';
 import { openapiFaults, schemaFaults } from '../tools/check/json-schema.ts';
 import type { Rec } from '../tools/ingest/lib/types.ts';
 
@@ -192,6 +192,12 @@ test('a museum of many records keeps them in packs, with the same words in them'
   const input = { store, lines, origin: 'https://testland.islam.museum', leads: built().leads };
   const single = apiFiles(input);
   const packed = apiFiles({ ...input, packFrom: 10 });
+  const links = packedRecords([...packed.keys()], (path) => packed.get(path) as string);
+  assert.ok(links.size > 0);
+  assert.equal(links.has('api/v1/place/missing.json'), false);
+  const wrong = 'api/v1/packs/000.txt';
+  const id = packOf('place/test') === wrong ? 'place/other' : 'place/test';
+  assert.equal(packedRecords([wrong], () => `\n${id}\t{}\n`).size, 0);
   const packs = [...packed.keys()].filter((f) => f.startsWith('api/v1/packs/'));
   assert.equal(packs.length, PACKS);
   const ids = apiIds(store);

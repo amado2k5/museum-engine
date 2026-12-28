@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { dateFromSakaYear } from '../tools/ingest/lib/chronology.ts';
 import { identifierFits, jsonOf } from '../tools/ingest/lib/identifiers.ts';
 import { needColumns, sheetRows, tableRows } from '../tools/ingest/lib/table.ts';
-import { all, readXml, textOf } from '../tools/ingest/lib/xml-lite.ts';
+import { all, readXml, textOf } from '../tools/ingest/lib/inscription-xml.ts';
 import { zipFiles } from '../tools/ingest/lib/zip.ts';
 import { xlsxOf, zipOf } from './lib/zip-made.ts';
 

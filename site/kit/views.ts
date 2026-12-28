@@ -139,7 +139,7 @@ export function sourceRows(store: Store, notes: Notes): SourceRow[] {
     return {
       n: i + 1, id: s.id, label: rec?.label ?? s.id.replace(/^source\//, ''),
       ...(rec && hasPage(store, rec) ? { url: rec.url } : {}),
-      ...(s.loc ? { loc: volumeAndPage(s.loc) ? locWords(s.loc) : s.loc } : {}),
+      ...(s.loc ? { loc: volumeAndPage(s.loc) ? locWords(s.loc, s.id) : s.loc } : {}),
       ...(s.note ? { note: s.note } : {}), ...(s.url ? { href: s.url } : {}),
       ...(s.at ? { read: version ? t('src.version', dayWords(version)) : t('src.read', dayWords(s.at)) } : {}),
     };
@@ -241,6 +241,9 @@ function atWords(at: string): string {
   if (from && to) return t('date.range', from, to);
   return from ? t('date.from', from) : to ? t('date.until', to) : at;
 }
+
+/** Whether the fact "certainty" of a road gives any part of its line as certain ("certain 34%, conjectured 66%"). */
+const certainPart = (r: R): boolean => r.facts?.some((f) => f.k === 'certainty' && /(?:^|, )certain\b/.test(String(f.v))) ?? true;
 
 /** The name of a fact: the string `rec.fact.<key>` of the museum, else the word of the record itself. */
 const factLabel = (key: string): string => (hasString(`rec.fact.${key}`) ? t(`rec.fact.${key}`) : capital(key));
@@ -508,6 +511,20 @@ export function recordView(store: Store, r: R, o: RecordOpts = {}): RecordView {
   });
   // A description that is the text of a source (`x.ds` is its index) is credited under the licence of the source.
   const credits: RecordView['credits'] = [];
+  if (r.cls === 'work') {
+    const files = r.x?.texts as { file: string; lang: string; form: string; s: number }[] | undefined;
+    for (const file of files ?? []) {
+      if (!/^texts\/work\/[a-z0-9-]+\.[A-Za-z0-9-]+\.json$/.test(file.file)) continue;
+      const source = store.byId.get(r.src[file.s]?.id ?? '');
+      if (!source) continue;
+      const licence = licenceOf(store, source);
+      const title = t(file.form === 'transliteration' ? 'rec.text.transliteration' : 'rec.text.edition');
+      credits.push({
+        text: t('rec.text.by', source.label), source: { label: title + ' (' + file.lang + ', JSON)', url: '/' + file.file },
+        ...(licence ? { licence } : {}),
+      });
+    }
+  }
   const at = typeof r.x?.ds === 'number' ? r.src[r.x.ds] : undefined;
   const textOf = at && desc && !repeated ? store.byId.get(at.id) : undefined;
   const lic = textOf && licenceOf(store, textOf);
@@ -538,7 +555,7 @@ export function recordView(store: Store, r: R, o: RecordOpts = {}): RecordView {
     through: r.cls === 'place' && area ? store.chapters.map((c) => ({ chapter: c, years: chapterYears(c), count: store.inCrossing.get(`${area.id}|${c.id}`)?.length ?? 0 })) : [],
     lines, texts, within, ...(earlier ? { earlier } : {}), ...(later ? { later } : {}), ...(!earlier && !later && index ? { way: listWay(store, r, index) } : {}),
     books: booksOf(store, r), ids: identifiers(r), ...(home ? { home } : {}), credits,
-    remarks: [...(r.flags?.includes('romanised') ? [t('rec.flag.romanised')] : []), ...(r.flags?.includes('snapped') ? [t('rec.flag.snapped')] : [])],
+    remarks: [...(r.cls === 'route' && r.x?.conjectured === true ? [t(certainPart(r) ? 'rec.route.conjectured' : 'rec.route.guessed')] : []), ...(r.flags?.includes('romanised') ? [t('rec.flag.romanised')] : []), ...(r.flags?.includes('snapped') ? [t('rec.flag.snapped')] : [])],
     sources: sourceRows(store, notes), jsonLd: jsonLdOf(store, r, desc, card, within),
   };
 }

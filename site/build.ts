@@ -2,7 +2,7 @@
 // The engine loads the records, writes the assets, asks the museum's module for every page, and writes what every
 // museum has in the same form: the search, the redirects, the sitemaps, the open data, the report and the manifest.
 import { ruleOf } from './lib/rule.ts';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { config } from '../tools/lib/config.mjs';
@@ -81,6 +81,16 @@ export async function build(o: BuildOptions = {}): Promise<{ pages: number; file
 
   const out = new Out(outDir);
   buildAssets(museum, out);
+  for (const work of store.byClass.get('work') ?? []) {
+    const texts = work.x?.texts as { file: string }[] | undefined;
+    for (const { file } of texts ?? []) {
+      if (!/^texts\/work\/[a-z0-9-]+\.[A-Za-z0-9-]+\.json$/.test(file)) throw new Error('invalid work text path');
+      const data = readFileSync(join(ROOT, file));
+      const item = JSON.parse(data.toString('utf8'));
+      if (item.work !== work.id || !item.licence || !item.credit) throw new Error('incomplete work text: ' + file);
+      out.write(file, data);
+    }
+  }
   // From here on every page is written by the engine or the museum. A museum that is still being filled says so on each.
   const finish = fillingOf();
   // Each page also leads to the open API at its foot, and the page of a record names the file of that record in its head.

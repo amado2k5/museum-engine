@@ -38,6 +38,13 @@ jobs:
           persist-credentials: false
           repository: ${{ inputs.repository || github.repository }}
           ref: ${{ inputs.ref || (inputs.repository && inputs.repository != github.repository && 'main') || '' }}
+          # The repository may track snapshots of the import manifests. These
+          # are inputs for import jobs only. Keep them outside the build checkout
+          # so the raw-folder guard can reject a raw folder without exception.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/manifests/harvest_manifest*.jsonl
           # The commit and its parents: the check of the ids compares with the first parent.
           fetch-depth: 2
 
@@ -141,6 +148,13 @@ jobs:
           persist-credentials: false
           repository: ${{ inputs.repository || github.repository }}
           ref: ${{ inputs.ref || (inputs.repository && inputs.repository != github.repository && 'main') || '' }}
+          # The repository may track snapshots of the import manifests. These
+          # are inputs for import jobs only. Keep them outside the build checkout
+          # so the raw-folder guard can reject a raw folder without exception.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/manifests/harvest_manifest*.jsonl
 
       # The museum names the version of the engine that it was checked with. The commit wins over the name of the tag.
       - name: Read which engine the museum is pinned to

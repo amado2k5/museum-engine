@@ -124,7 +124,8 @@ for (const file of OWN) {
     }
     assert.doesNotMatch(text, /islam-museum-search|islam-museum-uat|r2\.cloudflarestorage|--bucket|--endpoint/);
     // The token of the workflows can do neither, and the engine downloads no source and reads no scan.
-    assert.doesNotMatch(text, /purge_cache|\/purge|dns_records|harvest|tesseract|\bocr\b/i);
+    const commands = file === 'validate.yml' ? text.replaceAll('            !/manifests/harvest_manifest*.jsonl', '') : text;
+    assert.doesNotMatch(commands, /purge_cache|\/purge|dns_records|harvest|tesseract|\bocr\b/i);
   });
 }
 
@@ -556,6 +557,11 @@ test('validate.yml: every check, the tests of the museum, two equal builds, and 
   assert.match(run(steps, 'Run the tests of the museum'), /if \[ -d tests \]; then node --test /);
   assert.match(run(steps, 'Build a sample twice and compare'), /diff -r "\$RUNNER_TEMP\/a" "\$RUNNER_TEMP\/b"/);
   assert.match(EVERY['validate.yml'], /fetch-depth: 2/);
+  const checkouts = steps.filter((step) => step.name === 'Check out the museum');
+  assert.equal(checkouts.length, 2);
+  for (const checkout of checkouts) {
+    assert.match(checkout.text, /sparse-checkout-cone-mode: false\n +sparse-checkout: \|\n +\/\*\n +!\/manifests\/harvest_manifest\*\.jsonl/);
+  }
   for (const file of ['validate.yml', 'engine-ci.yml']) {
     const install = stepsOf(EVERY[file]).find((s) => s.name === 'Install the test browser');
     assert.match(install.text, /PLAYWRIGHT_SKIP_BROWSER_GC: "1"\n/, file);

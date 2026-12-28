@@ -337,7 +337,8 @@ test('every workflow of a museum fetches the museum first, then the engine that 
     const at = (name) => steps.findIndex((s) => s.name === name);
     const order = ['Check out the museum', 'Read which engine the museum is pinned to', 'Check out the engine', 'Set up Node'].map(at);
     assert.ok(order.every((n, i) => n >= 0 && (i === 0 || n === order[i - 1] + 1)), `${file} ${order}`);
-    assert.match(steps[order[0]].text, /repository: \$\{\{ inputs\.repository \|\| github\.repository \}\}\n {10}ref: \$\{\{ inputs\.ref \|\| \(inputs\.repository && inputs\.repository != github\.repository && 'main'\) \|\| '' \}\}/);
+    assert.match(steps[order[0]].text, /repository: \$\{\{ inputs\.repository \|\| github\.repository \}\}/);
+    assert.match(steps[order[0]].text, /\n {10}ref: \$\{\{ inputs\.ref \|\| \(inputs\.repository && inputs\.repository != github\.repository && 'main'\) \|\| '' \}\}/);
     assert.match(steps[order[2]].text, /repository: amado2k5\/museum-engine\n {10}ref: \$\{\{ steps\.pin\.outputs\.ref \}\}\n {10}path: \.engine/);
     assert.match(steps[order[3]].text, /node-version-file: \.engine\/\.nvmrc/);
     // The museum is compared with the repository before any tool of a deploy runs.

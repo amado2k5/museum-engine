@@ -153,3 +153,26 @@ test('an allegiance, an affiliation, and the head whom a listed organisation nam
   }
   assert.equal(verdict(entity('Q90000001'), rules()).keep, true);
 });
+
+test('Wikidata keeps a possibly living person only with a list entry or sufficient importance', () => {
+  const time = (year: number) => ({ t: '+' + year + '-01-01T00:00:00Z', p: 9 });
+  const living = { bornFrom: 1916, named: new Set<string>(), important: new Set<string>(), longAgo: /ancient/i };
+  const r = rules({ living });
+  const person = (over: Partial<WdEntity> = {}) => entity('Q90000001', { nsl: 9, ...over });
+  const kept = (over: Partial<WdEntity> = {}) => verdict(person(over), r).keep;
+  assert.equal(kept(), false);
+  assert.equal(kept({ c: { P570: ['unknown'] } }), false);
+  assert.equal(kept({ c: { P569: [time(1916)] } }), false);
+  assert.equal(kept({ c: { P569: [time(1915)] } }), true);
+  assert.equal(kept({ c: { P570: [time(2001)] } }), true);
+  assert.equal(kept({ c: { P39: [{ v: 'Q90000010', q: { P582: time(1899) } }] } }), true);
+  assert.equal(kept({ c: { P2031: [time(1880)], P2032: [time(1900)] } }), false);
+  assert.equal(kept({ den: 'ancient writer' }), true);
+  assert.equal(kept({ nsl: 10 }), true);
+  living.important.add(person().q);
+  assert.equal(kept(), true);
+  living.important.clear();
+  living.named.add(person().q);
+  assert.equal(kept(), true);
+  assert.equal(kept({ sl: {} }), false);
+});

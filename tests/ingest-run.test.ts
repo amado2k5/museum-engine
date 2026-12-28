@@ -26,7 +26,7 @@ test('the first import gives the committed records, byte for byte, and a second 
   const before = m.snapshot();
   const second = m.ingest(NEXT);
   assert.equal(second.code, 0, second.text);
-  assert.match(second.text, /base: nothing new\nplaces: nothing new\nim: nothing new\nwikidata: nothing new\nfirst-objects: nothing new\ninscriptions: nothing new/);
+  assert.match(second.text, /base: nothing new\nplaces: nothing new\nim: nothing new\nwikidata: nothing new\nfirst-objects: nothing new\nroutes: nothing new\ninscriptions: nothing new/);
   assert.deepEqual(m.snapshot(), before);
 });
 

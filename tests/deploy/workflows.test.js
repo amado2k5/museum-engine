@@ -124,7 +124,7 @@ for (const file of OWN) {
     }
     assert.doesNotMatch(text, /islam-museum-search|islam-museum-uat|r2\.cloudflarestorage|--bucket|--endpoint/);
     // The token of the workflows can do neither, and the engine downloads no source and reads no scan.
-    const commands = file === 'validate.yml' ? text.replaceAll('            !/manifests/harvest_manifest*.jsonl', '') : text;
+    const commands = ['validate.yml', 'deploy.yml'].includes(file) ? text.replaceAll('            !/manifests/harvest_manifest*.jsonl', '') : text;
     assert.doesNotMatch(commands, /purge_cache|\/purge|dns_records|harvest|tesseract|\bocr\b/i);
   });
 }
@@ -548,6 +548,12 @@ test('every tool of the engine that a workflow calls is there, and every command
     }
   }
   assert.deepEqual([...missing], []);
+});
+
+test('production builds leave the raw manifests outside the museum checkout', () => {
+  const steps = stepsOf(EVERY['deploy.yml']);
+  const checkout = steps.find((s) => s.name === 'Check out the museum');
+  assert.match(checkout.text, /sparse-checkout-cone-mode: false\n +sparse-checkout: \|\n +\/\*\n +!\/manifests\/harvest_manifest\*\.jsonl/);
 });
 
 test('validate.yml: every check, the tests of the museum, two equal builds, and the browser', () => {

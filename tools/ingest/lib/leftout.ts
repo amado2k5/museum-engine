@@ -29,6 +29,8 @@ export type KeepRules = {
   living?: { named: ReadonlySet<string>; important: ReadonlySet<string>; bornFrom: number; longAgo: RegExp };
   /** Offices held by a person who passed the first selection. */
   heldOffices?: ReadonlySet<string>;
+  /** The second article language for people, alongside English. */
+  personLanguage?: 'ar' | 'tr';
   personDesc: RegExp;
   personOccupation: RegExp;
   eventDesc: RegExp;
@@ -108,7 +110,7 @@ export function verdict(e: WdEntity, r: KeepRules): Verdict {
   // An entity that schema/wikidata-more.json asks for has a record already, or a page that needs one.
   if (r.thin.has(kind) && !r.asked.has(e.q) && !substance(e) && !(cls === 'monument' && isSite(e))) return out('another reason', `skip: thin ${kind}`);
   if (cls === 'person') {
-    if (!(e.sl.en || e.sl.ar || e.c.P39 || e.c.P97 || (!r.living && r.asked.has(e.q)))) return out('another reason', 'skip: person with no article and no office');
+    if (!(e.sl.en || e.sl[r.personLanguage ?? 'ar'] || e.c.P39 || e.c.P97 || (!r.living && r.asked.has(e.q)))) return out('another reason', 'skip: person with no article and no office');
     if (r.living && e.nsl < 10 && !r.living.named.has(e.q) && !r.living.important.has(e.q) && possiblyLiving(e, r, r.living)) {
       return out('another reason', 'skip: a person who may be living with neither a list entry nor sufficient importance');
     }

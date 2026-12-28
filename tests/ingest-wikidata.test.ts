@@ -240,3 +240,13 @@ test('the Wikidata step requires a manifest line for every list and a repeat pla
   assert.match(records, /person\/test-archivist/);
   assert.equal(m.read('../two/records/person.jsonl'), records);
 });
+
+test('the second article language is chosen by the museum', () => {
+  const a = { ...person('Q90000001', 45), sl: { ar: 'Test' } };
+  const b = { ...person('Q90000002', 45), sl: { tr: 'Test' } };
+  const c = person('Q90000003', 45);
+  const rows = [a, b, c];
+  assert.deepEqual(selection(rows).selected.map(({ entity }) => entity.q), [a.q, c.q]);
+  const turkey = selection(rows, { person_needs: ['enwiki', 'trwiki', 'office'] });
+  assert.deepEqual(turkey.selected.map(({ entity }) => entity.q), [b.q, c.q]);
+});

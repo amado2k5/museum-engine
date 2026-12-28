@@ -92,7 +92,7 @@ Shapefiles: `admin_0_countries`, `admin_0_disputed_areas`, `admin_1_states_provi
 
 ### 2.4 Shapes: `places/admin-divisions/geoBoundaries-<ISO>-ADM<n>`
 
-The `-all.zip` archives carry the shapes and a `metaData.json` with the year, the source and the licence. The standalone `.geojson` files for Algeria, Sudan and Yemen carry no such file. For those three editions the planner checks the source, id, file name and SHA-256 against its list, takes the licence from the manifest and records the year and source of that edition. The reader checks the country and level in the collection name. Both forms use `properties.shapeName`.
+The `-all.zip` archives carry the shapes and a `metaData.json` with the year, the source and the licence. The standalone `.geojson` files for Algeria, Pakistan, Sudan and Yemen carry no such file. For those four editions the planner checks the source, id, file name and SHA-256 against its list, takes the licence from the manifest and records the year and source of that edition. The reader checks the country and level in the collection name. Both forms use `properties.shapeName`.
 
 | File | Units | Year | Source | Licence in the file | What it says about a disputed place |
 |---|---|---|---|---|---|
@@ -104,6 +104,7 @@ The `-all.zip` archives carry the shapes and a `metaData.json` with the year, th
 | SYR ADM0 | 1 | 2017 | OpenStreetMap | ODbL | **the Golan is outside** |
 | SYR ADM1, 2, 3 | 14, 61, 272 | 2017 | United Nations and OCHA | CC BY 3.0 IGO | **the Golan is inside**, in Quneitra |
 | DZA ADM1 | 48 | 2017 | OpenStreetMap, Wambacher | ODbL 1.0 | The units predate the later changes to the provinces |
+| PAK ADM1 | 7 | 2019 | geoBoundaries, Wikipedia | public domain | The museum checks each place against its stated administrative unit |
 | SDN ADM1 | 19 | 2020 | OCHA ROSEA, Information Management Working Group | CC BY 3.0 IGO | Includes a separate Abyei PCA shape alongside 18 states |
 | YEM ADM1 | 22 | 2017 | OpenStreetMap | ODbL 1.0 | The governorates and the capital city |
 | IDN ADM0, ADM1 | 1, 34 | 2017 | OpenStreetMap | ODbL | Papua inside, Timor-Leste outside |

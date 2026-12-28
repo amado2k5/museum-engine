@@ -104,6 +104,7 @@ export function fromZip(zip: Buffer, ending: string, most = MOST_UNPACKED): Buff
 // harvest identifies these editions by hash and records their sources and years.
 const standaloneUnits = new Map([
   ['DZA-ADM1', { sha256: '8b1a2f1f1321264c3f10b735416eb4865ca90bcad9faa6c77a5b3fb7c168ff8a', source: 'OpenStreetMap, Wambacher', year: '2017' }],
+  ['PAK-ADM1', { sha256: '5cc2d67a2ed6457265bbca15b285182b339c98ee94e9b3ecac1d67f40113d8ef', source: 'geoBoundaries, Wikipedia', year: '2019' }],
   ['SDN-ADM1', { sha256: '374b782927cd044ae3e2e19d5629ab4c0dbb56632804f29a58f4a4809182f041', source: 'OCHA ROSEA, Information Management Working Group', year: '2020' }],
   ['YEM-ADM1', { sha256: '545328c00e95177eeda96b84d9bbd78dddb8a76ee213ca3006e498496bc07f0c', source: 'OpenStreetMap', year: '2017' }],
 ]);
@@ -277,7 +278,15 @@ export async function makePlan({ root, raw, copy, layers = LAYERS, on }: Options
   if (wants('units')) for (const p of [...(settings.overlays ?? []).map((o) => o.from), ...(settings.units ?? [])]) {
     const line = lines.get(p);
     if (!line) { more.push(`missing: the manifest line of ${p}`); continue; }
-    if (take('the shapes', p, line)) shapeFiles.set(p, 'units');
+    // The catalogue marks this edition public domain. Its source map has
+    // the author's release at the linked Commons file. Keep the original
+    // manifest intact and supply the evidence only for this exact edition.
+    const pakistan = standaloneUnits.get('PAK-ADM1')!;
+    const released = line.source === 'geoboundaries' && line.source_id === 'PAK-ADM1'
+      && basename(p) === 'geoBoundaries-PAK-ADM1.geojson' && line.sha256 === pakistan.sha256
+      && line.license_class === 'pd' && line.license === 'Public domain (geoBoundaries metadata, boundaryLicense)';
+    const evidence = released ? { ...line, license: line.license + '; original map released by Rarelibra: https://commons.wikimedia.org/wiki/File:Districts_and_tehsils_of_Pakistan.png' } : line;
+    if (take('the shapes', p, evidence)) shapeFiles.set(p, 'units');
   }
 
   const early = [...more, ...stops.lines()];

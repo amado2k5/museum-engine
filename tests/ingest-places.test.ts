@@ -279,7 +279,7 @@ test('the newest population with a year, the height with a source, and the ident
     town(2, 'B Town', { wikis: 41, c: { P1082: [300], P2044: [9], P18: ['Same.jpg'] } })]);
   const a = b.of(1)!;
   assert.deepEqual(a.rec.facts, [{ k: 'population', v: 200, at: '2010', s: 0 }, { k: 'elevation', v: 7, u: 'm', s: 0 }]);
-  assert.deepEqual([a.rec.ext, a.rec.x, a.rec.imp, a.rec.desc, a.raw], [{ wikidata: q(1), geonames: '55' }, { p18: 'Same.jpg', commonscat: 'A Town' }, 2, undefined, ['A town of somebody']]);
+  assert.deepEqual([a.rec.ext, a.rec.x, a.rec.imp, a.rec.desc, a.raw], [{ wikidata: q(1), geonames: '55' }, { sourced_elevation: true, p18: 'Same.jpg', commonscat: 'A Town' }, 2, undefined, ['A town of somebody']]);
   assert.deepEqual([b.of(2)!.rec.facts, b.of(2)!.rec.x, b.of(2)!.rec.imp, b.places.length], [undefined, { p18: 'Same.jpg' }, 1, 2]);
 });
 

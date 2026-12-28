@@ -525,7 +525,7 @@ export function buildPlaces(input: PlacesInput): PlacesBuilt {
     const category = best(e, 'P373').map((s) => val<unknown>(s)).find((v): v is string => typeof v === 'string' && v !== '');
     const many = src.length > 1;
     const s = { ...(w.place && (many || w.from !== 'wikidata') ? { geo: w.from === 'pleiades' ? pl! : w.from === 'ocha' ? from.ocha! : 0 } : {}), ...(many ? { ext: Object.values(from).every((n) => n === 0) ? 0 : from } : {}) };
-    const x = { ...(w.code ? { facts_only: [w.code.list.source] } : {}), ...(file && free(file) ? { p18: file } : {}), ...(category && free(category) ? { commonscat: category } : {}), ...(labelled ? { label_from: labelled } : {}), ...(Object.keys(s).length ? { s } : {}) };
+    const x = { ...(height && (height as { r?: number }).r ? { sourced_elevation: true } : {}), ...(w.code ? { facts_only: [w.code.list.source] } : {}), ...(file && free(file) ? { p18: file } : {}), ...(category && free(category) ? { commonscat: category } : {}), ...(labelled ? { label_from: labelled } : {}), ...(Object.keys(s).length ? { s } : {}) };
     const flags = [...(contested!.has(e.q) ? ['contested'] : []), ...(w.place?.rough ? ['rough-position'] : [])];
     if (!w.place) counts.withoutPosition++;
     if (!names.length) none.name++;

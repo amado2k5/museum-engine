@@ -345,6 +345,12 @@ def shapes_of(row: dict) -> tuple[list, list[str]]:
     import shapely
     from shapely.geometry import shape
 
+    if Path(row["path"]).suffix == ".geojson":
+        data = read_json(Path(row["path"]))
+        if data.get("name") != f"geoBoundaries-{row['iso']}-ADM{row['level']}":
+            raise SystemExit(f"{row['file']}: the shapes do not match the approved file")
+        features = data["features"]
+        return [shapely.make_valid(shape(f["geometry"])) for f in features], [str(f["properties"]["shapeName"]) for f in features]
     with zipfile.ZipFile(row["path"]) as z:
         name = next((n for n in z.namelist() if n.endswith(f"-ADM{row['level']}.geojson") and not n.split("/")[-1].startswith(".")), None)
         if name is None:

@@ -300,7 +300,15 @@ export async function makePlan({ root, raw, copy, layers = LAYERS, on }: Options
     const row = rows.get(p);
     if (!row) continue;
     const meta = fromZip(readFileSync(row.path), 'metaData.json');
-    const m = meta ? JSON.parse(meta.toString('utf8')) as Record<string, string> : {};
+    const line = used.get(p)!;
+    // Y-02 supplies the source and year for this standalone GeoJSON. Its manifest
+    // identifies the OpenStreetMap licence and the hash fixes the precise edition.
+    const yemen = line.source === 'geoboundaries' && line.source_id === 'YEM-ADM1'
+      && basename(p) === 'geoBoundaries-YEM-ADM1.geojson'
+      && row.sha256 === '545328c00e95177eeda96b84d9bbd78dddb8a76ee213ca3006e498496bc07f0c';
+    const m = meta ? JSON.parse(meta.toString('utf8')) as Record<string, string> : yemen
+      ? { boundaryISO: 'YEM', boundaryType: 'ADM1', boundaryYear: '2017', boundarySource: 'OpenStreetMap', boundaryLicense: line.license }
+      : {};
     const level = /^ADM(\d)$/.exec(m.boundaryType ?? '')?.[1];
     const lic = licenceOfShapes(m.boundaryLicense ?? '');
     if (!level || !m.boundarySource || !m.boundaryISO) { stops.add('wrong', 'the shapes', 'the file does not say its level, its country or its source', p); continue; }

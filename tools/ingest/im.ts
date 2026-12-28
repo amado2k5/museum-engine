@@ -93,7 +93,7 @@ export const importer: Importer = {
     rows.set('The flags that they carry', [...flags].sort().map(([f, n]) => `${f}: ${n}`));
     rows.set('The private lists', [`${run.privateCount} record(s) are held back, in all steps so far and all lists together`]);
     run.report('im.md', 'islam.museum: what was copied, and what a person must look at', `Written by the importer of islam.museum (contracts/im.md, section 9). A name in it is as islam.museum writes it.`, rows);
-    run.report('im-suggestions.md', 'What this museum would tell islam.museum', 'A copied record is never corrected here: a mistake is corrected at islam.museum and copied again. Nobody has judged these rows yet; the source beside each shows what differs.', new Map([['Found by the importer im', built.suggestions]]));
+    run.report('im-suggestions.md', 'What this museum would tell islam.museum', 'A copied record is never corrected here: a mistake is corrected at islam.museum and copied again. Nobody has judged these rows yet; the source beside each shows what differs.', new Map([['Found by the importer im', built.suggestions]]), ['Found by the importer im', 'Found by the importer wikidata']);
     return [result];
   },
 };

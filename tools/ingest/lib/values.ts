@@ -35,6 +35,10 @@ export function valueReader(values: Values) {
       unread.set(`${kind} "${value}"`, id);
       return undefined;
     },
+    /** A plan lists each unread value once without treating it as an approved label. */
+    missing(): string[] {
+      return [...unread].map(([value, id]) => `${value} on ${id}`);
+    },
     /** Stops the run when a value stands in no list. */
     done(): void {
       if (!unread.size) return;

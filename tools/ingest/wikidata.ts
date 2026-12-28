@@ -21,6 +21,7 @@ import { freshCompact, readSettings as placesSettings } from './places.ts';
 import { FIRST, rankByHand } from './lib/rank.ts';
 import type { Importer } from './run.ts';
 import { slugify } from './lib/slug.ts';
+import { stateFile, stateReader, type StateFile } from './lib/states.ts';
 
 export const WIKIDATA = 'ingest/wikidata.json';
 export const LISTS = ['states-and-dynasties', 'rulers-by-state', 'people-top-1500', 'buildings-and-sites-top-800', 'events-top-800', 'works-top-500']
@@ -74,17 +75,25 @@ export function existingItems(entities: Iterable<WdEntity>, registry: Registry):
   return matched;
 }
 
-type Candidate = { entity: WdEntity; cls: string; kind: string; imp: 1 | 2 | 3 };
+type Candidate = { stateId?: string; entity: WdEntity; cls: string; kind: string; imp: 1 | 2 | 3 };
 type Selection = {
   settings: WikidataSettings;
   rules: KeepRules;
   heldTypes: ReadonlySet<string>;
   must?: ReadonlySet<string>;
   existing: ReadonlyMap<string, string>;
+  states?: StateFile;
 };
 
 /** First decide which people survive. A discarded person cannot bring in an office. */
-export function select(entities: Iterable<WdEntity>, { settings, rules, heldTypes, existing, must }: Selection) {
+export function select(entities: Iterable<WdEntity>, { settings, rules, heldTypes, existing, must, states }: Selection) {
+  const reader = states && stateReader(states, new Set(existing.keys()));
+  const stateIds = new Map<string, string>();
+  if (states) for (const [id, q] of [...states.line, ...states.dynasties, ...states.eras, ...states.others]) {
+    if (!q) continue;
+    if (!id?.startsWith('state/') || stateIds.has(q)) throw new Error('schema/states.json has an invalid or duplicate state entry for ' + q);
+    stateIds.set(q, id);
+  }
   const rows = new Map<string, Row>();
   for (const key of ROWS) for (const row of settings[key]) {
     const other = rows.get(row[0]);
@@ -117,11 +126,16 @@ export function select(entities: Iterable<WdEntity>, { settings, rules, heldType
       continue;
     }
     if (valid.kind === 'former-division' && !entity.en) { omitted.set(q, 'no English label'); continue; }
+    if (valid.cls === 'state' && reader && !reader.has(entity)) {
+      omitted.set(q, 'excluded by schema/states.json');
+      continue;
+    }
     const existingId = existing.get(q);
     if (existingId) { reused.set(q, existingId); continue; }
     if (valid.cls === 'person') for (const office of [...ids(entity, 'P39'), ...ids(entity, 'P97')]) heldOffices.add(office);
     const imp = nsl >= 40 ? 1 : nsl >= 10 ? 2 : 3;
-    candidates.push({ entity, cls: valid.cls, kind: valid.kind, imp });
+    const stateId = valid.cls === 'state' ? stateIds.get(q) : undefined;
+    candidates.push({ entity, cls: valid.cls, kind: valid.kind, imp, ...(stateId ? { stateId } : {}) });
   }
   for (const q of rows.keys()) if (!seen.has(q)) throw new Error(`${WIKIDATA}: ${q} is not in the stored file`);
   const named = new Set<string>();
@@ -140,13 +154,13 @@ export function select(entities: Iterable<WdEntity>, { settings, rules, heldType
     return result.keep;
   });
   selected.sort((a, b) => a.imp - b.imp || b.entity.nsl - a.entity.nsl || Number(a.entity.q.slice(1)) - Number(b.entity.q.slice(1)));
-  return { selected, omitted, reused };
+  return { selected, omitted, reused, unlistedStates: reader?.unknown() ?? [] };
 }
 
 /** Reserve each address once, in the same order even if the parts were read in another order. */
 export function addresses(selected: Candidate[], mint: (cls: string, slugs: string[], keys: string[]) => string) {
   const idsByItem = new Map<string, string>();
-  for (const { entity, cls, kind } of selected) {
+  for (const { entity, cls, kind, stateId } of selected) {
     const slug = slugify(entity.en ?? '');
     const suffixes: string[] = [];
     if (cls === 'person') {
@@ -157,8 +171,11 @@ export function addresses(selected: Candidate[], mint: (cls: string, slugs: stri
     } else suffixes.push(kind);
     const number = entity.q.toLowerCase();
     const slugs = slug ? [slug, ...suffixes.map((s) => slug + '-' + s), slug + '-' + number] : [];
+    if (stateId) slugs.unshift(stateId.slice(6));
     const safe = slugs.filter((s) => !blockReader(cls + '/' + s).length && !blockReader(s.replace(/-/g, ' ')).length);
-    idsByItem.set(entity.q, mint(cls, [...safe, number], ['wikidata:' + entity.q]));
+    const id = mint(cls, [...safe, number], ['wikidata:' + entity.q]);
+    if (stateId && id !== stateId) throw new Error('schema/states.json conflicts with the registered address for ' + entity.q);
+    idsByItem.set(entity.q, id);
   }
   return idsByItem;
 }
@@ -432,7 +449,7 @@ const counts = (items: Iterable<string>, mostFirst = false): string[] => {
 };
 
 export const importer: Importer = {
-  v: 2,
+  v: 3,
   inputs({ run, fileText }) {
     const paths = [...partLines(run.harvest).keys(), ...LISTS];
     return [fileText(WIKIDATA), fileText('ingest/places.json'), fileText('museum.json'), String(COMPACT_V),
@@ -470,7 +487,8 @@ export const importer: Importer = {
       bornFrom: living.born_from, longAgo: longAgo(living.long_ago ?? []) };
     const existing = existingItems(all, gate.registry);
     const heldTypes = new Set(places.hold_types.map(([q]) => q));
-    const { selected, omitted, reused } = select(all, { rules, settings, heldTypes, existing, must });
+    const { selected, omitted, reused, unlistedStates } = select(all, { rules, settings, heldTypes, existing, must, states: stateFile() });
+    if (!run.plan && unlistedStates.length) throw new Error('Review the unlisted states in the Wikidata plan before importing: ' + unlistedStates.length);
     if (selected.length > settings.max_records) throw new Error(`${selected.length} records exceed max_records in ${WIKIDATA}`);
     const byNumber = new Map([...existing, ...addresses(selected, gate.registry.mint.bind(gate.registry))]);
     const rule = ruleReader();
@@ -571,6 +589,7 @@ export const importer: Importer = {
       ['Records by kind', counts(made.map((r) => r.kind))],
       ['Items left out', counts(omitted.values())],
       ['Existing records', [String(reused.size)]],
+      ['States awaiting a decision in schema/states.json', unlistedStates],
       ['Missing fields by class', gaps],
       ['Types in no table', counts(unknown, true).slice(0, 100)],
       ['Held types', counts(held, true)],

@@ -51,7 +51,63 @@ On 27 December 2026, on the Mac of the lead:
 | Syria, the locator | 5,058 bytes |
 | Testland, both archives, two processes | 145 tiles each, 100,324 and 99,374 bytes, about 19 seconds; a second build gives the same bytes |
 
-**Not measured yet: a whole land of a country**, its seconds by stage, its tiles and its bytes. The trial builds of Syria and of the squares of 90 m in the east of Turkey wait for the shared lock of the machine; their numbers come here with a pull request of their own. Until then the sizes in section 4.3 of the contract are estimates.
+### 3.1 Syria, the whole land, twice
+
+Syria was built twice on 27 December 2026, with two processes. The two runs were byte-for-byte equal. Their SHA-256 hashes were `da2649751dc5428cfb01c87595afbbc90737a247668f011b958598523b166daa` for light and `6090bab182c210be5b6619934915f576073c5a2bf8a5a97f4c8a3f8936a23744` for dark. Each run drew 5,523 tiles per theme. The light archive has 37,148,928 bytes (35.428 MiB), the dark one 34,069,452 bytes (32.491 MiB); both are below 64 MiB. An upload of both costs 2 Class A operations. `tile-list.mjs` read the same credit from the metadata of both archives of both runs.
+
+| Stage | First run | Second run |
+|---|---:|---:|
+| sources | 3.2 s | 31.4 s |
+| mosaic | 83.6 s | 313.6 s |
+| landcover | 352.7 s | 684.8 s |
+| hillshade | 154.7 s | 463.8 s |
+| water | 53.2 s | 86.4 s |
+| tiles | 459.0 s | 552.4 s |
+| pack | 2.6 s | 20.3 s |
+| **together** | **1,109.0 s (18 min 29.0 s)** | **2,152.7 s (35 min 52.7 s)** |
+
+| Zoom | Tiles | Light bytes | Dark bytes |
+|---:|---:|---:|---:|
+| 4 | 1 | 4,312 | 4,072 |
+| 5 | 4 | 14,078 | 12,804 |
+| 6 | 9 | 43,354 | 39,092 |
+| 7 | 25 | 149,040 | 132,564 |
+| 8 | 81 | 548,408 | 495,122 |
+| 9 | 272 | 1,924,908 | 1,726,022 |
+| 10 | 960 | 6,383,204 | 5,732,254 |
+| 11 | 941 | 7,552,760 | 6,956,340 |
+| 12 | 3,230 | 20,648,110 | 19,098,482 |
+
+The source stage found 79 squares of heights and no missing square on land inside the frame. Four tiles of land cover are absent from the harvest and from the copy: N30 E039, N30 E042, N33 E042 and N36 E033. The stage drew 941 detail tiles of zoom 11 and 3,230 of zoom 12, within the limit of 6,000. The water stage read 174 main rivers, 1,379 other rivers, 176 main canals, 1,459 other canals and 15 rivers abroad.
+
+### 3.2 Eastern Turkey, relief of 90 m
+
+The trial frame in the east of Turkey (42°E to 45°E, 39°N to 41°N) was built from `--layers heights` on 27 December 2026. Its six squares of heights include three of 90 m at the edge. It drew 125 tiles per theme, through zoom 10. The light archive has 291,733 bytes (0.278 MiB), the dark one 234,278 bytes (0.223 MiB); an upload of both costs 2 Class A operations. Their hashes are `46fd50cdf6c7ad5e31e8b2dd9db51028475046b086904a6b0e0230346841adeb` (light) and `988a8d6cd116ef259cc4add5b04aa88d2f7d4bcf3dc1b6d3896563fe28e5552e` (dark). The credit in both archives has the sentences of WorldDEM-30 and WorldDEM-90, and `tile-list.mjs` read it without a difference.
+
+| Stage | Seconds |
+|---|---:|
+| sources | 13.8 |
+| mosaic | 2.8 |
+| landcover | 1.1 |
+| hillshade | 0.9 |
+| water | 3.5 |
+| tiles | 7.0 |
+| pack | 0.0 |
+| **together** | **29.1** |
+
+| Zoom | Tiles | Light bytes | Dark bytes |
+|---:|---:|---:|---:|
+| 4 | 2 | 1,186 | 1,154 |
+| 5 | 2 | 1,432 | 1,362 |
+| 6 | 2 | 2,312 | 2,052 |
+| 7 | 4 | 6,742 | 5,546 |
+| 8 | 9 | 20,536 | 16,690 |
+| 9 | 25 | 69,054 | 55,944 |
+| 10 | 81 | 215,582 | 176,640 |
+
+### 3.3 What the eye saw
+
+The contact sheets of Syria show Palmyra, the Euphrates, the coast and the Golan at zooms 6, 9 and 12 in the light and dark themes. Relief, water, the fade at the edge and the detail of crops and built land are visible; no border, name or road is drawn. The Turkey sheets show the sparse relief of the six trial squares in both themes, including the 90 m edge squares.
 
 ## 4. What to look at
 

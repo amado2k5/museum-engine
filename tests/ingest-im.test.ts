@@ -345,12 +345,19 @@ test('a whole import: the records, the flags, the link on the own place of the m
   assert.deepEqual(m.snapshot(), was);
 });
 
+// The fixture now ends with routes. The later object still follows the copied records.
+function addLaterObject(m: TestMuseum, tomb: { id: string; kind: string; label: string; ext: { wikidata: string }; src: { id: string }[]; imp: number }) {
+  const steps = m.json<{ steps: { name: string; stage: string }[] }>('ingest/order.json').steps.filter((s) => s.name !== 'first-objects');
+  const routes = steps.findIndex((s) => s.stage === 'routes');
+  steps.splice(routes < 0 ? steps.length : routes, 0, m.partial('later', [{ rec: tomb }], { all: true, whole: true }));
+  m.write('ingest/order.json', { steps });
+}
+
 test('an edge to a number waits, and stands when a later step makes the record; it goes again with that record', (t) => {
   const { m, run } = museum(t);
   run();
   const tomb = { id: 'monument/test-tomb', kind: 'tomb', label: 'Test Tomb', ext: { wikidata: 'Q90000105' }, src: [{ id: 'source/test-book' }], imp: 3 };
-  const order = m.json<{ steps: object[] }>('ingest/order.json').steps.filter((s) => (s as { name: string }).name !== 'first-objects');
-  m.write('ingest/order.json', { steps: [...order, m.partial('later', [{ rec: tomb }], { all: true, whole: true })] });
+  addLaterObject(m, tomb);
   run();
   assert.deepEqual(m.record(PERSON)?.rel?.find((e) => e[0] === 'buried_in'), ['buried_in', 'monument/test-tomb', { s: 0 }]);
   assert.ok(!/wikidata:Q90000105/.test(m.read('ingest/state.json')));
@@ -361,8 +368,7 @@ test('an edge to a number waits, and stands when a later step makes the record; 
 
 test('a plan shows an edge that a later step of the same plan resolves', (t) => {
   const { m, run } = museum(t);
-  const steps = m.json<{ steps: { name: string }[] }>('ingest/order.json').steps.filter((s) => s.name !== 'first-objects');
-  m.write('ingest/order.json', { steps: [...steps, m.partial('later', [{ rec: { id: 'monument/test-tomb', kind: 'tomb', label: 'Test Tomb', ext: { wikidata: 'Q90000105' }, src: [{ id: 'source/test-book' }], imp: 3 } }], { all: true, whole: true })] });
+  addLaterObject(m, { id: 'monument/test-tomb', kind: 'tomb', label: 'Test Tomb', ext: { wikidata: 'Q90000105' }, src: [{ id: 'source/test-book' }], imp: 3 });
   const out = join(m.dir, 'plan');
   assert.equal(run('--plan', '--plan-out', out).code, 0);
   assert.match(readFileSync(join(out, 'records', 'person.jsonl'), 'utf8'), /\["buried_in","monument\/test-tomb",/);

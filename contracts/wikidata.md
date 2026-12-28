@@ -244,6 +244,7 @@ compact file keeps all, with their ranks:
 
 1. The class and the kind come from the first type of the item in the order of `schema/wikidata-types.json` (engine, then museum). A type under `skip` leaves the item out.
 2. No English label: out.
+The importer checks `schema/states.json` for states. It excludes the `out` list, uses the listed addresses for new states and reports undecided candidates in the plan. Review those candidates before a write. A conflict with a previously registered address stops the step.
 3. A person needs an English article, an article in the second language selected by `person_needs`, or an office or title (P39, P97). The second language is Arabic by default. For Turkish, use `["enwiki", "trwiki", "office"]` and rebuild the compact file with Turkish in the name languages. The importer requires the Turkish sitelinks marker in the metadata.
 4. A kind of `THIN` (mosque, street, coin, …) needs one more sign: an article, a picture, a date, an architect, a protection or a collection.
 5. A person who may be living is kept only when a must-not-miss list names them, or their importance is 1 or 2 (section 5).

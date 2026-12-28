@@ -250,3 +250,22 @@ test('the second article language is chosen by the museum', () => {
   const turkey = selection(rows, { person_needs: ['enwiki', 'trwiki', 'office'] });
   assert.deepEqual(turkey.selected.map(({ entity }) => entity.q), [b.q, c.q]);
 });
+
+test('the state list excludes named items, reserves addresses and reports undecided states', () => {
+  const entities = ['Q90000001', 'Q90000002', 'Q90000003'].map((q) => ({
+    ...person(q, 40), en: 'Test Kingdom', c: { P31: ['Q3024240'] },
+  }));
+  const states = {
+    about: '', line: [['state/first-kingdom', 'Q90000001', 'Test Kingdom']],
+    dynasties: [], eras: [], others: [], out: [['Q90000002', 'Test Kingdom', 'Another country']],
+  };
+  const result = select(entities, {
+    states, settings: readSettings(JSON.stringify(settings)), rules: keepRules(new Map(), entities),
+    heldTypes: new Set(), existing: new Map(),
+  });
+  assert.equal(result.omitted.get('Q90000002'), 'excluded by schema/states.json');
+  assert.deepEqual(result.unlistedStates, ['Q90000003 "Test Kingdom"']);
+  const ids = addresses(result.selected, (cls, slugs) => cls + '/' + slugs[0]);
+  assert.equal(ids.get('Q90000001'), 'state/first-kingdom');
+  assert.throws(() => addresses(result.selected, () => 'state/wrong'), /registered address/);
+});

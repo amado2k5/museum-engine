@@ -1,20 +1,25 @@
 // The selection and settings for the Wikidata step. See contracts/wikidata.md.
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { areasAbove } from '../lib/units.ts';
+import { adminList, areaByItem, areasAbove } from '../lib/units.ts';
 import { ROOT } from '../lib/paths.ts';
 import { museumSchema, schema } from '../lib/schema.ts';
-import { nameRows, rowFaults, texts, type Row } from './lib/places-build.ts';
-import { best, first, ids, needQualifiers, quals, unitOf, val, type WdEntity } from './lib/wd.ts';
-import { verdict, type KeepRules } from './lib/leftout.ts';
+import { nameRows, positionOf, rowFaults, texts, type Row } from './lib/places-build.ts';
+import { best, first, ids, needQualifiers, quals, unitOf, val, wdEntities, wdLabels, type WdEntity } from './lib/wd.ts';
+import { keepRules, possiblyLiving, verdict, type KeepRules } from './lib/leftout.ts';
 import { blockReader, namesIn, type BlockReader, type NameLanguages } from './lib/names-in.ts';
 import { chapterForDate, firstDatedYear, shortDate, yearText } from './lib/chronology.ts';
 import type { DateV, Fact, Rec, Rel } from './lib/types.ts';
 import { dateOf, officeDates, officeStatements, ruleReader, withoutBareRepeats } from './lib/rule.ts';
-import { guardLiving, lineOfWork, mayBeLiving } from './lib/living.ts';
+import { guardLiving, lineOfWork, livingFile, longAgo, mayBeLiving } from './lib/living.ts';
 import { parentMark } from './lib/kinship.ts';
-import { isNoGenre, type valueReader } from './lib/values.ts';
+import { isNoGenre, valueReader, valuesFile } from './lib/values.ts';
 import type { Registry } from './lib/registry.ts';
+import { Gate } from './lib/gate.ts';
+import { partLines, COMPACT_V } from './lib/compact.ts';
+import { freshCompact, readSettings as placesSettings } from './places.ts';
+import { FIRST, rankByHand } from './lib/rank.ts';
+import type { Importer } from './run.ts';
 import { slugify } from './lib/slug.ts';
 
 export const WIKIDATA = 'ingest/wikidata.json';
@@ -108,7 +113,7 @@ export function select(entities: Iterable<WdEntity>, { settings, rules, heldType
     if (valid.kind === 'former-division' && !entity.en) { omitted.set(q, 'no English label'); continue; }
     const existingId = existing.get(q);
     if (existingId) { reused.set(q, existingId); continue; }
-    if (valid.cls === 'person') for (const office of ids(entity, 'P39')) heldOffices.add(office);
+    if (valid.cls === 'person') for (const office of [...ids(entity, 'P39'), ...ids(entity, 'P97')]) heldOffices.add(office);
     const imp = nsl >= 40 ? 1 : nsl >= 10 ? 2 : 3;
     candidates.push({ entity, cls: valid.cls, kind: valid.kind, imp });
   }
@@ -372,3 +377,152 @@ export function describe(rec: Rec, rules: Rules, labelOf: (id: string) => string
   if (cls === 'event') return year ? `${word} at ${label} in ${year}` : undefined;
   return `${word} in ${label}${year ? ', built in ' + year : ''}`;
 }
+
+/** The two lists of people have different shapes. Read numbers only under their own keys. */
+export function listItems(text: string): Set<string> {
+  const numbers = new Set<string>();
+  const visit = (value: unknown): void => {
+    if (Array.isArray(value)) { for (const row of value) visit(row); return; }
+    if (!value || typeof value !== 'object') return;
+    for (const [key, row] of Object.entries(value)) {
+      if (['id', 'wikidata', 'q', 'person', 'ruler'].includes(key) && typeof row === 'string' && /^Q[1-9]\d*$/.test(row)) numbers.add(row);
+      if (typeof row === 'object') visit(row);
+    }
+  };
+  visit(JSON.parse(text));
+  return numbers;
+}
+
+const counts = (items: Iterable<string>): string[] => {
+  const result = new Map<string, number>();
+  for (const item of items) result.set(item, (result.get(item) ?? 0) + 1);
+  return [...result].sort(([a], [b]) => a.localeCompare(b)).map(([k, n]) => `${k}: ${n}`);
+};
+
+export const importer: Importer = {
+  v: 1,
+  inputs({ run, fileText }) {
+    const paths = [...partLines(run.harvest).keys(), ...LISTS];
+    return [fileText(WIKIDATA), fileText('ingest/places.json'), fileText('museum.json'), String(COMPACT_V),
+      ...paths.map((p) => {
+        const found = run.harvest.find(p);
+        return found ? JSON.stringify({ ...found.line, timestamp_utc: undefined, finished: found.state === 'finished' }) : `${p} ${run.harvest.isWithdrawn(p) ? 'withdrawn' : 'none'}`;
+      })];
+  },
+  run(run, step) {
+    const settings = readSettings(readFileSync(join(ROOT, WIKIDATA), 'utf8'));
+    const places = placesSettings(readFileSync(join(ROOT, 'ingest/places.json'), 'utf8'));
+    checkInputs();
+    if (!run.record('source/wikidata')) throw new Error('schema/sources.json has no source/wikidata');
+    const parts = [...partLines(run.harvest).keys()];
+    if (!parts.length) throw new Error('no Wikidata part has a manifest line');
+    const gate = new Gate(run, { by: 'ingest/wikidata', v: 1, step: step.name, shard: 'wikidata', whole: true });
+    for (const p of LISTS) if (!run.harvest.find(p)) throw new Error(`${p}: no manifest line for the index`);
+    gate.want([...parts, ...LISTS]);
+    const usable = new Set(parts.filter((p) => gate.usable(p)));
+    freshCompact([...usable].map((p) => [p, gate.line(p).sha256]), places.name_languages);
+    const lists = new Map(LISTS.map((p) => {
+      const bytes = gate.usable(p) ? gate.look(p) : undefined;
+      if (!bytes) throw new Error(`${p}: the index is unavailable`);
+      return [p, listItems(bytes.toString('utf8'))] as const;
+    }));
+    const named = new Set([...lists].filter(([p]) => /rulers-by-state|people-top-1500/.test(p)).flatMap(([, list]) => [...list]));
+    const must = new Set([...lists.values()].flatMap((list) => [...list]));
+    const all = [...wdEntities()].filter((e) => e.f && usable.has(e.f));
+    const byItem = new Map(all.map((e) => [e.q, e]));
+    const labels = wdLabels();
+    const rules = keepRules(labels, all);
+    const living = livingFile();
+    const firstPeople = FIRST.get('person') ?? new Set();
+    rules.living = { named, important: new Set(all.filter((e) => e.en && firstPeople.has('person/' + slugify(e.en))).map((e) => e.q)),
+      bornFrom: living.born_from, longAgo: longAgo(living.long_ago ?? []) };
+    const existing = existingItems(all, gate.registry);
+    const heldTypes = new Set(places.hold_types.map(([q]) => q));
+    const { selected, omitted, reused } = select(all, { rules, settings, heldTypes, existing, must });
+    if (selected.length > settings.max_records) throw new Error(`${selected.length} records exceed max_records in ${WIKIDATA}`);
+    const byNumber = new Map([...existing, ...addresses(selected, gate.registry.mint.bind(gate.registry))]);
+    const rule = ruleReader();
+    const values = valueReader(valuesFile());
+    const areas = areaByItem(museumSchema<{ areas: { id: string; units: string[] }[] }>('areas', { areas: [] }).areas, adminList());
+    const kinds = schema<{ kinds: Record<string, Record<string, [string, string]>> }>('kinds').kinds;
+    const contested = new Set(settings.contested.map(([q]) => q));
+    const made: Rec[] = [];
+    const missing: string[] = [];
+    const reversed: string[] = [];
+    const livingCount: string[] = [];
+    const rejected: string[] = [];
+    const display = new Map<string, string>();
+    for (const [q, id] of byNumber) {
+      const label = run.record(id)?.label ?? byItem.get(q)?.en;
+      if (label && !blockReader(label).length) display.set(id, label);
+    }
+    for (const candidate of selected) {
+      const { entity: e, cls, kind, imp } = candidate;
+      const id = byNumber.get(e.q)!;
+      const dates = recordDates(candidate, rule.about);
+      const names = recordNames(candidate, places.name_languages, settings.aliases, dates.last);
+      if (names.caught.length) run.caught(step.name, e.q, names.caught);
+      if (!names.label) { rejected.push(e.q); continue; }
+      if (dates.reversed) reversed.push(id);
+      const { facts, missing: absent } = recordFacts(candidate, id, rules.labelOf, values);
+      missing.push(...absent);
+      const rel = relations(candidate, id, byNumber, rule.about);
+      const { ext, x } = identifiers(e);
+      const at = gate.dayOf(e.f!);
+      const rec: Rec = {
+        id, kind, label: names.label, imp, ext, x, rel, facts: [...dates.facts, ...facts],
+        ...(names.names?.length ? { names: names.names } : {}),
+        ...(dates.start ? { start: dates.start } : {}), ...(dates.end ? { end: dates.end } : {}),
+        ...(contested.has(e.q) ? { flags: ['contested'] } : {}),
+        src: [{ id: 'source/wikidata', loc: e.q, url: 'https://www.wikidata.org/wiki/' + e.q, at }],
+        prov: { by: 'ingest/wikidata', v: 1 },
+      };
+      if (cls === 'person') {
+        const office = offices(e, id, byNumber, rule, rules.labelOf, values);
+        rel.push(...office.rel); rec.facts!.push(...office.facts); missing.push(...office.missing);
+        rule.addReigns(e.q, rel, rec.src, at);
+      }
+      if (cls === 'monument') {
+        const position = positionOf(e, kind, () => true);
+        if (position) { rec.geo = position.geo; rec.geop = position.geop; }
+      }
+      if (kind === 'former-division') {
+        const area = formerArea(candidate, byItem, areas, rule.about);
+        if (area) rel.push(['in_area', area, { s: 0 }]);
+      }
+      const possible = cls === 'person' && possiblyLiving(e, rules, rules.living);
+      const keptLiving = protectLiving(rec, possible);
+      if (keptLiving) livingCount.push(id);
+      if (settings.patterns) {
+        const desc = describe(rec, rule, (key) => display.get(key), kinds[cls]?.[kind]?.[0] ?? '', keptLiving);
+        if (desc) { rec.desc = desc; rec.x!.desc_by = 'pattern'; }
+      }
+      if (!rec.rel?.length) delete rec.rel;
+      if (!rec.facts?.length) delete rec.facts;
+      if (!Object.keys(rec.x!).length) delete rec.x;
+      rankByHand(rec);
+      const words = [e.en, ...ids(e, 'P31').map(rules.labelOf), ...ids(e, 'P106').map(rules.labelOf)].filter((w): w is string => !!w);
+      if (gate.add(rec, { lines: [[e.f!]], raw: [e.den, e.dar].filter((w): w is string => !!w), words: words.map((name) => ({ name })) })) made.push(rec);
+    }
+    if (!run.plan) values.done();
+    const result = gate.finish();
+    const available = new Set([...existing.keys(), ...made.map((r) => r.ext!.wikidata!)]);
+    const report = new Map<string, string[]>([
+      ['Records by class', counts(made.map((r) => r.id.split('/')[0]!))],
+      ['Records by kind', counts(made.map((r) => r.kind))],
+      ['Items left out', counts(omitted.values())],
+      ['Existing records', [String(reused.size)]],
+      ['People who may be living', [`kept: ${livingCount.length}`]],
+      ['Contradictory dates', reversed],
+      ['Held names', [String(rejected.length)]],
+      ['Missing labels', counts(missing)],
+      ['Values awaiting a reading', values.missing()],
+    ]);
+    for (const [path, rows] of lists) {
+      const missing = [...rows].filter((q) => !available.has(q));
+      report.set(path, [`${rows.size - missing.length} of ${rows.size} have a record`, ...missing.slice(0, 50).map((q) => `${q}: ${omitted.get(q) ?? 'no record'}`)]);
+    }
+    run.report('wikidata.md', 'Wikidata records', 'Written by the importer of Wikidata (contracts/wikidata.md, section 9).', report);
+    return [result];
+  },
+};

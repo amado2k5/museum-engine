@@ -65,8 +65,8 @@ test('a changed file is imported again and its record keeps its id', (t) => {
   assert.equal(m.record('object/test-cup')!.src[0]!.url, 'https://collection.example/new/7');
   assert.equal(m.record('object/test-cup')!.src[0]!.at, '2026-12-27');
   const now = m.ledger();
-  assert.deepEqual(now.map((l) => l.on), ['2026-12-28', '2026-12-27', '2026-12-27'], 'only the changed line has a new day');
-  assert.notEqual(now[0]!.sha256, old[0]!.sha256);
+  assert.deepEqual(now.map((l) => l.on), ['2026-12-27', '2026-12-28', '2026-12-27', '2026-12-27'], 'only the changed line has a new day; the first is the line of the roads');
+  assert.notEqual(now[1]!.sha256, old[1]!.sha256);
 });
 
 test('a withdrawn line takes its statements with it, and the record that has another source stays', (t) => {

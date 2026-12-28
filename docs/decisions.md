@@ -719,3 +719,13 @@ end, no two together, no dot, slash, digit, underscore or capital.
 of a slug, and is still refused, because it is not in the registry.
 
 **To reverse.** Only while no museum has a hyphen: put `[a-z]+` back in the three places. This decision was made by Claude Opus 5.6, by the rules that the owner of the engine set.
+
+## E43. Roads: a stop ties, and the page says how much is guessed (27 December 2026)
+
+**Decided** (order E-12, by Claude Sonnet 5.6; the founder has not looked at it).
+
+- A stop at a place of the museum ties a road to the country as an edge to a place does (`site/lib/floor.ts`). A road holds its places in `stops` and has no edges, so without this no imported road could have a page. The number of connections that a page needs is unchanged.
+- A road of which no part is certain says "This line is a scholar's reconstruction.", not "A part of this line": the second says less doubt than the source has.
+- A date that holds for some segments alone says so in its note.
+
+**Why.** A doubt goes with the fact. **To reverse.** The lines stand in `site/lib/floor.ts`, `site/kit/views.ts` and `tools/ingest/lib/road.ts`.

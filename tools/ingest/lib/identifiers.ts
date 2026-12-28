@@ -22,12 +22,26 @@ function* objectsOf(v: unknown): Generator<Record<string, unknown>> {
 }
 const textsIn = (v: unknown): string[] => (typeof v === 'string' ? [v] : Array.isArray(v) ? v.flatMap(textsIn) : v && typeof v === 'object' ? Object.values(v).flatMap(textsIn) : []);
 
+/** The objects of a file by each number and word that they hold directly, built once: a harvest file is asked for hundreds of identifiers. */
+const indexes = new WeakMap<unknown[], Map<string, Set<Record<string, unknown>>>>();
+function holding(values: unknown[], id: string): Iterable<Record<string, unknown>> {
+  let index = indexes.get(values);
+  if (!index) {
+    indexes.set(values, index = new Map());
+    for (const value of values) for (const o of objectsOf(value)) for (const v of Object.values(o)) {
+      if (typeof v !== 'string' && typeof v !== 'number') continue;
+      const of = index.get(String(v));
+      if (of) of.add(o); else index.set(String(v), new Set([o]));
+    }
+  }
+  return index.get(id) ?? [];
+}
+
 /** Whether a file has an entry with this identifier and one of these names. Undefined: it has no such identifier. */
 export function identifierFits(values: unknown[], id: string, names: readonly string[]): boolean | undefined {
   const want = new Set(names.map(normName).filter(Boolean));
   let found: boolean | undefined;
-  for (const o of values.flatMap((v) => [...objectsOf(v)])) {
-    if (!Object.values(o).some((v) => (typeof v === 'string' || typeof v === 'number') && String(v) === id)) continue;
+  for (const o of holding(values, id)) {
     if (textsIn(o).some((t) => want.has(normName(t)))) return true;
     found = false;
   }

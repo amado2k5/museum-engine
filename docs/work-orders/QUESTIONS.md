@@ -203,3 +203,24 @@ such a description. In both cases one line in `LICENSE-CONTENT.md` that names `s
 **The case.** By their templates alone, 3,328 of the 9,857 files of Turkey that say "Public domain" name only the law of one country, or a template that the list does not have; 2,681 say "old" without an age. Common ones: `PD-old` 1,357, `PD-old-auto-expired` 933, `PD-France` 1,009, `PD-Ottoman Empire` 725, `PD-1923` 410, `PD-anon-expired` 102, `PD-USGov` 34.
 **The options.** (a) They stay held. (b) The founder adds single names, for example `PD-USGov`, whose categories the group `government` already has in part.
 **What the work does meanwhile.** (a). The importer adds no word. The report counts every such name.
+
+## 2026-12-27 · E-12 · Morocco's roads have another form
+
+**The case.** Morocco's class `route` holds 28 stretches with a field `passes`. `contracts/routes.md` makes a road with `stops`. No field of the two is the same for the order of the places.
+**The options.** (a) keep the contract; whoever compares the roads of the museums maps `passes` to `stops`. (b) give one form both names.
+**What the work does meanwhile.** (a): the form of the contract.
+**Answer.**
+
+## 2026-12-27 · E-12 · A road with fewer than two places of the museum has no page
+
+**The case.** The floor asks for two connections (`floors.connections`). A named point is none. So a road with one joined place, or none, has no page of its own, only a row in the lists; its stops are then nowhere to be read. Palmyra–Soura is such a road as long as the museum has Palmyra alone.
+**The options.** (a) leave it: the places come with the museum's places, or a sentence of the museum gives the road an account. (b) a road with its stops is enough to read, and always has a page.
+**What the work does meanwhile.** (a).
+**Answer.**
+
+## 2026-12-27 · E-12 · The page of a place does not show its roads
+
+**The case.** The contract said that the build shows a road on the pages of its stops. It does not: `site/lib/store.ts` builds the ties of a record from `rel` alone. The order asks for an importer and a map tool, no new group on a place page.
+**The options.** (a) a later change of the engine: a group "Roads through this place" from `stops`. (b) the road page alone lists the places.
+**What the work does meanwhile.** (b). The road page links to each place.
+**Answer.**

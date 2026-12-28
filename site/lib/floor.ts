@@ -32,7 +32,8 @@ export function standingOf(store: Pick<Store, 'byId'>, r: R, account = hasAccoun
     // A picture counts when a visitor can see it: shown, or behind its notice (the rule of the pictures).
     picture: picturesOf(store, r).some((id) => Boolean(store.byId.get(id)?.file) && ['shown', 'veiled'].includes(ruleOf(store).of(id).state)),
     // What binds it to the country: the line that says so, or its area or chapter, which only a link to the country gives.
-    tie: Boolean(r.tie ?? r.area ?? r.chapter ?? r.away) || Boolean(r.rel?.some((e) => store.byId.get(e[1])?.cls === 'place')),
+    // A road names its places in `stops`, not in edges (contracts/routes.md): a stop at a place ties it like an edge to one.
+    tie: Boolean(r.tie ?? r.area ?? r.chapter ?? r.away) || [...(r.rel ?? []).map((e) => e[1]), ...stops].some((id) => store.byId.get(id)?.cls === 'place'),
   };
 }
 

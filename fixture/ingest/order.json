@@ -26,6 +26,11 @@
    "run": "selected",
    "stage": "objects",
    "list": "first"
+  },
+  {
+   "name": "routes",
+   "run": "routes",
+   "stage": "routes"
   }
  ]
 }

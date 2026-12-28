@@ -10,7 +10,7 @@ import { recordView } from '../site/kit/views.ts';
 import { standingOf } from '../site/lib/floor.ts';
 import { load, type R, type Store } from '../site/lib/store.ts';
 import { identifierFits, jsonOf } from '../tools/ingest/lib/identifiers.ts';
-import { certaintyOf, chain, dateOf, literatureOf, oneEach, readPeriod, readSegments, roadLabel, roadOf, shareIn, simplify, type Road, type RoadStop, type Segment } from '../tools/ingest/lib/road.ts';
+import { certaintyOf, chain, dateOf, literatureOf, mainRoads, oneEach, readPeriod, readSegments, roadLabel, roadOf, shareIn, simplify, type Road, type RoadStop, type Segment } from '../tools/ingest/lib/road.ts';
 import { readSettings } from '../tools/ingest/routes.ts';
 import { BLOCKED, findBlocked } from '../tools/safety/blocked.ts';
 import { ENGINE, TestMuseum } from './lib/ingest-museum.ts';
@@ -34,6 +34,26 @@ test('segments in the wrong order, one turned round, make one line', () => {
 test('a gap of 3 km makes no one line, one of 1 km does', () => {
   assert.ok('gap' in chain([seg(1, 0, 1), seg(2, 1.027, 2)], 2));
   assert.ok(!('gap' in chain([seg(1, 0, 1), seg(2, 1.009, 2)], 2)));
+});
+
+test('a tolerated gap is not length or a place to project a stop onto', () => {
+  const left = seg(1, 0, 1, { places: [at('a', 'Ada', 0), at('middle', 'Between', 1.008)] });
+  const right = seg(2, 1.016, 2, { places: [at('b', 'Bela', 2)] });
+  const road = roadOf('Ada-Bela', [left, right], 0.2, 2);
+  assert.ok(!('gap' in road));
+  assert.deepEqual(road.stops.map((s) => s.name), ['Ada', 'Bela']);
+  assert.ok(Math.abs(road.length - 1.984 * 111.2) < 0.2);
+});
+
+test('a repeated survey keeps its first id, but a different attribution or a parallel road stays', () => {
+  const first = seg(2, 0, 1, { author: 'Surveyor' });
+  const repeated = seg(5, 1.000001, 0, { author: 'Surveyor' });
+  const other = seg(7, 0, 1, { author: 'Other' });
+  const parallel = seg(9, 0, 1, { author: 'Surveyor', line: [[0.00001, 0], [0.00001, 1]] });
+  const repeats: string[] = [];
+  const roads = mainRoads([repeated, parallel, first, other], repeats);
+  assert.deepEqual(roads[0]![1].map((s) => s.id), [2, 7, 9]);
+  assert.deepEqual(repeats, ['Ada-Bela: kept 2, repeated as 5']);
 });
 
 test('49% of the length in the country is less than half, 50% is not', () => {

@@ -7,7 +7,7 @@ import type { DateV } from './types.ts';
 export type RoadPlace = { id: string; name: string; geo: Position };
 export type Segment = {
   id: number; name: string; type: string; certainty: string; period: string | null; itinerary: string | null; bibliography: string | null;
-  km: number; inCountry: boolean; line: Position[]; places: RoadPlace[];
+  km: number; inCountry: boolean; line: Position[]; places: RoadPlace[]; author?: string | null;
 };
 
 const text = (x: unknown): string | null => (typeof x === 'string' && x.trim() ? x.trim() : null);
@@ -22,7 +22,7 @@ export function readSegments(file: string): Segment[] {
     if (!Number.isInteger(s.id) || !text(p.type) || line.length < 2 || !line.every(isPosition) || !Number.isFinite(p._lengthInKm)) throw new Error(`line ${i + 1} is no segment with an id, a type, a length and a line`);
     return {
       id: s.id as number, name: text(p.name) ?? '', type: text(p.type)!, certainty: text(p.segmentCertainty) ?? '', period: text(p.constructionPeriod),
-      itinerary: text(p.itinerary), bibliography: text(p.bibliography), km: p._lengthInKm as number, inCountry: s.in_country === true,
+      itinerary: text(p.itinerary), bibliography: text(p.bibliography), author: text(p.author), km: p._lengthInKm as number, inCountry: s.in_country === true,
       line: line.map((c) => [(c as Position)[0], (c as Position)[1]] as Position),
       places: (s.pleiadesPlaces ?? []).flatMap((x) => (x.id !== undefined && text(x.properties?.name) && isPosition(x.geometry?.coordinates)
         ? [{ id: String(x.id), name: text(x.properties!.name)!, geo: x.geometry!.coordinates as Position }] : [])),
@@ -30,10 +30,31 @@ export function readSegments(file: string): Segment[] {
   });
 }
 
-/** The main roads, each the segments of one name, in the order of the names. */
-export function mainRoads(segments: readonly Segment[]): [string, Segment[]][] {
+/** The same survey appears twice in some files, with sub-metre differences in the coordinates. */
+function sameSurvey(a: Segment, b: Segment): boolean {
+  if (a.author !== b.author || a.certainty !== b.certainty || a.period !== b.period ||
+      a.itinerary !== b.itinerary || a.bibliography !== b.bibliography || a.inCountry !== b.inCountry ||
+      a.line.length !== b.line.length || a.places.length !== b.places.length) return false;
+  const ids = new Set(a.places.map((p) => p.id));
+  if (!b.places.every((p) => ids.has(p.id))) return false;
+  const close = (reverse: boolean) => a.line.every((p, i) => km(p, b.line[reverse ? b.line.length - 1 - i : i]!) <= 0.0002);
+  return close(false) || close(true);
+}
+
+/** Keep the lowest id of a repeated survey, and report both ids for the source audit. */
+export function mainRoads(segments: readonly Segment[], repeats: string[] = []): [string, Segment[]][] {
   const by = new Map<string, Segment[]>();
-  for (const s of segments) if (s.type === 'Main Road' && s.name) by.set(s.name, [...(by.get(s.name) ?? []), s]);
+  for (const s of [...segments].sort((a, b) => a.id - b.id)) {
+    if (s.type !== 'Main Road' || !s.name) continue;
+    const group = by.get(s.name) ?? [];
+    const original = group.find((other) => sameSurvey(other, s));
+    if (original) {
+      repeats.push(`${s.name}: kept ${original.id}, repeated as ${s.id}`);
+      continue;
+    }
+    group.push(s);
+    by.set(s.name, group);
+  }
   return [...by].sort((a, b) => (a[0] < b[0] ? -1 : 1));
 }
 
@@ -45,7 +66,7 @@ export function shareIn(segments: readonly Segment[]): number {
 
 const km = (a: Position, b: Position): number => distanceKm([a[1], a[0]], [b[1], b[0]]);
 
-export type Chain = { segments: Segment[]; line: Position[] } | { gap: number };
+export type Chain = { segments: Segment[]; line: Position[]; pieces: Position[][] } | { gap: number };
 /**
  * The segments in the order of one line: it begins with the smallest id, and always adds the one whose end lies nearest to an end of the line,
  * turned round when needed. A gap of more than `gapKm`: the road makes no one line.
@@ -53,12 +74,12 @@ export type Chain = { segments: Segment[]; line: Position[] } | { gap: number };
 export function chain(segments: readonly Segment[], gapKm: number): Chain {
   const [first, ...rest] = [...segments].sort((a, b) => a.id - b.id);
   const order = [first!];
-  let line = [...first!.line];
+  const pieces = [first!.line];
   while (rest.length) {
     let best: { i: number; gap: number; tail: boolean; flip: boolean } | undefined;
     for (const [i, s] of rest.entries()) {
       for (const tail of [true, false]) for (const flip of [false, true]) {
-        const end = tail ? line.at(-1)! : line[0]!;
+        const end = tail ? pieces.at(-1)!.at(-1)! : pieces[0]![0]!;
         // At the tail the segment begins where the line ends; at the head it ends where the line begins.
         const near = (tail !== flip) ? s.line[0]! : s.line.at(-1)!;
         const gap = km(end, near);
@@ -68,23 +89,35 @@ export function chain(segments: readonly Segment[], gapKm: number): Chain {
     if (best!.gap > gapKm) return { gap: best!.gap };
     const [s] = rest.splice(best!.i, 1);
     const piece = best!.flip ? [...s!.line].reverse() : s!.line;
-    if (best!.tail) { order.push(s!); line = [...line, ...piece]; } else { order.unshift(s!); line = [...piece, ...line]; }
+    if (best!.tail) { order.push(s!); pieces.push(piece); } else { order.unshift(s!); pieces.unshift(piece); }
   }
-  return { segments: order, line };
+  return { segments: order, line: pieces.flat(), pieces };
 }
 
 export type RoadStop = RoadPlace & { /** Kilometres along the line. */ along: number; /** Kilometres from the line. */ off: number };
 
 /** The places of all segments, each once, that lie near enough to the line, in their order along it. "Untitled…" is no name. */
-export function stopsOn(segments: readonly Segment[], line: Position[], nearKm: number): { stops: RoadStop[]; length: number } {
-  const at = [0];
-  for (let i = 1; i < line.length; i++) at.push(at[i - 1]! + km(line[i - 1]!, line[i]!));
+export function stopsOn(segments: readonly Segment[], pieces: Position[][], nearKm: number): { stops: RoadStop[]; length: number } {
+  // A gap can be small enough to order two segments without being part of the surveyed road.
+  let length = 0;
+  const measured = pieces.map((line) => {
+    const at = [length];
+    for (let i = 1; i < line.length; i++) at.push(at[i - 1]! + km(line[i - 1]!, line[i]!));
+    length = at.at(-1)!;
+    return { line, at };
+  });
   const places = new Map(segments.flatMap((s) => s.places).filter((p) => !/^untitled/i.test(p.name)).map((p) => [p.id, p]));
   const stops = [...places.values()].flatMap((p) => {
-    const n = nearestOnLine(p.geo[1], p.geo[0], line);
-    return n.km <= nearKm ? [{ ...p, off: n.km, along: at[n.segment]! + n.along * ((at[n.segment + 1] ?? at[n.segment]!) - at[n.segment]!) }] : [];
+    let nearest: RoadStop | undefined;
+    for (const { line, at } of measured) {
+      const n = nearestOnLine(p.geo[1], p.geo[0], line);
+      if (n.km > nearKm || (nearest && nearest.off <= n.km)) continue;
+      const start = at[n.segment]!;
+      nearest = { ...p, off: n.km, along: start + n.along * (at[n.segment + 1]! - start) };
+    }
+    return nearest ? [nearest] : [];
   });
-  return { stops: sorted(stops), length: at.at(-1)! };
+  return { stops: sorted(stops), length };
 }
 const sorted = (stops: RoadStop[]): RoadStop[] => stops.sort((a, b) => a.along - b.along || (a.id < b.id ? -1 : 1));
 
@@ -126,7 +159,7 @@ export function roadOf(name: string, segments: readonly Segment[], near: number,
   const chained = chain(segments, gap);
   if ('gap' in chained) return chained;
   let { segments: order, line } = chained;
-  let { stops, length } = stopsOn(order, line, near);
+  let { stops, length } = stopsOn(order, chained.pieces, near);
   if (backwards(name, stops, length, order)) {
     order = [...order].reverse();
     line = [...line].reverse();

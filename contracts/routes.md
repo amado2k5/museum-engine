@@ -62,8 +62,9 @@ In a box around each country lie 147 places of Turkey, 289 of Iraq and 201 of Sy
 ### 3.1 Itiner-e: from segments to a road
 
 1. Take the segments with the type "Main Road". Group them by `name`. **Only main roads become records.** Secondary roads are a layer of the map (section 3.5).
+   Within one group keep the lowest id of a repeated survey. Both segments must agree on author, certainty, period, itinerary, bibliography, country and place ids. Every corresponding vertex, in either direction, must be within 20 cm. The report lists both ids.
 2. **A road belongs to the museum in whose borders of today most of its length lies.** So leave the group out when less than half of its length lies in the country (`in_country`, `_lengthInKm`), and list it with its share: the other museum has the record, and this museum links to it. When no country has half, a person gives it to the one with the most.
-3. Put the segments in order: begin with the first, and always add the one whose end lies nearest to an end of the line, turned round when needed. A gap of more than 2 km: the road does not make one line. Hold it.
+3. Put the segments in order: begin with the first, and always add the one whose end lies nearest to an end of the line, turned round when needed. A gap of more than 2 km: the road does not make one line. Hold it. A smaller gap allows ordering. Measure the length and the distance to a stop only on the segments themselves.
 4. Direction: from the place that the name says first. When the stop whose name fits the first part of the name (`normName`, each half of a name with "/") lies at the end, turn the line round. When neither end fits, keep the order in which the smallest `id` comes first.
 5. Collect the `pleiadesPlaces` of all segments, each once. Leave out names that begin with "Untitled". Measure from each to the nearest point of the line. Keep it when the distance is 2 km or less.
 6. Order the stops by where that nearest point lies on the line.

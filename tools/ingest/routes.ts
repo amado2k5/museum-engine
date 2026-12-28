@@ -98,7 +98,8 @@ export const importer: Importer = {
       }
     }
 
-    const roads = mainRoads(segments);
+    const repeats: string[] = [];
+    const roads = mainRoads(segments, repeats);
     const abroad: string[] = [], broken: string[] = [], forms = new Set<string>(), twoEnds: string[] = [], partly: string[] = [];
     const count = { short: 0, guessed: 0, undated: 0, joined: 0, points: 0 };
     const missing = new Map<string, { name: string; roads: Set<string> }>();
@@ -152,6 +153,7 @@ export const importer: Importer = {
         `without a date: ${count.undated}`, `stops joined to a place: ${count.joined}`, `stops that are only points: ${count.points}`,
       ]],
       ['Roads of another museum', abroad],
+      ['Repeated surveys counted once', repeats],
       ['Roads that make no one line', broken],
       ['Places that most roads name and the museum does not have', top],
       ['Names without two ends', twoEnds],

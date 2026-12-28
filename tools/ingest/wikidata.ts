@@ -8,8 +8,9 @@ import { best, ids, needQualifiers, quals, unitOf, val, type WdEntity } from './
 import { verdict, type KeepRules } from './lib/leftout.ts';
 import { blockReader, namesIn, type BlockReader, type NameLanguages } from './lib/names-in.ts';
 import { chapterForDate, firstDatedYear, shortDate } from './lib/chronology.ts';
-import type { DateV, Fact, Rel } from './lib/types.ts';
+import type { DateV, Fact, Rec, Rel } from './lib/types.ts';
 import { dateOf, officeDates, officeStatements, ruleReader, withoutBareRepeats } from './lib/rule.ts';
+import { guardLiving, lineOfWork, mayBeLiving } from './lib/living.ts';
 import { parentMark } from './lib/kinship.ts';
 import { isNoGenre, type valueReader } from './lib/values.ts';
 import type { Registry } from './lib/registry.ts';
@@ -276,4 +277,21 @@ export function recordFacts({ entity: e, cls }: Candidate, id: string, labelOf: 
     }
   }
   return { facts, missing };
+}
+
+/** A possible living person gets only the fields allowed by section 5, before the gate sees the record. */
+export function protectLiving(rec: Rec, possible: boolean): boolean {
+  if (!rec.id.startsWith('person/') || (!possible && !mayBeLiving(rec))) return false;
+  if (rec.start) rec.start = { y: rec.start.y, p: 'year', s: 0 };
+  rec.rel = rec.rel?.filter(([pred]) => ['held_office', 'ruler_of', 'author_of', 'written_by', 'composed_by', 'directed_by'].includes(pred));
+  rec.facts = rec.facts?.filter((f) => ['occupation', 'office', 'title'].includes(f.k));
+  delete rec.desc;
+  guardLiving(rec);
+  if (!rec.desc) {
+    const line = lineOfWork((rec.facts ?? []).filter((f) => f.k === 'occupation').map((f) => String(f.v)));
+    if (line) rec.desc = line;
+  }
+  if (!rec.rel?.length) delete rec.rel;
+  if (!rec.facts?.length) delete rec.facts;
+  return true;
 }

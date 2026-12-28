@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addresses, existingItems, offices, readSettings, recordDates, recordFacts, recordNames, relations, select } from '../tools/ingest/wikidata.ts';
+import { addresses, existingItems, offices, protectLiving, readSettings, recordDates, recordFacts, recordNames, relations, select } from '../tools/ingest/wikidata.ts';
 import { ruleReader } from '../tools/ingest/lib/rule.ts';
 import { valueReader, valuesFile } from '../tools/ingest/lib/values.ts';
 import { Registry } from '../tools/ingest/lib/registry.ts';
 import { keepRules } from '../tools/ingest/lib/leftout.ts';
+import type { Rec } from '../tools/ingest/lib/types.ts';
 import type { WdEntity } from '../tools/ingest/lib/wd.ts';
 
 const settings = {
@@ -144,4 +145,18 @@ test('missing and unread fact values are reported without printing a Wikidata nu
   assert.deepEqual(result.facts, [{ k: 'material', v: 'Stone', s: 0 }, { k: 'height', v: 2, u: 'm', s: 0 }]);
   assert.equal(values.missing().length, 1);
   assert.throws(() => values.done(), /An unread occupation/);
+});
+
+test('a possible living person retains public roles but loses family, private ties and exact birth dates', () => {
+  const record: Rec = {
+    id: 'person/test', label: 'Test Writer', kind: 'person', src: [], prov: { by: 'ingest/wikidata', v: 1 },
+    start: { y: 1999, m: 1, d: 2, p: 'day' }, desc: 'A private note.',
+    rel: [['born_in', 'place/a'], ['child_of', 'person/b'], ['held_office', 'topic/c'], ['lived_in', 'place/d']],
+    facts: [{ k: 'citizenship', v: 'Testland' }, { k: 'award', v: 'Medal' }],
+  };
+  assert.equal(protectLiving(record, true), true);
+  assert.deepEqual(record.start, { y: 1999, p: 'year', s: 0 });
+  assert.deepEqual(record.rel, [['held_office', 'topic/c']]);
+  assert.equal(record.facts, undefined);
+  assert.equal(record.desc, undefined);
 });

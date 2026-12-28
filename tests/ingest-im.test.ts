@@ -207,15 +207,25 @@ test('sources: at most twelve beside islam.museum, each statement names its own,
   assert.deepEqual([a.src.length, a.src[0]?.at, a.rel, a.x?.s], [13, 'a'.repeat(11), [['part_of', 'place/b', { s: 4 }]], { desc: 0, tie: 0, geo: 0, ext: 0 }]);
   assert.deepEqual(sourceFaults(a, new Set(['source/islam-museum', ...many])), []);
   assert.equal(b.rec('source/s1'), undefined);
+  assert.equal(b.rec('source/s0')?.page, 'https://test.example/');
   assert.deepEqual([b.rec('source/s0')?.kind, b.rec('source/s0')?.facts], ['web-page', undefined], 'the day on which a page was read is no year of the page');
 });
 
 test('the words of islam.museum are its own: a book that it cites gives the fact, and its unknown licence does not close the record', () => {
   const b = build({ 'source/s': { type: 'book' }, 'place/a': IN, 'person/p': { died: { edtf: '0900', status: 'tradition', note: 'Thirteen words stand in this note so that it counts as a text here.', sources: ['source/s'] }, sources: ['source/s'], relations: [rel('born_in', 'place/a', { start: { edtf: '0850', status: 'debated' }, sources: ['source/s'] })] } });
   const r = b.rec('person/p')!, known = new Map<string, Rec>([['source/s', b.rec('source/s')!], ['source/islam-museum', { id: 'source/islam-museum', kind: 'reference', lic: 'cc-by-sa', x: { terms: 'CC BY-SA 4.0' }, src: [] } as unknown as Rec]]);
+  assert.equal(b.rec('source/s')?.page, 'https://islam.museum/en/source/s/');
   assert.deepEqual([r.end?.s, r.rel?.[0]?.[2]?.s, r.x?.s], [1, 1, { tie: 0, ext: 0, im: 0, notes: 0 }]);
   assert.deepEqual([closedFaults(r, known), sourceFaults(r, new Set(known.keys()))], [[], []]);
   assert.deepEqual([numbers(r).x?.s, numbers(r, (n) => (n ? 0 : undefined)).x], [r.x?.s, undefined], 'the ledger keeps the numbers');
+  for (const changed of [
+    { ...r, prov: { ...r.prov, by: 'ingest/places' } },
+    { ...r, ext: { ...r.ext, im: 'person/other' } },
+    { ...r, src: [{ ...r.src[0]!, at: undefined }, ...r.src.slice(1)] },
+  ]) {
+    assert.match(sourceFaults(changed, new Set(known.keys())).join('\n'), /requires the original islam.museum citation/);
+    assert.equal(closedFaults(changed, known).length, 1);
+  }
   const long = build({ 'source/s': { type: 'book' }, 'place/a': { ...IN, label: { en: 'A made-up town whose name on its page is a whole sentence of more than twelve words' }, sources: ['source/s'] } });
   assert.deepEqual([long.rec('place/a')?.src.map((x) => x.id), closedFaults(long.rec('place/a')!, known)], [['source/islam-museum'], []], 'a long label names one source');
   // Without the word of the record the rule is as strict as before, and a wrong word is a fault.
@@ -254,6 +264,22 @@ test('a person who may be living loses kin, the day of birth, the dwelling and t
   assert.deepEqual([p.start, p.desc, p.rel, p.x, p.tie], [{ y: 1960, p: 'year', note: 'AH 1379' }, 'Writer', [['born_in', 'place/a']], undefined, 'Born in Test a']);
   assert.equal(b.rec('person/nothing')?.tie, 'islam.museum connects this person with Testland', 'the line does not say where a person who may be living lived');
   assert.deepEqual([b.counts.living, b.rec('person/worked')?.x?.im], [2, { dates: { floruit: { words: '1261' } } }]);
+});
+
+test('a teacher who died before a pupil was born is reported in both directions, without changing either date', () => {
+  const b = build({
+    'place/a': IN,
+    'person/teacher': { died: { edtf: '0736' }, relations: [rel('died_in', 'place/a'), rel('teacher_of', 'person/pupil')] },
+    'person/pupil': { born: { edtf: '0770' }, relations: [rel('born_in', 'place/a'), rel('student_of', 'person/teacher')] },
+    'person/other': { born: { edtf: '0710' }, relations: [rel('born_in', 'place/a'), rel('student_of', 'person/teacher')] },
+  });
+  assert.equal(b.rec('person/pupil')!.start!.y, 770);
+  assert.equal(b.rec('person/teacher')!.end!.y, 736);
+  assert.deepEqual(b.rec('person/pupil')!.rel, [['born_in', 'place/a']]);
+  assert.deepEqual(b.rec('person/teacher')!.rel, [['died_in', 'place/a']]);
+  assert.ok(b.rec('person/other')!.rel!.some(([p]) => p === 'student_of'));
+  assert.equal(b.suggestions.length, 2);
+  assert.ok(b.suggestions.every((row) => row.includes('770') && row.includes('736')));
 });
 
 test('a record that ends before it begins has neither date; the row for islam.museum has both, with their sources, beside a year that the item does not have', () => {
@@ -371,12 +397,20 @@ test('a whole import: the records, the flags, the link on the own place of the m
   assert.deepEqual(m.snapshot(), was);
 });
 
+// The fixture now ends with routes. The later object still follows the copied records.
+function addLaterObject(m: TestMuseum, tomb: { id: string; kind: string; label: string; ext: { wikidata: string }; src: { id: string }[]; imp: number }) {
+  const steps = m.json<{ steps: { name: string; stage: string }[] }>('ingest/order.json').steps.filter((s) => s.name !== 'first-objects');
+  const routes = steps.findIndex((s) => s.stage === 'routes');
+  const at = routes < 0 ? steps.length : routes;
+  const later = m.partial('later', [{ rec: tomb }], { all: true, whole: true });
+  m.write('ingest/order.json', { steps: [...steps.slice(0, at), later, ...steps.slice(at)] });
+}
+
 test('an edge to a number waits, and stands when a later step makes the record; it goes again with that record', (t) => {
   const { m, run } = museum(t);
   run();
   const tomb = { id: 'monument/test-tomb', kind: 'tomb', label: 'Test Tomb', ext: { wikidata: 'Q90000105' }, src: [{ id: 'source/test-book' }], imp: 3 };
-  const order = m.json<{ steps: object[] }>('ingest/order.json').steps.filter((s) => (s as { name: string }).name !== 'first-objects');
-  m.write('ingest/order.json', { steps: [...order, m.partial('later', [{ rec: tomb }], { all: true, whole: true })] });
+  addLaterObject(m, tomb);
   run();
   assert.deepEqual(m.record(PERSON)?.rel?.find((e) => e[0] === 'buried_in'), ['buried_in', 'monument/test-tomb', { s: 0 }]);
   assert.ok(!/wikidata:Q90000105/.test(m.read('ingest/state.json')));
@@ -387,8 +421,7 @@ test('an edge to a number waits, and stands when a later step makes the record; 
 
 test('a plan shows an edge that a later step of the same plan resolves', (t) => {
   const { m, run } = museum(t);
-  const steps = m.json<{ steps: { name: string }[] }>('ingest/order.json').steps.filter((s) => s.name !== 'first-objects');
-  m.write('ingest/order.json', { steps: [...steps, m.partial('later', [{ rec: { id: 'monument/test-tomb', kind: 'tomb', label: 'Test Tomb', ext: { wikidata: 'Q90000105' }, src: [{ id: 'source/test-book' }], imp: 3 } }], { all: true, whole: true })] });
+  addLaterObject(m, { id: 'monument/test-tomb', kind: 'tomb', label: 'Test Tomb', ext: { wikidata: 'Q90000105' }, src: [{ id: 'source/test-book' }], imp: 3 });
   const out = join(m.dir, 'plan');
   assert.equal(run('--plan', '--plan-out', out).code, 0);
   assert.match(readFileSync(join(out, 'records', 'person.jsonl'), 'utf8'), /\["buried_in","monument\/test-tomb",/);
@@ -422,4 +455,15 @@ test('without an outline, without a clone and without the source the step stops 
   assert.match(m.ingest(['--on', '2026-12-27'], { IM_REPO: '' }).text, /IM_REPO is not set/);
   rmSync(join(m.root, 'schema', 'geo'), { recursive: true });
   assert.match(run().text, /no outline: schema\/geo\/units-/);
+});
+
+test('a restricted name stays on the linked place and out of the generated tie', () => {
+  const b = build({
+    'place/a': IN,
+    'place/b': { ...IN, label: { en: "Martyr's Cemetery" } },
+    'person/p': { died: { edtf: '0900' }, relations: [rel('born_in', 'place/a'), rel('buried_in', 'place/b')] },
+  }, { canNameInTie: (name) => !name.includes('Martyr') });
+  assert.equal(b.rec('person/p')?.tie, 'Born in Test a');
+  assert.equal(b.rec('place/b')?.label, "Martyr's Cemetery");
+  assert.ok(b.rec('person/p')?.rel?.some((r) => r[0] === 'buried_in' && r[1] === 'place/b'));
 });

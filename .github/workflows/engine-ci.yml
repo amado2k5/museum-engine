@@ -62,6 +62,13 @@ jobs:
       - name: Run the types, the tests, the checks and the build
         run: npm run ci
 
+      # The land of a made-up country is drawn twice, and both archives must have the same bytes.
+      - name: Run the tests of the map tools in Python
+        run: |
+          python3 -m venv "$RUNNER_TEMP/maps"
+          "$RUNNER_TEMP/maps/bin/pip" install --quiet --require-hashes --only-binary :all: -r tests/maps/ci-requirements.txt
+          "$RUNNER_TEMP/maps/bin/python" tests/maps/test_maps.py
+
       # A version exists in a copy of the repository alone: a museum that is pinned to it fetches it, installs it and builds.
       - name: Run a museum that is pinned to a version
         run: node tests/deploy/from-a-tag.mjs

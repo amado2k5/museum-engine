@@ -15,18 +15,18 @@ const CUP = 'objects/cup.json', PICTURE = 'pictures/cup.png', NEXT = ['--on', '2
 const later = (more: object = {}) => ({ timestamp_utc: '2026-12-27T10:00:00Z', ...more });
 
 test('the first import gives the committed records, byte for byte, and a second run does nothing', (t) => {
-  const m = new TestMuseum(t, { places: true, im: true });
+  const m = new TestMuseum(t, { places: true, im: true, wikidata: true });
   const plan = m.ingest(['--plan']);
   assert.equal(plan.code, 0, plan.text);
   assert.match(plan.text, /write {2}object\/test-cup/);
   assert.ok(!m.has('ingest/ledger') && !m.record('object/test-cup'), 'a plan writes nothing');
   const first = m.ingest();
   assert.equal(first.code, 0, first.text);
-  for (const f of ['data/object/selected-first-00.jsonl', 'data/media/selected-first-00.jsonl', 'data/place/places-00.jsonl', 'data/person/im-00.jsonl', 'data/event/im-00.jsonl', 'data/place/im-00.jsonl', 'data/source/im-00.jsonl', 'ingest/reports/im.md', 'ingest/reports/places.md', 'ingest/ledger/test-collection.jsonl', 'ingest/ledger/wikidata.jsonl', 'ingest/reports/joins.md', 'ingest/reports/missing.json']) assert.equal(m.read(f), readFileSync(join(ENGINE, 'fixture', f), 'utf8'), f);
+  for (const f of ['data/object/selected-first-00.jsonl', 'data/media/selected-first-00.jsonl', 'data/place/places-00.jsonl', 'data/person/im-00.jsonl', 'data/person/wikidata-00.jsonl', 'data/event/im-00.jsonl', 'data/place/im-00.jsonl', 'data/source/im-00.jsonl', 'ingest/reports/im.md', 'ingest/reports/places.md', 'ingest/ledger/test-collection.jsonl', 'ingest/ledger/wikidata.jsonl', 'ingest/reports/joins.md', 'ingest/reports/missing.json']) assert.equal(m.read(f), readFileSync(join(ENGINE, 'fixture', f), 'utf8'), f);
   const before = m.snapshot();
   const second = m.ingest(NEXT);
   assert.equal(second.code, 0, second.text);
-  assert.match(second.text, /base: nothing new\nplaces: nothing new\nim: nothing new\nfirst-objects: nothing new/);
+  assert.match(second.text, /base: nothing new\nplaces: nothing new\nim: nothing new\nwikidata: nothing new\nfirst-objects: nothing new/);
   assert.deepEqual(m.snapshot(), before);
 });
 
@@ -65,8 +65,8 @@ test('a changed file is imported again and its record keeps its id', (t) => {
   assert.equal(m.record('object/test-cup')!.src[0]!.url, 'https://collection.example/new/7');
   assert.equal(m.record('object/test-cup')!.src[0]!.at, '2026-12-27');
   const now = m.ledger();
-  assert.deepEqual(now.map((l) => l.on), ['2026-12-28', '2026-12-27', '2026-12-27'], 'only the changed line has a new day');
-  assert.notEqual(now[0]!.sha256, old[0]!.sha256);
+  assert.deepEqual(now.map((l) => l.on), ['2026-12-27', '2026-12-28', '2026-12-27', '2026-12-27'], 'only the changed line has a new day; the first is the line of the roads');
+  assert.notEqual(now[1]!.sha256, old[1]!.sha256);
 });
 
 test('a withdrawn line takes its statements with it, and the record that has another source stays', (t) => {

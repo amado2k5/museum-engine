@@ -8,7 +8,7 @@ import type { R, Store } from '../../site/lib/store.ts';
 import { licenceDisagreements, normaliseLicence } from '../ingest/lib/licence.ts';
 import { sourceRecordFaults } from './source-records.ts';
 import { unflaggedProphet } from '../ingest/lib/no-depiction.ts';
-import { wordsOf } from '../ingest/lib/words-of.ts';
+import { imCredit, wordsOf } from '../ingest/lib/words-of.ts';
 import { recordLine } from '../ingest/lib/jsonl.ts';
 import { isSlug } from '../ingest/lib/slug.ts';
 import { CLASSES, type Rec } from '../ingest/lib/types.ts';
@@ -277,6 +277,9 @@ export function sourceFaults(rec: Rec, known: ReadonlySet<string>): string[] {
   // Who wrote the words, where that is not the source of the fact (tools/ingest/lib/words-of.ts). To say it is free; to say it wrongly is a fault.
   const noted = Boolean(rec.start?.note || rec.end?.note || rec.rel?.some((e) => e[2]?.note));
   for (const [k, there] of [['notes', noted], ['im', rec.x?.im !== undefined]] as const) if (at[k] !== undefined) { if (there) field(at[k], `the words of "${k}"`); else out.push(`${rec.id}: x.s names a source for "${k}", which the record does not have`); }
+  for (const k of ['notes', 'im']) if (at[k] !== undefined && !imCredit(rec, at[k])) {
+    out.push(`${rec.id}: x.s.${k} requires the original islam.museum citation at source 0 on an ingest/im copy`);
+  }
   if (lines && typeof lines === 'object') field(at.chapter_lines, 'the lines of the chapters', Object.keys(lines));
   return out;
 }

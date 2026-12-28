@@ -1,0 +1,26 @@
+{
+ "v": 1,
+ "max_records": 100,
+ "aliases": {
+  "en": 8,
+  "other": 4
+ },
+ "imp": [
+  40,
+  10
+ ],
+ "person_needs": [
+  "enwiki",
+  "arwiki",
+  "office"
+ ],
+ "living_needs": [
+  "must-not-miss",
+  "imp-1",
+  "imp-2"
+ ],
+ "patterns": true,
+ "contested": [],
+ "keep": [],
+ "leave_out": []
+}

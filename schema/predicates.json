@@ -13,6 +13,7 @@
     "ruler_of": {"out": "Ruler of", "in": "Rulers"},
     "held_office": {"out": "Office held", "in": "Holders of this office"},
     "capital_of": {"out": "Capital of", "in": "Capital"},
+    "had_capital": {"out": "Capital", "in": "Capital of"},
     "rose_in": {"out": "Rose in", "in": "Powers that rose here"},
     "seat_at": {"out": "Seat", "in": "Seat of"},
     "reached": {"out": "Reached", "in": "Reached by"},

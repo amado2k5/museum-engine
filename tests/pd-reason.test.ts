@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { commonsLicence, creditLine, type Sidecar } from '../tools/ingest/lib/commons-media.ts';
 import { classOfLine, mayCopy } from '../tools/ingest/lib/licence-class.ts';
 import { harvestStarted, institutionReason, INSTITUTIONS, PD_REASONS, pdGroup, pdReason, statedYear, templateNames, unknownReasons } from '../tools/ingest/lib/pd-reason.ts';
+import { heldMark, photographLicence, photographSidecar, thingAlone, type PhotographLicence } from '../tools/ingest/lib/photograph.ts';
 
 const blocks = [...readFileSync(join(import.meta.dirname, '..', 'contracts', 'commons.md'), 'utf8').matchAll(/```json\n([\s\S]*?)```/g)].flatMap((m) => { try { return [JSON.parse(m[1]!) as Record<string, unknown>]; } catch { return []; } });
 test('the two lists are those of the contract, name for name', () => {
@@ -80,3 +81,44 @@ for (const [what, s, want] of [
 test('No restrictions, between circa 1860 and circa 1880: copied', () => assert.deepEqual(institutionReason(loc({ date: 'between circa 1860 and circa 1880date QS:P,+1860' })), { name: 'the Library of Congress' }));
 test('No restrictions, the account of an institution and the name of a photographer: copied', () => assert.deepEqual(institutionReason(account('statelibraryofnsw', { date: '1915' })), { name: 'the State Library of New South Wales' }));
 test('a stated year is the whole text, or none', () => assert.deepEqual(['1915', '1915-04-25', 'circa 1915', '1915 or 1916', 'between 1880 and 1860'].map((d) => statedYear(d)), [1915, 1915, undefined, undefined, undefined]));
+
+// ── Repairs after the second reader of E-14: the rights of the photograph beside those of the thing in it. ─────────
+
+const IGO = { cls: 'cc-by-sa', version: '3.0', name: 'CC BY-SA 3.0 IGO', url: 'https://creativecommons.org/licenses/by-sa/3.0/igo/', words: ['CC-BY-SA-3.0-IGO'] } as PhotographLicence;
+test('the licence of the photograph: a CC or CC0 name is read, and the strictest that can be copied wins', () => {
+  assert.deepEqual(photographLicence(['PD-old-100-expired', 'CC-BY-SA-3.0-IGO']), IGO);
+  assert.deepEqual((photographLicence(['Cc-by-4.0', 'Cc-by-sa-3.0']) as PhotographLicence).cls, 'cc-by-sa');
+  assert.deepEqual((photographLicence(['Cc-by-sa-3.0,2.5,2.0,1.0']) as PhotographLicence).version, '3.0');
+  assert.deepEqual(photographLicence(['PD-old-100-expired', 'Box-shadow']), undefined);
+  assert.deepEqual(photographLicence(['GFDL']), { hold: 'GFDL' });
+  assert.deepEqual((photographLicence(['Cc-by-sa-3.0-migrated']) as PhotographLicence).name, 'CC BY-SA 3.0');
+  assert.deepEqual(photographLicence(['CC-BY-SA']), { hold: 'CC-BY-SA' }, 'a licence without a version opens nothing');
+});
+test('two licences: the file keeps the licence of the photograph and names its maker', () => {
+  const s = { title: 'File:Test carpet.jpg', license: 'Public domain', artist: 'Unknown author', credit: 'Photograph by A. Photographer from the Test Museum', date: '2010', categories: 'Carpets in Testland' } as Sidecar;
+  const file = photographSidecar(s, IGO, ['Self-published work']);
+  assert.equal(file?.license, 'CC BY-SA 3.0 IGO');
+  assert.equal(file?.photographer, 'A. Photographer');
+  assert.match(creditLine(file!), /photograph: A\. Photographer/);
+  assert.equal(photographSidecar({ ...s, credit: 'Own work' }, IGO, []), undefined, 'no maker is named');
+  assert.equal(photographSidecar({ ...s, credit: 'The Test Museum' }, IGO, [])?.photographer, 'The Test Museum', 'a named holder can be credited');
+  assert.equal(photographSidecar(s, { ...IGO, cls: 'cc0', name: 'CC0' }, [])?.license, 'CC0', 'CC0 asks for no name');
+});
+test('a reason that speaks only of the object is held: a coin, a carpet and a building, but not a scan of a flat work', () => {
+  const names = ['PD-old-100-expired'];
+  const at = (title: string, categories = '', date = '2010') => ({ title, artist: 'Unknown author', credit: 'A museum', date, categories } as Sidecar);
+  assert.equal(thingAlone(at('File:Gold coin of Testland.jpg', 'Coins of Testland'), names), 'coin');
+  assert.equal(thingAlone(at('File:Test carpet.jpg', 'Carpets in Testland'), names), 'carpet');
+  assert.equal(thingAlone(at('File:Test mosque in 2010.jpg', 'Mosques in Testland'), names), 'mosque');
+  assert.equal(thingAlone(at('File:Test painting.jpg', 'Paintings of Testland'), names), undefined, 'the picture itself is the work');
+  assert.equal(thingAlone(at('File:Gold coin of Testland.jpg', 'Coins of Testland'), [...names, 'PD-Art (PD-old-100-expired)']), undefined, 'Commons marks it flat');
+  assert.equal(thingAlone(at('File:Test mosque in 1880.jpg', 'Mosques in Testland', '1880'), names), undefined, 'an old photograph is the work');
+});
+test('a running deletion request, a disputed licence and missing permission are held', () => {
+  assert.deepEqual(heldMark(['Deletion requests October 2026'], []), { group: 'disputed', word: 'Deletion requests October 2026' });
+  assert.deepEqual(heldMark(['Items with disputed copyright'], []), { group: 'disputed', word: 'Items with disputed copyright' });
+  assert.deepEqual(heldMark([], ['Delete']), { group: 'disputed', word: 'Delete' });
+  assert.deepEqual(heldMark([], ['Wrong license']), { group: 'disputed', word: 'Wrong license' });
+  assert.deepEqual(heldMark([], ['No permission since']), { group: 'disputed', word: 'No permission since' });
+  assert.equal(heldMark(['Testland photographs'], ['Information']), undefined);
+});

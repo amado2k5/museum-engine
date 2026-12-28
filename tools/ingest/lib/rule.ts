@@ -117,6 +117,7 @@ export function officeDates(item: unknown, about: Set<string>): OfficeDates {
 export type OfficeStatement = OfficeDates & {
   /** The Wikidata id of the office. */
   office: string;
+  ordinal?: number;
   /** The Wikidata id of the jurisdiction that the statement names (P1001), if any. */
   of?: string;
   /** The Wikidata ids of the person before and of the person after in the office (P1365, P1366), if any. */
@@ -136,6 +137,7 @@ export function officeStatements(e: WdEntity, about: Set<string>): OfficeStateme
       const q = quals(item);
       out.push({
         office, ...officeDates(item, about),
+        ...(typeof q.P1545 === 'string' && /^[1-9]\d*$/.test(q.P1545) && Number.isSafeInteger(Number(q.P1545)) ? { ordinal: Number(q.P1545) } : {}),
         ...(isQ(q.P1001) ? { of: q.P1001 } : {}),
         ...(isQ(q.P1365) ? { replaces: q.P1365 } : {}),
         ...(isQ(q.P1366) ? { replacedBy: q.P1366 } : {}),

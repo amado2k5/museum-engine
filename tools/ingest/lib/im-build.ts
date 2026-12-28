@@ -8,6 +8,7 @@ import { firstSentence } from './sentence.ts';
 import { languageOf, nearYear, readDate, saysDate, unverifiedLifeDate, type KeptNote, type ReadDate } from './im-dates.ts';
 import { HOME, imSource, shortOf, type ImRec, type ImSettings } from './im-read.ts';
 import { lineOfWork } from './living.ts';
+import { notAtOneTime } from '../../check/lives.ts';
 import { blockReader, namesIn, type BlockReader, type NameLanguages } from './names-in.ts';
 import type { Outline } from './places-build.ts';
 import type { DateV, Name, Rec, Rel, Src } from './types.ts';
@@ -93,6 +94,8 @@ export type ImInput = {
   /** The years of birth and death that the item with a number gives, to compare: each year that it states. */
   years?: (q: string) => { born: number[]; died: number[] } | undefined;
   reader?: BlockReader;
+  /** A name may be kept on a linked record even when it cannot be used in the museum's prose. */
+  canNameInTie?: (name: string) => boolean;
 };
 export type ImBuilt = {
   rec: Rec; /** The record as it stands there; none for a source. */ im?: ImRec;
@@ -375,7 +378,7 @@ export function buildIm(input: ImInput): ImResult {
       if (living.has(r.id) && t === 'lived_in') continue;
       const x = relsOf(r).find((y) => y.type === t && y.target && why.has(find(y.target)?.id ?? ''));
       const name = x && english(find(x.target!)!), at = name && `${name}${x.confidence === 'medium' || x.confidence === 'low' ? ' (not certain)' : ''}`;
-      if (!at || reader(name).length) continue;
+      if (!at || reader(name).length || input.canNameInTie?.(name) === false) continue;
       const words = TIE_WORDS[t]!, same = said.find((y) => y.name === at && / in$/.test(y.words.at(-1)!) && / in$/.test(words));
       if (same) { if (!same.words.includes(words)) same.words.push(words); } else if (!said.some((y) => y.name === at && y.words.includes(words))) said.push({ words: [words], name: at });
     }
@@ -404,6 +407,15 @@ export function buildIm(input: ImInput): ImResult {
       const [on, other] = p.turn ? [to!, w.rec.id] : [w, id];
       if (other === on.rec.id) { dropped(type, 'it leads to the record itself'); continue; }
       if (on.rel.some((e) => e[0] === p.p && e[1] === other)) { dropped(type, 'it stands there already'); continue; }
+      if (to && (p.p === 'student_of' || p.p === 'teacher_of')) {
+        const [pupil, teacher] = p.p === 'student_of' ? [w.rec, to.rec] : [to.rec, w.rec];
+        const conflict = notAtOneTime('student_of', pupil, teacher);
+        if (conflict) {
+          dropped(type, 'the dates contradict direct teaching');
+          suggestions.push(`\`${w.im.id}\`: ${type} \`${target!.id}\` needs review. ${pupil.label} ${conflict}. https://islam.museum/en/${w.im.id}/`);
+          continue;
+        }
+      }
       // Who learned from whom is a judgement: it stands here with the source that says so, or not at all. A relation from the other record brings its source with it.
       // A record that names islam.museum alone gets none: its words would then count as those of the book.
       if (p.p === 'influenced_by' && !strings(x.sources).some((s) => on.rows.includes(s))) {
@@ -481,6 +493,8 @@ export function sourceRec(r: ImRec, commit: string, kindOf: (cls: string, kind: 
     ...(authors.length ? [{ k: 'author', v: authors.length > 3 ? `${authors[0]} and others` : authors.join(', ') }] : []), ...(plain(r.publisher) ? [{ k: 'publisher', v: plain(r.publisher) }] : []),
     ...(PRINTED.has(kind) && Number.isInteger(year) && year > 0 ? [{ k: 'year', v: year }] : []),
   ];
-  const page = typeof r.URL === 'string' && /^https?:\/\/\S+$/.test(r.URL) ? r.URL : undefined;
-  return { id: r.id, kind, label, ...(facts.length ? { facts } : {}), ext: { im: r.id }, ...(page ? { page } : {}), src: [imSource(r.id, commit)], prov: { by: 'ingest/im', v: 1 }, own: 'im', imp: 3 };
+  // The catalogue entry is itself an address for the citation. Keep a direct link to the work wherever one was supplied.
+  const catalogue = imSource(r.id, commit);
+  const page = typeof r.URL === 'string' && /^https?:\/\/\S+$/.test(r.URL) ? r.URL : catalogue.url;
+  return { id: r.id, kind, label, ...(facts.length ? { facts } : {}), ext: { im: r.id }, page, src: [catalogue], prov: { by: 'ingest/im', v: 1 }, own: 'im', imp: 3 };
 }

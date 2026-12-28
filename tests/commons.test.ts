@@ -61,9 +61,10 @@ test('the queue: a set that the museum names, the caution of a holder and the ma
 
 const BY = 'ingest/commons-wikimedia-commons';
 const readers = (looks: Partial<Look>[] = [], more: object = {}): Readers => ({ by: BY, looks: new Map(looks.map((l) => [l.id!, l as Look])), review: { seen: new Map(), entries: [], ...more } });
-const look = (answer: string, second?: boolean, reader = 'First Reader, reader A'): Partial<Look> => ({ id: 'media/commons-1', reader, date: '2026-12-26', answer: [answer] as Look['answer'], saw: ['a'.repeat(64)], reason: 'It shows a wall.', ...(second ? { second: { reader: 'Second Reader, reader B', date: '2026-12-26' } as Look['second'] } : {}) });
-const lets = (g: Group, r: Readers): boolean => decided(g, 'media/commons-1', r);
-test('leaving the queue: nobody looked, so every group waits', () => { for (const g of ['A', 'B', 'C', 'D', 'E'] as const) assert.equal(lets(g, readers()), false, g); });
+const SAW = 'a'.repeat(64);
+const look = (answer: string, second?: boolean, reader = 'First Reader, reader A'): Partial<Look> => ({ id: 'media/commons-1', reader, date: '2026-12-26', answer: [answer] as Look['answer'], saw: [SAW], reason: 'It shows a wall.', ...(second ? { second: { reader: 'Second Reader, reader B', date: '2026-12-26' } as Look['second'] } : {}) });
+const lets = (g: Group, r: Readers, saw: string | undefined = SAW): boolean => decided(g, 'media/commons-1', r, saw);
+test('leaving the queue: nobody looked, so every group waits', () => { for (const g of ['A', 'B', 'C', 'D', 'E', 'F', 'G'] as const) assert.equal(lets(g, readers()), false, g); });
 test('leaving the queue: A needs two readers, E one', () => {
   assert.deepEqual([lets('A', readers([look('no-people')])), lets('A', readers([look('no-people', true)])), lets('E', readers([look('people-alive-and-free')]))], [false, true, true]);
 });
@@ -72,10 +73,15 @@ test('leaving the queue: D needs two readers who saw no figure; another answer d
 });
 test('leaving the queue: C needs a cleared word with two readers, or the flag, which hides the file', () => {
   const entry = (list: string, more = {}) => readers([], { entries: [{ file: 'x', list, id: 'media/commons-1', flag: 'prophet-depiction', why: 'x', ...more }] });
-  assert.deepEqual([lets('C', entry('clear')), lets('C', entry('clear', { reader: 'A', saw: 'a', second: { reader: 'B' } })), lets('C', entry('flag')), lets('C', readers([look('no-figure', true)]))], [false, true, true, false]);
+  assert.deepEqual([lets('C', entry('clear')), lets('C', entry('clear', { reader: 'A', saw: SAW, second: { reader: 'B' } })), lets('C', entry('flag')), lets('C', readers([look('no-figure', true)]))], [false, true, true, false]);
+});
+test('leaving the queue: a line answers only for the looking copy that its reader saw', () => {
+  assert.equal(decided('E', 'media/commons-1', readers([look('no-people')]), undefined), false, 'no looking copy');
+  assert.equal(lets('E', readers([look('no-people')]), 'b'.repeat(64)), false, 'another copy');
+  assert.equal(lets('E', readers([look('no-people')]), SAW), true, 'the same copy');
 });
 test('leaving the queue: the importer is no reader', () => assert.equal(lets('E', readers([look('no-people', false, BY)])), false));
-test('leaving the queue: only the decided groups go', () => assert.deepEqual(waitingGroups([{ group: 'D', word: 'icon' }, { group: 'E', word: 'man' }], 'media/commons-1', readers([look('no-people')])).map((g) => g.group), ['D']));
+test('leaving the queue: only the decided groups go', () => assert.deepEqual(waitingGroups([{ group: 'D', word: 'icon' }, { group: 'E', word: 'man' }], 'media/commons-1', readers([look('no-people')]), SAW).map((g) => g.group), ['D']));
 
 // ── The rule of the pictures on the records of the importer. ──────────────────────────────────────────────
 for (const [date, state] of [[undefined, 'waiting'], ['2019-03-24 13:43:34', 'waiting'], ['1220s', 'shown']] as const) test(`the rule of the pictures: a record dated ${date ?? 'by nothing'} is ${state}`, () => {
@@ -265,6 +271,61 @@ test('templates: a reason in the field counts when the harvest has started and a
   c.ingest();
   assert.deepEqual(media(c), []);
 });
+test('two licences: a photograph of a free work takes the photograph\'s licence and names its maker', async (t) => {
+  const templates = ['PD-old-100-expired', 'CC-BY-SA-3.0-IGO'];
+  const b = await commonsMuseum(t, (b) => b.commons(1, {
+    sidecar: { ...PD, title: 'File:Test carpet.jpg', artist: 'Unknown author', credit: 'Photograph by A. Photographer from the Test Museum', date: '2010', categories: 'Carpets in Testland|PD-old-100-expired', templates },
+    beside: { templates }, line: { templates },
+  }));
+  const r = b.ingest();
+  assert.deepEqual(media(b), ['media/commons-1'], r.text);
+  const rec = b.m.record('media/commons-1')!;
+  assert.equal(rec.lic, 'cc-by-sa');
+  assert.equal(rec.facts!.find((f) => f.k === 'licence')!.v, 'CC BY-SA 3.0 IGO');
+  assert.equal(rec.facts!.find((f) => f.k === 'photographer')!.v, 'A. Photographer');
+  assert.match(rec.credit!, /photograph: A\. Photographer/);
+  assert.match(String(rec.facts!.find((f) => f.k === 'the work that it shows')!.v), /^Public domain; Commons category: PD-old-100-expired/);
+});
+test('two licences: a Creative Commons picture that names nobody waits', async (t) => {
+  const templates = ['PD-old-100-expired', 'CC-BY-3.0'];
+  const b = await commonsMuseum(t, (b) => b.commons(1, {
+    sidecar: { ...PD, title: 'File:Test carpet.jpg', artist: 'Unknown author', credit: 'Own work', date: '2010', categories: 'Carpets in Testland|PD-old-100-expired', templates },
+    beside: { templates }, line: { templates },
+  }));
+  b.ingest();
+  assert.deepEqual(media(b), []);
+  assert.deepEqual(rowsOf(b.m, 'commons-licence.jsonl').map((r) => [r.id, r.group]), [['media/commons-1', 'maker']]);
+});
+test('a reason that speaks only of the object is held', async (t) => {
+  const b = await commonsMuseum(t, (b) => b.commons(1, {
+    sidecar: { ...PD, title: 'File:Gold coin of Testland.jpg', artist: 'Unknown author', credit: 'Photograph by A. Photographer from the Test Museum', date: '2010', categories: 'Coins of Testland|PD-old-100-expired' },
+  }));
+  const r = b.ingest();
+  assert.deepEqual(media(b), [], r.text);
+  assert.deepEqual(rowsOf(b.m, 'commons-licence.jsonl').map((r) => [r.id, r.group, r.word]), [['media/commons-1', 'photograph', 'coin']]);
+});
+test('a running deletion request or a disputed licence is held before any record is written', async (t) => {
+  const b = await commonsMuseum(t, (b) => {
+    b.commons(1, { sidecar: { categories: 'Deletion requests October 2026|Testland photographs' } });
+    b.commons(2, { sidecar: { templates: ['Delete', 'Information'] } });
+    b.commons(3, { sidecar: { templates: ['Wrong license'] } });
+    b.commons(4);
+  });
+  const r = b.ingest();
+  assert.deepEqual(media(b), ['media/commons-4'], r.text);
+  assert.deepEqual(rowsOf(b.m, 'commons-licence.jsonl').map((r) => [r.id, r.group, r.word]), [
+    ['media/commons-1', 'disputed', 'Deletion requests October 2026'], ['media/commons-2', 'disputed', 'Delete'], ['media/commons-3', 'disputed', 'Wrong license'],
+  ]);
+});
+test('every leaf of a manuscript waits for a look, and a set of group D can be named', async (t) => {
+  const b = await commonsMuseum(t, (b) => {
+    b.commons(1, { sidecar: { title: 'File:Iskendername scene.jpg', date: '1416', description: 'A painted leaf.', categories: 'Manuscripts of Testland' } });
+    b.commons(2, { sidecar: { title: 'File:Tower 2.jpg', date: '1416', description: 'A leaf of an old book.', categories: 'Books' } });
+  }, { group_d_sets: ['testville'] });
+  const r = b.ingest();
+  assert.deepEqual(media(b), [], r.text);
+  assert.deepEqual(rowsOf(b.m, 'commons-queue.jsonl').map((r) => [r.id, r.group]), [['media/commons-1', ['D']], ['media/commons-2', ['D']]]);
+});
 test('the gate itself refuses what has no reason, whatever an importer does with the answer', async (t) => {
   const b = await commonsMuseum(t, (b) => {
     b.commons(1, { sidecar: { ...PD, categories: 'PD-old-100-expired' } }); b.commons(2, { sidecar: { ...PD, categories: 'PD Old' } });
@@ -300,20 +361,87 @@ test('"depicts" is kept as numbers; one of a record that is never shown puts the
 });
 test('a reader lets a picture out of the queue, and a refusal keeps it out', async (t) => {
   const b = await commonsMuseum(t, (b) => { for (const id of [1, 2, 3]) b.commons(id, { sidecar: { title: `File:A family ${id}.jpg`, date: '1950' } }); });
+  b.ingest();
+  assert.deepEqual(media(b), []);
+  const looked = b.m.tool('tools/media/look.ts');
+  assert.equal(looked.code, 0, looked.text);
+  const rows = rowsOf(b.m, 'commons-queue.jsonl');
+  const saw = (id: string): string => rows.find((r) => r.id === id)!.saw;
   const file = b.m.json<{ reviewed: object[] }>('content/reviews/media.json');
-  const by = { reader: 'Test Reviewer, reader A', date: '2026-12-26', saw: 'a'.repeat(64) };
-  file.reviewed.push({ id: 'media/commons-1', answer: 'people-alive-and-free', ...by }, { id: 'media/commons-2', answer: 'refuse', ...by, reason: 'It shows a private home.' });
+  const by = (id: string) => ({ reader: 'Test Reviewer, reader A', date: '2026-12-26', saw: saw(id) });
+  file.reviewed.push({ id: 'media/commons-1', answer: 'people-alive-and-free', ...by('media/commons-1') }, { id: 'media/commons-2', answer: 'refuse', ...by('media/commons-2'), reason: 'It shows a private home.' });
   b.m.write('content/reviews/media.json', file);
   b.ingest();
   assert.deepEqual(media(b), ['media/commons-1']);
   assert.deepEqual(rowsOf(b.m, 'commons-queue.jsonl').map((r) => r.id), ['media/commons-3']);
 });
+test('a changed original ends the signature: the old review line no longer lets the picture out', async (t) => {
+  const b = await commonsMuseum(t, (b) => b.commons(1, { sidecar: { title: 'File:A family 1.jpg', date: '1950' } }));
+  b.ingest();
+  const looked = b.m.tool('tools/media/look.ts');
+  assert.equal(looked.code, 0, looked.text);
+  const first = rowsOf(b.m, 'commons-queue.jsonl')[0]!;
+  const file = b.m.json<{ reviewed: object[] }>('content/reviews/media.json');
+  file.reviewed.push({ id: 'media/commons-1', answer: 'people-alive-and-free', reader: 'Test Reviewer, reader A', date: '2026-12-26', saw: first.saw });
+  b.m.write('content/reviews/media.json', file);
+  b.ingest();
+  assert.deepEqual(media(b), ['media/commons-1']);
+  const path = 'images/commons/testville/1.jpg';
+  const bytes = await picture(900, 688, 130);
+  writeFileSync(join(b.m.raw, path), bytes);
+  const line = b.lines.find((l) => l.local_path === path)!;
+  line.sha256 = createHash('sha256').update(bytes).digest('hex');
+  line.file_size_bytes = bytes.length;
+  b.save();
+  const r = b.ingest();
+  assert.deepEqual(media(b), [], r.text);
+  const row = rowsOf(b.m, 'commons-queue.jsonl')[0]!;
+  assert.equal(row.sha256, line.sha256);
+  assert.equal(row.saw, undefined, 'the looking copy of the old file answers for nothing');
+});
+test('changed words beside the picture ask for a new look; the old words count again when they come back', async (t) => {
+  const b = await commonsMuseum(t, (b) => b.commons(1, { sidecar: { title: 'File:A family 1.jpg', date: '1950' } }));
+  b.ingest();
+  const looked = b.m.tool('tools/media/look.ts');
+  assert.equal(looked.code, 0, looked.text);
+  const first = rowsOf(b.m, 'commons-queue.jsonl')[0]!;
+  const file = b.m.json<{ reviewed: object[] }>('content/reviews/media.json');
+  file.reviewed.push({ id: 'media/commons-1', answer: 'people-alive-and-free', reader: 'Test Reviewer, reader A', date: '2026-12-26', saw: first.saw });
+  b.m.write('content/reviews/media.json', file);
+  b.ingest();
+  assert.deepEqual(media(b), ['media/commons-1']);
+  assert.equal(rowsOf(b.m, 'commons-released.jsonl').length, 1);
+  const path = 'images/commons/testville/1.json';
+  const sidecarPath = join(b.m.raw, path);
+  const before = readFileSync(sidecarPath);
+  const changed = JSON.parse(before.toString('utf8'));
+  changed.description = 'A family beside a wall, in the words of the changed file page.';
+  const bytes = Buffer.from(JSON.stringify(changed));
+  writeFileSync(sidecarPath, bytes);
+  const line = b.lines.find((l) => l.local_path === path)!;
+  const oldHash = line.sha256;
+  line.sha256 = createHash('sha256').update(bytes).digest('hex');
+  line.file_size_bytes = bytes.length;
+  b.save();
+  const r = b.ingest();
+  assert.deepEqual(media(b), [], r.text);
+  assert.match(rowsOf(b.m, 'commons-queue.jsonl')[0]!.again, /words beside it have changed/);
+  writeFileSync(sidecarPath, before);
+  line.sha256 = oldHash;
+  line.file_size_bytes = before.length;
+  b.save();
+  const back = b.ingest();
+  assert.deepEqual(media(b), ['media/commons-1'], back.text);
+});
 test('a name that the rule of the pictures refuses at the door stands in the queue, and two readers answer both', async (t) => {
   const b = await commonsMuseum(t, (b) => b.commons(1, { sidecar: { title: 'File:Sulaiman enthroned.jpg', date: '1550', description: 'A leaf of an album.', categories: 'Album leaves' } }));
   b.ingest();
   assert.deepEqual(rowsOf(b.m, 'commons-queue.jsonl').map((r) => [r.id, r.group]), [['media/commons-1', ['D']]]);
+  const looked = b.m.tool('tools/media/look.ts');
+  assert.equal(looked.code, 0, looked.text);
+  const saw = rowsOf(b.m, 'commons-queue.jsonl')[0]!.saw;
   const file = b.m.json<{ reviewed: object[] }>('content/reviews/media.json');
-  file.reviewed.push({ id: 'media/commons-1', answer: 'no-figure', reader: 'Test Reviewer, reader A', date: '2026-12-26', saw: 'a'.repeat(64), reason: 'It shows a sultan of Testland on a throne; the caption names him.', second: { reader: 'Test Checker, reader B', date: '2026-12-26', answer: 'no-figure', reason: 'The same: a sultan with his court, by the caption.' } });
+  file.reviewed.push({ id: 'media/commons-1', answer: 'no-figure', reader: 'Test Reviewer, reader A', date: '2026-12-26', saw, reason: 'It shows a sultan of Testland on a throne; the caption names him.', second: { reader: 'Test Checker, reader B', date: '2026-12-26' } });
   b.m.write('content/reviews/media.json', file);
   const r = b.ingest();
   assert.deepEqual(media(b), ['media/commons-1'], r.text);

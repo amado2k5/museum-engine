@@ -124,7 +124,8 @@ for (const file of OWN) {
     }
     assert.doesNotMatch(text, /islam-museum-search|islam-museum-uat|r2\.cloudflarestorage|--bucket|--endpoint/);
     // The token of the workflows can do neither, and the engine downloads no source and reads no scan.
-    assert.doesNotMatch(text, /purge_cache|\/purge|dns_records|harvest|tesseract|\bocr\b/i);
+    const commands = ['validate.yml', 'deploy.yml'].includes(file) ? text.replaceAll('            !/manifests/harvest_manifest*.jsonl', '') : text;
+    assert.doesNotMatch(commands, /purge_cache|\/purge|dns_records|harvest|tesseract|\bocr\b/i);
   });
 }
 
@@ -236,6 +237,7 @@ test('a Python package is installed with an exact version and its hash, from the
   const installs = Object.entries({ ...EVERY, ...CALLERS }).flatMap(([file, text]) => bare(text).split('\n').filter((line) => /\bpip3?"? install\b|\bpipx\b|\buv\b/.test(line)).map((line) => [file, line.trim()]));
   assert.deepEqual(installs, [
     ['engine-ci.yml', '"$RUNNER_TEMP/fonts/bin/pip" install --quiet --require-hashes --only-binary :all: -r tools/fonts/ci-requirements.txt'],
+    ['engine-ci.yml', '"$RUNNER_TEMP/maps/bin/pip" install --quiet --require-hashes --only-binary :all: -r tests/maps/ci-requirements.txt'],
     ['neo4j-check.yml', '"$RUNNER_TEMP/venv/bin/pip" install --quiet --require-hashes --only-binary :all: -r .engine/tools/deploy/neo4j-requirements.txt'],
   ]);
   const lines = readFileSync(new URL('../../tools/deploy/neo4j-requirements.txt', import.meta.url), 'utf8').split('\n').filter((line) => line && !line.startsWith('#'));
@@ -245,6 +247,16 @@ test('a Python package is installed with an exact version and its hash, from the
   const rows = (file) => readFileSync(new URL(`../../tools/fonts/${file}`, import.meta.url), 'utf8').split('\n').filter((line) => line && !line.startsWith('#'));
   assert.deepEqual(rows('ci-requirements.txt').map((line) => line.split(' ')[0]), rows('requirements.txt'));
   for (const line of rows('ci-requirements.txt')) assert.match(line, /^[a-z0-9]+==\d+(\.\d+)+( --hash=sha256:[0-9a-f]{64})+$/);
+  // The packages of the map tools: every version in the head of a tool or of its test is the one that the CI installs, and each has its hashes.
+  const maps = readFileSync(new URL('../maps/ci-requirements.txt', import.meta.url), 'utf8').split('\n').filter((line) => line && !line.startsWith('#'));
+  for (const line of maps) assert.match(line, /^[a-z0-9-]+==\d+(\.\d+)+( --hash=sha256:[0-9a-f]{64})+$/);
+  const pinned = maps.map((line) => line.split(' ')[0]);
+  for (const file of ['../maps/test_maps.py', '../../tools/maps/build-basemap.py', '../../tools/maps/build-geo.py', '../../tools/maps/build-locator.py']) {
+    const head = /^# dependencies = \[\n([\s\S]*?)^# \]$/m.exec(readFileSync(new URL(file, import.meta.url), 'utf8'));
+    const wanted = [...(head?.[1] ?? '').matchAll(/^# {3}"([^"]+)",$/gm)].map((m) => m[1]);
+    assert.ok(wanted.length > 0, file);
+    for (const one of wanted) assert.ok(pinned.includes(one), `${file}: ${one}`);
+  }
 });
 
 test('the first step lets only the owner or an admin go on, with the same script everywhere', () => {
@@ -336,7 +348,8 @@ test('every workflow of a museum fetches the museum first, then the engine that 
     const at = (name) => steps.findIndex((s) => s.name === name);
     const order = ['Check out the museum', 'Read which engine the museum is pinned to', 'Check out the engine', 'Set up Node'].map(at);
     assert.ok(order.every((n, i) => n >= 0 && (i === 0 || n === order[i - 1] + 1)), `${file} ${order}`);
-    assert.match(steps[order[0]].text, /repository: \$\{\{ inputs\.repository \|\| github\.repository \}\}\n {10}ref: \$\{\{ inputs\.ref \|\| \(inputs\.repository && inputs\.repository != github\.repository && 'main'\) \|\| '' \}\}/);
+    assert.match(steps[order[0]].text, /repository: \$\{\{ inputs\.repository \|\| github\.repository \}\}/);
+    assert.match(steps[order[0]].text, /\n {10}ref: \$\{\{ inputs\.ref \|\| \(inputs\.repository && inputs\.repository != github\.repository && 'main'\) \|\| '' \}\}/);
     assert.match(steps[order[2]].text, /repository: amado2k5\/museum-engine\n {10}ref: \$\{\{ steps\.pin\.outputs\.ref \}\}\n {10}path: \.engine/);
     assert.match(steps[order[3]].text, /node-version-file: \.engine\/\.nvmrc/);
     // The museum is compared with the repository before any tool of a deploy runs.
@@ -549,6 +562,12 @@ test('every tool of the engine that a workflow calls is there, and every command
   assert.deepEqual([...missing], []);
 });
 
+test('production builds leave the raw manifests outside the museum checkout', () => {
+  const steps = stepsOf(EVERY['deploy.yml']);
+  const checkout = steps.find((s) => s.name === 'Check out the museum');
+  assert.match(checkout.text, /sparse-checkout-cone-mode: false\n +sparse-checkout: \|\n +\/\*\n +!\/manifests\/harvest_manifest\*\.jsonl/);
+});
+
 test('validate.yml: every check, the tests of the museum, two equal builds, and the browser', () => {
   const steps = stepsOf(EVERY['validate.yml']);
   assert.equal(run(steps, 'Check that the museum and its workflows name one engine'), 'node .engine/bin/museum.ts check engine-pin');
@@ -556,6 +575,11 @@ test('validate.yml: every check, the tests of the museum, two equal builds, and 
   assert.match(run(steps, 'Run the tests of the museum'), /if \[ -d tests \]; then node --test /);
   assert.match(run(steps, 'Build a sample twice and compare'), /diff -r "\$RUNNER_TEMP\/a" "\$RUNNER_TEMP\/b"/);
   assert.match(EVERY['validate.yml'], /fetch-depth: 2/);
+  const checkouts = steps.filter((step) => step.name === 'Check out the museum');
+  assert.equal(checkouts.length, 2);
+  for (const checkout of checkouts) {
+    assert.match(checkout.text, /sparse-checkout-cone-mode: false\n +sparse-checkout: \|\n +\/\*\n +!\/manifests\/harvest_manifest\*\.jsonl/);
+  }
   for (const file of ['validate.yml', 'engine-ci.yml']) {
     const install = stepsOf(EVERY[file]).find((s) => s.name === 'Install the test browser');
     assert.match(install.text, /PLAYWRIGHT_SKIP_BROWSER_GC: "1"\n/, file);

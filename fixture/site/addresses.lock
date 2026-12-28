@@ -45,6 +45,8 @@
 /all/place/kind/village/
 /all/place/t/
 /all/route/
+/all/route/kind/road/
+/all/route/kind/roman-road/
 /all/route/t/
 /all/source/
 /all/source/i/

@@ -131,6 +131,10 @@ A person must write the sentence for: 1,487 lines without a usable description; 
 
 ## 4. The licence gate
 
+A pending deletion request, disputed copyright or a missing permission or source mark holds the file before a record is written. A mark saying that freedom of panorama is missing also holds the file. A country-specific panorama template alone is counted in the report.
+
+Where a public-domain object has a separately licensed photograph, use the photograph’s licence and credit its maker. When several supported licences are present, prefer BY-SA, then BY, then CC0. Hold a file with only an unsupported photographic licence, or with no identifiable maker when attribution is required. A reason based only on the age of a three-dimensional object does not establish the status of its photograph.
+
 **First the sidecar must have a manifest line.** The importer asks for it with `gate.want`, like any file. When a path of a sidecar is in `nowhere` of the answer, the importer **stops the whole run** with this message, and writes nothing:
 
 > `commons: <number> sidecars of Wikimedia Commons have no manifest line, for example <path>. They were asked of the ground work on 26 December 2026: "manifest lines for the Commons sidecars". Run again when they are there, or take "wikimedia-commons" out of "sources" in ingest/commons.json.`
@@ -443,8 +447,10 @@ What happens after the look:
 | A | **never imported**: a photograph of a dead, wounded or detained person of the modern time. Only when the picture shows none (a monument, a book cover, a cemetery) may two readers let it through. A reader who refuses a picture that is in the museum sets `modern-dead` | `drop` in `schema/media-review/commons.json`, or a line of two readers in `content/reviews/media.json` (`"answer": "no-people"` or `"people-alive-and-free"`) |
 | B | ancient remains: may stay, with the flag, behind the notice. **Human remains are judged by the date of the remains, not of the photograph.** A picture that depicts an object or a person of 1900 or later is never shown, also not behind the notice: it gets `modern-dead` and no file. One that depicts an object or a person dated before 1900 stands behind the notice after its mark, also when the photograph is of 2015. A photograph of 1900 or later that depicts neither (most Commons files: a place dates nothing) waits for a line of two readers with a reason that names the source of the date. A museum whose `pictures.human_remains` is `"none"` shows none | `seen`; and where nothing dates the remains, a line of two readers in `content/reviews/media.json` (`"answer": "remains-before-1900"`) |
 | C | no file, in the art of any tradition. The record with its text stays. A wrong hit is cleared by two readers | nothing, or `clear` |
-| D | no prophet and no Companion, by two readers | a line of two readers in `content/reviews/media.json` (`"answer": "no-figure"`) |
+| D | every manuscript leaf and religious subjects that may show a figure. No prophet and no Companion, by two readers | a line of two readers in `content/reviews/media.json` (`"answer": "no-figure"`) |
 | E | nobody is shown in distress or without dignity; no child who can be known; no private person who may be alive | a line in `content/reviews/media.json` (`"answer": "people-alive-and-free"`, or `"no-people"`), or `drop` |
+| F | a sign of an armed group | two readers, with `sign-explained` and a reason naming whose sign it is and why it is included |
+| G | nudity or an erotic subject | one reader, with `no-nudity` or `no-people` |
 | Every other photograph of 1900 or later, or without a year | it waits in the museum until one reader who is not the importer has looked | a line in `content/reviews/media.json` (`"answer": "no-people"`, `"people-alive-and-free"` or `"refuse"`) |
 | A work of art whose words hold a name of the engine's lists (the wide net) | it waits in the museum until one reader who is not the importer has looked | a line in `content/reviews/media.json` (`"answer": "no-figure"` or `"refuse"`) |
 
@@ -466,7 +472,7 @@ All 20 DVIDS pictures of Turkey and all 35 of Iraq are in group E: their record 
 {"id":"media/commons-60330966","group":["D"],"word":"…","title":"…","date":"…","description":"…","categories":["…"],"page":"https://commons.wikimedia.org/…","original":"images/commons/…/….jpg","sha256":"…","class":"…","set":"…","licence":"…"}
 ```
 
-`group` holds all the letters, `word` the words that were found, `original` the manifest path, `sha256` that of the original, `licence` the words of the fact `licence`. The tool of E-14, step 8, adds `saw`. It goes through the hard block like every report. The line of a reader has the form of the engine (`tools/safety/pictures/lines.ts`): `{ "id", "reader", "date", "answer", "saw" }`, and for what is never shown also `"reason"` and `"second": { "reader", "date" }`. `answer` is `no-figure`, `no-people`, `people-alive-and-free`, `remains-before-1900` (two readers, with the source of the date in the reason) or `refuse`; `reason` says in at least 30 letters and five words what the picture shows. The reader is never the importer of the record.
+`group` holds all the letters, `word` the words that were found, `original` the manifest path, `sha256` that of the original, `licence` the words of the fact `licence`. The tool of E-14, step 8, adds `saw`. It goes through the hard block like every report. The line of a reader has the form of the engine (`tools/safety/pictures/lines.ts`): `{ "id", "reader", "date", "answer", "saw" }`, and, where a reason and two readers are required, also `"reason"` and `"second": { "reader", "date" }`. `answer` is `no-figure`, `no-people`, `people-alive-and-free`, `remains-before-1900` (two readers, with the source of the date in the reason), `sign-explained`, `no-nudity` or `refuse`; `reason` says in at least 30 letters and five words what the picture shows. The reader is never the importer of the record.
 `saw` is the SHA-256 of a **derived** file, not of the original. So the queue needs looking copies: E-14, step 8.
 
 ## 9. What else is left out
@@ -553,6 +559,7 @@ When the example 10.1 was made, the line was not there, and the sidecar was read
  "sources": ["wikimedia-commons", "nasa", "esa", "dvids", "gertrude-bell", "awm"],
  "leave_out_sets": [],
  "group_a_sets": ["armenian-genocide"],
+ "group_d_sets": ["ottoman-miniatures"],
  "not_the_country": ["syria planum"],
  "depicts": [],
  "labels": []
@@ -564,6 +571,7 @@ When the example 10.1 was made, the line was not there, and the sidecar was read
 | `sources` | `["wikimedia-commons", "nasa", "esa", "gertrude-bell", "awm"]` | `dvids` is on only when the museum names it. Syria's decision 11 refuses it |
 | `leave_out_sets` | `[]` | sets of Commons that are not read |
 | `group_a_sets` | `[]` | sets that are in group A as a whole |
+| `group_d_sets` | `[]` | sets that are in group D as a whole |
 | `not_the_country` | `[]` | phrases, in small letters, that make a false match |
 | `depicts` | `[]` | the hand rows of section 6, for the sources that are not Commons |
 | `labels` | `[]` | `{ "path", "label", "credit" }`: a label, and a credit where the line and the file give none. A picture of `awm`, and of `gertrude-bell` in Turkey, without a row here is held |

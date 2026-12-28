@@ -16,6 +16,9 @@ is different for one museum; section 13 lists what a museum gives.
   ([`publish.mjs`](../../tools/deploy/publish.mjs)).
 - Media and map tiles are not in git. They travel as files of a GitHub release and have their own publishers.
 - Every deploy is a workflow that the founder starts by hand.
+- The production build checks out the reviewed records and leaves `manifests/harvest_manifest*.jsonl` in the repository.
+  These raw snapshots identify the folder as read-only. The Iraq production plan on 28 December 2026 showed that
+  the build must exclude them, as validation already does. The guard of the raw folder still applies.
 
 ## 2. The two hosts of a museum
 

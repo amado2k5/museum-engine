@@ -5,7 +5,7 @@ import type { NameLanguages } from './names-in.ts';
 
 /** Goes up when the tool makes other lines of the same parts: then the importers ask for a new run. */
 export const COMPACT_V = 1;
-export type CompactMeta = { v: number; about: string; quals: string[]; name_languages: NameLanguages; items: number; parts: { path: string; sha256: string }[] };
+export type CompactMeta = { v: number; about: string; quals: string[]; name_languages: NameLanguages; turkish_sitelinks?: true; items: number; parts: { path: string; sha256: string }[] };
 const PART = /^wikidata\/entities(?:-extra)?\/part-\d+\.jsonl\.gz$/;
 /** The lines of the part files of a harvest, in the order of their paths. */
 export const partLines = (harvest: Harvest): Map<string, ManifestLine> =>

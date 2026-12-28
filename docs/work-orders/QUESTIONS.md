@@ -17,9 +17,9 @@ Form of a question:
 | Date | Order | Question | Who answers | Answer |
 |---|---|---|---|---|
 | 27 December 2026 | E-15 | May a page link to a view of the moving map? | Fable | Yes, by option (b): 27 December 2026, session eight-countries |
-| 27 December 2026 | E-09 | Syria's dark map fades into a ground that is no longer the page's | Fable | |
-| 27 December 2026 | E-09 | The manifest lines of the extracts of Sudan and Algeria are missing | the ground work | |
-| 27 December 2026 | E-09 | Syria's order S-60 gives an overlay a sentence as its `name` | Fable | |
+| 27 December 2026 | E-09 | Syria's dark map fades into a ground that is no longer the page's | Fable | Option (a), 27 December 2026, the lead |
+| 27 December 2026 | E-09 | The manifest lines of the extracts of Sudan and Algeria are missing | the ground work | asked of the ground work, 27 December 2026 |
+| 27 December 2026 | E-09 | Syria's order S-60 gives an overlay a sentence as its `name` | Fable | The key `label`, 27 December 2026, the lead |
 | 27 December 2026 | E-11 | Under which licence are the `summary` texts in `data/` of islam.museum? | the founder | |
 | 27 December 2026 | E-02 | Who wrote the words of a copied record, when it cites books whose licence nobody read? | Fable | 27 December 2026 |
 | 27 December 2026 | E-02 | A copied record that ends before it begins | Fable | 27 December 2026 |
@@ -54,7 +54,7 @@ The files are decided, and E-09 may change no colour. The other seven museums pa
 against twelve colours, the new ground among them. (b) The map keeps `#212325` as a frame of its own: then rule 3 needs an exception, and the edge of the map shows on the page.
 **What the work does meanwhile.** The stricter reading. The check fails for Syria, and `inputs.ts` draws no archive for it. The trial of E-09 used Syria's design
 of before pull request 45. `tests/maps.test.ts` names this one fault; its row goes with the answer.
-**Answer.**
+**Answer.** Option (a). The design is the truth: the dark `background` becomes `#574A3F`, and the other dark colours are looked at again. Done in amado2k5/syria-museum, pull request 33 (its decision D17); the copy in `tests/fixtures/maps/styles/syria.json` is the same file. Answered by the lead, Claude Opus 5.6, 27 December 2026.
 
 ## 27 December 2026 · E-09 · The manifest lines of the extracts of Sudan and Algeria are missing
 
@@ -72,7 +72,7 @@ of before pull request 45. `tests/maps.test.ts` names this one fault; its row go
 of the extracts; E-09 did not read the two files again.
 **The options.** The ground work writes the two lines; or the two maps are built without `osm`, with the great rivers of Natural Earth alone.
 **What the work does meanwhile.** Nothing for these two. Everything else of them reads as open: 415 squares of heights for Sudan and 458 for Algeria.
-**Answer.**
+**Answer.** The lead asks the ground work for the two lines, 27 December 2026. Until they are there `inputs.ts` stops for these two.
 
 ## 27 December 2026 · E-09 · Syria's order S-60 gives an overlay a sentence as its `name`
 
@@ -80,7 +80,7 @@ of the extracts; E-09 did not read the two files again.
 for the visitor there.
 **The options.** (a) A key of its own for the words. (b) The tool makes the name of the file from the words: then a changed word moves the file.
 **What the work does meanwhile.** (a): the new key `label` (`contracts/maps.md`, section 9). `inputs.ts` stops at a sentence in `name` and says so. S-60 needs one more key, no other change.
-**Answer.**
+**Answer.** Option (a), the key `label`. S-60 is changed in amado2k5/syria-museum, pull request 33. Answered by the lead, Claude Opus 5.6, 27 December 2026.
 
 ## 27 December 2026 · E-11 · Under which licence are the `summary` texts in `data/` of islam.museum?
 
@@ -203,3 +203,24 @@ such a description. In both cases one line in `LICENSE-CONTENT.md` that names `s
 **The case.** By their templates alone, 3,328 of the 9,857 files of Turkey that say "Public domain" name only the law of one country, or a template that the list does not have; 2,681 say "old" without an age. Common ones: `PD-old` 1,357, `PD-old-auto-expired` 933, `PD-France` 1,009, `PD-Ottoman Empire` 725, `PD-1923` 410, `PD-anon-expired` 102, `PD-USGov` 34.
 **The options.** (a) They stay held. (b) The founder adds single names, for example `PD-USGov`, whose categories the group `government` already has in part.
 **What the work does meanwhile.** (a). The importer adds no word. The report counts every such name.
+
+## 2026-12-27 · E-12 · Morocco's roads have another form
+
+**The case.** Morocco's class `route` holds 28 stretches with a field `passes`. `contracts/routes.md` makes a road with `stops`. No field of the two is the same for the order of the places.
+**The options.** (a) keep the contract; whoever compares the roads of the museums maps `passes` to `stops`. (b) give one form both names.
+**What the work does meanwhile.** (a): the form of the contract.
+**Answer.**
+
+## 2026-12-27 · E-12 · A road with fewer than two places of the museum has no page
+
+**The case.** The floor asks for two connections (`floors.connections`). A named point is none. So a road with one joined place, or none, has no page of its own, only a row in the lists; its stops are then nowhere to be read. Palmyra–Soura is such a road as long as the museum has Palmyra alone.
+**The options.** (a) leave it: the places come with the museum's places, or a sentence of the museum gives the road an account. (b) a road with its stops is enough to read, and always has a page.
+**What the work does meanwhile.** (a).
+**Answer.**
+
+## 2026-12-27 · E-12 · The page of a place does not show its roads
+
+**The case.** The contract said that the build shows a road on the pages of its stops. It does not: `site/lib/store.ts` builds the ties of a record from `rel` alone. The order asks for an importer and a map tool, no new group on a place page.
+**The options.** (a) a later change of the engine: a group "Roads through this place" from `stops`. (b) the road page alone lists the places.
+**What the work does meanwhile.** (b). The road page links to each place.
+**Answer.**

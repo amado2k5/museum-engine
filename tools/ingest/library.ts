@@ -8,6 +8,7 @@ import { Gate, type ImportRun } from './lib/gate.ts';
 import { cleanCreator, cleanTitle, groupScans, langCodes, mainTitle, type Scan } from './lib/library.ts';
 import { frus, marc, pmc, value as text, words as strings } from './lib/library-metadata.ts';
 import { imprint } from './lib/imprint.ts';
+import { works } from './lib/library-works.ts';
 import { slugify } from './lib/slug.ts';
 import type { Fact, Rec } from './lib/types.ts';
 import type { ManifestLine } from './lib/manifest.ts';
@@ -40,7 +41,12 @@ function linesOf(run: ImportRun, settings: Settings): ManifestLine[] {
     const pmc = ['pmc', 'pmc-oa'].includes(line.source) && /\.(?:pdf|json|xml)$/.test(path);
     const article = ['plos', 'iraqi-journals', 'mdpi', 'anu', 'article', 'dergipark', 'brin', 'acl-anthology', 'periodica-polytechnica'].includes(line.source) && path.endsWith('.pdf');
     const dataset = ['zenodo', 'figshare', 'ads'].includes(line.source) && settings.datasets.some((prefix) => line.source_id.startsWith(prefix)) && path.endsWith('.pdf');
-    if (archive || aco || frus || pmc || article || dataset) lines.push(line);
+    const ebook = line.source === 'gutenberg' && /\.(?:txt|htm)$/.test(path);
+    const sefaria = line.source === 'sefaria' && line.kind === 'text' && path.endsWith('.json');
+    const work = (line.source === 'ebl' && path === 'texts/ebl/fragments.json') ||
+      (line.source === 'syriac-corpus' && /^texts\/syriac-corpus\/data\/tei\/\d+\.xml$/.test(path)) ||
+      (line.source === 'dharma' && /^texts\/dharma\/nusantara-philology\/(?:editions\/[^/]+\.xml|plain\/[^/]+\.xml\.txt)$/.test(path));
+    if (archive || aco || frus || pmc || article || dataset || ebook || sefaria || work) lines.push(line);
   }
   return lines.sort((a, b) => a.local_path.localeCompare(b.local_path));
 }
@@ -64,6 +70,7 @@ function give(gate: Gate, settings: Settings, book: Book, missing: string[]): bo
   const licence = gate.licence(line.local_path, 'data');
   if (!licence.copy) return false;
   const slug = slugify(label, 80);
+  if (book.kind === 'scripture' && book.key === 'gutenberg') missing.push(line.local_path + ': scripture, no quotation');
   const id = gate.registry.mint('source', [slug, slugify(label + ' ' + (date.start?.y ?? ''), 80), slugify(label + ' ' + book.number, 80), slugify(book.number)].filter(Boolean), book.key ? [book.key + ':' + book.number] : []);
   const facts = [...(book.facts ?? [])];
   if (date.fact) facts.push(date.fact);
@@ -285,6 +292,60 @@ function firstPages(gate: Gate, lines: ManifestLine[], input: string, books: Boo
   return results;
 }
 
+function electronic(gate: Gate, lines: ManifestLine[], missing: string[]): Book[] {
+  const books: Book[] = [];
+  const paths = new Map(lines.map((line) => [line.local_path, line]));
+  for (const line of lines) {
+    const path = line.local_path;
+    if (!gate.usable(path) || !gate.licence(path, 'data').copy) continue;
+    if (line.source === 'gutenberg' && path.endsWith('.txt')) {
+      const bytes = gate.look(path);
+      if (!bytes) continue;
+      const head = bytes.subarray(0, 16384).toString('utf8').split(/\*\*\*\s*START OF/i)[0]!;
+      const field = (name: string) => new RegExp('^' + name + ':\\s*([^\\r\\n]+)', 'im').exec(head)?.[1]?.trim();
+      const number = /(?:^|\/)(\d+)(?:-[08])?\.txt$/i.exec(path)?.[1] ?? /^(\d+)$/.exec(line.source_id)?.[1];
+      const related = [...paths.values()].filter((l) => l.source === 'gutenberg' && l.local_path.endsWith('.htm') && dirname(l.local_path) === dirname(path) && gate.usable(l.local_path) && gate.licence(l.local_path, 'data').copy);
+      let title = field('Title'), author = field('Author');
+      if (!title && related[0]) {
+        const html = gate.look(related[0].local_path)?.subarray(0, 16384).toString('utf8') ?? '';
+        const heading = /<title[^>]*>([^<]+)<\/title>/i.exec(html)?.[1]?.replace(/\s+/g, ' ').trim()
+          .replace(/^The Project Gutenberg eBook of /i, '').replace(/—A Project Gutenberg eBook$/i, '');
+        const parts = heading?.split(/, by /i);
+        title = parts?.[0];
+        author ??= parts?.[1];
+      }
+      if (!title || !number) {
+        missing.push(path + ': no title or Gutenberg number in the head');
+        continue;
+      }
+      const scripture = /\b(?:quran|koran|qur.an)\b/i.test(title);
+      books.push({
+        title, author, language: langCodes(field('Language')).join(', '), key: 'gutenberg', number,
+        page: 'https://www.gutenberg.org/ebooks/' + number, kind: scripture ? 'scripture' : 'book',
+        paths: [path, ...related.map((l) => l.local_path)], volumes: [],
+        extra: { locator: 'the chapter', ...(scripture ? { scripture: true } : {}) },
+      });
+    } else if (line.source === 'sefaria' && line.kind === 'text') {
+      const raw = metadata(gate, line);
+      if (!raw) continue;
+      const data = JSON.parse(raw);
+      const title = text(data.title), version = text(data.versionTitle), language = text(data.language);
+      const page = text(data.versionSource) ?? line.source_url;
+      if (!title || !version || !language) {
+        missing.push(path + ': incomplete Sefaria edition');
+        continue;
+      }
+      const scripture = Array.isArray(data.categories) && data.categories.includes('Tanakh');
+      books.push({
+        title, language, page, key: 'sefaria', number: [title, language, version].join('/'),
+        kind: scripture ? 'scripture' : 'book', paths: [path], volumes: [],
+        facts: [{ k: 'edition', v: version, s: 0 }], extra: { locator: 'the chapter' },
+      });
+    }
+  }
+  return books;
+}
+
 export const importer: Importer = {
   v: 1,
   inputs({ run, fileText }) {
@@ -304,12 +365,20 @@ export const importer: Importer = {
     books.push(...catalogues(gate, lines.filter((l) => l.source === 'aco'), missing));
     books.push(...documents(gate, lines.filter((l) => l.source === 'frus'), missing));
     books.push(...articles(gate, lines.filter((l) => ['pmc', 'pmc-oa'].includes(l.source)), missing));
+    books.push(...electronic(gate, lines.filter((l) => l.source === 'gutenberg' || l.source === 'sefaria'), missing));
     const titleFile = join(ROOT, 'ingest/article-titles.jsonl');
     if (existsSync(titleFile)) books.push(...firstPages(gate, lines, readFileSync(titleFile, 'utf8'), books, missing));
     const made = books.filter((book) => give(gate, settings, book, missing));
+    const texts = works(gate, lines.filter((l) => ['ebl', 'dharma', 'syriac-corpus'].includes(l.source)), missing);
     const result = gate.finish();
+    for (const [path, content] of texts) run.stageWorkText(path, content);
     run.report('library.md', 'Library sources', 'Written by the library importer.', new Map([
-      ['Records', [String(made.length)]], ['Volumes', [String(made.reduce((n, b) => n + b.volumes.length, 0))]],
+      ['Records', [String(made.length)]], ['Work texts', [String(texts.size)]], ['Volumes', [String(made.reduce((n, b) => n + b.volumes.length, 0))]],
+      ['Source families', [...new Set(made.map((b) => b.key ?? 'article'))].sort().map((key) => key + ': ' + made.filter((b) => (b.key ?? 'article') === key).length)],
+      ['Without a confirmed title page', made.filter((b) => b.volumes.length && !b.extra?.title_page).map((b) => b.paths[0]!)],
+      ['Without a page index', made.filter((b) => b.volumes.length && !b.volumes.some((v) => v.n)).map((b) => b.paths[0]!)],
+      ['Restricted ACO volumes', [String(made.filter((b) => b.key === 'aco' && b.extra?.limits).reduce((n, b) => n + b.volumes.length, 0))]],
+      ['Article titles reviewed', made.filter((b) => b.extra?.title_from).map((b) => b.paths[0] + ': ' + b.extra!.title_from)],
       ['Missing evidence', missing],
     ]));
     return [result];

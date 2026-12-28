@@ -201,6 +201,32 @@ export class ImportRun {
     of.push({ step, item: name, entries: [...new Set(entries)].sort((a, b) => a - b) });
   }
 
+  // A work text is published only if the final record still names it and the complete
+  // file passes the private-list check. Plans keep the files under their own output.
+  readonly #workTexts = new Map<string, { work: string; json: string }>();
+
+  stageWorkText(file: string, data: { work: string }): void {
+    if (!/^texts\/work\/[a-z0-9-]+\.[A-Za-z0-9-]+\.json$/.test(file)) throw new Error('invalid work file path');
+    const json = JSON.stringify(data) + '\n';
+    if (!openRows(this, [json]).length) throw new Error('a work text needs private-list review');
+    this.#workTexts.set(file, { work: data.work, json });
+  }
+
+  writeWorkTexts(): void {
+    const root = this.plan ? this.#opts.planOut : ROOT;
+    if (!root) return;
+    const view = inner(this).shards.view();
+    for (const [file, { work, json }] of this.#workTexts) {
+      const rec = view.get(work);
+      const texts = rec?.x?.texts as { file?: string }[] | undefined;
+      if (!texts?.some((t) => t.file === file)) continue;
+      if (!openRows(this, [json]).length) throw new Error('a work text needs private-list review');
+      const target = join(root, file);
+      mkdirSync(join(root, 'texts', 'work'), { recursive: true });
+      if (!existsSync(target) || readFileSync(target, 'utf8') !== json) writeFileSync(target, json);
+    }
+  }
+
   /** Writes the records that a plan would write, one file for each class, into its folder outside the repository. */
   writePlanned(ids: Iterable<string>): void {
     if (this.#opts.planOut === undefined) return;

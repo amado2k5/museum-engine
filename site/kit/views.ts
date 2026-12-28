@@ -508,6 +508,20 @@ export function recordView(store: Store, r: R, o: RecordOpts = {}): RecordView {
   });
   // A description that is the text of a source (`x.ds` is its index) is credited under the licence of the source.
   const credits: RecordView['credits'] = [];
+  if (r.cls === 'work') {
+    const files = r.x?.texts as { file: string; lang: string; form: string; s: number }[] | undefined;
+    for (const file of files ?? []) {
+      if (!/^texts\/work\/[a-z0-9-]+\.[A-Za-z0-9-]+\.json$/.test(file.file)) continue;
+      const source = store.byId.get(r.src[file.s]?.id ?? '');
+      if (!source) continue;
+      const licence = licenceOf(store, source);
+      const title = t(file.form === 'transliteration' ? 'rec.text.transliteration' : 'rec.text.edition');
+      credits.push({
+        text: t('rec.text.by', source.label), source: { label: title + ' (' + file.lang + ', JSON)', url: '/' + file.file },
+        ...(licence ? { licence } : {}),
+      });
+    }
+  }
   const at = typeof r.x?.ds === 'number' ? r.src[r.x.ds] : undefined;
   const textOf = at && desc && !repeated ? store.byId.get(at.id) : undefined;
   const lic = textOf && licenceOf(store, textOf);

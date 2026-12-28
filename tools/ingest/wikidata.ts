@@ -4,12 +4,13 @@ import { join } from 'node:path';
 import { ROOT } from '../lib/paths.ts';
 import { museumSchema, schema } from '../lib/schema.ts';
 import { nameRows, rowFaults, texts, type Row } from './lib/places-build.ts';
-import { ids, needQualifiers, type WdEntity } from './lib/wd.ts';
+import { best, ids, needQualifiers, quals, val, type WdEntity } from './lib/wd.ts';
 import { verdict, type KeepRules } from './lib/leftout.ts';
 import { blockReader, namesIn, type BlockReader, type NameLanguages } from './lib/names-in.ts';
-import { firstDatedYear, shortDate } from './lib/chronology.ts';
-import type { DateV, Fact } from './lib/types.ts';
-import { dateOf } from './lib/rule.ts';
+import { chapterForDate, firstDatedYear, shortDate } from './lib/chronology.ts';
+import type { DateV, Fact, Rel } from './lib/types.ts';
+import { dateOf, officeDates } from './lib/rule.ts';
+import { parentMark } from './lib/kinship.ts';
 import type { Registry } from './lib/registry.ts';
 import { slugify } from './lib/slug.ts';
 
@@ -172,4 +173,52 @@ export function recordDates({ entity: e, cls }: Candidate, about: Set<string>) {
   const dated = (date: DateV): DateV => date.y < firstDatedYear() && ['day', 'month', 'year'].includes(date.p ?? 'year')
     ? { y: date.y, p: 'circa', ...(date.note ? { note: date.note } : {}), s: 0 } : { ...date, s: 0 };
   return { ...(start ? { start: dated(start) } : {}), ...(end ? { end: dated(end) } : {}), last, reversed, facts };
+}
+
+const PREDICATES: Record<string, string> = {
+  P19: 'born_in', P20: 'died_in', P119: 'buried_in', P22: 'child_of', P25: 'child_of',
+  P26: 'spouse_of', P3373: 'sibling_of', P1038: 'relative_of', P53: 'member_of', P463: 'member_of',
+  P1066: 'student_of', P737: 'influenced_by', P69: 'educated_at', P937: 'worked_in', P551: 'lived_in',
+  P131: 'located_in', P276: 'located_in', P159: 'located_in', P710: 'had_participant',
+  P1344: 'participated_in', P607: 'participated_in', P112: 'founded_by', P84: 'designed_by',
+  P88: 'commissioned_by', P138: 'named_after', P361: 'part_of', P155: 'follows', P1365: 'successor_of',
+  P50: 'written_by', P58: 'written_by', P57: 'directed_by', P86: 'composed_by', P921: 'about',
+  P180: 'depicts', P195: 'held_by', P189: 'found_at', P740: 'founded_in', P800: 'author_of',
+};
+
+export function relations(candidate: Candidate, own: string, addresses: ReadonlyMap<string, string>, about: Set<string>) {
+  const { entity: e, cls } = candidate;
+  const properties = cls === 'state' ? { ...PREDICATES, P36: 'had_capital' } : PREDICATES;
+  const rel: Rel[] = [];
+  const seen = new Set<string>();
+  for (const [prop, predicate] of Object.entries(properties)) {
+    for (const statement of best(e, prop)) {
+      const number = val<unknown>(statement);
+      if (typeof number !== 'string' || !/^Q[1-9]\d*$/.test(number) || number === e.q) continue;
+      const target = addresses.get(number) ?? 'wikidata:' + number;
+      if (target === own) continue;
+      if ((predicate === 'spouse_of' || predicate === 'sibling_of') && addresses.has(number) && own > target) continue;
+      const q = quals(statement);
+      const cert = predicate === 'child_of' ? parentMark(q) : undefined;
+      const info = {
+        ...officeDates(statement, about),
+        ...(prop === 'P22' ? { role: 'father' } : prop === 'P25' ? { role: 'mother' } : {}),
+        ...(cert ? { cert } : {}),
+        ...(typeof q.P1545 === 'string' && /^\d+$/.test(q.P1545) ? { ordinal: Number(q.P1545) } : {}),
+        s: 0,
+      };
+      const pred = cls === 'event' && predicate === 'located_in' ? 'occurred_at' : predicate;
+      const edge: Rel = [pred, target, info];
+      const key = JSON.stringify(edge);
+      if (!seen.has(key)) { seen.add(key); rel.push(edge); }
+    }
+  }
+  const { start, end } = recordDates(candidate, about);
+  const date = start ?? end;
+  if (date) {
+    const year = cls === 'person' ? (end ? end.y - 10 : date.y + 30) : date.y;
+    const chapter = chapterForDate(date, year, end);
+    if (chapter) rel.push(['in_period', chapter.id, { by: 'date', s: 0 }]);
+  }
+  return rel;
 }

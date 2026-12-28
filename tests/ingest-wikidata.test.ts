@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addresses, existingItems, readSettings, recordDates, recordNames, select } from '../tools/ingest/wikidata.ts';
+import { addresses, existingItems, readSettings, recordDates, recordNames, relations, select } from '../tools/ingest/wikidata.ts';
 import { Registry } from '../tools/ingest/lib/registry.ts';
 import { keepRules } from '../tools/ingest/lib/leftout.ts';
 import type { WdEntity } from '../tools/ingest/lib/wd.ts';
@@ -91,4 +91,24 @@ test('dates use precision, rank and qualifiers without turning work into a life 
   assert.equal(active.start, undefined);
   assert.equal(active.end, undefined);
   assert.equal(active.facts[0]?.v, '1880–1890');
+});
+
+test('relations use the stated country capital, keep parent qualifications and defer unknown targets', () => {
+  const a = person('Q90000001', 12, {
+    P22: [{ v: 'Q90000002', q: { P5102: 'Q18912752' } }],
+    P40: ['Q90000003'], P26: ['Q90000004'], P19: ['Q90000005'],
+  });
+  const candidate = selection([a]).selected[0]!;
+  const ids = new Map([['Q90000002', 'person/father'], ['Q90000004', 'person/earlier']]);
+  const rel = relations(candidate, 'person/writer', ids, new Set());
+  assert.deepEqual(rel, [
+    ['born_in', 'wikidata:Q90000005', { s: 0 }],
+    ['child_of', 'person/father', { role: 'father', cert: 'disputed', s: 0 }],
+  ]);
+  const state = { ...candidate, cls: 'state', entity: { ...a, c: {
+    P36: [{ v: 'Q90000006', q: { P580: { t: '+1098-01-01', p: 9 } } }],
+  } } };
+  assert.deepEqual(relations(state, 'state/test', ids, new Set()), [
+    ['had_capital', 'wikidata:Q90000006', { from: 1098, s: 0 }],
+  ]);
 });

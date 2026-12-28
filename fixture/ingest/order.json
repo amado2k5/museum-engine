@@ -17,6 +17,11 @@
    "stage": "im"
   },
   {
+   "name": "wikidata",
+   "run": "wikidata",
+   "stage": "wikidata"
+  },
+  {
    "name": "first-objects",
    "run": "selected",
    "stage": "objects",

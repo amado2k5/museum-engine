@@ -107,3 +107,9 @@ test('"protected area" gives the class only when the table knows no other type o
   assert.deepEqual(of(T.guarded, T.mosque), { cls: 'monument', kind: 'mosque' });
   assert.deepEqual(of(T.guarded, 'Q90000999'), { cls: 'place', kind: 'protected-area' });
 });
+
+test('Turkish article titles are retained for a museum using Turkish', () => {
+  const raw = place(1, T.town, 'Test');
+  raw.sitelinks!.trwiki = { title: 'Örnek' };
+  assert.equal(compactItem(raw, PART, { ...LANGUAGES, tr: ['Latn'] }).sl.tr, 'Örnek');
+});

@@ -11,7 +11,7 @@ export type WdTime = { t: string; p: number; j?: number };
 export type WdEntity = {
   q: string; en?: string; ar?: string; den?: string; dar?: string; aen?: string[]; aar?: string[];
   /** The titles of the articles in English and in Arabic (and in other languages that a museum asks for), and the category of Commons. */
-  sl: { en?: string; ar?: string; commons?: string }; nsl: number;
+  sl: { en?: string; ar?: string; tr?: string; commons?: string }; nsl: number;
   /** How many of the Wikipedias of `nsl` are not one of those whose pages about places a program made (PROGRAM_WIKIPEDIAS, wikidata-compact.ts). */ npl?: number;
   c: Record<string, unknown[]>;
   /** The path of the part file in which the item stands: the manifest line of a record that rests on it. */

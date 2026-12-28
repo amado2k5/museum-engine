@@ -5,7 +5,8 @@
   "im": "im",
   "places": "places",
   "schema": "base",
-  "selected-first": "first-objects"
+  "selected-first": "first-objects",
+  "wikidata": "wikidata"
  },
  "heirs": {},
  "open": {

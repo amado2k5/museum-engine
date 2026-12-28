@@ -100,6 +100,15 @@ export function fromZip(zip: Buffer, ending: string, most = MOST_UNPACKED): Buff
   return undefined;
 }
 
+// The standalone GeoJSONs lack the metadata in a geoBoundaries zip. The
+// harvest identifies these editions by hash and records their sources and years.
+const standaloneUnits = new Map([
+  ['DZA-ADM1', { sha256: '8b1a2f1f1321264c3f10b735416eb4865ca90bcad9faa6c77a5b3fb7c168ff8a', source: 'OpenStreetMap, Wambacher', year: '2017' }],
+  ['PAK-ADM1', { sha256: '5cc2d67a2ed6457265bbca15b285182b339c98ee94e9b3ecac1d67f40113d8ef', source: 'geoBoundaries, Wikipedia', year: '2019' }],
+  ['SDN-ADM1', { sha256: '374b782927cd044ae3e2e19d5629ab4c0dbb56632804f29a58f4a4809182f041', source: 'OCHA ROSEA, Information Management Working Group', year: '2020' }],
+  ['YEM-ADM1', { sha256: '545328c00e95177eeda96b84d9bbd78dddb8a76ee213ca3006e498496bc07f0c', source: 'OpenStreetMap', year: '2017' }],
+]);
+
 /** The short name of the licence that a file of shapes gives itself, and its class; undefined when the reader does not know it. */
 function licenceOfShapes(said: string): { cls: string; name: string } | undefined {
   const { cls, version } = normaliseLicence(said);
@@ -269,7 +278,15 @@ export async function makePlan({ root, raw, copy, layers = LAYERS, on }: Options
   if (wants('units')) for (const p of [...(settings.overlays ?? []).map((o) => o.from), ...(settings.units ?? [])]) {
     const line = lines.get(p);
     if (!line) { more.push(`missing: the manifest line of ${p}`); continue; }
-    if (take('the shapes', p, line)) shapeFiles.set(p, 'units');
+    // The catalogue marks this edition public domain. Its source map has
+    // the author's release at the linked Commons file. Keep the original
+    // manifest intact and supply the evidence only for this exact edition.
+    const pakistan = standaloneUnits.get('PAK-ADM1')!;
+    const released = line.source === 'geoboundaries' && line.source_id === 'PAK-ADM1'
+      && basename(p) === 'geoBoundaries-PAK-ADM1.geojson' && line.sha256 === pakistan.sha256
+      && line.license_class === 'pd' && line.license === 'Public domain (geoBoundaries metadata, boundaryLicense)';
+    const evidence = released ? { ...line, license: line.license + '; original map released by Rarelibra: https://commons.wikimedia.org/wiki/File:Districts_and_tehsils_of_Pakistan.png' } : line;
+    if (take('the shapes', p, evidence)) shapeFiles.set(p, 'units');
   }
 
   const early = [...more, ...stops.lines()];
@@ -301,14 +318,12 @@ export async function makePlan({ root, raw, copy, layers = LAYERS, on }: Options
     if (!row) continue;
     const meta = fromZip(readFileSync(row.path), 'metaData.json');
     const line = used.get(p)!;
-    // Y-02 supplies the source and year for this standalone GeoJSON. Its manifest
-    // identifies the OpenStreetMap licence and the hash fixes the precise edition.
-    const yemen = line.source === 'geoboundaries' && line.source_id === 'YEM-ADM1'
-      && basename(p) === 'geoBoundaries-YEM-ADM1.geojson'
-      && row.sha256 === '545328c00e95177eeda96b84d9bbd78dddb8a76ee213ca3006e498496bc07f0c';
-    const m = meta ? JSON.parse(meta.toString('utf8')) as Record<string, string> : yemen
-      ? { boundaryISO: 'YEM', boundaryType: 'ADM1', boundaryYear: '2017', boundarySource: 'OpenStreetMap', boundaryLicense: line.license }
-      : {};
+    const edition = line.source === 'geoboundaries' && basename(p) === `geoBoundaries-${line.source_id}.geojson`
+      ? standaloneUnits.get(line.source_id) : undefined;
+    const m = meta ? JSON.parse(meta.toString('utf8')) as Record<string, string>
+      : edition?.sha256 === row.sha256
+        ? { boundaryISO: line.source_id.slice(0, 3), boundaryType: 'ADM1', boundaryYear: edition.year, boundarySource: edition.source, boundaryLicense: line.license }
+        : {};
     const level = /^ADM(\d)$/.exec(m.boundaryType ?? '')?.[1];
     const lic = licenceOfShapes(m.boundaryLicense ?? '');
     if (!level || !m.boundarySource || !m.boundaryISO) { stops.add('wrong', 'the shapes', 'the file does not say its level, its country or its source', p); continue; }

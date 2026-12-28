@@ -208,7 +208,10 @@ test('the lines of content/reviews/media.json: the answers, the hash, one reader
   const line = (more: object = {}) => ({ id: 'media/a', reader: 'First Test Reader, reader A', date: DAY, answer: 'no-people', saw: SHA, ...more });
   assert.deepEqual(lookFaults(line()), []);
   assert.deepEqual(lookOf(line({ answer: ['no-figure', 'no-people'] })).answer, ['no-figure', 'no-people']);
-  assert.match(lookFaults(line({ answer: 'fine' })).join(), /"answer" must be one of no-figure, no-people, people-alive-and-free, remains-before-1900, refuse/);
+  assert.match(lookFaults(line({ answer: 'fine' })).join(), /"answer" must be one of no-figure, no-people, people-alive-and-free, remains-before-1900, sign-explained, no-nudity, refuse/);
+  assert.deepEqual(lookFaults(line({ answer: 'no-nudity' })), [], 'no-nudity is an answer of one reader');
+  assert.deepEqual(lookFaults(line({ answer: 'sign-explained', reason: 'The flag of the made-up historical order, kept to explain its rule.', second: { reader: 'Second Test Reader, reader B', date: DAY } })), [], 'sign-explained with two readers and a reason');
+  assert.match(lookFaults(line({ answer: 'sign-explained' })).join(), /"sign-explained" needs a second reader and a reason/);
   assert.match(lookFaults(line({ answer: ['refuse', 'no-people'] })).join(), /"refuse" stands alone/);
   assert.match(lookFaults(line({ saw: 'abc' })).join(), /"saw" must be the SHA-256/);
   assert.match(lookFaults(line({ saw: undefined })).join(), /"saw" must be the SHA-256/);

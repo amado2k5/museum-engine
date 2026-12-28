@@ -115,7 +115,7 @@ export function compactItem(e: RawItem, file: string, languages: NameLanguages):
   return {
     q: e.id, f: file, ...labelsOf(e.labels, sl.enwiki?.title), den: e.descriptions?.en?.value, dar: e.descriptions?.ar?.value, aen: aliases('en'), aar: aliases('ar'),
     ...(Object.keys(l).length ? { l } : {}), ...(Object.keys(al).length ? { al } : {}), ...(Object.keys(la).length ? { la } : {}),
-    sl: { en: sl.enwiki?.title, ar: sl.arwiki?.title, commons: sl.commonswiki?.title },
+    sl: { en: sl.enwiki?.title, ar: sl.arwiki?.title, tr: languages.tr ? sl.trwiki?.title : undefined, commons: sl.commonswiki?.title },
     nsl: pages.length, npl: pages.filter((k) => !PROGRAM_WIKIPEDIAS.has(k)).length, c,
   };
 }
@@ -164,7 +164,7 @@ export function writeCompact({ harvest, work, languages, say = () => {} }: { har
     renameSync(`${file}.next`, `${file}.tmp`);
   }
   renameSync(`${file}.tmp`, file);
-  const meta: CompactMeta = { v: COMPACT_V, about: 'What wikidata-compact.ts made compact.jsonl of. The importers compare the parts with the manifests of today.', quals: [...QUALIFIERS], name_languages: languages, items, parts };
+  const meta: CompactMeta = { v: COMPACT_V, about: 'What wikidata-compact.ts made compact.jsonl of. The importers compare the parts with the manifests of today.', quals: [...QUALIFIERS], name_languages: languages, ...(languages.tr ? { turkish_sitelinks: true } : {}), items, parts };
   writeFileSync(join(dir, 'compact.meta.json'), JSON.stringify(meta, null, 1) + '\n');
   return meta;
 }

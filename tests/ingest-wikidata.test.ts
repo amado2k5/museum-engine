@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addresses, existingItems, formerArea, offices, protectLiving, readSettings, recordDates, recordFacts, recordNames, relations, select } from '../tools/ingest/wikidata.ts';
+import { addresses, existingItems, formerArea, identifiers, offices, protectLiving, readSettings, recordDates, recordFacts, recordNames, relations, select } from '../tools/ingest/wikidata.ts';
 import { ruleReader } from '../tools/ingest/lib/rule.ts';
 import { valueReader, valuesFile } from '../tools/ingest/lib/values.ts';
 import { Registry } from '../tools/ingest/lib/registry.ts';
@@ -178,4 +178,10 @@ test('former divisions use the unit of their own time, without adopting later bo
   assert.equal(select([land], options).selected.length, 0);
   const writer = person('Q90000004', 12, { P19: [land.q] });
   assert.equal(select([writer, land], options).selected.length, 2);
+});
+
+test('pictures are identifiers only and prefer the ranked statement', () => {
+  const a = person('Q90000001', 12, { P18: [{ v: 'Earlier.jpg', n: 1 }, 'Chosen.jpg'], P373: ['A category'], P214: ['12345'] });
+  assert.deepEqual(identifiers(a), { ext: { wikidata: a.q, viaf: '12345' }, x: { p18: 'Chosen.jpg', commonscat: 'A category' } });
+  assert.deepEqual(identifiers(person('Q90000002', 12, { P18: ['unknown'] })).x, {});
 });

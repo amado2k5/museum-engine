@@ -5,7 +5,7 @@ import { areasAbove } from '../lib/units.ts';
 import { ROOT } from '../lib/paths.ts';
 import { museumSchema, schema } from '../lib/schema.ts';
 import { nameRows, rowFaults, texts, type Row } from './lib/places-build.ts';
-import { best, ids, needQualifiers, quals, unitOf, val, type WdEntity } from './lib/wd.ts';
+import { best, first, ids, needQualifiers, quals, unitOf, val, type WdEntity } from './lib/wd.ts';
 import { verdict, type KeepRules } from './lib/leftout.ts';
 import { blockReader, namesIn, type BlockReader, type NameLanguages } from './lib/names-in.ts';
 import { chapterForDate, firstDatedYear, shortDate } from './lib/chronology.ts';
@@ -333,4 +333,19 @@ export function formerArea(candidate: Candidate, entities: ReadonlyMap<string, W
   };
   const areas = areasAbove(candidate.entity.q, up, table);
   return areas.length === 1 ? areas[0] : undefined;
+}
+
+export function identifiers(entity: WdEntity) {
+  const ext: Record<string, string> = { wikidata: entity.q };
+  const x: Record<string, string> = {};
+  const keys = { viaf: 'P214', gnd: 'P227', loc: 'P244', ulan: 'P245', nomisma: 'P2950', geonames: 'P1566', pleiades: 'P1584' };
+  for (const [key, property] of Object.entries(keys)) {
+    const value = first<unknown>(entity, property);
+    if (typeof value === 'string' && value.trim() && !blockReader(value).length) ext[key] = value;
+  }
+  for (const [key, property] of [['p18', 'P18'], ['commonscat', 'P373']] as const) {
+    const value = first<unknown>(entity, property);
+    if (typeof value === 'string' && value.trim() && !/^unknown$/i.test(value.trim()) && !blockReader(value).length) x[key] = value;
+  }
+  return { ext, x };
 }

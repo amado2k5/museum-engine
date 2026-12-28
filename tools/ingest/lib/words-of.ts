@@ -25,6 +25,14 @@ const KNOWN = new Set(['s', 'ds', 'gs', 'facts_only', 'text', 'texts', 'summary'
 /** The text values inside a value, whatever its shape. */
 const strings = (v: unknown): string[] => (typeof v === 'string' ? [v] : v !== null && typeof v === 'object' ? Object.values(v).flatMap(strings) : []);
 
+/** Only a copy with the original record's citation can separate the museum's notes from the cited facts. */
+export function imCredit(rec: Partial<Rec>, number: unknown): boolean {
+  const id = rec.ext?.im;
+  const src = rec.src?.[0];
+  return number === 0 && rec.prov?.by === 'ingest/im' && typeof id === 'string' && id.length > 0 &&
+    src?.id === 'source/islam-museum' && src.loc === id && src.url === `https://islam.museum/en/${id}/` && Boolean(src.at);
+}
+
 /**
  * Every statement of a record that is more than a fact. A statement without the number of its source rests on the one source of the record, or on any of them.
  * The words can be of another hand than the fact: islam.museum takes a date from a book and writes the note itself. `x.s.notes` names the source of the
@@ -41,6 +49,9 @@ export function wordsOf(rec: Pick<Rec, 'src'> & Partial<Rec>): Words[] {
   const add = (what: string, s: unknown) => { out.push({ what, sources: [...new Set(ids(s))] }); };
   const x = rec.x ?? {};
   const at = (x.s !== null && typeof x.s === 'object' ? x.s : {}) as Record<string, unknown>;
+
+  // An invalid override must not exclude a closed source from the licence check.
+  for (const k of ['notes', 'im']) if (at[k] !== undefined && !imCredit(rec, at[k])) add(`x.s.${k}`, undefined);
 
   for (const k of ['text', 'texts'] as const) if (Array.isArray(x[k])) (x[k] as { s?: unknown }[]).forEach((t, i) => add(`x.${k}[${i}]`, t?.s));
   if (x.ds !== undefined) add('the text of the description (x.ds)', x.ds);

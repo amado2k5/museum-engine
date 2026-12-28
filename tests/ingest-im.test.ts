@@ -216,6 +216,14 @@ test('the words of islam.museum are its own: a book that it cites gives the fact
   assert.deepEqual([r.end?.s, r.rel?.[0]?.[2]?.s, r.x?.s], [1, 1, { tie: 0, ext: 0, im: 0, notes: 0 }]);
   assert.deepEqual([closedFaults(r, known), sourceFaults(r, new Set(known.keys()))], [[], []]);
   assert.deepEqual([numbers(r).x?.s, numbers(r, (n) => (n ? 0 : undefined)).x], [r.x?.s, undefined], 'the ledger keeps the numbers');
+  for (const changed of [
+    { ...r, prov: { ...r.prov, by: 'ingest/places' } },
+    { ...r, ext: { ...r.ext, im: 'person/other' } },
+    { ...r, src: [{ ...r.src[0]!, at: undefined }, ...r.src.slice(1)] },
+  ]) {
+    assert.match(sourceFaults(changed, new Set(known.keys())).join('\n'), /requires the original islam.museum citation/);
+    assert.equal(closedFaults(changed, known).length, 1);
+  }
   const long = build({ 'source/s': { type: 'book' }, 'place/a': { ...IN, label: { en: 'A made-up town whose name on its page is a whole sentence of more than twelve words' }, sources: ['source/s'] } });
   assert.deepEqual([long.rec('place/a')?.src.map((x) => x.id), closedFaults(long.rec('place/a')!, known)], [['source/islam-museum'], []], 'a long label names one source');
   // Without the word of the record the rule is as strict as before, and a wrong word is a fault.

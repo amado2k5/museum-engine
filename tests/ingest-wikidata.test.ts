@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addresses, existingItems, offices, protectLiving, readSettings, recordDates, recordFacts, recordNames, relations, select } from '../tools/ingest/wikidata.ts';
+import { addresses, existingItems, formerArea, offices, protectLiving, readSettings, recordDates, recordFacts, recordNames, relations, select } from '../tools/ingest/wikidata.ts';
 import { ruleReader } from '../tools/ingest/lib/rule.ts';
 import { valueReader, valuesFile } from '../tools/ingest/lib/values.ts';
 import { Registry } from '../tools/ingest/lib/registry.ts';
@@ -159,4 +159,23 @@ test('a possible living person retains public roles but loses family, private ti
   assert.deepEqual(record.rel, [['held_office', 'topic/c']]);
   assert.equal(record.facts, undefined);
   assert.equal(record.desc, undefined);
+});
+
+test('former divisions use the unit of their own time, without adopting later borders', () => {
+  const time = (y: number) => ({ t: '+' + y + '-01-01', p: 9 });
+  const land = person('Q90000001', 3, {
+    P31: [{ v: 'Q330425', q: { P580: time(1600), P582: time(1700) } }],
+    P131: [{ v: 'Q90000002', q: { P582: time(1680) } }, { v: 'Q90000003', q: { P580: time(1800) } }],
+  });
+  const candidate = { entity: land, cls: 'place', kind: 'former-division', imp: 3 as const };
+  const entities = new Map([[land.q, land]]);
+  const areas = new Map([['Q90000002', 'area/earlier'], ['Q90000003', 'area/later']]);
+  assert.equal(formerArea(candidate, entities, areas, new Set()), 'area/earlier');
+  assert.equal(formerArea(candidate, entities, new Map([['Q90000003', 'area/later']]), new Set()), undefined);
+  const rules = keepRules(new Map(), [land]);
+  rules.classify = (e) => e.q === land.q ? { cls: 'place', kind: 'former-division' } : { cls: 'person', kind: 'person' };
+  const options = { rules, settings: readSettings(JSON.stringify(settings)), heldTypes: new Set<string>(), existing: new Map<string, string>() };
+  assert.equal(select([land], options).selected.length, 0);
+  const writer = person('Q90000004', 12, { P19: [land.q] });
+  assert.equal(select([writer, land], options).selected.length, 2);
 });

@@ -1,6 +1,7 @@
 // The selection and settings for the Wikidata step. See contracts/wikidata.md.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { areasAbove } from '../lib/units.ts';
 import { ROOT } from '../lib/paths.ts';
 import { museumSchema, schema } from '../lib/schema.ts';
 import { nameRows, rowFaults, texts, type Row } from './lib/places-build.ts';
@@ -71,11 +72,12 @@ type Selection = {
   settings: WikidataSettings;
   rules: KeepRules;
   heldTypes: ReadonlySet<string>;
+  must?: ReadonlySet<string>;
   existing: ReadonlyMap<string, string>;
 };
 
 /** First decide which people survive. A discarded person cannot bring in an office. */
-export function select(entities: Iterable<WdEntity>, { settings, rules, heldTypes, existing }: Selection) {
+export function select(entities: Iterable<WdEntity>, { settings, rules, heldTypes, existing, must }: Selection) {
   const rows = new Map<string, Row>();
   for (const key of ROWS) for (const row of settings[key]) {
     const other = rows.get(row[0]);
@@ -103,6 +105,7 @@ export function select(entities: Iterable<WdEntity>, { settings, rules, heldType
     if (!valid.keep) { omitted.set(q, valid.reason); continue; }
     if (ids(entity, 'P31').some((t) => heldTypes.has(t))) { omitted.set(q, 'held type'); continue; }
     if (valid.cls === 'place' && valid.kind !== 'former-division') continue;
+    if (valid.kind === 'former-division' && !entity.en) { omitted.set(q, 'no English label'); continue; }
     const existingId = existing.get(q);
     if (existingId) { reused.set(q, existingId); continue; }
     if (valid.cls === 'person') for (const office of ids(entity, 'P39')) heldOffices.add(office);
@@ -110,7 +113,16 @@ export function select(entities: Iterable<WdEntity>, { settings, rules, heldType
     candidates.push({ entity, cls: valid.cls, kind: valid.kind, imp });
   }
   for (const q of rows.keys()) if (!seen.has(q)) throw new Error(`${WIKIDATA}: ${q} is not in the stored file`);
+  const named = new Set<string>();
+  for (const { entity, kind } of candidates) {
+    if (kind === 'former-division') continue;
+    for (const prop of [...Object.keys(PREDICATES), 'P36']) for (const q of ids(entity, prop)) named.add(q);
+  }
   const selected = candidates.filter(({ entity, kind }) => {
+    if (kind === 'former-division' && !(entity.c.P1584?.length || must?.has(entity.q) || named.has(entity.q))) {
+      omitted.set(entity.q, 'former division without a reference');
+      return false;
+    }
     if (kind !== 'office') return true;
     const result = verdict(entity, { ...policy, heldOffices });
     if (!result.keep) omitted.set(entity.q, result.reason);
@@ -161,8 +173,15 @@ export function recordNames(candidate: Candidate, languages: NameLanguages, limi
 }
 
 export function recordDates({ entity: e, cls }: Candidate, about: Set<string>) {
-  const start = cls === 'person' ? dateOf(e, about, 'P569') : cls === 'work' ? dateOf(e, about, 'P577', 'P571') : dateOf(e, about, 'P571', 'P580', 'P585');
-  const end = cls === 'person' ? dateOf(e, about, 'P570') : cls === 'work' ? undefined : dateOf(e, about, 'P576', 'P582');
+  let start = cls === 'person' ? dateOf(e, about, 'P569') : cls === 'work' ? dateOf(e, about, 'P577', 'P571') : dateOf(e, about, 'P571', 'P580', 'P585');
+  let end = cls === 'person' ? dateOf(e, about, 'P570') : cls === 'work' ? undefined : dateOf(e, about, 'P576', 'P582');
+  if (cls === 'place') {
+    for (const claim of best(e, 'P31')) {
+      const dates = officeDates(claim, about);
+      start ??= dates.fromd ?? (dates.from === undefined ? undefined : { y: dates.from, p: dates.circa ? 'circa' : 'year' });
+      end ??= dates.tod ?? (dates.to === undefined ? undefined : { y: dates.to, p: dates.circa ? 'circa' : 'year' });
+    }
+  }
   const facts: Fact[] = [];
   if (cls === 'person' && !start && !end) {
     const active = ['P2031', 'P2032', 'P1317'].map((p) => dateOf(e, about, p)).filter((d): d is DateV => !!d);
@@ -294,4 +313,24 @@ export function protectLiving(rec: Rec, possible: boolean): boolean {
   if (!rec.rel?.length) delete rec.rel;
   if (!rec.facts?.length) delete rec.facts;
   return true;
+}
+
+/** Follow only the unit statements that overlap the life of the former division. */
+export function formerArea(candidate: Candidate, entities: ReadonlyMap<string, WdEntity>, table: ReadonlyMap<string, string>, about: Set<string>) {
+  const { start, end } = recordDates(candidate, about);
+  const up = (q: string): string[] => {
+    const entity = entities.get(q);
+    if (!entity) return [];
+    return best(entity, 'P131').flatMap((claim) => {
+      const target = val<unknown>(claim);
+      if (typeof target !== 'string' || !/^Q[1-9]\d*$/.test(target)) return [];
+      const dates = officeDates(claim, about);
+      const from = dates.from ?? dates.fromd?.y;
+      const to = dates.to ?? dates.tod?.y;
+      if ((end && from !== undefined && from > end.y) || (start && to !== undefined && to < start.y)) return [];
+      return [target];
+    });
+  };
+  const areas = areasAbove(candidate.entity.q, up, table);
+  return areas.length === 1 ? areas[0] : undefined;
 }

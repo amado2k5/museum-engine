@@ -266,6 +266,16 @@ test('made_in and commissioned are copied; influenced_by only with its source, w
   assert.match(rows(b, /dropped/), /no source for it can be named, influenced_by: 3/);
 });
 
+test('an editorial draft note is not a public description', () => {
+  const data: Made = { 'place/a': IN, 'person/p': {
+    died: { edtf: '1850' }, relations: [rel('born_in', 'place/a')],
+    summary: { en: 'Draft card for a writer. The entry is not yet checked on the page.' },
+  } };
+  const result = build(data);
+  assert.equal(result.rec('person/p')?.desc, undefined);
+  assert.equal(result.rec('person/p')?.tie, 'Born in Test a');
+});
+
 test('a caught name is left out alone before 1900, and holds the whole record after', () => {
   const person = (died: string, more: object = {}): Made => ({ 'place/a': IN, 'person/p': { died: { edtf: died }, names: [{ lang: 'en', kind: 'alternate', value: 'Test Wall' }], relations: [rel('born_in', 'place/a')], ...more } });
   const old = build(person('1850'));

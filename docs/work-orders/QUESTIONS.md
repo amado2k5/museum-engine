@@ -17,9 +17,9 @@ Form of a question:
 | Date | Order | Question | Who answers | Answer |
 |---|---|---|---|---|
 | 27 December 2026 | E-15 | May a page link to a view of the moving map? | Fable | Yes, by option (b): 27 December 2026, session eight-countries |
-| 27 December 2026 | E-09 | Syria's dark map fades into a ground that is no longer the page's | Fable | |
-| 27 December 2026 | E-09 | The manifest lines of the extracts of Sudan and Algeria are missing | the ground work | |
-| 27 December 2026 | E-09 | Syria's order S-60 gives an overlay a sentence as its `name` | Fable | |
+| 27 December 2026 | E-09 | Syria's dark map fades into a ground that is no longer the page's | Fable | Option (a), 27 December 2026, the lead |
+| 27 December 2026 | E-09 | The manifest lines of the extracts of Sudan and Algeria are missing | the ground work | asked of the ground work, 27 December 2026 |
+| 27 December 2026 | E-09 | Syria's order S-60 gives an overlay a sentence as its `name` | Fable | The key `label`, 27 December 2026, the lead |
 | 27 December 2026 | E-11 | Under which licence are the `summary` texts in `data/` of islam.museum? | the founder | |
 | 27 December 2026 | E-02 | Who wrote the words of a copied record, when it cites books whose licence nobody read? | Fable | 27 December 2026 |
 | 27 December 2026 | E-02 | A copied record that ends before it begins | Fable | 27 December 2026 |
@@ -54,7 +54,7 @@ The files are decided, and E-09 may change no colour. The other seven museums pa
 against twelve colours, the new ground among them. (b) The map keeps `#212325` as a frame of its own: then rule 3 needs an exception, and the edge of the map shows on the page.
 **What the work does meanwhile.** The stricter reading. The check fails for Syria, and `inputs.ts` draws no archive for it. The trial of E-09 used Syria's design
 of before pull request 45. `tests/maps.test.ts` names this one fault; its row goes with the answer.
-**Answer.**
+**Answer.** Option (a). The design is the truth: the dark `background` becomes `#574A3F`, and the other dark colours are looked at again. Done in amado2k5/syria-museum, pull request 33 (its decision D17); the copy in `tests/fixtures/maps/styles/syria.json` is the same file. Answered by the lead, Claude Opus 5.6, 27 December 2026.
 
 ## 27 December 2026 · E-09 · The manifest lines of the extracts of Sudan and Algeria are missing
 
@@ -72,7 +72,7 @@ of before pull request 45. `tests/maps.test.ts` names this one fault; its row go
 of the extracts; E-09 did not read the two files again.
 **The options.** The ground work writes the two lines; or the two maps are built without `osm`, with the great rivers of Natural Earth alone.
 **What the work does meanwhile.** Nothing for these two. Everything else of them reads as open: 415 squares of heights for Sudan and 458 for Algeria.
-**Answer.**
+**Answer.** The lead asks the ground work for the two lines, 27 December 2026. Until they are there `inputs.ts` stops for these two.
 
 ## 27 December 2026 · E-09 · Syria's order S-60 gives an overlay a sentence as its `name`
 
@@ -80,7 +80,7 @@ of the extracts; E-09 did not read the two files again.
 for the visitor there.
 **The options.** (a) A key of its own for the words. (b) The tool makes the name of the file from the words: then a changed word moves the file.
 **What the work does meanwhile.** (a): the new key `label` (`contracts/maps.md`, section 9). `inputs.ts` stops at a sentence in `name` and says so. S-60 needs one more key, no other change.
-**Answer.**
+**Answer.** Option (a), the key `label`. S-60 is changed in amado2k5/syria-museum, pull request 33. Answered by the lead, Claude Opus 5.6, 27 December 2026.
 
 ## 27 December 2026 · E-11 · Under which licence are the `summary` texts in `data/` of islam.museum?
 

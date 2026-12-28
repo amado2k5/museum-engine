@@ -7,6 +7,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { country } from '../lib/config.mjs';
+import { voiceFaults, type OwnVoice } from '../check/own-voice.ts';
 import { ROOT } from '../lib/paths.ts';
 import { schema } from '../lib/schema.ts';
 import { dateFromWikidata } from './lib/chronology.ts';
@@ -22,7 +23,7 @@ import { best, quals, val, wdEntities, type WdTime } from './lib/wd.ts';
 import { freshCompact, outlineOf } from './places.ts';
 import type { Importer } from './run.ts';
 
-const V = 1;
+const V = 2;
 /** The part files of Wikidata that can be read today, each with its hash. */
 const partsOf = (run: ImportRun): [string, string][] => [...partLines(run.harvest)].flatMap(([p, l]) => (run.harvest.find(p)?.state === 'finished' ? [[p, l.sha256] as [string, string]] : []));
 
@@ -59,6 +60,7 @@ export const importer: Importer = {
 
     const gate = new Gate(run, { by: 'ingest/im', v: V, step: step.name, shard: 'im', whole: true });
     const { registry } = gate;
+    const voice = schema<OwnVoice>('own-voice');
     const states = stateFile(), values = valuesFile(), reader = valueReader(values);
     const known = (word: string): boolean => values.occupation.known.includes(word) || Object.hasOwn(values.occupation.out, word) || Object.hasOwn(values.occupation.as, word);
     const built = buildIm({
@@ -71,6 +73,7 @@ export const importer: Importer = {
       kinds: schema('kinds').kinds as Record<string, Record<string, unknown>>, predicates: new Set(Object.keys(schema('predicates').predicates as object)),
       flags: schema('flags').flags as Record<string, { classes: string[] }>,
       // "tribal-leader" there is "tribal leader" here.
+      canNameInTie: (text) => !voiceFaults([{ file: IM, what: 'tie', text }], voice).length,
       occupation: (role, id) => reader.read('occupation', known(role) ? role : role.replace(/-/g, ' '), id),
     });
     reader.done();
@@ -90,7 +93,7 @@ export const importer: Importer = {
     rows.set('The flags that they carry', [...flags].sort().map(([f, n]) => `${f}: ${n}`));
     rows.set('The private lists', [`${run.privateCount} record(s) are held back, in all steps so far and all lists together`]);
     run.report('im.md', 'islam.museum: what was copied, and what a person must look at', `Written by the importer of islam.museum (contracts/im.md, section 9). A name in it is as islam.museum writes it.`, rows);
-    run.report('im-suggestions.md', 'What this museum would tell islam.museum', 'A copied record is never corrected here: a mistake is corrected at islam.museum and copied again. Nobody has judged these rows yet; the source beside each shows what differs.', new Map([['Found by the importer im', built.suggestions]]));
+    run.report('im-suggestions.md', 'What this museum would tell islam.museum', 'A copied record is never corrected here: a mistake is corrected at islam.museum and copied again. Nobody has judged these rows yet; the source beside each shows what differs.', new Map([['Found by the importer im', built.suggestions]]), ['Found by the importer im', 'Found by the importer wikidata']);
     return [result];
   },
 };

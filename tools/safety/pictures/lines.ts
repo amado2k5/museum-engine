@@ -2,12 +2,14 @@
 //
 //   content/reviews/media.json   { "v": 1, "reviewed": [ { "id": "media/…", "reader", "date", "answer", "saw", "reason"?, "second"?: { "reader", "date" } } ] }
 //
-//   answer   one of the five below, or a list of them where a picture stands in two nets:
+//   answer   one of the seven below, or a list of them where a picture stands in two nets:
 //            "no-figure"              the picture shows no figure of a prophet or of a Companion
 //            "no-people"              the photograph shows no person: a building, a landscape, an object
 //            "people-alive-and-free"  it shows people, and none of them is dead, wounded or detained
 //            "remains-before-1900"    the human remains that it shows are older than 1900, and no object or person of the museum dates them: two
 //                                     readers, and the reason names the source of the date (the report of the dig, the page of the holder)
+//            "sign-explained"         it shows a flag, an emblem or another sign: two readers, and the reason says whose sign it is and why it is in the museum
+//            "no-nudity"              it shows nobody naked, and nobody in a view that takes away their dignity
 //            "refuse"                 it may not be shown: the record must carry `prophet-depiction` or `modern-dead`, and the picture is withheld from this line on
 //   saw      the SHA-256 of the file that the reader looked at: one of the derived files of the picture, as derived/media/ gives it
 //   reason, second   asked of a line that opens what the narrow net, the word list of the modern dead or a record that is never shown holds back:
@@ -24,7 +26,7 @@
 // does not say who wrote it, no single reader is enough for any answer, and no tool is a reader: the rule asks for two readers and a reason.
 import { authorName, isDay, isReader, isReason, isTool, lineFaults, roleFault, sameReader, sawOf, type Second } from '../never-shown/review-line.ts';
 
-export const ANSWERS = ['no-figure', 'no-people', 'people-alive-and-free', 'remains-before-1900', 'refuse'] as const;
+export const ANSWERS = ['no-figure', 'no-people', 'people-alive-and-free', 'remains-before-1900', 'sign-explained', 'no-nudity', 'refuse'] as const;
 export type Answer = (typeof ANSWERS)[number];
 /** One line of content/reviews/media.json that has the right shape. */
 export type Look = { id: string; reader: string; date: string; answer: Answer[]; saw: string[]; reason?: string; second?: Second;
@@ -61,6 +63,7 @@ export function lookFaults(line: Record<string, unknown>): string[] {
   if (!saw.length || !saw.every((h) => SHA.test(h)) || (Array.isArray(line.saw) && saw.length !== line.saw.length)) out.push('"saw" must be the SHA-256 of the file that the reader looked at');
   if (line.reason !== undefined && !isReason(line.reason)) out.push('"reason" must say what the picture shows and why it may be shown, in 30 characters and five words or more');
   if (answer.includes('remains-before-1900') && (line.second === undefined || line.reason === undefined)) out.push('"remains-before-1900" needs a second reader and a reason that names the source of the date');
+  if (answer.includes('sign-explained') && (line.second === undefined || line.reason === undefined)) out.push('"sign-explained" needs a second reader and a reason that says whose sign it is and why it is in the museum');
   if (line.second !== undefined) {
     if (!second || typeof second !== 'object' || !isReader(second.reader) || !isDay(second.date)) out.push('"second" must name a second reader and the day of the second look');
     else {

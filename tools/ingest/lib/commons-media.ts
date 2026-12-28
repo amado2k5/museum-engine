@@ -18,6 +18,8 @@ export type Sidecar = {
   depicts?: string;
   /** The titles under which the file was asked for, when it was harvested by name (a renamed file has two). */
   asked?: string[];
+  /** Who made the photograph, where the field `artist` names the maker of what it shows. No field of the harvest: photograph.ts reads it. */
+  photographer?: string;
 };
 
 export const clip = (s: string, max: number): string => {
@@ -49,14 +51,37 @@ export function undouble(text: string): string {
  * stays ("Schmoranz, F.", "L. Scortzis & Co.").
  */
 export function authorOf(artist: string | undefined): string {
-  const a = undouble(plain((artist ?? '').split('\n')[0])).replace(/^Anonymous\s*Unknown author$/i, 'Unknown author')
+  const a = undouble(withoutTags(plain((artist ?? '').split('\n')[0]))).replace(/^Anonymous\s*Unknown author$/i, 'Unknown author')
+    // "UnknownUnknown French cartographer", "Anonymous (Turkey)Unknown author", "Unknown authorUnknown author - publisher F. N."
+    .replace(/^unknown(?=unknown )/i, '').replace(/^(anonymous\b.*\S)unknown author$/i, '$1').replace(/^(unknown (?:author|artist))\1/i, '$1').replace(/^(unknown author) or not provided$/i, '$1')
     .replace(/(?<=\p{L}{4}|\))\.$/u, '');
-  return clip(a, 140) || 'Unknown author';
+  return NO_MAKER.test(a) ? 'Unknown author' : clip(a, 140) || 'Unknown author';
 }
+/** What the templates of a page leave in a field: "(talk · contribs)", "{{Creator:…}}". */
+const withoutTags = (s: string): string => tidy(s.replace(/\{\{[^{}]*\}\}/g, ' ').replace(/\s*\((?:talk|contribs)(?:\s*[·|•]\s*(?:talk|contribs))*\)/gi, '').replace(/\s+/g, ' '));
+/** A field that holds the words of a licence, the dates of a ruler, or the ruler who struck a coin: whoever took the photograph is not in it. */
+const NO_MAKER = /^public domain|falsefalse|autorité émettrice|\bAH \d{2,4}\b.*\bAD \d{3,4}\b|^[\d\s.,/–-]+$/i;
 
 /** True when Commons names no author: "Unknown author", "Unknown artist", "Anonymous", "Unknown, 9th-century mint masters". */
 export function authorUnknown(author: string): boolean {
   return /^(?:unknown(?: (?:author|artist|photographer)|, .+)?|anonymous|anon\.?)$/i.test(author);
+}
+/** Other words by which a field says that nobody is known: "Unknown French cartographer", "ungenannte/r Fotograf/in", "Historic photographs, authors unknown". */
+const NOBODY = /^(?:unknown|anonym|anon\b|unbekannt|ungenannt|inconnu|auteur (?:inconnu|anonyme)|autor (?:unbekannt|desconocido)|kein autor|bilinmiyor|bilinmeyen|anonim|неизвест|مجهول|غير معروف|various|see (?:below|description|source))|\b(?:authors?|photographers?) (?:is |are )?(?:unknown|not (?:known|provided|given))\b/iu;
+const ADDRESS = /^(?:https?:\/\/|www\.)/i;
+/** The account of Flickr in an address: the maker is known by it there. */
+const FLICKR_ACCOUNT = /^https?:\/\/(?:www\.)?flickr\.com\/(?:photos|people)\/([^/?#\s]+)/i;
+/** The name of somebody in a field, or nothing: no word for an unknown maker, no bare address, no file and no sentence of a template. */
+export function makerName(field: string | undefined): string | undefined {
+  const flickr = FLICKR_ACCOUNT.exec(plain((field ?? '').split('\n')[0]))?.[1];
+  if (flickr) return `${flickr} (Flickr)`;
+  const a = authorOf(field);
+  return authorUnknown(a) || NOBODY.test(a) || ADDRESS.test(a) || !/\p{L}{2}/u.test(a) || /^(?:File:|This (?:is|image|file|work)\b|own work|self-photographed|photograph$)/i.test(a) || /\.(?:jpe?g|png|svg|tiff?|gif|pdf)$/i.test(a) ? undefined : a;
+}
+/** The host of the first address of a field: it names the holder where nobody else is named. */
+export function sourceHost(field: string | undefined): string | undefined {
+  const at = /https?:\/\/([^/\s?#]+)/i.exec(field ?? '')?.[1]?.replace(/^www\./i, '');
+  return at && /\p{L}/u.test(at) ? at : undefined;
 }
 
 /** Where the uploader says the picture comes from: the first line. "Own work" and "Unknown source" say nothing. */
@@ -72,6 +97,10 @@ const HOLDERS: [RegExp, string][] = [
   [/finna\.fi\/Record\/museovirasto/i, 'Finnish Heritage Agency'],
   [/hdl\.handle\.net\/1887\.1\//i, 'Leiden University Libraries'],
   [/german federal archive/i, 'German Federal Archive (Deutsches Bundesarchiv)'],
+  // Its pictures of coins are free on the one condition that it is named.
+  [/cngcoins\.com|classical numismatic group|(?<![\p{L}\p{N}])CNG(?![\p{L}\p{N}])/iu, 'Classical Numismatic Group (CNG), www.cngcoins.com'],
+  [/catalogued by staatsarchiv freiburg/i, 'Landesarchiv Baden-Württemberg, Staatsarchiv Freiburg'],
+  [/^walters art museum/i, 'Walters Art Museum'],
 ];
 
 /**
@@ -81,8 +110,8 @@ const HOLDERS: [RegExp, string][] = [
 export function creditOf(credit: string | undefined): string {
   const all = plain(credit);
   for (const [re, name] of HOLDERS) if (re.test(all)) return name;
-  const first = originOf(credit).split(' : ')[0].replace(/(?<=\p{L}{4}|\)|\d)\.$/u, '');
-  return clip(first, 100);
+  const first = originOf(credit).split(' : ')[0].replace(/\s*\(own work\)$/i, '').replace(/(?<=\p{L}{4}|\)|\d)\.$/u, '');
+  return NO_MAKER.test(first) ? '' : clip(first, 100);
 }
 
 /** "No restrictions" is the short name that Commons gives to the statement "No known copyright restrictions". */
@@ -95,6 +124,20 @@ export const byStatement = (by: string): string => `No known copyright restricti
 const ATTRIBUTION = /^cc[- ]by/i;
 
 /**
+ * The maker whom a Creative Commons licence asks us to name: the field `artist`, or the photographer (photograph.ts), or whom the field `credit` names. Nothing when all of them name
+ * nobody: then the picture has no record, because the licence cannot be kept. A field `artist` that is only the address of another site ("https://www.pinterest.com/") names no maker,
+ * and what stands beside it is no proof either.
+ */
+export function makerToName(s: Sidecar): string | undefined {
+  const artist = makerName(s.artist);
+  if (artist || s.photographer) return s.photographer ?? artist;
+  if (ADDRESS.test(plain(s.artist))) return undefined;
+  return makerName(creditOf(s.credit));
+}
+/** True when the licence of a file asks for the name of its maker. */
+export const asksForMaker = (s: Sidecar): boolean => ATTRIBUTION.test(plain(s.license));
+
+/**
  * The credit line: author, licence, and where the file is. "Félix Bonfils, public domain, via Wikimedia Commons".
  * Third-party material keeps its credit: when Commons names no author and the licence asks for attribution, the
  * line names whom the credit field of the file names ("Unknown artist; credit: Mbzt 2011, CC BY 3.0, …").
@@ -104,8 +147,10 @@ export function creditLine(s: Sidecar, by?: string): string {
   const lic = plain(s.license);
   const name = /^public domain$/i.test(lic) ? 'public domain' : NO_KNOWN.test(lic) ? (by ? byStatement(by) : 'no known copyright restrictions') : lic;
   const author = authorOf(s.artist);
-  const credited = authorUnknown(author) && ATTRIBUTION.test(lic) ? creditOf(s.credit) : '';
-  return [credited ? `${author}; credit: ${credited}` : author, name, 'via Wikimedia Commons'].filter(Boolean).join(', ');
+  const holder = creditOf(s.credit);
+  // CNG allows its pictures only with its name, so it stands there also where the field of the author names somebody.
+  const credited = !s.photographer && ATTRIBUTION.test(lic) && holder !== author && (!makerName(s.artist) || /^Classical Numismatic Group/.test(holder)) ? holder : '';
+  return [s.photographer ? `${author}; photograph: ${s.photographer}` : credited ? `${author}; credit: ${credited}` : author, name, 'via Wikimedia Commons'].filter(Boolean).join(', ');
 }
 
 /** The categories of a file, without the housekeeping categories of Commons. */
@@ -303,6 +348,7 @@ export function commonsMediaRecord(
   const facts: Fact[] = [];
   const fact = (k: string, v: string) => { if (v) facts.push({ k, v: clip(v, 300), s: 0 }); };
   fact('author', authorOf(s.artist));
+  fact('photographer', s.photographer ?? '');
   fact('licence', lic.name);
   fact('public domain in the United States', elsewhere ?? '');
   fact('date', plain((s.date ?? '').split(/date QS:/)[0]));

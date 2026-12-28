@@ -207,15 +207,25 @@ test('sources: at most twelve beside islam.museum, each statement names its own,
   assert.deepEqual([a.src.length, a.src[0]?.at, a.rel, a.x?.s], [13, 'a'.repeat(11), [['part_of', 'place/b', { s: 4 }]], { desc: 0, tie: 0, geo: 0, ext: 0 }]);
   assert.deepEqual(sourceFaults(a, new Set(['source/islam-museum', ...many])), []);
   assert.equal(b.rec('source/s1'), undefined);
+  assert.equal(b.rec('source/s0')?.page, 'https://test.example/');
   assert.deepEqual([b.rec('source/s0')?.kind, b.rec('source/s0')?.facts], ['web-page', undefined], 'the day on which a page was read is no year of the page');
 });
 
 test('the words of islam.museum are its own: a book that it cites gives the fact, and its unknown licence does not close the record', () => {
   const b = build({ 'source/s': { type: 'book' }, 'place/a': IN, 'person/p': { died: { edtf: '0900', status: 'tradition', note: 'Thirteen words stand in this note so that it counts as a text here.', sources: ['source/s'] }, sources: ['source/s'], relations: [rel('born_in', 'place/a', { start: { edtf: '0850', status: 'debated' }, sources: ['source/s'] })] } });
   const r = b.rec('person/p')!, known = new Map<string, Rec>([['source/s', b.rec('source/s')!], ['source/islam-museum', { id: 'source/islam-museum', kind: 'reference', lic: 'cc-by-sa', x: { terms: 'CC BY-SA 4.0' }, src: [] } as unknown as Rec]]);
+  assert.equal(b.rec('source/s')?.page, 'https://islam.museum/en/source/s/');
   assert.deepEqual([r.end?.s, r.rel?.[0]?.[2]?.s, r.x?.s], [1, 1, { tie: 0, ext: 0, im: 0, notes: 0 }]);
   assert.deepEqual([closedFaults(r, known), sourceFaults(r, new Set(known.keys()))], [[], []]);
   assert.deepEqual([numbers(r).x?.s, numbers(r, (n) => (n ? 0 : undefined)).x], [r.x?.s, undefined], 'the ledger keeps the numbers');
+  for (const changed of [
+    { ...r, prov: { ...r.prov, by: 'ingest/places' } },
+    { ...r, ext: { ...r.ext, im: 'person/other' } },
+    { ...r, src: [{ ...r.src[0]!, at: undefined }, ...r.src.slice(1)] },
+  ]) {
+    assert.match(sourceFaults(changed, new Set(known.keys())).join('\n'), /requires the original islam.museum citation/);
+    assert.equal(closedFaults(changed, known).length, 1);
+  }
   const long = build({ 'source/s': { type: 'book' }, 'place/a': { ...IN, label: { en: 'A made-up town whose name on its page is a whole sentence of more than twelve words' }, sources: ['source/s'] } });
   assert.deepEqual([long.rec('place/a')?.src.map((x) => x.id), closedFaults(long.rec('place/a')!, known)], [['source/islam-museum'], []], 'a long label names one source');
   // Without the word of the record the rule is as strict as before, and a wrong word is a fault.
@@ -231,6 +241,22 @@ test('contested; a record with several positions has no first sentence and waits
   assert.match(rows(b, /writer/), /event\/e/);
 });
 
+test('a generated life date needs a citation or a year in the person’s summary', () => {
+  const date = { edtf: '1207~', derived: true, note: 'Date-enrichment pass; source: a book' };
+  const relations = [rel('lived_in', 'place/a')];
+  const b = build({
+    'place/a': IN,
+    'person/held': { born: date, died: { ...date, edtf: '1280' }, relations },
+    'person/ce': { born: date, summary: { en: 'Born in 1207.' }, relations },
+    'person/ah': { born: date, summary: { ar: 'ولد سنة ٦٠٤' }, relations },
+    'person/cited': { born: { ...date, sources: ['source/book'] }, relations },
+  });
+  const held = b.rec('person/held')!;
+  assert.deepEqual([held.start, held.end, held.x, held.rel], [undefined, undefined, undefined, undefined]);
+  assert.equal(b.counts.living, 1);
+  for (const id of ['ce', 'ah', 'cited']) assert.equal(b.rec('person/' + id)?.start?.y, 1207);
+});
+
 test('a person who may be living loses kin, the day of birth, the dwelling and the sentence, and keeps the work', () => {
   const life = { born: { edtf: '1960-05-06', hijri: '1379-11-09', note: 'A note with the day.' }, roles: ['writer'], summary: { en: 'A long sentence about a person who lives today.' } };
   const b = build({ 'place/a': IN, 'person/p': { ...life, relations: [rel('lived_in', 'place/a'), rel('born_in', 'place/a'), rel('child_of', 'person/q')] }, 'person/q': { died: { edtf: '1990' }, relations: [rel('born_in', 'place/a'), rel('parent_of', 'person/p')] }, 'person/nothing': { relations: [rel('lived_in', 'place/a')] }, 'person/worked': { floruit: { edtf: '1261' }, relations: [rel('lived_in', 'place/a')] } });
@@ -238,6 +264,22 @@ test('a person who may be living loses kin, the day of birth, the dwelling and t
   assert.deepEqual([p.start, p.desc, p.rel, p.x, p.tie], [{ y: 1960, p: 'year', note: 'AH 1379' }, 'Writer', [['born_in', 'place/a']], undefined, 'Born in Test a']);
   assert.equal(b.rec('person/nothing')?.tie, 'islam.museum connects this person with Testland', 'the line does not say where a person who may be living lived');
   assert.deepEqual([b.counts.living, b.rec('person/worked')?.x?.im], [2, { dates: { floruit: { words: '1261' } } }]);
+});
+
+test('a teacher who died before a pupil was born is reported in both directions, without changing either date', () => {
+  const b = build({
+    'place/a': IN,
+    'person/teacher': { died: { edtf: '0736' }, relations: [rel('died_in', 'place/a'), rel('teacher_of', 'person/pupil')] },
+    'person/pupil': { born: { edtf: '0770' }, relations: [rel('born_in', 'place/a'), rel('student_of', 'person/teacher')] },
+    'person/other': { born: { edtf: '0710' }, relations: [rel('born_in', 'place/a'), rel('student_of', 'person/teacher')] },
+  });
+  assert.equal(b.rec('person/pupil')!.start!.y, 770);
+  assert.equal(b.rec('person/teacher')!.end!.y, 736);
+  assert.deepEqual(b.rec('person/pupil')!.rel, [['born_in', 'place/a']]);
+  assert.deepEqual(b.rec('person/teacher')!.rel, [['died_in', 'place/a']]);
+  assert.ok(b.rec('person/other')!.rel!.some(([p]) => p === 'student_of'));
+  assert.equal(b.suggestions.length, 2);
+  assert.ok(b.suggestions.every((row) => row.includes('770') && row.includes('736')));
 });
 
 test('a record that ends before it begins has neither date; the row for islam.museum has both, with their sources, beside a year that the item does not have', () => {
@@ -264,6 +306,16 @@ test('made_in and commissioned are copied; influenced_by only with its source, w
   assert.deepEqual([b.rec('person/other')?.rel?.[1], b.rec('person/other')?.src.map((s) => s.id)], [['influenced_by', 'person/q', { s: 2 }], ['source/islam-museum', 'source/s', 'source/t']], 'the source of the relation comes with it');
   assert.deepEqual(['no', 'away', 'alone'].map((x) => b.rec(`person/${x}`)?.rel?.length), [1, 1, 1]);
   assert.match(rows(b, /dropped/), /no source for it can be named, influenced_by: 3/);
+});
+
+test('an editorial draft note is not a public description', () => {
+  const data: Made = { 'place/a': IN, 'person/p': {
+    died: { edtf: '1850' }, relations: [rel('born_in', 'place/a')],
+    summary: { en: 'Draft card for a writer. The entry is not yet checked on the page.' },
+  } };
+  const result = build(data);
+  assert.equal(result.rec('person/p')?.desc, undefined);
+  assert.equal(result.rec('person/p')?.tie, 'Born in Test a');
 });
 
 test('a caught name is left out alone before 1900, and holds the whole record after', () => {
@@ -403,4 +455,15 @@ test('without an outline, without a clone and without the source the step stops 
   assert.match(m.ingest(['--on', '2026-12-27'], { IM_REPO: '' }).text, /IM_REPO is not set/);
   rmSync(join(m.root, 'schema', 'geo'), { recursive: true });
   assert.match(run().text, /no outline: schema\/geo\/units-/);
+});
+
+test('a restricted name stays on the linked place and out of the generated tie', () => {
+  const b = build({
+    'place/a': IN,
+    'place/b': { ...IN, label: { en: "Martyr's Cemetery" } },
+    'person/p': { died: { edtf: '0900' }, relations: [rel('born_in', 'place/a'), rel('buried_in', 'place/b')] },
+  }, { canNameInTie: (name) => !name.includes('Martyr') });
+  assert.equal(b.rec('person/p')?.tie, 'Born in Test a');
+  assert.equal(b.rec('place/b')?.label, "Martyr's Cemetery");
+  assert.ok(b.rec('person/p')?.rel?.some((r) => r[0] === 'buried_in' && r[1] === 'place/b'));
 });

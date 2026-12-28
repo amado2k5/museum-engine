@@ -5,9 +5,10 @@
 import { wordsOf } from './words-of.ts';
 import { slugify, isSlug } from './slug.ts';
 import { firstSentence } from './sentence.ts';
-import { languageOf, nearYear, readDate, saysDate, type KeptNote, type ReadDate } from './im-dates.ts';
+import { languageOf, nearYear, readDate, saysDate, unverifiedLifeDate, type KeptNote, type ReadDate } from './im-dates.ts';
 import { HOME, imSource, shortOf, type ImRec, type ImSettings } from './im-read.ts';
 import { lineOfWork } from './living.ts';
+import { notAtOneTime } from '../../check/lives.ts';
 import { blockReader, namesIn, type BlockReader, type NameLanguages } from './names-in.ts';
 import type { Outline } from './places-build.ts';
 import type { DateV, Name, Rec, Rel, Src } from './types.ts';
@@ -93,6 +94,8 @@ export type ImInput = {
   /** The years of birth and death that the item with a number gives, to compare: each year that it states. */
   years?: (q: string) => { born: number[]; died: number[] } | undefined;
   reader?: BlockReader;
+  /** A name may be kept on a linked record even when it cannot be used in the museum's prose. */
+  canNameInTie?: (name: string) => boolean;
 };
 export type ImBuilt = {
   rec: Rec; /** The record as it stands there; none for a source. */ im?: ImRec;
@@ -124,9 +127,11 @@ const add = (o: Record<string, number>, k: string): void => { o[k] = (o[k] ?? 0)
 
 /** True when a person can be alive: no death, and born in or after `from`, or with no date at all (contracts/im.md, section 5). A year in which somebody was at work counts as a date. */
 export function canBeLiving(r: ImRec, from: number): boolean {
-  if (clsOf(r.id) !== 'person' || saysDate(r.died) || (r.died && typeof r.died === 'object')) return false;
+  if (clsOf(r.id) !== 'person') return false;
+  if (r.died && typeof r.died === 'object' && !unverifiedLifeDate(r.died, r.summary)) return false;
   const year = (v: unknown): number | undefined => { const d = readDate(v); return d?.v?.y ?? nearYear((v as { hijri?: unknown } | undefined)?.hijri); };
-  const y = year(r.born) ?? year(r.floruit);
+  const birth = unverifiedLifeDate(r.born, r.summary) ? undefined : year(r.born);
+  const y = birth ?? year(r.floruit);
   return y === undefined || y >= from;
 }
 
@@ -267,6 +272,13 @@ export function buildIm(input: ImInput): ImResult {
     const [a, b] = DATES[cls]!;
     const span = (v: unknown): [unknown, unknown] => (v && typeof v === 'object' && ('start' in v || 'end' in v) ? [(v as { start?: unknown }).start, (v as { end?: unknown }).end] : [v, undefined]);
     const first = span(r[a]), given = { start: first[0], end: b ? span(r[b])[0] : first[1] };
+    if (cls === 'person') {
+      for (const k of ['start', 'end'] as const) {
+        if (!unverifiedLifeDate(given[k], r.summary)) continue;
+        dateRows.push(`\`${r.id}\`, ${k}: unverified date from the automated enrichment pass`);
+        given[k] = undefined;
+      }
+    }
     const dates: { start?: DateV; end?: DateV } = {}, kept: Record<string, KeptNote> = {};
     const facts: NonNullable<Rec['facts']> = [];
     for (const k of ['start', 'end'] as const) {
@@ -315,7 +327,10 @@ export function buildIm(input: ImInput): ImResult {
     const sensitive = strings(r.sensitivity), disputed = Array.isArray(r.perspectives) && r.perspectives.length > 0;
     let desc: string | undefined;
     if (alive) desc = lineOfWork(facts.filter((f) => f.k === 'occupation').map((f) => String(f.v)));
-    else if (!disputed) desc = firstSentence(plain((r.summary as { en?: unknown } | undefined)?.en)) || undefined;
+    else if (!disputed) {
+      const summary = plain((r.summary as { en?: unknown } | undefined)?.en);
+      if (!/^draft card for\b/i.test(summary)) desc = firstSentence(summary) || undefined;
+    }
     if (desc && !free(desc)) desc = undefined;
     if (!alive && work) { const w: KeptNote = { ...(work.v ? { words: [work.v.p === 'circa' ? `about ${work.v.y}` : String(work.v.y), work.v.note].filter(Boolean).join('; ') } : {}), ...work.kept }; if (Object.keys(w).length) kept.floruit = w; }
     for (const [k, n] of Object.entries(kept)) if (n.note && !free(n.note)) { delete n.note; delete n.lang; if (!Object.keys(n).length) delete kept[k]; }
@@ -363,7 +378,7 @@ export function buildIm(input: ImInput): ImResult {
       if (living.has(r.id) && t === 'lived_in') continue;
       const x = relsOf(r).find((y) => y.type === t && y.target && why.has(find(y.target)?.id ?? ''));
       const name = x && english(find(x.target!)!), at = name && `${name}${x.confidence === 'medium' || x.confidence === 'low' ? ' (not certain)' : ''}`;
-      if (!at || reader(name).length) continue;
+      if (!at || reader(name).length || input.canNameInTie?.(name) === false) continue;
       const words = TIE_WORDS[t]!, same = said.find((y) => y.name === at && / in$/.test(y.words.at(-1)!) && / in$/.test(words));
       if (same) { if (!same.words.includes(words)) same.words.push(words); } else if (!said.some((y) => y.name === at && y.words.includes(words))) said.push({ words: [words], name: at });
     }
@@ -392,6 +407,15 @@ export function buildIm(input: ImInput): ImResult {
       const [on, other] = p.turn ? [to!, w.rec.id] : [w, id];
       if (other === on.rec.id) { dropped(type, 'it leads to the record itself'); continue; }
       if (on.rel.some((e) => e[0] === p.p && e[1] === other)) { dropped(type, 'it stands there already'); continue; }
+      if (to && (p.p === 'student_of' || p.p === 'teacher_of')) {
+        const [pupil, teacher] = p.p === 'student_of' ? [w.rec, to.rec] : [to.rec, w.rec];
+        const conflict = notAtOneTime('student_of', pupil, teacher);
+        if (conflict) {
+          dropped(type, 'the dates contradict direct teaching');
+          suggestions.push(`\`${w.im.id}\`: ${type} \`${target!.id}\` needs review. ${pupil.label} ${conflict}. https://islam.museum/en/${w.im.id}/`);
+          continue;
+        }
+      }
       // Who learned from whom is a judgement: it stands here with the source that says so, or not at all. A relation from the other record brings its source with it.
       // A record that names islam.museum alone gets none: its words would then count as those of the book.
       if (p.p === 'influenced_by' && !strings(x.sources).some((s) => on.rows.includes(s))) {
@@ -469,6 +493,8 @@ export function sourceRec(r: ImRec, commit: string, kindOf: (cls: string, kind: 
     ...(authors.length ? [{ k: 'author', v: authors.length > 3 ? `${authors[0]} and others` : authors.join(', ') }] : []), ...(plain(r.publisher) ? [{ k: 'publisher', v: plain(r.publisher) }] : []),
     ...(PRINTED.has(kind) && Number.isInteger(year) && year > 0 ? [{ k: 'year', v: year }] : []),
   ];
-  const page = typeof r.URL === 'string' && /^https?:\/\/\S+$/.test(r.URL) ? r.URL : undefined;
-  return { id: r.id, kind, label, ...(facts.length ? { facts } : {}), ext: { im: r.id }, ...(page ? { page } : {}), src: [imSource(r.id, commit)], prov: { by: 'ingest/im', v: 1 }, own: 'im', imp: 3 };
+  // The catalogue entry is itself an address for the citation. Keep a direct link to the work wherever one was supplied.
+  const catalogue = imSource(r.id, commit);
+  const page = typeof r.URL === 'string' && /^https?:\/\/\S+$/.test(r.URL) ? r.URL : catalogue.url;
+  return { id: r.id, kind, label, ...(facts.length ? { facts } : {}), ext: { im: r.id }, page, src: [catalogue], prov: { by: 'ingest/im', v: 1 }, own: 'im', imp: 3 };
 }

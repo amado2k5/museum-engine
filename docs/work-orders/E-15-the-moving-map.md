@@ -20,7 +20,7 @@ its page. Whoever has no script, no mouse, no sight of the screen or a bad line 
 - `contracts/maps.md`, sections 3.2, 4.1, 5, 6, **6a** and **6b**: the shapes of all files, the function of the kit, the address, the words, the way of the archives. This order does not repeat them.
 - `docs/engineering/02-architecture.md`: the kit, the budgets, section 10. `docs/engineering/04-hosting-and-deploy.md`, sections 6b and 6c.
 - `docs/engineering/01-pitfalls.md`, B1, B2 and C4.
-- The pattern, read-only: `/Volumes/country-build/reference/egypt-museum/`, the files `site/scripts/atlas.js`, `tools/maps/basemap-layer.js`, `site/lib/atlas.ts`, and `docs/engineering/07-maps.md`, section 8.
+- The pattern, read-only: `/Volumes/country-build/reference/egypt-museum/`, the files `site/scripts/atlas.js`, `tools/maps/basemap-layer.js`, `site/lib/atlas.ts`, and `/Volumes/country-build/reference/egypt-museum/docs/engineering/07-maps.md`, section 8.
 - `site/kit/museum.ts`, `site/lib/assets.ts` (`buildAssets`), `site/kit/head.ts` (`styles`), `tools/check/check-pages.ts`, `tools/check/browser.ts` (`serveSite`, `lookAtStates`), `tools/check/built.ts` (`scriptsOf`, `weight`), `tools/deploy/smoke-parts.mjs`, `tools/deploy/publish-tiles.mjs`.
 
 ## Inputs

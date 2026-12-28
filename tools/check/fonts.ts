@@ -212,7 +212,15 @@ export function findFontFaults(input: FontInput): FontFindings {
   if (rows.length) found.fonts.push(...manifestFaults(rows, input, styles).map((message) => ({ file: MANIFEST, message })));
   const held = heldBy(rows);
   const familiesOf = (script: string) => [...held.keys()].filter((f) => rows.some((r) => r.family === f && r.scripts?.includes(script)));
-  if (rows.length) for (const { id } of c.scripts) if (!familiesOf(id).length) found.fonts.push({ file: MANIFEST, message: `museum.json declares the script "${id}" (${titled(id)}), and no face sets it: name one in "subsets" of site/fonts/sources.json` });
+  // A declared script may have a source kept ready for a future record. A page that uses it
+  // still needs a cut file, as checked against the actual characters below.
+  const roles = readDesign(root).faces;
+  const sources = readSources(join(root, 'site', 'fonts')) ?? [];
+  const ready = roles ? readyFaces(roles) : new Set<string>();
+  const waiting = new Set(roles ? sources.filter((f) => ready.has(f.family)).flatMap((f) => scriptsOf(f.family, roles, sources, c.scripts)) : []);
+  for (const id of new Set(c.scripts.map((r) => r.id))) {
+    if (rows.length && !familiesOf(id).length && !waiting.has(id)) found.fonts.push({ file: MANIFEST, message: `museum.json declares the script "${id}" (${titled(id)}), and no face sets it: name one in "subsets" of site/fonts/sources.json` });
+  }
 
   const budget = rows.length ? fontBudget(c.budgets) : 0;
   if (typeof budget === 'string') found.weight.push({ file: 'museum.json', message: budget });
@@ -273,8 +281,6 @@ export function findFontFaults(input: FontInput): FontFindings {
   }
   for (const [from, family] of unsaid) found.fonts.push({ file: 'dist/', message: `no page says that "${family}" was cut from ${from}: the colophon names the face, its copyright line and its licence (\`typefaceCredits\` of site/lib/assets.ts gives them)` });
   const named = new Set(every.stacks.flatMap((s) => s.families));
-  const roles = readDesign(root).faces;
-  const ready = roles ? readyFaces(roles) : new Set<string>();
   for (const family of held.keys()) if (!named.has(family) && !ready.has(rows.find((r) => r.family === family)?.cutFrom ?? family)) found.fonts.push({ file: 'dist/assets/', message: `no rule of the styles names ${family}, so nothing is set in it` });
   found.fonts.push(...stackFaults(every, told.values(), shown, rows, c).map((message) => ({ file: 'dist/assets/', message })));
   found.note = `${rows.length} files, ${[...shown.values()].reduce((n, x) => n + x.size, 0)} characters; the heaviest page can load ${most} bytes of them`;

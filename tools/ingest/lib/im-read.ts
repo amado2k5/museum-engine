@@ -134,10 +134,20 @@ export function openCommit(commit: string, { repo = process.env.IM_REPO, work = 
     some(ids) {
       names ??= new Set(git(repo, 'ls-tree', '-r', '--name-only', commit, 'data/').toString('utf8').split('\n'));
       const files = [...new Set([...ids].map((id) => `data/${id}.yaml`))].filter((f) => names!.has(f)).sort();
+      // Limit each archive to the class it reads. A long path list at the root makes Git
+      // compare every path in the repository with every requested source.
+      const groups = new Map<string, string[]>();
+      for (const file of files) {
+        const folder = file.slice(0, file.lastIndexOf('/'));
+        if (!groups.has(folder)) groups.set(folder, []);
+        groups.get(folder)!.push(file.slice(folder.length + 1));
+      }
       const out: ImRec[] = [];
-      for (let i = 0; i < files.length; i += 1000) {
-        const lines = python(git(repo, 'archive', '--format=tar', commit, '--', ...files.slice(i, i + 1000))).toString('utf8').split('\n');
-        for (const l of lines) if (l) out.push(JSON.parse(l) as ImRec);
+      for (const [folder, names] of groups) {
+        for (let i = 0; i < names.length; i += 1000) {
+          const tar = git(repo, 'archive', '--format=tar', `--prefix=${folder}/`, `${commit}:${folder}`, '--', ...names.slice(i, i + 1000));
+          for (const l of python(tar).toString('utf8').split('\n')) if (l) out.push(JSON.parse(l) as ImRec);
+        }
       }
       return out;
     },

@@ -17,7 +17,7 @@ import { privateCheck } from '../safety/private/check.ts';
 import { waysOf } from './lib/ways.ts';
 
 /** The order of section 6. The flags and the odd facts are no steps: the gate applies them to every record that it writes. */
-export const STAGES = ['base', 'places', 'im', 'wikidata', 'objects', 'media', 'routes', 'library'] as const;
+export const STAGES = ['base', 'places', 'im', 'wikidata', 'objects', 'media', 'routes', 'library', 'inscriptions'] as const;
 export type Step = {
   name: string;
   /** An importer of the engine by its name, or a file of the museum (`tools/ingest/oracc.ts`). */

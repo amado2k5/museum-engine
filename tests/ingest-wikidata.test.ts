@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addresses, describe, existingItems, formerArea, identifiers, offices, protectLiving, readSettings, recordDates, recordFacts, recordNames, relations, select } from '../tools/ingest/wikidata.ts';
+import { LISTS, addresses, describe, existingItems, formerArea, identifiers, offices, protectLiving, readSettings, recordDates, recordFacts, recordNames, relations, select } from '../tools/ingest/wikidata.ts';
 import { ruleReader } from '../tools/ingest/lib/rule.ts';
 import { valueReader, valuesFile } from '../tools/ingest/lib/values.ts';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { TestMuseum } from './lib/ingest-museum.ts';
 import { Registry } from '../tools/ingest/lib/registry.ts';
 import { keepRules } from '../tools/ingest/lib/leftout.ts';
 import type { Rec } from '../tools/ingest/lib/types.ts';
@@ -193,4 +196,30 @@ test('a pattern uses only the years and place of the record', () => {
   };
   assert.equal(describe(rec, ruleReader(), () => 'Test Town', 'battle', false), 'Battle at Test Town in about 1402');
   assert.equal(describe(rec, ruleReader(), () => undefined, 'battle', false), undefined);
+});
+
+test('the Wikidata step requires a manifest line for every list and a repeat plan agrees', (t) => {
+  const m = new TestMuseum(t, { places: true });
+  m.steps({ name: 'places', run: 'places', stage: 'places' }, { name: 'wikidata', run: 'wikidata', stage: 'wikidata' });
+  const manifest = 'harvest_manifest-test.jsonl';
+  const linesBefore = readFileSync(join(m.raw, 'manifests', manifest), 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line));
+  m.harvest(manifest, ...linesBefore.filter((line) => !LISTS.includes(line.local_path)));
+  const first = m.ingest(['--plan', '--plan-out', join(m.dir, 'first')]);
+  assert.notEqual(first.code, 0);
+  assert.match(first.text, /manifest line for the index/);
+  const lines = LISTS.map((path) => m.file(path, '[]\n', {
+    source: 'ground-work-index', source_id: path, source_url: 'https://data.example/index',
+    license: 'CC0 1.0', license_class: 'cc0', kind: 'index',
+  }));
+  m.harvest('harvest_manifest-index.jsonl', ...lines);
+  const plan = (name: string) => m.ingest(['--plan', '--plan-out', join(m.dir, name)]);
+  const a = plan('one');
+  assert.equal(a.code, 0, a.text);
+  const b = plan('two');
+  assert.equal(b.code, 0, b.text);
+  assert.equal(m.read('../one/reports/wikidata.md'), m.read('../two/reports/wikidata.md'));
+  const records = m.read('../one/records/person.jsonl');
+  assert.match(records, /person\/test-chronicler/);
+  assert.match(records, /person\/test-archivist/);
+  assert.equal(m.read('../two/records/person.jsonl'), records);
 });

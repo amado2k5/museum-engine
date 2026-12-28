@@ -213,10 +213,19 @@ export const importer: Importer = {
     const unsaid = [...new Set(built.places.flatMap((p) => p.rec.src.map((s) => s.id)))].filter((id) => !run.record(id));
     if (unsaid.length) throw new Error(`schema/sources.json has no ${unsaid.join(', ')}: a record names it as its source`);
     for (const h of built.held) run.caught(step.name, h.item, h.caught);
+    const selected: string[] = [];
     for (const p of built.places) {
       if (p.caught.length) run.caught(step.name, p.item ?? p.rec.id, p.caught);
+      // The registry already assigned the selected place's address to all incoming edges.
+      // Its own step still publishes the curated record, even when that step runs later.
+      const existing = run.record(p.rec.id);
+      if (existing?.prov.by.startsWith('ingest/selected-') && p.item && existing.ext?.wikidata === p.item) {
+        selected.push(`${p.item}: ${existing.id}`);
+        continue;
+      }
       gate.add(p.rec, { lines: p.lines, raw: p.raw });
     }
+    if (selected.length) built.report.set('Places already in a selected list', selected.sort());
     const result = gate.finish();
     run.report('places.md', 'Places: what came in, and what a person must look at', 'Written by the importer of places (contracts/places.md, section 9). A name in it is as the source writes it.', built.report);
     run.report('places-without-a-label.md', 'Places without a published name in Latin letters', 'Written by the importer of places (contracts/places.md, section 3.8). Each place passes the floor and has no record, because no source of the harvest gives it a name in Latin letters. After the first line each row is one line of JSON, for a tool. Cities come first, then units.', new Map([['', built.unnamed.length ? [`${built.unnamed.length} places`, ...built.unnamed] : []]]));

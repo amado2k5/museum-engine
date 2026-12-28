@@ -364,6 +364,29 @@ const NEXT = ['--on', '2026-12-28'], FIRST = { name: 'first-objects', run: 'sele
 /** Every file below a folder, with its text. */
 const below = (dir: string): Record<string, string> => Object.fromEntries((existsSync(dir) ? readdirSync(dir, { recursive: true, withFileTypes: true }) : []).filter((f) => f.isFile()).map((f) => { const p = join(f.parentPath, f.name); return [p.slice(dir.length + 1), readFileSync(p, 'utf8')] as const; }).sort());
 
+test('a place already in a later selected list keeps its curated record and address', (t) => {
+  const m = new TestMuseum(t, { places: true });
+  const order = m.json<{ steps: { name: string }[] }>('ingest/order.json');
+  m.write('ingest/order.json', { steps: order.steps.filter((s) => s.name !== 'places') });
+  m.list((list) => list.records.push({
+    id: 'place/test-harbour', kind: 'town', label: 'Test Harbour', imp: 1,
+    ext: { wikidata: { id: 'Q90000102', line: PART } },
+    src: [{ id: 'source/wikidata', line: PART }],
+  }));
+  const first = m.ingest();
+  assert.equal(first.code, 0, first.text);
+  const selected = m.record('place/test-harbour');
+  assert.equal(selected?.prov.by, 'ingest/selected-first');
+  m.write('ingest/order.json', order);
+  const second = m.ingest(NEXT);
+  assert.equal(second.code, 0, second.text);
+  assert.deepEqual(m.record('place/test-harbour'), selected);
+  assert.match(m.read('ingest/reports/places.md'), /Places already in a selected list/);
+  const before = m.snapshot();
+  assert.equal(m.ingest(NEXT).code, 0);
+  assert.deepEqual(m.snapshot(), before);
+});
+
 test('an import makes the places, a second one changes nothing, and an item that is gone takes its record with it', (t) => {
   const m = new TestMuseum(t, { places: true });
   const first = m.ingest();

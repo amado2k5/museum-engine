@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { ENGINE, MUSEUMS, hosting } from '../tools/lib/config.mjs';
+import { ENGINE, MUSEUMS, hosting, upperOf } from '../tools/lib/config.mjs';
 import { checkCallers, keepAwakeCron } from '../tools/workflows/callers.mjs';
 
 const slugs = Object.keys(MUSEUMS);
@@ -21,7 +21,9 @@ test('every museum gets the three callers, and each names only that museum', () 
       assert.match(text, new RegExp(`museum: ${slug}\\n`), `${slug} ${path}`);
       for (const other of slugs.filter((s) => s !== slug)) {
         assert.ok(!text.includes(`museum: ${other}\n`), `${slug} ${path} names ${other}`);
-        assert.ok(!text.includes(other.toUpperCase()), `${slug} ${path} names a secret of ${other}`);
+        // A name that holds the other one (NIGERIA, GUINEA_BISSAU) is taken out first: what is left must not name the other.
+        const left = upperOf(slug).includes(upperOf(other)) ? text.replaceAll(upperOf(slug), '') : text;
+        assert.ok(!left.includes(upperOf(other)), `${slug} ${path} names a secret of ${other}`);
       }
       assert.match(text, /secrets: inherit\n/);
       assert.match(text, /permissions:\n {2}contents: read\n/);

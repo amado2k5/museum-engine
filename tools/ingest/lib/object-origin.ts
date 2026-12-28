@@ -1,34 +1,72 @@
 // Where an object comes from (contracts/objects.md, section 4): the holder's place fields decide whether it is of the country of the
 // museum, and give its edge to a place. A place is joined by its identifier alone: the settings hold the hand table of word and
-// identifier. A word of doubt at a place gives no edge to it. No edge carries a caveat. Pure.
+// identifier. A statement gives an edge only when it is understood to its last word (`strange`): a word that nobody taught the importer
+// ("presumably", "copy after", "New York") may be a doubt or another land. No edge carries a caveat. Pure.
 import { placeReader, wordPattern, type Places } from './commons-places.ts';
 import type { Fact, HolderObject, PlaceSaid, PlaceSays } from './holders-read.ts';
 
 /** A row of the table `places` of `ingest/objects.json`: the word, the name beside the identifier in the file of the line, the identifier. */
 export type PlaceRow = { word: string; name: string; id: string; line: string };
-export type OriginSettings = Places & { cultures: string[]; places: PlaceRow[] };
+export type OriginSettings = Places & { cultures: string[]; places: PlaceRow[]; /** Words that a person read beside a place, and that take nothing from it: another name ("hadatu"), a part of a town. */ beside?: string[] };
 export type Origin = 'home' | 'both' | 'elsewhere' | 'culture' | 'held';
 export type Edge = [predicate: 'found_at' | 'made_in' | 'minted_at' | 'from_place', row: PlaceRow];
 export type Decided = {
   origin: Origin; edges: Edge[]; facts: Fact[];
   /** Place words of an object of the country that have no row of the table, and Wikidata numbers that have none. */
   unknown: string[];
-  /** The words wider than the joined place that the table does not know ("Denizli" for "Turkey: Denizli, Antioch"): another town may have its name. */
+  /** The places that were not joined because a word beside them is not understood ("Denizli" for "Turkey: Denizli, Antioch"). */
   beside: string[];
   /** The most exact place word of the object joins, without a word of doubt (step 3 of section 11). */
   exact: boolean;
 };
 
-/** Words of doubt, at a place. "Likely" is one: it says no more than "probably". */
+/**
+ * The words of doubt that are understood: they say at which place the doubt stands, so that a wider place keeps its edge ("Syria, probably from Palmyra"). They are
+ * no guard: a doubt in any other word is not understood, and the whole statement gives no edge.
+ */
 export const DOUBT = /(?<![\p{L}])(?:probably|possibly|perhaps|likely|said to be|uncertain|not certain|reportedly)(?![\p{L}])|\?|(?<![\p{L}])or(?![\p{L}])/iu;
 /** A thing from near a town is not from the town. "Near East" is a name. */
-const NEAR = /(?<![\p{L}])(?:near(?![\s-]*east)|vicinity of)(?![\p{L}])/iu;
+export const NEAR = /(?<![\p{L}])(?:near(?![\s-]*east)|vicinity of)(?![\p{L}])/iu;
 /** A bracket that holds a doubt and nothing else ("Syria(?)", "Aleppo (probably)"): it speaks of the words before it. */
 const DOUBT_ALONE = /^\s*(?:\?|probably|possibly|perhaps|likely|uncertain|not certain|reportedly)\s*\??\s*$/i;
 /** Two places in one part ("Syria/Turkey", "Damascus and Homs"): it names neither alone. */
 const SEVERAL = /\/|&|(?<![\p{L}])and(?![\p{L}])/iu;
 const PREDICATE: Partial<Record<PlaceSays, Edge[0]>> = { found: 'found_at', made: 'made_in', minted: 'minted_at', origin: 'from_place' };
 const FACT: Record<PlaceSays, string | undefined> = { found: 'find place', made: 'place of origin', minted: 'place of origin', origin: 'place of origin', used: 'place used', collected: 'place collected', depicted: undefined };
+
+// ── What is understood beside a place. ───────────────────────────────────────────────────────────────────
+
+/** Lands that hold the countries of the museums, and states of the past: they stand before a place and take nothing from it. */
+const WIDER = ['asia', 'western asia', 'southwest asia', 'southwestern asia', 'near east', 'middle east', 'arabian peninsula', 'africa', 'north africa', 'southeast asia', 'byzantium'];
+/** Words of form: sides of the wind, the kind of a place, the small words between two names. */
+const FORM = ['north', 'northern', 'south', 'southern', 'east', 'eastern', 'west', 'western', 'northeast', 'northeastern', 'northwest', 'northwestern', 'southeast', 'southeastern', 'southwest', 'southwestern', 'central',
+  'from', 'in', 'of', 'the', 'and', 'or', 'al', 'el', 'ar', 'as', 'ash', 'ad', 'an', 'at', 'az', 'ancient', 'modern', 'present', 'day', 'now', 'today', 'city', 'town', 'village', 'region', 'province', 'governorate', 'district', 'republic', 'arab republic', 'islamic republic'];
+const DOUBTS = ['probably', 'possibly', 'perhaps', 'likely', 'said to be', 'uncertain', 'not certain', 'reportedly', 'near', 'vicinity of'];
+/** Words that say when, and never where. */
+const WHEN = ['early', 'earlier', 'middle', 'mid', 'late', 'later', 'first', 'second', 'third', 'fourth', 'last', 'half', 'quarter', 'beginning', 'end', 'before', 'about', 'circa', 'ca', 'c', 'century', 'centuries', 'millennium', 'bce', 'ce', 'bc', 'ad', 'ah', 'b.c', 'a.d', 'b.c.e', 'c.e',
+  'period', 'periods', 'dynasty', 'empire', 'sultanate', 'caliphate', 'reign', 'age', 'bronze age', 'iron age', 'or', 'and', 'to', 'of', 'the', 'in',
+  'neolithic', 'hittite', 'assyrian', 'neo-assyrian', 'babylonian', 'achaemenid', 'hellenistic', 'greek', 'parthian', 'roman', 'byzantine', 'sasanian', 'sassanian', 'islamic', 'umayyad', 'abbasid', 'fatimid', 'zangid', 'ayyubid', 'mamluk', 'seljuk', 'ilkhanid', 'timurid', 'safavid', 'mughal', 'ottoman'];
+const WHEN_WORDS = wordPattern(WHEN);
+/** The name of a period or a reign that no list has: "Burji Mamluk period", "Reign of Rassid Imams". At most two names, so that no sentence passes. */
+const NAMED_TIME = /^(?:(?:[Ee]arly|[Mm]iddle|[Mm]id|[Ll]ate) )?\p{Lu}[\p{L}'’]+(?: \p{Lu}[\p{L}'’]+)? (?:[Pp]eriod|[Dd]ynasty)$|^[Rr]eign of \p{Lu}[\p{L}'’]+(?: \p{Lu}[\p{L}'’]+)?$/u;
+/** "1171", "12th", "200s". */
+const ORDINAL = /\d+(?:st|nd|rd|th|s)?(?![\p{L}\d])/giu;
+const all = (re: RegExp): RegExp => new RegExp(re.source, 'giu');
+const letters = (t: string): boolean => /\p{L}/u.test(t);
+/** A text that says when and not where: "Ayyubid period (1171–1260)", "late 8th - early 9th centuries", "Roman". */
+const isTime = (text: string): boolean => {
+  if (!/[\p{L}\d]/u.test(text)) return false;
+  const plain = text.replace(ORDINAL, ' ');
+  return plain.split(/\s+or\s+|[()?]/).map((t) => t.trim()).every((t) => NAMED_TIME.test(t) || !letters(t.replace(all(WHEN_WORDS), ' ')));
+};
+type Known = (text: string) => string;
+/** The parts of an entry in the order of the holder: commas and colons divide them, but not inside a bracket. */
+const partsOf = (text: string): string[] => text.split(/[,:](?![^([]*[)\]])/).map((t) => t.trim()).filter(Boolean);
+/** What stays of an entry when every understood word is taken out: '' for a statement that is wholly understood. */
+function strangeTo(s: OriginSettings): Known {
+  const known = all(wordPattern([...new Set([...s.home, ...s.places.map((r) => r.word), ...s.cultures, ...(s.beside ?? []), ...WIDER, ...FORM, ...DOUBTS, ...WHEN])]));
+  return (text) => partsOf(text).filter((t) => !isTime(t)).map((t) => t.replace(known, ' ').replace(ORDINAL, ' ').replace(/[^\p{L}\p{N}'’-]+/gu, ' ').trim()).filter((t) => /[\p{L}\p{N}]/u.test(t)).join(', ');
+}
 
 // ── Names that hold the word of a country and mean another land ("Syria-Palestine", "Greater Syria"). ─────
 
@@ -62,13 +100,15 @@ type Part = { text: string; doubt: boolean };
  * in "Syria, probably from Palmyra" and in "Possibly Raqqa, Syria" the town alone.
  */
 function parts(p: PlaceSaid, text: string): Part[] {
-  const said = text.split(/[,:](?![^([]*[)\]])/).map((t) => t.trim()).filter(Boolean);
+  const said = partsOf(text);
   if (p.narrowFirst) said.reverse();
   let doubt = p.doubt !== undefined;
   return said.flatMap((t) => {
     const inside = [...t.matchAll(/[([]([^)\]]*)[)\]]/g)].map((m) => m[1]!.trim()).filter(Boolean);
     const alone = inside.some((x) => DOUBT_ALONE.test(x));
     const own = t.replace(/[([][^)\]]*[)\]]?/g, ' ').replace(/\s+/g, ' ').trim();
+    // When a thing was made says nothing of where: "Roman or Byzantine, Syria" is in no doubt about Syria.
+    if (own && isTime(own) && inside.every((x) => DOUBT_ALONE.test(x) || isTime(x))) return [];
     doubt ||= alone || DOUBT.test(own) || NEAR.test(own);
     const host: Part = { text: own, doubt };
     // The word of doubt in a bracket speaks of the bracket alone: "Aleppo (possibly Homs)".
@@ -96,32 +136,40 @@ type Entry = {
   /** A more exact part than the first of `sure` stands in doubt. */
   doubted: boolean;
   words: string[]; unknown: string[]; beside: string[];
+  /** It says when and not where. */
+  time?: boolean;
 };
 type Inside = (a: PlaceRow, b: PlaceRow) => boolean;
 
-function entryOf(p: PlaceSaid, text: string, places: readonly PlaceRow[], inside: Inside): Entry {
+/** What the holder says before the place and the importer understands: "Attributed to" is a judgement of the holder, and stands with the place in the fact. */
+const SAID = /^attributed to$/i;
+
+function entryOf(p: PlaceSaid, text: string, places: readonly PlaceRow[], inside: Inside, strange: Known): Entry {
+  const odd = [...(p.said !== undefined && !SAID.test(p.said) ? [p.said] : []), ...(p.doubt === undefined && strange(text) ? [text] : [])];
   if (p.wikidata) {
     // The holder gives the number of the place itself (Rijksmuseum): no word is read for the join.
     const hit = places.find((r) => r.id === p.wikidata);
+    if (hit && odd.length) return { sure: [], exact: false, doubted: false, words: [p.wikidata], unknown: [], beside: [`${hit.word}, beside "${odd.join(', ')}"`] };
     const sure = p.doubt === undefined && !DOUBT.test(p.text) && !NEAR.test(p.text);
     return { sure: hit && sure ? [hit] : [], exact: Boolean(hit) && sure, doubted: Boolean(hit) && !sure, words: [p.wikidata], unknown: hit ? [] : [`${p.wikidata} (${p.text})`], beside: [] };
   }
   const out: Entry = { sure: [], exact: false, doubted: false, words: [], unknown: [], beside: [] };
-  for (const [i, part] of parts(p, text).reverse().entries()) {
+  const said = parts(p, text).reverse();
+  if (!said.length) return { ...out, time: true };
+  for (const [i, part] of said.entries()) {
     out.words.push(part.text.toLowerCase());
     const hit = rowOf(part.text, places);
     if (i === 0) out.exact = Boolean(hit) && !part.doubt;
     if (part.doubt) { if (!out.sure.length) out.doubted = true; continue; }
-    if (hit) { if (!out.sure.some((r) => r.id === hit.id)) out.sure.push(hit); } else (out.sure.length ? out.beside : out.unknown).push(part.text);
+    if (hit) { if (!out.sure.some((r) => r.id === hit.id)) out.sure.push(hit); } else if (!out.sure.length) out.unknown.push(part.text);
   }
+  // One word that is not understood, and the statement gives no edge at all.
+  if (odd.length && out.sure.length) return { ...out, sure: [], exact: false, beside: [`${out.sure[0]!.word}, beside "${[...new Set(odd.map((t) => (t === text ? strange(t) : t)))].join(', ')}"`] };
   // Where the museum's own records say which place lies in which, they are asked, whatever the order of the words.
   const nearest = out.sure.find((r) => out.sure.every((o) => o === r || inside(r, o)));
   if (nearest) out.sure = [nearest, ...out.sure.filter((r) => r !== nearest)];
   return out;
 }
-
-/** Words of a field of culture that name a time or a people and no place: "Byzantine period", "Mamluk", "12th century". */
-const NO_PLACE = /period|dynasty|century|millennium|empire|sultanate|caliphate|reign|culture|\d/i;
 
 /**
  * The place that all entries of one sort agree on. Entries of which one holds the other are one ("Syria" and "Syria: Damascus"); of others
@@ -136,10 +184,12 @@ function agreed(entries: readonly Entry[], inside: Inside): { row?: PlaceRow; ex
 }
 
 /** `inside`: whether the place of one row lies in that of another, by the records of the museum. */
-export function objectOrigin(o: Pick<HolderObject, 'places' | 'cultures'>, settings: OriginSettings, { inside = () => false }: { inside?: Inside } = {}): Decided {
+export function objectOrigin(o: Pick<HolderObject, 'places' | 'cultures' | 'maker'>, settings: OriginSettings, { inside = () => false }: { inside?: Inside } = {}): Decided {
   const lands = NAMESAKES.filter((w) => !settings.home.includes(w));
   const land = wordPattern(lands);
+  const entriesOf = (p: PlaceSaid): Entry[] => (p.wikidata ? [p.text] : p.text.split(p.list ? /[;,]/ : /;/).map((t) => t.trim()).filter(Boolean)).map((t) => entryOf(p, t, settings.places, inside, strange));
   const read = placeReader({ home: settings.home, elsewhere: [...settings.elsewhere, ...lands] });
+  const strange = strangeTo(settings);
   const lists = [...settings.home, ...settings.places.map((r) => r.word)];
   const classOf = (texts: string[]): ReturnType<typeof read>['cls'] => {
     const cls = read(texts).cls;
@@ -153,7 +203,15 @@ export function objectOrigin(o: Pick<HolderObject, 'places' | 'cultures'>, setti
   const byFrom = from.length ? classOf(from.map(textOf)) : 'neither';
   // "Made in: possibly Italy. Collected in: Syria": the holder does not say for certain that it is made elsewhere.
   const perhaps = byFrom === 'elsewhere' && from.every((p) => p.doubt !== undefined || DOUBT.test(p.text)) && classOf(places.map(textOf)) === 'both';
-  const answer = perhaps ? 'both' : byFrom !== 'neither' ? byFrom : classOf(places.length ? places.map(textOf) : o.cultures);
+  const said = perhaps ? 'both' : byFrom !== 'neither' ? byFrom : classOf(places.length ? places.map(textOf) : o.cultures);
+  // Where a coin was struck and where it was found are two statements, and one is no doubt of the other.
+  const apart = said === 'both' && from.some((p) => p.says === 'minted') && from.some((p) => p.says === 'found');
+  const homely = (says: PlaceSays): boolean => classOf(from.filter((p) => p.says === says).map(textOf)) === 'home';
+  const split = apart && (homely('minted') || homely('found'));
+  // The words on the maker and the culture never bring a thing in; they take from a place that the holder gives beside them ("Syria", and "Roman; Syria or Egypt").
+  const maker = o.maker ? entriesOf({ text: o.maker, says: 'origin' }).filter((e) => !e.time) : [];
+  const makerElsewhere = said === 'home' && maker.length > 0 && classOf([...places.map(textOf), o.maker!]) === 'both';
+  const answer = split ? 'home' : makerElsewhere ? 'both' : said;
   const origin: Origin = answer !== 'neither' ? answer
     : o.cultures.some((c) => wordPattern(settings.cultures).test(c)) ? 'culture' : 'held';
 
@@ -171,24 +229,27 @@ export function objectOrigin(o: Pick<HolderObject, 'places' | 'cultures'>, setti
 
   const edges: Edge[] = [];
   const unknown: string[] = [], beside: string[] = [];
-  let exact = false;
+  let exact = false, doubtOfMaker = false;
   if (origin === 'home') {
     for (const says of ['found', 'made', 'minted', 'origin'] as const) {
       // "Comes from" says less than a find or a making: it stands only where neither is said.
       if (says === 'origin' && edges.length) break;
-      const entries = places.filter((p) => p.says === says)
-        .flatMap((p) => (p.wikidata ? [p.text] : p.text.split(p.list ? /[;,]/ : /;/).map((t) => t.trim()).filter(Boolean)).map((t) => ({ p, e: entryOf(p, t, settings.places, inside) })))
-        // A period in the list of cultures is no second place.
-        .filter(({ p, e }) => !(p.culture && !e.sure.length && !e.doubted && e.words.every((w) => NO_PLACE.test(w)))).map((x) => x.e);
-      if (!entries.length) continue;
-      for (const e of entries) unknown.push(...e.unknown);
+      if (split && !homely(says)) continue;
+      // A period is no second place.
+      const own = places.filter((p) => p.says === says).flatMap(entriesOf).filter((e) => !e.time);
+      if (!own.length) continue;
+      const entries = says === 'origin' ? [...own, ...maker] : own;
+      for (const e of own) unknown.push(...e.unknown);
+      for (const e of entries) beside.push(...e.beside);
       const got = agreed(entries, inside);
+      if (entries !== own && !got.row) doubtOfMaker = agreed(own, inside).row !== undefined;
       exact = got.exact;
       if (!got.row) continue;
-      beside.push(...entries.filter((e) => e.sure[0]?.id === got.row!.id).flatMap((e) => (e.beside.length ? [`${got.row!.word}, beside "${e.beside.join(', ')}"`] : [])));
       const predicate = entries.some((e) => e.doubted) ? 'from_place' : PREDICATE[says]!;
       if (edges.length < 2 && !edges.some(([p]) => p === predicate)) edges.push([predicate, got.row]);
     }
   }
+  // What took the edge away stands with the place, in the holder's words.
+  if (makerElsewhere || doubtOfMaker) add('place of origin', o.maker!);
   return { origin, edges, facts, unknown, beside, exact };
 }

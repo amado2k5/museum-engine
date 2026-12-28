@@ -12,6 +12,11 @@
    "stage": "places"
   },
   {
+   "name": "im",
+   "run": "im",
+   "stage": "im"
+  },
+  {
    "name": "first-objects",
    "run": "selected",
    "stage": "objects",

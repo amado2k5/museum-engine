@@ -46,7 +46,7 @@
    - `influenced`, `site_of` and `parent_of` in the right direction; a target that was not copied; a target that a later step makes (the relation stands at the end of the run);
    - a Companion gets `no-depiction`; `contested`; a record with `perspectives` has no `desc`;
    - a person known only by `lived_in` is copied;
-   - a copied record with an end before its start is copied as it is, and stands in `im-suggestions.md`;
+   - a record with an end before its start is copied without the two dates, and stands in `im-suggestions.md` with both dates and their source (decided on 27 December 2026, QUESTIONS.md);
    - no outline in `schema/geo/`: the step stops and names it;
    - a person who may be living loses kin, day of birth and `desc`;
    - a deleted file whose number stands on a record of today is **not** removed; one that is gone is; a person of another importer with that number is held back;

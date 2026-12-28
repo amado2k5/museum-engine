@@ -78,6 +78,14 @@ test('a statement that closes the work is never open, in any language, whatever 
   for (const s of ['Not in copyright', 'CC BY 4.0', 'NYU has researched copyright requirements']) assert.ok(!closes(s), s);
 });
 
+test('a statement that names data and pictures apart: what it says of the data opens no picture', () => {
+  for (const s of ['CC0 1.0 (data); images: contact the museum', 'Data CC0 1.0; images: contact the museum', 'CC0 1.0 for data. Photographs are available by request', 'CC0 1.0 (dataset)']) {
+    const v = of('cc0', s);
+    assert.deepEqual([mayCopy(v, 'picture'), mayCopy(v, 'data')], [false, true], s);
+  }
+  for (const s of ['CC0 1.0 (data); images: CC0 1.0', 'Data and images: CC0 1.0', 'CC0 1.0 (Open Access data)', 'CC0 1.0 (open data); photograph by A. Person']) assert.ok(mayCopy(of('cc0', s), 'picture'), s);
+});
+
 test('data is no picture, and a typeface is nothing else', () => {
   const verdict = (copied: 'yes' | 'data' | 'fonts' | 'no', look?: string) => ({ cls: 'x', copied, ...(look ? { look } : {}) });
   assert.deepEqual((['picture', 'text', 'data', 'font'] as const).map((u) => mayCopy(verdict('yes'), u)), [true, true, true, false]);
@@ -313,4 +321,14 @@ test('the rows of the notes and of the lands are read strictly, and the list of 
     assert.match(f[0]!, why);
   }
   assert.deepEqual([sheetBox('NI 37-9'), sheetBox('SA 54-1'), sheetBox('NI 37-17')], [[36, 33, 37.5, 34], [138, -1, 139.5, 0], undefined]);
+});
+
+test('a scan of the library is under the guard whatever a harvest calls its source', () => {
+  const line = { local_path: 'maps/kashmir/kashmir_disputed_2003.jpg', license_class: 'us-gov', license: 'Public domain (US government work)' };
+  for (const from of [{ source: 'ut-austin-pcl' }, { source: 'another-name', source_url: 'https://maps.lib.utexas.edu/maps/a.jpg' }]) {
+    const v = classOfLine({ ...line, ...from });
+    assert.equal(v.copied, 'no');
+    assert.match(v.look ?? '', /a scan of the University of Texas/);
+  }
+  assert.equal(classOfLine({ ...line, source: 'another-library', source_url: 'https://example.org/lib.utexas.edu/a.jpg' }).copied, 'yes');
 });

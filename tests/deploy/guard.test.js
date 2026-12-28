@@ -14,10 +14,10 @@ import { mediaKey, publishMedia } from '../../tools/deploy/publish-media.mjs';
 import { publishTiles, tileKey } from '../../tools/deploy/publish-tiles.mjs';
 import { keyOf, keysOf, publish } from '../../tools/deploy/publish.mjs';
 import { CLOSED_PREFIXES, MUSEUMS } from '../../tools/lib/config.mjs';
-import { MUSEUM, SLUG, TEST_ENDPOINT, fakeS3, makeFixture, testStore } from './helpers.js';
+import { MUSEUM, REGISTERED, SLUG, TEST_ENDPOINT, fakeS3, makeFixture, testStore } from './helpers.js';
 
-/** The eight museums that the engine serves. */
-const EIGHT = Object.keys(MUSEUMS).filter((slug) => slug !== SLUG);
+/** The museums that the engine serves. */
+const EVERY = Object.keys(MUSEUMS).filter((slug) => slug !== SLUG);
 /** Plain, whole keys of a museum: what a folder of it really holds. */
 const PLAIN = ['site/index.html', 'site/assets/site.css', 'site/.well-known/security.txt', 'media/met/1-960.avif', 'tiles/land.pmtiles', '_meta/manifest.json', '_meta/redirects.json', '_meta/deploys/20261224T101500Z-04944d0.json'];
 
@@ -34,16 +34,17 @@ test('a key outside the folder of the museum is refused', () => {
 });
 
 test('a plain key inside the folder passes, for every museum', () => {
-  assert.equal(EIGHT.length, 8);
+  assert.deepEqual(EVERY, REGISTERED);
   assert.deepEqual([...FOLDERS], ['site', 'media', 'tiles', '_meta']);
-  for (const slug of [...EIGHT, SLUG]) for (const rest of PLAIN) assert.equal(assertKey(`${slug}/${rest}`, slug), `${slug}/${rest}`);
+  for (const slug of [...EVERY, SLUG]) for (const rest of PLAIN) assert.equal(assertKey(`${slug}/${rest}`, slug), `${slug}/${rest}`);
 });
 
 test('no museum may touch the folder of another, a closed folder, or the root of the bucket', () => {
   assert.deepEqual([...CLOSED_PREFIXES], ['egypt/', 'morocco/']);
-  for (const slug of EIGHT) {
-    const others = [...EIGHT.filter((other) => other !== slug).map((other) => `${other}/`), `${SLUG}/`, ...CLOSED_PREFIXES, ''];
-    assert.equal(others.length, 11);
+  for (const slug of EVERY) {
+    const others = [...EVERY.filter((other) => other !== slug).map((other) => `${other}/`), `${SLUG}/`, ...CLOSED_PREFIXES, ''];
+    // Every museum but this one, the test museum, the two closed folders and the root.
+    assert.equal(others.length, REGISTERED.length - 1 + 4);
     for (const folder of others) {
       for (const rest of PLAIN) {
         assert.throws(() => assertKey(`${folder}${rest}`, slug), /refusing to touch/, `${slug} -> ${folder}${rest}`);
@@ -73,14 +74,14 @@ test('a closed folder is refused by name, even when it is asked for as the museu
 /** What sits in the bucket of the tests before a tool runs: a file of every museum, and one at the root. */
 function sharedBucket() {
   const s3 = fakeS3();
-  const theirs = [...EIGHT.map((slug) => `${slug}/`), ...CLOSED_PREFIXES].flatMap((folder) => [`${folder}site/index.html`, `${folder}_meta/manifest.json`, `${folder}media/met/1-960.avif`]).concat('index.html');
+  const theirs = [...EVERY.map((slug) => `${slug}/`), ...CLOSED_PREFIXES].flatMap((folder) => [`${folder}site/index.html`, `${folder}_meta/manifest.json`, `${folder}media/met/1-960.avif`]).concat('index.html');
   for (const key of theirs) s3.objects.set(`islam-museum-uat/${key}`, { bytes: Buffer.from(`bytes of ${key}`), contentType: 'text/plain', cacheControl: null, etag: '"x"' });
   return { s3, theirs };
 }
 
 test('the store of a museum makes no request for a key of another: not a read, a write or a delete', async () => {
   const { s3, theirs } = sharedBucket();
-  for (const slug of EIGHT) {
+  for (const slug of EVERY) {
     const store = testStore(s3, { slug });
     for (const key of [...theirs.filter((key) => !key.startsWith(`${slug}/`)), ...OUTSIDE.filter((key) => typeof key === 'string')]) {
       await assert.rejects(store.readJson(key), /refusing to touch/, key);
@@ -97,7 +98,7 @@ test('the three publishers and their deletes stay inside the folder of the museu
   const fx = await makeFixture();
   t.after(fx.remove);
   const quiet = { log: () => {}, pause: async () => {}, sameKeySpacingMs: 0 };
-  for (const slug of EIGHT) {
+  for (const slug of EVERY) {
     assert.equal(keyOf('index.html', slug), `${slug}/site/index.html`);
     assert.equal(mediaKey('met/1-960.avif', slug), `${slug}/media/met/1-960.avif`);
     assert.equal(tileKey('land.pmtiles', slug), `${slug}/tiles/land.pmtiles`);

@@ -1,0 +1,9 @@
+id: building/test-tomb-of-the-hill
+class: building
+kind: tomb
+label: {en: "Test Tomb of the Hill"}
+relations:
+  - {type: located_in, target: place/test-hill-of-learning}
+external_ids: {wikidata: Q90000105}
+sources: [source/test-chronicle]
+status: {review: draft}

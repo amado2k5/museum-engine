@@ -4,6 +4,8 @@
 // A record may name another one that is not there: a step names what a later step brings, or the harvest withdrew it. Such an
 // edge, picture or stop is OPEN. It is not written into data/; it waits in `ingest/state.json` with its place in the list, and is
 // written when the other record stands. So the records do not depend on how often, or in how many runs, the steps ran.
+// An edge can name a record that nobody has an address for yet, by its Wikidata number: `wikidata:Q43347`. It leads to the record that has the number
+// (`ext.wikidata`) once a step has made one, and waits until then.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DATA } from '../../lib/paths.ts';
@@ -23,6 +25,8 @@ type State = {
   open: Record<string, Open>;
 };
 const targetOf = (list: (typeof LISTS)[number], entry: unknown): string | undefined => (list === 'rel' ? (entry as [string, string])[1] : list === 'img' ? entry as string : (entry as { id?: string }).id);
+/** The Wikidata number that an edge names in the place of a record. */
+export const numberIn = (to: string): string | undefined => (to.startsWith('wikidata:') ? to.slice(9) : undefined);
 const sorted = <T>(o: Record<string, T>): Record<string, T> => Object.fromEntries(Object.keys(o).sort().map((k) => [k, o[k]!]));
 
 export class Shards {
@@ -30,6 +34,8 @@ export class Shards {
   readonly recs = new Map<string, Rec>();
   private shard = new Map<string, string>();
   private touched = new Set<string>();
+  /** The record of each Wikidata number; made when an edge asks, and again after a change. */
+  private numbered?: Map<string, string>;
   private state: State = { shards: {}, heirs: {}, open: {} };
 
   static load(dir: string = DATA, stateFile: string = STATE): Shards {
@@ -63,7 +69,7 @@ export class Shards {
   /** What of a record can stand today, and what is open. */
   private split(rec: Rec): { rec: Rec; open?: Open } {
     let open: Open | undefined;
-    let out = rec;
+    let out = rec = this.found(rec);
     for (const k of LISTS) {
       const list = (rec as Lists)[k] as unknown[] | undefined;
       if (!list) continue;
@@ -82,17 +88,36 @@ export class Shards {
     return { rec: out, ...(open ? { open } : {}) };
   }
 
+  /** The record with the edges that name a number led to the records that have it. An edge to the record itself, or one that stands there already, is left out. */
+  private found(rec: Rec): Rec {
+    if (!rec.rel?.some((e) => numberIn(e[1]) && this.heirOf(e[1]))) return rec;
+    const rel: NonNullable<Rec['rel']> = [];
+    const there = new Set(rec.rel.map((e) => `${e[0]} ${e[1]}`));
+    for (const e of rec.rel) {
+      const to = numberIn(e[1]) && this.heirOf(e[1]);
+      if (!to) { rel.push(e); continue; }
+      if (to === rec.id || there.has(`${e[0]} ${to}`)) continue;
+      there.add(`${e[0]} ${to}`);
+      rel.push(e[2] ? [e[0], to, e[2]] : [e[0], to]);
+    }
+    const { rel: _, ...rest } = rec;
+    return JSON.parse(recordLine({ ...rest, ...(rel.length ? { rel } : {}) } as Rec)) as Rec;
+  }
+
   /** Every record as it is written today. */
   view(): Map<string, Rec> { return new Map([...this.recs].map(([id, r]) => [id, this.split(r).rec])); }
   seen(id: string): Rec | undefined { const r = this.recs.get(id); return r && structuredClone(this.split(r).rec); }
   /** What is open, as sentences for a person. */
   openRows(): string[] {
-    return [...this.recs.values()].flatMap((r) => {
+    // Of the edges to a number one row is enough: a person can do nothing about one of them.
+    let numbers = 0;
+    const rows = [...this.recs.values()].flatMap((r) => {
       const { open } = this.split(r);
-      return [...(open?.rel ?? []).map(([, e]) => { const [p, to] = e as [string, string]; return `\`${r.id}\`: the edge ${p} to \`${to}\` is left out: there is no such record`; }),
+      return [...(open?.rel ?? []).filter(([, e]) => !numberIn((e as [string, string])[1]) || !++numbers).map(([, e]) => { const [p, to] = e as [string, string]; return `\`${r.id}\`: the edge ${p} to \`${to}\` is left out: there is no such record`; }),
         ...(open?.img ?? []).map(([, id]) => `\`${r.id}\`: the picture \`${id as string}\` is left out: ${this.recs.has(id as string) ? 'it is not shown' : 'there is no such record'}`),
         ...(open?.stops ?? []).map(([, s]) => `\`${r.id}\`: the stop \`${(s as { id: string }).id}\` is left out: there is no such record`)];
     }).sort();
+    return numbers ? [...rows, `${numbers} edge(s) lead to a Wikidata number that no record of the museum has yet; they are written when a step makes the record`] : rows;
   }
 
   shardOf(id: string): string | undefined { return this.shard.get(id); }
@@ -105,7 +130,12 @@ export class Shards {
     if (whole) for (const [id, h] of Object.entries(this.state.heirs)) if (h.step === `${step}/${source}`) delete this.state.heirs[id];
     for (const [id, to] of heirs) this.state.heirs[id] = { to, step: `${step}/${source}` };
   }
-  heirOf(id: string): string | undefined { return this.recs.has(id) ? undefined : this.state.heirs[id]?.to; }
+  heirOf(id: string): string | undefined {
+    const q = numberIn(id);
+    if (q === undefined) return this.recs.has(id) ? undefined : this.state.heirs[id]?.to;
+    if (!this.numbered) { this.numbered = new Map(); for (const r of this.recs.values()) { const n = r.ext?.wikidata, was = n && this.numbered.get(n); if (n && (!was || r.id < was)) this.numbered.set(n, r.id); } }
+    return this.numbered.get(q);
+  }
 
   /** Puts a record in. It counts as a change only when its line differs. True: it does. */
   put(rec: Rec, source: string = this.shard.get(rec.id) ?? ''): boolean {
@@ -114,6 +144,7 @@ export class Shards {
     const old = this.recs.get(rec.id);
     if (old && this.shard.get(rec.id) === source && JSON.stringify(old) === JSON.stringify(next)) return false;
     this.recs.set(rec.id, next);
+    this.numbered = undefined;
     this.shard.set(rec.id, source);
     this.touched.add(`${classOf(rec.id)}/${source}`);
     return true;
@@ -123,6 +154,7 @@ export class Shards {
     const source = this.shard.get(id);
     if (source === undefined) return;
     this.recs.delete(id);
+    this.numbered = undefined;
     this.shard.delete(id);
     this.touched.add(`${classOf(id)}/${source}`);
   }
@@ -159,7 +191,9 @@ export class Shards {
   }
 
   /** An edge to a record that stands under another id leads to that one. */
-  private led(r: Rec): Rec {
+  private led(rec: Rec): Rec {
+    const r = this.found(rec);
+    if (r !== rec) { this.recs.set(r.id, r); this.touched.add(`${classOf(r.id)}/${this.shard.get(r.id)!}`); }
     if (!r.rel?.some((e) => this.heirOf(e[1]))) return r;
     const next = { ...r, rel: r.rel.map((e): typeof e => { const to = this.heirOf(e[1]); return to && to !== r.id ? (e[2] ? [e[0], to, e[2]] : [e[0], to]) : e; }) };
     this.recs.set(r.id, next);

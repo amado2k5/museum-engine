@@ -1,6 +1,10 @@
 {
   "about": "The scans of printed maps of the University of Texas (source pcl-maps). The library says for all of them only that most are in the public domain, so the maker decides: contracts/maps.md, section 7a. Decided by the founder on 26 December 2026. A museum cannot change this list. `library` is the statement of the library, letter for letter. `with_the_work` and `after_the_maker` are the only words that may stand beside \"U.S. government work\" and behind the maker, read in the lines of four museums on 27 December 2026; every other word waits for a person.",
-  "source": "pcl-maps",
+  "sources": [
+    "pcl-maps",
+    "ut-austin-pcl"
+  ],
+  "host": "lib.utexas.edu",
   "folder": "maps/pcl/",
   "library": "Public domain (University of Texas Libraries, Perry-Castañeda Library Map Collection FAQ: 'Most of the maps scanned ... are in the public domain. No permissions are needed to copy them'; this map is not marked as copyrighted; credit 'University of Texas Libraries')",
   "agencies": [

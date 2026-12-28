@@ -91,10 +91,10 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       # The other job has no browser, and these tests are skipped there.
-      - name: Run the tests of the browser check
+      - name: Run the tests that open a browser
         env:
           MUSEUM_ROOT: fixture
-        run: node --test tests/browser.test.ts
+        run: node --test tests/browser.test.ts tests/map-scripts.test.js
 
       - name: Build the test museum
         env:

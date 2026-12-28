@@ -38,7 +38,7 @@ const NOT_THE_PICTURE = pattern(CLASS_TABLE.not_the_picture);
 const DENIED = pattern(CLASS_TABLE.denied);
 
 /** The scans of printed maps of the University of Texas: the maker of the map decides (contracts/maps.md, section 7a). */
-const PCL = JSON.parse(readFileSync(join(ENGINE, 'schema', 'pcl-maps.json'), 'utf8')) as { source: string; folder: string; library: string; agencies: string[]; with_the_work: string[]; after_the_maker: string[]; historical: string; closed: Record<string, string> };
+const PCL = JSON.parse(readFileSync(join(ENGINE, 'schema', 'pcl-maps.json'), 'utf8')) as { sources: string[]; host: string; folder: string; library: string; agencies: string[]; with_the_work: string[]; after_the_maker: string[]; historical: string; closed: Record<string, string> };
 const AGENCY = `(?:${PCL.agencies.map(literal).join('|')})`;
 const PCL_AGENCY = new RegExp(`(?<![\\p{L}\\p{N}])${AGENCY}(?![\\p{L}\\p{N}])`, 'u');
 /** "Producer: <agency>, <title> (U.S. government work)." and nothing else but the words of the list. */
@@ -68,6 +68,10 @@ function pclFault(line: Pick<ManifestLine, 'license' | 'license_class' | 'local_
   return undefined;
 }
 
+/** Whether a line is a scan of that library: by the name of its source, and by its address, because a harvest may give the source another name. */
+export const ofTheLibrary = (line: Partial<Pick<ManifestLine, 'source' | 'source_url'>>): boolean => PCL.sources.includes(line.source ?? '')
+  || new RegExp(`^https?://(?:[^/]+\\.)?${literal(PCL.host)}(?:[:/]|$)`, 'i').test(line.source_url ?? '');
+
 /** What a line says of the maker: the words after the statement of the library, which ends with its credit. */
 const makerOf = (line: Pick<ManifestLine, 'license'>): string => {
   const end = PCL.library.slice(PCL.library.lastIndexOf('credit '));
@@ -96,7 +100,7 @@ export type Doubt = 'no known restrictions' | 'public domain without a reason' |
  * Wikimedia Commons names (pd-reason.ts): with it a line of the class `pd` passes the test that its own statement names one. Every other test stays.
  */
 export function classOfLine(
-  line: Pick<ManifestLine, 'license' | 'license_class'> & Partial<Pick<ManifestLine, 'source' | 'local_path'>>, read: (statement: string) => Licence = normaliseLicence,
+  line: Pick<ManifestLine, 'license' | 'license_class'> & Partial<Pick<ManifestLine, 'source' | 'source_url' | 'local_path'>>, read: (statement: string) => Licence = normaliseLicence,
   law: boolean = Boolean((schema('licences').classes.official as { law?: string }).law?.trim()), named?: PdReason,
   maps: () => MapRules = mapRules,
 ): Verdict {
@@ -113,7 +117,7 @@ export function classOfLine(
   const metadata = METADATA.test(folded) || NOT_THE_PICTURE.test(folded) ? { metadata: true } : {};
   const stop = (sort: Doubt, look: string, cls = 'link-only'): Verdict => ({ cls, copied: 'no', look, sort, ...metadata });
   // The library's own words are the same for every scan and close it. The founder accepted the series of the agencies of the United States, by their maker.
-  if (line.source === PCL.source && (line.license_class === 'us-gov' || line.license_class === 'pd')) {
+  if (ofTheLibrary(line) && (line.license_class === 'us-gov' || line.license_class === 'pd')) {
     const fault = pclFault({ ...line, local_path: line.local_path ?? '' });
     if (fault) return stop('a scan of a printed map', `a scan of the University of Texas: ${fault}`);
     const said = noteOfScan({ license: line.license, local_path: line.local_path ?? '' }, makerOf(line), maps());

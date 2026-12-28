@@ -6,7 +6,7 @@ import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symli
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { fakeS3, testStore } from './deploy/helpers.js';
+import { REGISTERED, fakeS3, testStore } from './deploy/helpers.js';
 import { factsOf } from '../tools/deploy/facts.mjs';
 import { main as indexnow } from '../tools/deploy/indexnow.mjs';
 import { asServed, assertOpenEnvironment, environment, targetOf } from '../tools/deploy/lib/environments.mjs';
@@ -214,9 +214,9 @@ test('IndexNow is told of an open museum that is being filled, not of a closed o
 test('UAT is closed: every way to it stops with the founder\'s day, before a key is read or a bucket is asked', async () => {
   const says = /^The founder closed UAT on 27 December 2026\. Nothing was uploaded and nothing was deployed: choose production\. A later decision opens it again in one place, "closed_environments" in registry\/countries\.json of the engine$/;
   const refused = (error) => says.test(error.message);
-  const eight = Object.keys(MUSEUMS).filter((slug) => slug !== 'testland');
-  assert.equal(eight.length, 8);
-  for (const slug of eight) {
+  const every = Object.keys(MUSEUMS).filter((slug) => slug !== 'testland');
+  assert.deepEqual(every, REGISTERED);
+  for (const slug of every) {
     assert.throws(() => assertOpenEnvironment('uat', slug), refused);
     assert.throws(() => targetOf('uat', { slug, config: null }), refused);
     assert.doesNotThrow(() => assertOpenEnvironment('production', slug));

@@ -178,7 +178,8 @@ museum, and `museum ingest` runs it. A step runs only when the steps before it h
 
 1. Base lists: the periods, the areas and the holders that the museum writes by hand, each with its sources.
 2. Places: `museum ingest places`, after `node tools/ingest/wikidata-compact.ts` (contracts/places.md).
-3. islam.museum's records, copied read-only (`own: "im"`), with their flags (`imFlags`).
+3. islam.museum's records, copied read-only (`own: "im"`), by `museum ingest im` (contracts/im.md, section 8c here). The flag `no-depiction` comes from their marks
+   (`imMarks`) and from the frozen list `schema/never-shown-names.json`; `imFlags` gives `image-withheld` only should a record carry that key, and today none does.
 4. Wikidata: persons, states, events, works; through the name guard.
 5. Objects: the open collections of museums.
 6. Media: Wikimedia Commons and the holders' pictures; through the licence gate.
@@ -396,14 +397,19 @@ Phase A writes the contracts that the thin slices use. The others are work order
 | Part | File | What it holds |
 |---|---|---|
 | Adapters | `lib/holders-read.ts` | one for each of the twelve holders: it reads fields and decides nothing. Also the one table of page addresses, each opened with two things |
-| Origin | `lib/object-origin.ts` | home, both, elsewhere or held; one edge to the nearest place that is named for certain; several places, doubt, wider lands and namesakes give none, and the words stay |
+| Origin | `lib/object-origin.ts` | home, both, elsewhere or held; one edge to the nearest place that is named for certain, and only from a statement whose every word is understood; several places, doubt, wider lands, namesakes and unknown words give none, and the words stay |
 | Date | `lib/holder-date.ts` | the words first, the holder's own numbers as the fence; several dates must agree. No year is guessed |
 | Words | `lib/holder-words.ts` | remains, prophets and Companions, modern dead, holy figures, words of a claim: English, French, Dutch, German |
 | Pictures | `lib/picture.ts`, `schema/no-pictures-from.json` | hosts that forbid it; an address that cannot be read is barred. The stricter of the licence line and the holder's own file wins |
 | Coins | `lib/coin-cap.ts` | at most 12 for each mint and period |
 
-**After each import** a person reads `ingest/reports/objects.md`: the place words without a row, places joined beside words that no list knows (a namesake?), dates that gave no year, records with a word of loot or of a claim, and what was held.
-Then `museum flags:lock`. Each rule has a test that fails when the rule is switched off (`tests/objects-rules.test.ts`).
+**After each import** a person reads `ingest/reports/objects.md`: the place words without a row, places that were not joined because of a word beside them (it goes into `home`, `places` or `beside`, or stays unknown), dates that gave no year, records with a word of loot or of a claim, and what was held.
+The eleven steps from the settings to exit 0 stand in `contracts/objects.md`, section 12.1.
+
+**The old address of a thing that is made again.** The slice goes in one step, the holder's own record of the thing comes in a later one. So at the end of every step the gate asks for each record that this run took out whether the museum has the same thing (`sameThing` in `lib/ledger.ts`: same class, same holder, same accession number, one record alone, and new since the published version), and
+`schema/former.json` leads there and not to the place.
+
+Each rule has a test that fails when the rule is switched off (`tests/objects-rules.test.ts`).
 
 ### 8b. Wikimedia Commons and other pictures (order E-14, built 27 December 2026)
 
@@ -428,7 +434,28 @@ The order of work for a museum:
 A file that is not whole yet, because the harvest still runs, is passed over and counted, and the next run takes it. A sidecar without a manifest line stops the step before it writes.
 A record that was imported stays as it was while its files are away.
 
-### 8c. The Roman roads (order E-12, built 27 December 2026)
+### 8c. The records of islam.museum (order E-02, built 27 December 2026)
+
+`museum ingest im` copies the published records of islam.museum that belong to the country (`contracts/im.md`). It needs `IM_REPO` (a clone, which it reads and never changes), `ingest/im.json`, the outline `schema/geo/units-<level>.json`, the compact file of Wikidata and `source/islam-museum` in `schema/sources.json`; it stops and names what is missing.
+
+| File | What it does |
+|---|---|
+| `tools/ingest/im.ts` | the step: what it needs, what the harvest knows of the items, the gate, the reports |
+| `lib/im-read.ts` | `ingest/im.json`; one commit, read with `git archive` and PyYAML, kept in `$MUSEUM_WORK/im/<commit>/` |
+| `lib/im-dates.ts` | a date there to a date here, with all that makes it less sure |
+| `lib/im-build.ts` | which records belong, what of each is copied, relations, the living, the hard block; pure, without a disk |
+
+Three parts of the engine changed with it:
+
+- **An edge can name a Wikidata number** (`wikidata:Q43347`) in the place of a record that no step has made yet. It waits in `ingest/state.json` like every open edge and is led to the record when there is one (`lib/shards.ts`). The report counts these edges in one line. A number of a private list never waits there.
+- **`places` gives `ext.im`** to its own place when islam.museum has published it, with a row in `src`.
+- **`x.s` can say who wrote the words**: `notes` (of dates and edges) and `im`. Words that rest on a source without a known licence close a record (`site/lib/licence.ts`). The books that islam.museum cites have no licence class, and gave the fact, not the words. A record that does not say so is read as strictly as before; the number is checked like every other.
+
+A record that ends before it begins loses both dates here, and its row in `im-suggestions.md` has both with their sources. `influenced_by` stands only with a source for the relation itself, which comes into the record with it.
+
+For the tests, `tests/lib/im-repo.ts` makes a small islam.museum from `tests/fixtures/ingest/im/`, always with the same commit. After a change there run `node tests/lib/im-repo.ts`, write the commit into `fixture/ingest/im.json`, and make the fixture again (`tests/lib/fixture.ts`) with `IM_REPO` set.
+
+### 8d. The Roman roads (order E-12, built 27 December 2026)
 
 `tools/ingest/routes.ts` reads one file, `datasets/itiner-e/route-segments-<country>.ndjson`; the rules of the line stand in `tools/ingest/lib/road.ts` (pure). The contract is `contracts/routes.md`.
 

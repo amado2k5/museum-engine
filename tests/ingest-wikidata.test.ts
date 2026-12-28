@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addresses, existingItems, formerArea, identifiers, offices, protectLiving, readSettings, recordDates, recordFacts, recordNames, relations, select } from '../tools/ingest/wikidata.ts';
+import { addresses, describe, existingItems, formerArea, identifiers, offices, protectLiving, readSettings, recordDates, recordFacts, recordNames, relations, select } from '../tools/ingest/wikidata.ts';
 import { ruleReader } from '../tools/ingest/lib/rule.ts';
 import { valueReader, valuesFile } from '../tools/ingest/lib/values.ts';
 import { Registry } from '../tools/ingest/lib/registry.ts';
@@ -184,4 +184,13 @@ test('pictures are identifiers only and prefer the ranked statement', () => {
   const a = person('Q90000001', 12, { P18: [{ v: 'Earlier.jpg', n: 1 }, 'Chosen.jpg'], P373: ['A category'], P214: ['12345'] });
   assert.deepEqual(identifiers(a), { ext: { wikidata: a.q, viaf: '12345' }, x: { p18: 'Chosen.jpg', commonscat: 'A category' } });
   assert.deepEqual(identifiers(person('Q90000002', 12, { P18: ['unknown'] })).x, {});
+});
+
+test('a pattern uses only the years and place of the record', () => {
+  const rec: Rec = {
+    id: 'event/test', kind: 'battle', label: 'A battle', src: [], prov: { by: 'ingest/wikidata', v: 1 },
+    start: { y: 1402, p: 'circa' }, rel: [['occurred_at', 'place/test']],
+  };
+  assert.equal(describe(rec, ruleReader(), () => 'Test Town', 'battle', false), 'Battle at Test Town in about 1402');
+  assert.equal(describe(rec, ruleReader(), () => undefined, 'battle', false), undefined);
 });

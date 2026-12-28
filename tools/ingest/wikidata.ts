@@ -8,7 +8,7 @@ import { nameRows, rowFaults, texts, type Row } from './lib/places-build.ts';
 import { best, first, ids, needQualifiers, quals, unitOf, val, type WdEntity } from './lib/wd.ts';
 import { verdict, type KeepRules } from './lib/leftout.ts';
 import { blockReader, namesIn, type BlockReader, type NameLanguages } from './lib/names-in.ts';
-import { chapterForDate, firstDatedYear, shortDate } from './lib/chronology.ts';
+import { chapterForDate, firstDatedYear, shortDate, yearText } from './lib/chronology.ts';
 import type { DateV, Fact, Rec, Rel } from './lib/types.ts';
 import { dateOf, officeDates, officeStatements, ruleReader, withoutBareRepeats } from './lib/rule.ts';
 import { guardLiving, lineOfWork, mayBeLiving } from './lib/living.ts';
@@ -348,4 +348,27 @@ export function identifiers(entity: WdEntity) {
     if (typeof value === 'string' && value.trim() && !/^unknown$/i.test(value.trim()) && !blockReader(value).length) x[key] = value;
   }
   return { ext, x };
+}
+
+export function describe(rec: Rec, rules: Rules, labelOf: (id: string) => string | undefined, kind: string, living: boolean) {
+  const cls = rec.id.split('/')[0];
+  if (living) return rec.desc;
+  if (cls === 'person') {
+    const reign = rec.rel?.find(([pred, , q]) => pred === 'ruler_of' && typeof q?.from === 'number' && typeof q.to === 'number');
+    if (!reign) return undefined;
+    const office = [...rules.byQ.values()].find((o) => o.id === reign[1])?.label;
+    if (!office) return undefined;
+    const q = reign[2]!;
+    const prefix = q.circa ? 'about ' : '';
+    return `${rec.label}, ${office} from ${prefix}${yearText(Number(q.from))} to ${prefix}${yearText(Number(q.to))}`;
+  }
+  if (cls !== 'monument' && cls !== 'event') return undefined;
+  const place = rec.rel?.find(([pred, target]) => (pred === 'located_in' || pred === 'occurred_at') && target.startsWith('place/'));
+  const label = place && labelOf(place[1]);
+  if (!label || !kind || (cls === 'event' && !rec.start)) return undefined;
+  const year = rec.start && ['year', 'day', 'month', 'circa'].includes(rec.start.p ?? 'year')
+    ? (rec.start.p === 'circa' ? 'about ' : '') + yearText(rec.start.y) : undefined;
+  const word = kind[0]!.toUpperCase() + kind.slice(1);
+  if (cls === 'event') return year ? `${word} at ${label} in ${year}` : undefined;
+  return `${word} in ${label}${year ? ', built in ' + year : ''}`;
 }

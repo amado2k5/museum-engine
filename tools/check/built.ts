@@ -13,6 +13,7 @@ import { config, hosting } from '../lib/config.mjs';
 import { WORK } from '../lib/paths.ts';
 import { schema } from '../lib/schema.ts';
 import { readIndex } from '../media/lib/pack-index.ts';
+import { packedRecords } from './api.ts';
 import { LOCK, lockFaults, lockLines, missingOf, ownAddresses, readLock } from './addresses.ts';
 import { CHECK_PAGES, fillsFaults, fillsOf, pathOfUrl, readCheckPages, saysWhoBuilt, scriptedParts } from './check-pages.ts';
 import { builtStore, CLAIMS_CHECK } from './claims.ts';
@@ -349,6 +350,7 @@ async function readBuild(): Promise<Found> {
   walk(DIST, '', files);
   files.sort();
   const have = new Set(files);
+  const packedApi = packedRecords(files, (file) => readFileSync(join(DIST, file), 'utf8'));
   const { origin } = hosting().environments.production;
   const redirects = JSON.parse(readFileSync(join(DIST, '_meta', 'redirects.json'), 'utf8')).map as Record<string, string>;
   // The deploy tools write the manifest as the last step of a build (tools/deploy/manifest.mjs).
@@ -360,7 +362,7 @@ async function readBuild(): Promise<Found> {
     if (NOT_BUILT.some((x) => path.startsWith(x))) return true;
     const rel = path.slice(1);
     if (path.endsWith('/')) return have.has(`${rel}index.html`) || path in redirects;
-    return have.has(rel);
+    return have.has(rel) || packedApi.has(rel);
   };
   const locked = new Set(lockLines(readLock() ?? ''));
   const rules = pictureRules();

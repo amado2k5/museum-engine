@@ -145,12 +145,15 @@ export function runsOf(text: string): { text: string; script?: Script }[] {
     at = m.index + m[0].length;
     // Keep the closing punctuation of an internal parenthesis inside the same bidi isolate.
     // A parenthesis around the entire run belongs to the surrounding sentence.
-    if (script.dir === 'rtl' && /[)\]]/.test(text[at] ?? '')) {
+    if (script.dir === 'rtl' && /[(\[]/.test(m[0])) {
       const pending: string[] = [];
       for (const c of m[0]) {
         if (c === '(' || c === '[') pending.push(c === '(' ? ')' : ']');
         else if (c === pending.at(-1)) pending.pop();
       }
+      // A number at the end of an internal bracket is part of the same run.
+      const digits = /^\s*\d+\s*(?=[)\]])/.exec(text.slice(at))?.[0];
+      if (digits && text[at + digits.length] === pending.at(-1)) at += digits.length;
       while (pending.length && text[at] === pending.at(-1)) {
         pending.pop();
         at++;

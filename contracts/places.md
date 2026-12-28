@@ -626,6 +626,7 @@ section pass the engine's writer (`recordLine`). The builder's run decides the f
 - `expect.records`: Turkey 4901, Iraq 1706, Syria 1433, Indonesia 10018, before places abroad and Pleiades-only places.
 
 - `name_languages`: the language, and the scripts in which it is kept (section 3.2). The example is shortened. The importers `im` and `wikidata` read it too. The run stops when a language of `museum.json` is not in it.
+- `hold_points` (optional): rows `["Q…", "reason"]` or `["pleiades:…", "reason"]` for a place from Pleiades alone. The place and its joins stay. The point, its precision, its source index and any rough-position flag are left out after the joins. The report gives the point and the reason. A duplicate, a missing place or a place without a point stops the run.
 - `hold_types`: rows `["Q…", "reason"]`. For Syria: Q582706, "waits for the frame page".
 
 ## 9. Its report

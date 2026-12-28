@@ -24,9 +24,10 @@ export type PlaceSettings = {
   units: string | null; name_languages: NameLanguages;
   /** The lists of OCHA whose positions may be read: the name in the joined file of the ground work, and the path of the file. */
   ocha?: Record<string, string>;
+  hold_points?: [id: string, reason: string][];
   hold_types: [id: string, reason: string][]; contested: Row[]; keep: Row[]; leave_out: Row[];
 };
-const KEYS = new Set(['v', 'about', 'floor', 'max_records', 'expect', 'nature_wikipedias', 'pleiades_only', 'join_km', 'units', 'name_languages', 'ocha', 'hold_types', 'contested', 'keep', 'leave_out']);
+const KEYS = new Set(['v', 'about', 'floor', 'max_records', 'expect', 'nature_wikipedias', 'pleiades_only', 'join_km', 'units', 'name_languages', 'ocha', 'hold_points', 'hold_types', 'contested', 'keep', 'leave_out']);
 const Q = /^Q[1-9]\d*$/;
 export const UNITS_OF_IRAQ = 'iraq-admin-divisions';
 
@@ -47,6 +48,11 @@ export function settingFaults(s: PlaceSettings): string[] {
     const rows: unknown = s[k];
     if (!Array.isArray(rows) || rows.some((r) => !Array.isArray(r) || r.length !== n || !Q.test(String(r[0])) || r.some((x) => typeof x !== 'string' || !x.trim()))) out.push(`"${k}" holds rows [${n === 3 ? '"Q…", "the label in the data", "the reason"' : '"Q…", "the reason"'}]`);
     else if (new Set(rows.map((r) => r[0])).size !== rows.length) out.push(`"${k}" names one item twice`);
+  }
+  const points = s.hold_points;
+  if (points !== undefined) {
+    if (!Array.isArray(points) || points.some((r) => !Array.isArray(r) || r.length !== 2 || typeof r[0] !== 'string' || !/^(?:Q|pleiades:)[1-9]\d*$/.test(r[0]) || typeof r[1] !== 'string' || !r[1].trim())) out.push('"hold_points" holds rows ["Q… or pleiades:…", "the reason"]');
+    else if (new Set(points.map(([id]) => id)).size !== points.length) out.push('"hold_points" names one item twice');
   }
   return out;
 }
@@ -552,6 +558,26 @@ export function buildPlaces(input: PlacesInput): PlacesBuilt {
     }
   }
   if (places.length > set.max_records) throw new Error(`${places.length} places, and "max_records" of ingest/places.json is ${set.max_records}`);
+  // Withhold a disputed point only after the joins, so that it cannot change the identity of a place.
+  const heldPoints: string[] = [];
+  const byItem = new Map(places.map(({ item, rec }) => [item ?? 'pleiades:' + rec.ext?.pleiades, rec]));
+  for (const [id, reason] of set.hold_points ?? []) {
+    const rec = byItem.get(id);
+    if (!rec?.geo) throw new Error('"hold_points": ' + id + ' has no point in this plan');
+    heldPoints.push(id + ': ' + rec.geo.join(', ') + ' — ' + reason);
+    delete rec.geo;
+    delete rec.geop;
+    if (rec.flags?.includes('rough-position')) {
+      rec.flags = rec.flags.filter((flag) => flag !== 'rough-position');
+      if (!rec.flags.length) delete rec.flags;
+    }
+    if (rec.x?.s && typeof rec.x.s === 'object' && 'geo' in rec.x.s) {
+      delete rec.x.s.geo;
+      if (!Object.keys(rec.x.s).length) delete rec.x.s;
+      if (!Object.keys(rec.x).length) delete rec.x;
+    }
+    counts.withoutPosition++;
+  }
   counts.refused = refused.length;
 
   // The report (section 9).
@@ -566,6 +592,7 @@ export function buildPlaces(input: PlacesInput): PlacesBuilt {
   say('Types that are in no table, of items in the country', largest(unlisted).slice(0, 50).map(([t, n]) => `${t} "${nameOf(t)}": ${n}`));
   say('Types without a label', [...unlisted.keys()].filter((t) => !labels.get(t)?.en).sort(byNumber).slice(0, TOP).map((t) => `${t}: ${unlisted.get(t)}`));
   say('Held types', [...held.keys()].map((t) => `${t}: ${heldCount.get(t) ?? 0}`));
+  say('Points withheld by the museum', heldPoints);
   say('What is missing', [`without a position: ${counts.withoutPosition}`, `without a name beside the label: ${none.name}`, `without a unit: ${none.unit}`, `in the country without an area: ${counts.withoutArea}`, `relations to a place without a record: ${none.edges}`, `a population without a year, left out: ${none.population}`]);
   say('Heights', [`from Wikidata with a source: ${heightSourced}`, `from Wikidata without a source: ${heightPlain}`, `none: ${work.length - heightSourced - heightPlain}`, `with a unit that the table does not have: ${none.unitOfHeight}`]);
   if (!input.table.size) say('Areas', ['schema/areas.json names no unit, so no place has an area']);

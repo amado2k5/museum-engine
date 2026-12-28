@@ -169,6 +169,19 @@ test('a type that is held gives no record, and the report has its number and the
   assert.ok(!JSON.stringify([...b.report]).includes('Held Town'));
 });
 
+test('hold_points keeps the place and its sources but withholds a disputed point', () => {
+  const items = [town(1, 'A Town', { c: { P625: [[1.5, 2.5]] } })];
+  const settings = { hold_points: [[q(1), 'the point is shared']] as [string, string][] };
+  const result = build(items, { settings });
+  const rec = result.of(1)!.rec;
+  assert.equal(rec.geo, undefined);
+  assert.equal(rec.geop, undefined);
+  assert.equal(rec.src[0]!.loc, q(1));
+  assert.equal(result.counts.withoutPosition, 1);
+  assert.match(rowsOf(result, /^Points withheld/), /the point is shared/);
+  assert.throws(() => build([town(1, 'A Town')], { settings }), /has no point/);
+});
+
 test('keep, leave_out and contested name an item with its label; another label stops the run', () => {
   const items = [village(1, 'A Village'), town(2, 'B Town'), town(3, 'C Town')];
   const b = build(items, { settings: { keep: [[q(1), 'A Village', 'a test']], leave_out: [[q(2), 'B Town', 'a test']], contested: [[q(3), 'C Town', 'a test']] } });

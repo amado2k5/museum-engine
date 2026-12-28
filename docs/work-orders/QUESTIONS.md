@@ -219,3 +219,8 @@ such a description. In both cases one line in `LICENSE-CONTENT.md` that names `s
 **The options.** (a) These five do not count. (b) They count, and hundreds of hills crowd out towns.
 **What the work does meanwhile.** The floor stays as it is.
 **Answer.** (a). Answered by the session eight-countries, 27 December 2026. Contract, section 4.2, and decision E41 in docs/decisions.md. The ground work is asked to rank the lists again without the five.
+
+
+## 2026-12-28 · E-01 · Iraq trial count
+
+The original range of 1,450 to 1,960 was measured before E41. On the same 90 parts and settings, the old count of pages gives 1,596 records in Iraq. The current count gives 1,327. All 269 removed records have pages only in the five excluded editions. The remaining 192 unlabelled candidates are listed for a reader. The two current plans are identical. The original 1,000-place ranking was reproduced from the harvest. A new ranking needs a separate review before it replaces that list.

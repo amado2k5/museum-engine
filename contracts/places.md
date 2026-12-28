@@ -494,6 +494,8 @@ importer `wikidata` uses. So the two agree without waiting for each other.
 | rule C: A, and every settlement with a position | 46,019 | 2,007 | 4,333 | 89,215 |
 | rule B: every place with a label and a position | 56,772 | 8,174 | 8,317 | 167,136 |
 
+The counts in this table predate decision E41. The Iraq trial on 28 December 2026 produced 1,327 domestic records. With the old page counts on the same inputs it produced 1,596. The difference is 269 places whose only pages were in the five excluded editions. Another 192 candidates lacked a published Latin label and are listed separately.
+
 The counts for **e** used the ground work's compact file and the engine's type table without the museum's rows. The true number will
 differ a little. A run that gives more than 15 percent more or less than rule A stops and says so (`expect` in the settings).
 

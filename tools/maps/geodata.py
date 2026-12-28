@@ -345,11 +345,20 @@ def shapes_of(row: dict) -> tuple[list, list[str]]:
     import shapely
     from shapely.geometry import shape
 
-    with zipfile.ZipFile(row["path"]) as z:
-        name = next((n for n in z.namelist() if n.endswith(f"-ADM{row['level']}.geojson") and not n.split("/")[-1].startswith(".")), None)
-        if name is None:
-            raise SystemExit(f"{row['file']}: the archive has no file of its shapes")
-        features = json.loads(z.read(small_enough(z.getinfo(name), MOST_UNPACKED["shapes"])))["features"]
+    path = Path(row["path"])
+    if path.suffix == ".geojson":
+        if path.stat().st_size > MOST_UNPACKED["shapes"]:
+            raise SystemExit(f"{row['file']}: the file of shapes is too large")
+        data = read_json(path)
+        if data.get("name") != f"geoBoundaries-{row['iso']}-ADM{row['level']}":
+            raise SystemExit(f"{row['file']}: the shapes do not match the approved file")
+        features = data["features"]
+    else:
+        with zipfile.ZipFile(row["path"]) as z:
+            name = next((n for n in z.namelist() if n.endswith(f"-ADM{row['level']}.geojson") and not n.split("/")[-1].startswith(".")), None)
+            if name is None:
+                raise SystemExit(f"{row['file']}: the archive has no file of its shapes")
+            features = json.loads(z.read(small_enough(z.getinfo(name), MOST_UNPACKED["shapes"])))["features"]
     return [shapely.make_valid(shape(f["geometry"])) for f in features], [str(f["properties"]["shapeName"]) for f in features]
 
 

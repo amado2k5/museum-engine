@@ -100,6 +100,14 @@ export function fromZip(zip: Buffer, ending: string, most = MOST_UNPACKED): Buff
   return undefined;
 }
 
+// The standalone GeoJSONs lack the metadata in a geoBoundaries zip. The
+// harvest identifies these editions by hash and records their sources and years.
+const standaloneUnits = new Map([
+  ['DZA-ADM1', { sha256: '8b1a2f1f1321264c3f10b735416eb4865ca90bcad9faa6c77a5b3fb7c168ff8a', source: 'OpenStreetMap, Wambacher', year: '2017' }],
+  ['SDN-ADM1', { sha256: '374b782927cd044ae3e2e19d5629ab4c0dbb56632804f29a58f4a4809182f041', source: 'OCHA ROSEA, Information Management Working Group', year: '2020' }],
+  ['YEM-ADM1', { sha256: '545328c00e95177eeda96b84d9bbd78dddb8a76ee213ca3006e498496bc07f0c', source: 'OpenStreetMap', year: '2017' }],
+]);
+
 /** The short name of the licence that a file of shapes gives itself, and its class; undefined when the reader does not know it. */
 function licenceOfShapes(said: string): { cls: string; name: string } | undefined {
   const { cls, version } = normaliseLicence(said);
@@ -300,7 +308,13 @@ export async function makePlan({ root, raw, copy, layers = LAYERS, on }: Options
     const row = rows.get(p);
     if (!row) continue;
     const meta = fromZip(readFileSync(row.path), 'metaData.json');
-    const m = meta ? JSON.parse(meta.toString('utf8')) as Record<string, string> : {};
+    const line = used.get(p)!;
+    const edition = line.source === 'geoboundaries' && basename(p) === `geoBoundaries-${line.source_id}.geojson`
+      ? standaloneUnits.get(line.source_id) : undefined;
+    const m = meta ? JSON.parse(meta.toString('utf8')) as Record<string, string>
+      : edition?.sha256 === row.sha256
+        ? { boundaryISO: line.source_id.slice(0, 3), boundaryType: 'ADM1', boundaryYear: edition.year, boundarySource: edition.source, boundaryLicense: line.license }
+        : {};
     const level = /^ADM(\d)$/.exec(m.boundaryType ?? '')?.[1];
     const lic = licenceOfShapes(m.boundaryLicense ?? '');
     if (!level || !m.boundarySource || !m.boundaryISO) { stops.add('wrong', 'the shapes', 'the file does not say its level, its country or its source', p); continue; }

@@ -266,6 +266,22 @@ test('a person who may be living loses kin, the day of birth, the dwelling and t
   assert.deepEqual([b.counts.living, b.rec('person/worked')?.x?.im], [2, { dates: { floruit: { words: '1261' } } }]);
 });
 
+test('a teacher who died before a pupil was born is reported in both directions, without changing either date', () => {
+  const b = build({
+    'place/a': IN,
+    'person/teacher': { died: { edtf: '0736' }, relations: [rel('died_in', 'place/a'), rel('teacher_of', 'person/pupil')] },
+    'person/pupil': { born: { edtf: '0770' }, relations: [rel('born_in', 'place/a'), rel('student_of', 'person/teacher')] },
+    'person/other': { born: { edtf: '0710' }, relations: [rel('born_in', 'place/a'), rel('student_of', 'person/teacher')] },
+  });
+  assert.equal(b.rec('person/pupil')!.start!.y, 770);
+  assert.equal(b.rec('person/teacher')!.end!.y, 736);
+  assert.deepEqual(b.rec('person/pupil')!.rel, [['born_in', 'place/a']]);
+  assert.deepEqual(b.rec('person/teacher')!.rel, [['died_in', 'place/a']]);
+  assert.ok(b.rec('person/other')!.rel!.some(([p]) => p === 'student_of'));
+  assert.equal(b.suggestions.length, 2);
+  assert.ok(b.suggestions.every((row) => row.includes('770') && row.includes('736')));
+});
+
 test('a record that ends before it begins has neither date; the row for islam.museum has both, with their sources, beside a year that the item does not have', () => {
   const life = { born: { edtf: '1559', note: 'A note on the birth.', sources: ['source/a'] }, died: { edtf: '0632', hijri: '0011' }, sources: ['source/b'], external_ids: { wikidata: 'Q90000906' }, relations: [rel('born_in', 'place/a')] };
   const b = build({ 'place/a': IN, 'person/p': life }, { years: () => ({ born: [628, 630], died: [632] }) });

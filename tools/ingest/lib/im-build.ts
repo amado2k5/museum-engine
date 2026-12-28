@@ -8,6 +8,7 @@ import { firstSentence } from './sentence.ts';
 import { languageOf, nearYear, readDate, saysDate, unverifiedLifeDate, type KeptNote, type ReadDate } from './im-dates.ts';
 import { HOME, imSource, shortOf, type ImRec, type ImSettings } from './im-read.ts';
 import { lineOfWork } from './living.ts';
+import { notAtOneTime } from '../../check/lives.ts';
 import { blockReader, namesIn, type BlockReader, type NameLanguages } from './names-in.ts';
 import type { Outline } from './places-build.ts';
 import type { DateV, Name, Rec, Rel, Src } from './types.ts';
@@ -406,6 +407,15 @@ export function buildIm(input: ImInput): ImResult {
       const [on, other] = p.turn ? [to!, w.rec.id] : [w, id];
       if (other === on.rec.id) { dropped(type, 'it leads to the record itself'); continue; }
       if (on.rel.some((e) => e[0] === p.p && e[1] === other)) { dropped(type, 'it stands there already'); continue; }
+      if (to && (p.p === 'student_of' || p.p === 'teacher_of')) {
+        const [pupil, teacher] = p.p === 'student_of' ? [w.rec, to.rec] : [to.rec, w.rec];
+        const conflict = notAtOneTime('student_of', pupil, teacher);
+        if (conflict) {
+          dropped(type, 'the dates contradict direct teaching');
+          suggestions.push(`\`${w.im.id}\`: ${type} \`${target!.id}\` needs review. ${pupil.label} ${conflict}. https://islam.museum/en/${w.im.id}/`);
+          continue;
+        }
+      }
       // Who learned from whom is a judgement: it stands here with the source that says so, or not at all. A relation from the other record brings its source with it.
       // A record that names islam.museum alone gets none: its words would then count as those of the book.
       if (p.p === 'influenced_by' && !strings(x.sources).some((s) => on.rows.includes(s))) {

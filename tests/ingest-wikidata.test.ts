@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addresses, existingItems, readSettings, recordDates, recordNames, relations, select } from '../tools/ingest/wikidata.ts';
+import { addresses, existingItems, offices, readSettings, recordDates, recordNames, relations, select } from '../tools/ingest/wikidata.ts';
+import { ruleReader } from '../tools/ingest/lib/rule.ts';
+import { valueReader, valuesFile } from '../tools/ingest/lib/values.ts';
 import { Registry } from '../tools/ingest/lib/registry.ts';
 import { keepRules } from '../tools/ingest/lib/leftout.ts';
 import type { WdEntity } from '../tools/ingest/lib/wd.ts';
@@ -110,5 +112,22 @@ test('relations use the stated country capital, keep parent qualifications and d
   } } };
   assert.deepEqual(relations(state, 'state/test', ids, new Set()), [
     ['had_capital', 'wikidata:Q90000006', { from: 1098, s: 0 }],
+  ]);
+});
+
+test('a ruled state is distinct from an ordinary office, and dated claims replace bare ones', () => {
+  const q = 'Q90000006';
+  const rules = ruleReader({
+    offices: [{ id: 'state/test', label: 'Test Ruler', wikidata: q }], jurisdictions: [],
+    about_dates: { qualifier: 'P1480', values: [] },
+  });
+  const a = person('Q90000001', 12, { P39: [
+    q, { v: q, q: { P580: { t: '+0847-01-01', p: 9 }, P582: { t: '+0861-01-01', p: 9 }, P1545: '10' } },
+    'Q90000007',
+  ] });
+  const result = offices(a, 'person/writer', new Map([['Q90000007', 'topic/office']]), rules, () => undefined, valueReader(valuesFile()));
+  assert.deepEqual(result.rel, [
+    ['ruler_of', 'state/test', { from: 847, to: 861, ordinal: 10, s: 0 }],
+    ['held_office', 'topic/office', { s: 0 }],
   ]);
 });

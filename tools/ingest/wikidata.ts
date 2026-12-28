@@ -9,8 +9,9 @@ import { verdict, type KeepRules } from './lib/leftout.ts';
 import { blockReader, namesIn, type BlockReader, type NameLanguages } from './lib/names-in.ts';
 import { chapterForDate, firstDatedYear, shortDate } from './lib/chronology.ts';
 import type { DateV, Fact, Rel } from './lib/types.ts';
-import { dateOf, officeDates } from './lib/rule.ts';
+import { dateOf, officeDates, officeStatements, ruleReader, withoutBareRepeats } from './lib/rule.ts';
 import { parentMark } from './lib/kinship.ts';
+import type { valueReader } from './lib/values.ts';
 import type { Registry } from './lib/registry.ts';
 import { slugify } from './lib/slug.ts';
 
@@ -221,4 +222,29 @@ export function relations(candidate: Candidate, own: string, addresses: Readonly
     if (chapter) rel.push(['in_period', chapter.id, { by: 'date', s: 0 }]);
   }
   return rel;
+}
+
+type Reader = ReturnType<typeof valueReader>;
+type Rules = ReturnType<typeof ruleReader>;
+
+export function offices(e: WdEntity, id: string, addresses: ReadonlyMap<string, string>, rules: Rules, labelOf: KeepRules['labelOf'], values: Reader) {
+  const rel: Rel[] = [];
+  const facts: Fact[] = [];
+  const missing: string[] = [];
+  const claims = withoutBareRepeats(officeStatements(e, rules.about));
+  for (const { office, of, replaces, replacedBy, ...dates } of claims) {
+    const statement = { office, of, ...dates };
+    const rule = rules.isRule(statement);
+    const target = rule ? rules.byQ.get(office)!.id : addresses.get(office);
+    if (target) {
+      rel.push([rule ? 'ruler_of' : 'held_office', target, { ...dates, s: 0 }]);
+      continue;
+    }
+    const label = labelOf(office);
+    if (!label) { missing.push(office); continue; }
+    const kind = ids(e, 'P97').includes(office) ? 'title' : 'office';
+    const v = values.read(kind, label, id);
+    if (v && !facts.some((f) => f.k === kind && f.v === v)) facts.push({ k: kind, v, s: 0 });
+  }
+  return { rel, facts, missing };
 }

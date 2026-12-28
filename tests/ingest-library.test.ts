@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { cleanCreator, cleanTitle, decodeEntities, langCodes, mainTitle, parseVolume, parseYear, restriction } from '../tools/ingest/lib/library.ts';
 import { readSettings } from '../tools/ingest/library.ts';
 import { marc, frus, pmc, words } from '../tools/ingest/lib/library-metadata.ts';
 import { TestMuseum } from './lib/ingest-museum.ts';
@@ -45,3 +46,41 @@ test('a scan is imported once and a repeat run keeps its address', (t) => {
   assert.equal(next.code, 0, next.text);
   assert.deepEqual(m.record('source/a-test-volume'), book);
 });
+
+for (const [input, expected] of [
+  ['[c1894]', 1894], ['1901-03-13', 1901], ['1871-02', 1871], ['1900.', 1900],
+  ['1449', undefined], ['2027', undefined], ['1897?', undefined], ['1890–1899', undefined],
+] as const) {
+  test('catalogue date ' + input, () => assert.equal(parseYear(input), expected));
+}
+
+for (const [input, expected] of [
+  ['Vol. 01', '1'], ['Copy 1, Vol. 2', '2'], ['v.11-20', '11-20'], ['2, Plates', '2-plates'],
+  ['Band 3', '3'], ['Tome 4', '4'], ['fasc. 5', '5'], ['7, Atlas', '7-plates'],
+  ['Copy 3', undefined], ['v. II', undefined], ['Index', undefined],
+] as const) {
+  test('volume label ' + input, () => assert.equal(parseVolume(input), expected));
+}
+
+for (const [input, expected] of [
+  ['eng,English;en', ['en']], ['ara;tur;ota', ['ar', 'tr', 'ota']], ['fra;fre;fr', ['fr']],
+  ['deu, ger; Arabic', ['de', 'ar']], ['unknown', []], ['spa;ita;lat', ['es', 'it', 'la']],
+] as const) {
+  test('catalogue languages ' + input, () => assert.deepEqual(langCodes(input), expected));
+}
+
+for (const [input, expected] of [
+  ['A &amp; B', 'A & B'], ['&#x627;', 'ا'], ['&#65;', 'A'], ['&unknown;', '&unknown;'],
+  ['&#0;', '&#0;'], ['&#x110000;', '&#x110000;'],
+] as const) {
+  test('catalogue entity ' + input, () => assert.equal(decodeEntities(input), expected));
+}
+
+test('catalogue number is separate from the Arabic title', () => assert.equal(cleanTitle('086901_النجوم_الزاهرة'), 'النجوم الزاهرة'));
+test('catalogue directions are removed', () => assert.equal(cleanTitle('\u202bA title\u202c'), 'A title'));
+test('author order is preserved', () => assert.equal(cleanCreator('Writer A.; Writer B,'), 'Writer A; Writer B'));
+test('main title stops before the subtitle', () => assert.equal(mainTitle('The history of Iraq : a study'), 'The history of Iraq'));
+test('copyright statement limits use', () => assert.equal(restriction('Protected by copyright'), 'read-only'));
+test('a missing rights note grants no new classification', () => assert.equal(restriction(undefined), undefined));
+test('empty dataset identifiers are rejected', () => assert.throws(() => readSettings('{"v":1,"datasets":[" "]}'), /list of names/));
+test('an incorrect settings version fails before import', () => assert.throws(() => readSettings('{"v":2}'), /version 1/));

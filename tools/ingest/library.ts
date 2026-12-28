@@ -1,8 +1,8 @@
 // The library step reads the holder's metadata through the gate. It never treats OCR as a source of facts.
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
-import { ROOT, RAW } from '../lib/paths.ts';
+import { pageCounts } from './lib/library-index.ts';
+import { ROOT } from '../lib/paths.ts';
 import { editionYear } from '../../site/lib/edition.ts';
 import { Gate, type ImportRun } from './lib/gate.ts';
 import { cleanCreator, cleanTitle, groupScans, langCodes, mainTitle, type Scan } from './lib/library.ts';
@@ -101,9 +101,7 @@ function archive(gate: Gate, lines: ManifestLine[], missing: string[]): Book[] {
   }
   const scans: Scan[] = [];
   const paths = new Map<Scan, string[]>();
-  const index = process.env.MUSEUM_INDEX ?? join(RAW, 'index', 'books.sqlite');
-  const db = existsSync(index) ? new DatabaseSync(index, { readOnly: true }) : undefined;
-  const count = db?.prepare('select v.folder, count(p.text) as n, count(p.printed_page) as printed from volumes v join pages p on p.vol_id = v.vol_id where v.folder = ? group by v.folder');
+  const { count, close } = pageCounts();
   const printed = new Map<Scan, number>();
   try {
     for (const [folder, files] of folders) {
@@ -132,7 +130,7 @@ function archive(gate: Gate, lines: ManifestLine[], missing: string[]): Book[] {
       paths.set(scan, [meta.local_path, ...pdfs.map((p) => p.local_path)]);
     }
   } finally {
-    db?.close();
+    close();
   }
   return groupScans(scans).map((g) => {
     const first = g.vols[0]!.scan;

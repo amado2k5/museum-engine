@@ -6,6 +6,7 @@
 import argparse
 import json
 import re
+import sys
 from pathlib import Path
 import pymupdf
 
@@ -56,4 +57,6 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+    from museum import guarded
+    sys.exit(guarded(main))

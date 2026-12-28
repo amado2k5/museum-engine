@@ -239,6 +239,22 @@ test('contested; a record with several positions has no first sentence and waits
   assert.match(rows(b, /writer/), /event\/e/);
 });
 
+test('a generated life date needs a citation or a year in the person’s summary', () => {
+  const date = { edtf: '1207~', derived: true, note: 'Date-enrichment pass; source: a book' };
+  const relations = [rel('lived_in', 'place/a')];
+  const b = build({
+    'place/a': IN,
+    'person/held': { born: date, died: { ...date, edtf: '1280' }, relations },
+    'person/ce': { born: date, summary: { en: 'Born in 1207.' }, relations },
+    'person/ah': { born: date, summary: { ar: 'ولد سنة ٦٠٤' }, relations },
+    'person/cited': { born: { ...date, sources: ['source/book'] }, relations },
+  });
+  const held = b.rec('person/held')!;
+  assert.deepEqual([held.start, held.end, held.x, held.rel], [undefined, undefined, undefined, undefined]);
+  assert.equal(b.counts.living, 1);
+  for (const id of ['ce', 'ah', 'cited']) assert.equal(b.rec('person/' + id)?.start?.y, 1207);
+});
+
 test('a person who may be living loses kin, the day of birth, the dwelling and the sentence, and keeps the work', () => {
   const life = { born: { edtf: '1960-05-06', hijri: '1379-11-09', note: 'A note with the day.' }, roles: ['writer'], summary: { en: 'A long sentence about a person who lives today.' } };
   const b = build({ 'place/a': IN, 'person/p': { ...life, relations: [rel('lived_in', 'place/a'), rel('born_in', 'place/a'), rel('child_of', 'person/q')] }, 'person/q': { died: { edtf: '1990' }, relations: [rel('born_in', 'place/a'), rel('parent_of', 'person/p')] }, 'person/nothing': { relations: [rel('lived_in', 'place/a')] }, 'person/worked': { floruit: { edtf: '1261' }, relations: [rel('lived_in', 'place/a')] } });
@@ -272,6 +288,16 @@ test('made_in and commissioned are copied; influenced_by only with its source, w
   assert.deepEqual([b.rec('person/other')?.rel?.[1], b.rec('person/other')?.src.map((s) => s.id)], [['influenced_by', 'person/q', { s: 2 }], ['source/islam-museum', 'source/s', 'source/t']], 'the source of the relation comes with it');
   assert.deepEqual(['no', 'away', 'alone'].map((x) => b.rec(`person/${x}`)?.rel?.length), [1, 1, 1]);
   assert.match(rows(b, /dropped/), /no source for it can be named, influenced_by: 3/);
+});
+
+test('an editorial draft note is not a public description', () => {
+  const data: Made = { 'place/a': IN, 'person/p': {
+    died: { edtf: '1850' }, relations: [rel('born_in', 'place/a')],
+    summary: { en: 'Draft card for a writer. The entry is not yet checked on the page.' },
+  } };
+  const result = build(data);
+  assert.equal(result.rec('person/p')?.desc, undefined);
+  assert.equal(result.rec('person/p')?.tie, 'Born in Test a');
 });
 
 test('a caught name is left out alone before 1900, and holds the whole record after', () => {

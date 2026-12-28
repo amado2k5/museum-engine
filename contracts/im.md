@@ -97,6 +97,7 @@ The chosen records cite 773 (Turkey), 506 (Iraq), 494 (Syria) and 311 (Indonesia
 6. `calendar` is copied. `hijri` goes into the note: "AH 604". Without `edtf`, `hijri` alone gives **no** year. The fact `date` keeps it ("died AH 604"), and the record counts as undated. A person with a Hijri year of death is dead.
 7. `status` "legend", "tradition" or "debated" goes into the note in plain words: "by tradition". So does all else that makes a date less sure: `derived: true` is "a converted date", `?` is "uncertain", and a `precision` that is coarser than the date is "known to the decade"; a day or month that `precision` does not vouch for is not copied. The note of islam.museum itself, often in Arabic, goes to `x.im.dates`.
 8. Anything else: no date, listed.
+9. For a person's birth or death, follow the source museum's `scripts/build-graph.ts`. A note containing `Date-enrichment pass` without a citation needs a year in the person's own summary. Match the CE year or the corresponding Hijri year within one year, including Arabic and Persian digits. List each unverified date in the report and omit it from the copy, date comparisons and the living-person decision.
 
 ### 3.2 Relations
 
@@ -183,6 +184,8 @@ The polities were found with the lists `states` and `also_states` of the ground 
 1. The importer hands the whole YAML record to the gate as `im`. The gate gives `no-depiction` (`imMarks`: a prophet, a Companion, the household of the Prophet Muhammad).
 2. `imFlags` asks for the key `image_withheld`. **No record of this commit has that key**, and it is not the source. The engine's source for pictures that are never shown is its frozen list `schema/never-shown-names.json`, taken from islam.museum at one commit (point 5). The gate asks that list. Order E-02 corrects the engine's documents where they name the key.
 3. `sensitivity`: "contested" and "polemical" → the flag `contested`; "human-remains" → `human-remains`; "figurative-prophet" → `no-depiction`; "violence" and "mature" → only into `x.im`. Among the chosen records: contested 3, 18, 10, 0; polemical 2, 5, 1, 0; mature 0, 1, 0, 0.
+A summary beginning with “Draft card for” is an editorial note. The record keeps its sources and its tie, but has no description from that note.
+
 4. A record with `perspectives` (2, 19, 11, 0) is about a dispute. Its first sentence can give one side. So its `desc` is left out, and a writer is asked, with the link.
 5. `schema/never-shown-names.json` was made from the same commit (702 persons, 2,153 names). When `ingest/im.json` names a newer commit, that file is made again first, with `tools/safety/never-shown/build.ts`. The importer stops when the two commits differ.
 6. A flag is never taken away by this importer.

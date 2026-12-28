@@ -274,8 +274,7 @@ Each rule names the engine module that holds it. An importer that does not call 
 - **An object is harvested and filed by the place it comes from**, not by the place of the museum that holds it. A
   colonial provenance is told as the holder states it; a tool never calls an object a gift, a purchase or a find
   unless the holder's record does.
-- **A scan carries its title page.** A book or an article has the picture or the text of its title page in the
-  record of the source, and a citation names the printed page number, not the number of the picture.
+- **A scan carries its title page.** A book or an article has the picture or the text of its title page in the record of the source. The marker of a citation counts the leaf, because the leaf opens the scan. The reader sees the printed page where the page data gives it, and otherwise the words 'leaf n of the scan'; a printed page is never guessed. A citation of a scan whose title page is not confirmed, or that no page index can check, waits: `museum check` counts it, `museum check:launch` fails on it.
 - **What is missing is counted.** Each import writes `ingest/reports/missing.json`: for each class, how many
   records have no date, no place, no picture, no licence, no second source.
 - **Honorifics are not typed** into names; the engine sets them from the flags. **Qur'an text is never typed:**

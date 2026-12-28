@@ -139,7 +139,7 @@ export function sourceRows(store: Store, notes: Notes): SourceRow[] {
     return {
       n: i + 1, id: s.id, label: rec?.label ?? s.id.replace(/^source\//, ''),
       ...(rec && hasPage(store, rec) ? { url: rec.url } : {}),
-      ...(s.loc ? { loc: volumeAndPage(s.loc) ? locWords(s.loc) : s.loc } : {}),
+      ...(s.loc ? { loc: volumeAndPage(s.loc) ? locWords(s.loc, s.id) : s.loc } : {}),
       ...(s.note ? { note: s.note } : {}), ...(s.url ? { href: s.url } : {}),
       ...(s.at ? { read: version ? t('src.version', dayWords(version)) : t('src.read', dayWords(s.at)) } : {}),
     };

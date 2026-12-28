@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ENGINE } from '../../lib/paths.ts';
-import { schema } from '../../lib/schema.ts';
+import { hasOfficialLaw } from './official-law.ts';
 import { bareIgo, normaliseLicence, type Licence } from './licence.ts';
 import { mapRules, noteOfScan, type MapRules } from './map-notes.ts';
 import type { ManifestLine } from './manifest.ts';
@@ -101,7 +101,7 @@ export type Doubt = 'no known restrictions' | 'public domain without a reason' |
  */
 export function classOfLine(
   line: Pick<ManifestLine, 'license' | 'license_class'> & Partial<Pick<ManifestLine, 'source' | 'source_url' | 'local_path'>>, read: (statement: string) => Licence = normaliseLicence,
-  law: boolean = Boolean((schema('licences').classes.official as { law?: string }).law?.trim()), named?: PdReason,
+  law: boolean | undefined = undefined, named?: PdReason,
   maps: () => MapRules = mapRules,
 ): Verdict {
   if (line.license_class === 'withdrawn') return { cls: 'withdrawn', copied: 'no' };
@@ -147,7 +147,7 @@ export function classOfLine(
   const wordless = row.engine === 'pd' && line.license_class === 'pd' && !/\p{L}{2,}/u.test(reason.replace(/public ?domain|domaine public|\b(?:the|in|is|work|image)\b/giu, ' '));
   if (row.names && !(named && line.license_class === 'pd') && (wordless || !new RegExp(row.names, 'iu').test(reason))) return stop(row.engine === 'pd' ? 'public domain without a reason' : 'a detail is missing', `the class is "${line.license_class}", and the statement does not name ${row.names_what}`);
   if (row.version && !said.version) return stop('a detail is missing', 'the statement names no version of the licence');
-  if (row.law && !law) return stop('a detail is missing', 'the schema of the museum names no law for official works (classes.official.law in schema/licences.json)');
+  if (row.law && !(law ?? hasOfficialLaw())) return stop('a detail is missing', 'the schema of the museum names no law for official works (schema/official-law.json)');
   return { cls: row.engine, ...(said.version ? { version: said.version } : {}), copied: row.copied, ...metadata };
 }
 

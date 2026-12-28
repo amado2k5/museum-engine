@@ -53,8 +53,8 @@ test('the hint of a marker is for the checker: it is not a part of the locator, 
   const out = prose('A fact. {cite:book-a v.2 p.64 "three months|twenty thousand"} More. {cite:book-a p.9 "one word"}', notes, 0, leaves).s;
   assert.doesNotMatch(out, /quot|three months|one word/);
   assert.deepEqual(notes.list, [
-    { id: 'source/book-a', loc: 'volume 2, page 64 of the scan', url: 'https://archive.example/book-a/page/n63' },
-    { id: 'source/book-a', loc: 'page 9 of the scan' },
+    { id: 'source/book-a', loc: 'volume 2, leaf 64 of the scan', url: 'https://archive.example/book-a/page/n63' },
+    { id: 'source/book-a', loc: 'leaf 9 of the scan' },
   ]);
 });
 
@@ -276,9 +276,12 @@ test('a checked book citation links to its scanned page and names the page of th
   const notes = new Notes();
   accountSection('---\nby: M\nwritten: 2026-12-24\n---\nText. {cite:a v.2 p.64}\n', 'x.md', notes, stored);
   assert.equal(notes.list[0].url, 'https://archive.org/details/a2/page/n63');
-  assert.equal(notes.list[0].loc, 'volume 2, page 64 of the scan');
-  assert.equal(locWords('v.2 p.64'), 'volume 2, page 64 of the scan');
-  assert.equal(locWords('p.120'), 'page 120 of the scan');
+  assert.equal(notes.list[0].loc, 'volume 2, leaf 64 of the scan');
+  assert.equal(locWords('v.2 p.64'), 'volume 2, leaf 64 of the scan');
+  assert.equal(locWords('p.120'), 'leaf 120 of the scan');
+  const pages = { 'source/book-a': { '2': { '64': '37' } } };
+  assert.equal(locWords('v.2 p.64', 'source/book-a', pages), 'volume 2, page 37');
+  assert.equal(locWords('v.2 p.64', 'source/book-b', pages), 'volume 2, leaf 64 of the scan');
   assert.equal(locWords('v.3'), 'volume 3');
   assert.equal(locWords('Q129234'), 'Q129234');
   assert.equal(locWords('546454'), '546454');

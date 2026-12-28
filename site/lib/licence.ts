@@ -40,6 +40,16 @@ export function textSources(r: Pick<R, 'x' | 'src'>): Set<string> {
 const FREE: ReadonlySet<string> = new Set(['pd', 'cc0', 'us-gov', 'official', 'law-text']);
 const wordSources = (r: R): Set<string> => new Set(r.prov?.model ? [] : wordsOf(r).flatMap((w) => w.sources));
 
+// Only the two OCHA gazetteers approved for individual coordinates (contracts/places.md, §2.6).
+export function ochaPosition(r: Pick<R, 'id' | 'src' | 'x' | 'ext' | 'geo' | 'names'>, id: string, licence?: string): boolean {
+  if (licence !== 'link-only' || !['source/ocha-iraq', 'source/ocha-syria'].includes(id)) return false;
+  const index = r.src.findIndex((source) => source.id === id);
+  const at = r.x?.s as { geo?: number; ext?: { ocha?: number } } | undefined;
+  return r.id.startsWith('place/') && !!r.geo && index >= 0 && at?.geo === index && at.ext?.ocha === index
+    && !!r.ext?.ocha && r.src[index]?.loc === r.ext.ocha
+    && !(r.names ?? []).some((name) => name.s === index);
+}
+
 /**
  * The sources of a record that count for its terms: every data source, but those under CC BY-SA from which it takes facts alone; whatever its kind the source of
  * a text that the record holds, since an edition can be a book; and a source that is not free whose words a tool put on the record in any other field.
@@ -52,7 +62,7 @@ export function dataSources(store: Store, r: R): R[] {
   for (const s of r.src) {
     const x = store.byId.get(s.id);
     // The record that describes a source names itself; it is the museum's own text, not data of that source.
-    if (x && x.id !== r.id && (DATA_KINDS.has(x.kind) || texts.has(x.id) || (!FREE.has(x.lic ?? '') && words.has(x.id))) && !out.includes(x) && !(x.lic === SHARE_ALIKE && facts.includes(x.id))) out.push(x);
+    if (x && x.id !== r.id && (DATA_KINDS.has(x.kind) || texts.has(x.id) || (!FREE.has(x.lic ?? '') && words.has(x.id))) && !out.includes(x) && !(facts.includes(x.id) && !texts.has(x.id) && !words.has(x.id) && (x.lic === SHARE_ALIKE || ochaPosition(r, x.id, x.lic)))) out.push(x);
   }
   return out;
 }

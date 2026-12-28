@@ -12,11 +12,14 @@ export type WdEntity = {
   q: string; en?: string; ar?: string; den?: string; dar?: string; aen?: string[]; aar?: string[];
   /** The titles of the articles in English and in Arabic (and in other languages that a museum asks for), and the category of Commons. */
   sl: { en?: string; ar?: string; tr?: string; commons?: string }; nsl: number;
+  /** How many of the Wikipedias of `nsl` are not one of those whose pages about places a program made (PROGRAM_WIKIPEDIAS, wikidata-compact.ts). */ npl?: number;
   c: Record<string, unknown[]>;
   /** The path of the part file in which the item stands: the manifest line of a record that rests on it. */
   f?: string;
   /** The labels and the aliases as Wikidata stores them, by language, "mul" among them: only the languages of `name_languages` (ingest/places.json). */
   l?: Record<string, string>; al?: Record<string, string[]>;
+  /** The labels in Latin letters in languages that the museum does not keep, only where the item has no label in Latin letters in a language that it keeps (lib/latin-names.ts). */
+  la?: Record<string, string>;
   /** Why this entity is never shown, read before any rule takes a statement away (no-depiction.ts). */
   never?: string[];
 };

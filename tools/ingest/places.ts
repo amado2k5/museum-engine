@@ -16,6 +16,7 @@ import { firstDatedYear } from './lib/chronology.ts';
 import { COMPACT_V, partLines, type CompactMeta } from './lib/compact.ts';
 import { fixesFile } from './lib/fixes.ts';
 import { Gate, type ImportRun } from './lib/gate.ts';
+import { applyHeight, eligible, HEIGHTS, MODEL, readHeights } from './lib/heights.ts';
 import { readCsv } from './lib/holders-read.ts';
 import { inPolygon, nearestOnLine } from './lib/geo.ts';
 import type { LatinEntry } from './lib/latin-names.ts';
@@ -146,7 +147,7 @@ export const importer: Importer = {
     const set = readSettings(text);
     const geo = join(ROOT, 'schema', 'geo');
     const im = fileText(IM);
-    return [text, ...(im ? [IM, im] : []), fileText('museum.json'), String(COMPACT_V), ...(existsSync(geo) ? readdirSync(geo).filter((f) => /^units-.*\.json$/.test(f)).sort().map((f) => fileText(`schema/geo/${f}`)) : []),
+    return [text, fileText(HEIGHTS), ...(im ? [IM, im] : []), fileText('museum.json'), String(COMPACT_V), ...(existsSync(geo) ? readdirSync(geo).filter((f) => /^units-.*\.json$/.test(f)).sort().map((f) => fileText(`schema/geo/${f}`)) : []),
       ...all(filesOf(run, set)).map((p) => {
         const found = run.harvest.find(p);
         return found ? JSON.stringify({ ...found.line, timestamp_utc: undefined, finished: found.state === 'finished' }) : `${p} ${run.harvest.isWithdrawn(p) ? 'withdrawn' : 'none'}`;
@@ -165,6 +166,7 @@ export const importer: Importer = {
     const areas = museumSchema<{ areas?: Area[] }>('areas', {}).areas ?? [];
     const admin = adminList();
     const table = areaByItem(areas, admin);
+    const unitKeys = new Map((admin.units ?? []).map((unit) => [unit.item, unit.unit]));
     freshCompact(files.parts.filter((p) => gate.usable(p)).map((p) => [p, gate.line(p).sha256]), set.name_languages);
     const ochaSource = `source/ocha-${country().slug as string}`;
     // The numbers of the places that islam.museum has published: the museum's own record gets the link (contracts/im.md, section 4).
@@ -210,6 +212,9 @@ export const importer: Importer = {
       ...(pleiades ? { pleiades } : {}), ...(im ? { im: { commit: im.commit, of: numbersOfPlaces(openCommit(im.commit).records()) } } : {}), ...(map ? { thurayya: { places: readThurayya(map.toString('utf8')), path: files.thurayya! } } : {}), ...(units ? { units } : {}), ...(pairs ? { pairs } : {}), ocha,
       ...(files.towns ? { latin: () => { const b = read(files.towns!); return b ? readTowns(tablesIn(files.towns!, b), files.towns!) : []; } } : {}),
     });
+    const heights = existsSync(join(ROOT, HEIGHTS)) ? readHeights(readFileSync(join(ROOT, HEIGHTS), 'utf8')) : new Map();
+    const differences: string[] = [];
+    let measured = 0, sourced = 0, excluded = 0, absent = 0;
     const unsaid = [...new Set(built.places.flatMap((p) => p.rec.src.map((s) => s.id)))].filter((id) => !run.record(id));
     if (unsaid.length) throw new Error(`schema/sources.json has no ${unsaid.join(', ')}: a record names it as its source`);
     for (const h of built.held) run.caught(step.name, h.item, h.caught);
@@ -224,7 +229,22 @@ export const importer: Importer = {
         selected.push(`${p.item}: ${existing.id}${reason}`);
         continue;
       }
+      const unit = p.item && unitKeys.get(p.item);
+      if (unit && admin.unit_key === 'unit') p.rec.x = { ...p.rec.x, unit };
+      if (eligible(p.rec) && p.rec.x?.sourced_elevation) sourced++;
+      if (heights.has(p.rec.id)) {
+        const difference = applyHeight(p.rec, heights.get(p.rec.id)!);
+        if (difference) differences.push(difference);
+        if (!p.rec.x?.sourced_elevation) p.lines.push([]);
+        measured++;
+      } else if (eligible(p.rec)) absent++;
+      else excluded++;
       gate.add(p.rec, { lines: p.lines, raw: p.raw });
+    }
+    if (heights.size) {
+      if (!run.record(MODEL)) throw new Error('schema/sources.json needs the height model source');
+      built.report.set('Height model', [measured + ' read', sourced + ' with a sourced number at Wikidata', excluded + ' excluded', absent + ' without a square']);
+      built.report.set('Differences of more than 100 metres', differences);
     }
     if (selected.length) built.report.set('Places already in a selected list', selected.sort());
     const result = gate.finish();

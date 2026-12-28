@@ -382,7 +382,7 @@ Yemen's museum is built on height, and Wikidata has a height for few of its plac
 
 **The licence.** The class `copernicus` is open as data alone, and only with the notice of `contracts/maps.md`, section 3.0. A height that was read and rounded is changed data: the record of the source carries the sentences of articles 6(b) and 6(c) as its credit, for each size of squares that was used (`contracts/maps.md`, section 3.1). The page of the licences and the file of the places in `data/index.json` print them.
 
-**The command, the output and the check.** The tool is not built yet: order E-01, step 18, builds it when E-09, step 5, is merged.
+**The command, the output and the check.** The model uses the approved squares in the plan. For points on an edge the check uses the same half-cell offset as the raster reader.
 
 ```sh
 museum ingest --on <day>                                            # first: the places and their points

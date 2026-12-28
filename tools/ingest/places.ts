@@ -203,6 +203,7 @@ export const importer: Importer = {
     const frame = (config() as { map?: { frame?: number[] } }).map?.frame;
     const outline = outlineOf();
     const built = buildPlaces({
+      selected: run.selectedPlaces(),
       country: country().wikidata as string, settings: set, entities, verdict: (e) => verdict(e, rules), labels,
       areas, table, unitItems: new Set((admin.units ?? []).flatMap((u) => u.item ?? [])), rels: fixesFile().rels ?? [], relabel: fixesFile().labels ?? [],
       out: new Map((typesFile().out ?? []).map((r) => [r[0]!, r[2] ?? ''])),

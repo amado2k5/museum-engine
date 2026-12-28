@@ -324,6 +324,17 @@ test('a place that Pleiades alone has needs the outline; one with the name of a 
   assert.match(rowsOf(b, /within 3 km/), /Pleiades 22 "A Town" and `place\/a-town`/);
 });
 
+test('a selected site prevents a second Pleiades place only within the same-name distance', () => {
+  const b = build([], {
+    outline: { inside: () => true, away: () => 0 },
+    selected: [{ id: 'place/harbour', label: 'Harbour', geo: [1.5, 1.5] }],
+    pleiades: pleiades([ancient('21', 'Harbour', [1.51, 1.51]), ancient('22', 'Harbour', [5.5, 5.5])]),
+  });
+  assert.equal(b.counts.pleiadesOnly, 1);
+  assert.equal(b.of('22')!.rec.kind, 'ancient-place');
+  assert.match(rowsOf(b, /within 3 km/), /Pleiades 21 "Harbour" and `place\/harbour`/);
+});
+
 test('al-Thurayya joins by the Arabic name and the point together, one to one', () => {
   const at = (n: number, label: string, ar: string, geo: [number, number]) => town(n, label, { l: { ar }, c: { P625: [geo] } });
   const b = build([at(1, 'A', 'ألفا', [1.5, 1.5]), at(2, 'B', 'بيتا', [2.5, 2.5]), at(3, 'C', 'جاما', [3.5, 3.5]), at(4, 'D', 'جاما', [3.52, 3.5])], { thurayya: { path: 'thurayya.tar.gz', places: [

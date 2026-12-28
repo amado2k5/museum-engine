@@ -69,6 +69,7 @@ export type OchaList = { path: string; source: string; points: ReadonlyMap<strin
 export type Outline = { inside(lat: number, lon: number): boolean; /** Kilometres to the nearest edge, for a point outside. */ away(lat: number, lon: number): number };
 export type PlacesInput = {
   country: string; settings: PlaceSettings;
+  selected?: readonly Pick<Rec, 'id' | 'geo' | 'label' | 'names'>[];
   entities: () => Iterable<WdEntity>;
   /** What the importer `wikidata` will do with an item that is no place. */
   verdict: (e: WdEntity) => Verdict;
@@ -543,14 +544,15 @@ export function buildPlaces(input: PlacesInput): PlacesBuilt {
   // Ancient places that Pleiades alone has: only inside the outline of the country.
   const near3: string[] = [];
   if (input.pleiades && input.outline && set.pleiades_only) {
+    const candidates = [...places.map((b) => b.rec), ...input.selected ?? []];
     const joined = new Set<string>();
     for (const e of input.entities()) for (const s of e.c.P1584 ?? []) joined.add(String(val(s)));
     for (const p of [...input.pleiades.places.values()].sort((a, b) => Number(a.id) - Number(b.id))) {
       if (joined.has(p.id) || !p.geo || !/^(?:precise|rough)$/.test(p.precision) || !p.periods.trim() || /untitled|^\s*\[/i.test(p.title) || !latin(p.title) || !p.types.some((t) => PLEIADES_TYPES.has(t)) || !input.outline.inside(...p.geo)) continue;
       const mine = input.pleiades.names.get(p.id);
       const all = [...titleNames(p.title), ...(mine?.attested.map((n) => n.t) ?? []), ...(mine?.latin ?? [])];
-      const twin = places.find((b) => b.rec.geo && distanceKm(b.rec.geo, p.geo!) <= set.join_km.same_name && [b.rec.label, ...(b.rec.names ?? []).map((n) => n.t)].some((n) => all.some((o) => sameName(n, o))));
-      if (twin) { near3.push(`Pleiades ${p.id} "${p.title}" and \`${twin.rec.id}\``); continue; }
+      const twin = candidates.find((b) => b.geo && distanceKm(b.geo, p.geo!) <= set.join_km.same_name && [b.label, ...(b.names ?? []).map((n) => n.t)].some((n) => all.some((o) => sameName(n, o))));
+      if (twin) { near3.push(`Pleiades ${p.id} "${p.title}" and \`${twin.id}\``); continue; }
       const caught = new Set<number>();
       const free = (t: string): boolean => { const hits = reader(t); for (const n of hits) caught.add(n); return !hits.length; };
       if (!free(p.title)) continue;

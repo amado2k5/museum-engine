@@ -481,6 +481,8 @@ export function sourceRec(r: ImRec, commit: string, kindOf: (cls: string, kind: 
     ...(authors.length ? [{ k: 'author', v: authors.length > 3 ? `${authors[0]} and others` : authors.join(', ') }] : []), ...(plain(r.publisher) ? [{ k: 'publisher', v: plain(r.publisher) }] : []),
     ...(PRINTED.has(kind) && Number.isInteger(year) && year > 0 ? [{ k: 'year', v: year }] : []),
   ];
-  const page = typeof r.URL === 'string' && /^https?:\/\/\S+$/.test(r.URL) ? r.URL : undefined;
-  return { id: r.id, kind, label, ...(facts.length ? { facts } : {}), ext: { im: r.id }, ...(page ? { page } : {}), src: [imSource(r.id, commit)], prov: { by: 'ingest/im', v: 1 }, own: 'im', imp: 3 };
+  // The catalogue entry is itself an address for the citation. Keep a direct link to the work wherever one was supplied.
+  const catalogue = imSource(r.id, commit);
+  const page = typeof r.URL === 'string' && /^https?:\/\/\S+$/.test(r.URL) ? r.URL : catalogue.url;
+  return { id: r.id, kind, label, ...(facts.length ? { facts } : {}), ext: { im: r.id }, page, src: [catalogue], prov: { by: 'ingest/im', v: 1 }, own: 'im', imp: 3 };
 }

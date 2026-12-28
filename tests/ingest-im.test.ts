@@ -433,3 +433,14 @@ test('without an outline, without a clone and without the source the step stops 
   rmSync(join(m.root, 'schema', 'geo'), { recursive: true });
   assert.match(run().text, /no outline: schema\/geo\/units-/);
 });
+
+test('a restricted name stays on the linked place and out of the generated tie', () => {
+  const b = build({
+    'place/a': IN,
+    'place/b': { ...IN, label: { en: "Martyr's Cemetery" } },
+    'person/p': { died: { edtf: '0900' }, relations: [rel('born_in', 'place/a'), rel('buried_in', 'place/b')] },
+  }, { canNameInTie: (name) => !name.includes('Martyr') });
+  assert.equal(b.rec('person/p')?.tie, 'Born in Test a');
+  assert.equal(b.rec('place/b')?.label, "Martyr's Cemetery");
+  assert.ok(b.rec('person/p')?.rel?.some((r) => r[0] === 'buried_in' && r[1] === 'place/b'));
+});

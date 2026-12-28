@@ -83,3 +83,13 @@ test('RTL runs keep internal closing brackets and leave outer punctuation alone'
   assert.equal(runsOf('س [ص (ع)]')[0]?.text, 'س [ص (ع)]');
   assert.equal(runsOf('Town (مدينة)')[1]?.text, 'مدينة');
 });
+
+test('RTL citations keep a final year or volume number inside the bracket', () => {
+  for (const label of ['ويكيبيديا (قُرئت في 17 نوفمبر 2026)', 'دار النشر [سلسلة رسائل (الجزء 13)]']) {
+    const html = markScripts(label);
+    assert.equal(html, '<bdi lang="ar" dir="rtl">' + label + '</bdi>');
+    assert.deepEqual(scriptFaults(html), []);
+  }
+  assert.equal(runsOf('Town (مدينة 2026)')[1]?.text, 'مدينة');
+  assert.equal(runsOf('دار (الجزء) 2026')[0]?.text, 'دار (الجزء)');
+});

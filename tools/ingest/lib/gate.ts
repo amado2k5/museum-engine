@@ -225,6 +225,10 @@ export class ImportRun {
 
   /** A copy of a record as it is written today. */
   record(id: string): Rec | undefined { return inner(this).shards.seen(id); }
+  /** Places supplied by selected lists, including lists later in the order on a repeat import. */
+  selectedPlaces(): Rec[] {
+    return [...inner(this).shards.view().values()].filter((r) => r.id.startsWith('place/') && r.prov.by.startsWith('ingest/selected-'));
+  }
   /** What was held back for a person in a step, for the screen. */
   held(step: string): readonly string[] { return openly(this, inner(this).said.get(step) ?? [], `held.md, ${step}`); }
   /** What waits for a record that is not there. */

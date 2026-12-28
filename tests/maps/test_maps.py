@@ -74,6 +74,26 @@ class InFolder(unittest.TestCase):
         self.assertIn(words, str(stop.exception))
 
 
+class TestPlaceHeights(InFolder):
+    def test_the_median_uses_the_nine_cells_of_a_small_square(self):
+        import heights
+        reader = self.reader(make.heights(self.dir, 1, 2))
+        point = {"id": "place/a", "kind": "city", "geop": "exact", "geo": [1.5, 2.5]}
+        result, sourced, excluded, absent = heights.calculate([point], reader)
+        self.assertEqual(result["place/a"]["square"], "N01 E002")
+        self.assertEqual(result["place/a"]["cell"], 30)
+        self.assertAlmostEqual(result["place/a"]["m"], make.slope(1.5, 2.5), delta=10)
+        self.assertEqual((sourced, excluded, absent), (0, 0, 0))
+
+    def test_four_values_do_not_give_a_height(self):
+        import heights
+        from types import SimpleNamespace
+        region = geodata.Around(np.array([[1, 2, 3], [4, np.nan, np.nan], [np.nan, np.nan, np.nan]]), "N01 E002", 30)
+        model = SimpleNamespace(around=lambda *_: region)
+        point = {"id": "place/a", "kind": "city", "geop": "exact", "geo": [1.5, 2.5]}
+        self.assertEqual(heights.calculate([point], model), ({}, 0, 0, 1))
+
+
 class TheSquares(InFolder):
     def test_the_name_gives_the_south_west_corner_and_the_size(self):
         self.assertEqual(geodata.square_of_file(make.file_name(34, 38)), (34, 38, 30))

@@ -3,7 +3,7 @@
 import { forbiddenTies } from '../ingest/lib/living.ts';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { closedFault, closedSources, dataSources } from '../../site/lib/licence.ts';
+import { closedFault, closedSources, dataSources, ochaPosition } from '../../site/lib/licence.ts';
 import type { R, Store } from '../../site/lib/store.ts';
 import { licenceDisagreements, normaliseLicence } from '../ingest/lib/licence.ts';
 import { sourceRecordFaults } from './source-records.ts';
@@ -294,7 +294,7 @@ export function sourceFaults(rec: Rec, known: ReadonlySet<string>): string[] {
 }
 
 /**
- * `x.facts_only` lists the sources under CC BY-SA from which a record takes facts alone, so that they do not count for the terms of its data file
+ * `x.facts_only` lists the sources under CC BY-SA or the approved OCHA gazetteers from which a record takes facts alone, so that they do not count for the terms of its data file
  * (contracts/inscriptions.md, section 1a). Any words of such a source in the record make the list false, in whatever field they stand (`wordsOf`). `licence` gives the class of a source. Pure.
  */
 export function factsOnlyFaults(rec: Rec, licence: (id: string) => string | undefined): string[] {
@@ -304,7 +304,7 @@ export function factsOnlyFaults(rec: Rec, licence: (id: string) => string | unde
   const out: string[] = [];
   for (const id of only as string[]) {
     if (!rec.src.some((s) => s.id === id)) out.push(`${rec.id}: x.facts_only names ${id}, which is no source of the record`);
-    else if (licence(id) !== 'cc-by-sa') out.push(`${rec.id}: x.facts_only names ${id}, which is not under CC BY-SA: the key is for such sources alone`);
+    else if (licence(id) !== 'cc-by-sa' && !ochaPosition(rec as unknown as R, id, licence(id))) out.push(`${rec.id}: x.facts_only names ${id}, which is not under CC BY-SA: only a documented OCHA position may also use this key`);
   }
   for (const w of wordsOf(rec)) for (const id of w.sources) if (only.includes(id)) out.push(`${rec.id}: ${w.what} rests on ${id}, and x.facts_only says that the record takes facts alone from it`);
   return out;

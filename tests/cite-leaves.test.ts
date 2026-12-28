@@ -12,14 +12,16 @@ test('only the cited leaf is recorded and printed numbers are never extrapolated
   assert.deepEqual(resolveLeaves([text], source, () => undefined), {});
 });
 test('the scan data outrank OCR and both OCR confidence values must pass', () => {
-  const xml = '<book><page leafNum="120"><pageNumber>97</pageNumber></page></book>';
+  const xml = '<book><page leafNum="119"><addToAccessFormats>false</addToAccessFormats></page>' +
+    '<page leafNum="120"><pageNumber>97</pageNumber></page><page leafNum="121"/><page leafNum="122"/></book>';
   const json = { confidence: 90, pages: [
     { leafNum: 120, pageNumber: '100', confidence: 98 },
     { leafNum: 121, pageNumber: '98', confidence: 89 },
     { leafNum: 122, pageNumber: '99', confidence: 90 },
   ] };
-  assert.deepEqual([...pageData(xml, json)], [[121, '97'], [123, '99']]);
-  assert.equal(pageData(undefined, { ...json, confidence: 89 }).size, 0);
+  assert.deepEqual([...pageData(xml, json)], [[1, '97'], [3, '99']]);
+  assert.equal(pageData(undefined, json).size, 0);
+  assert.equal(pageData(xml, { ...json, confidence: 89 }).size, 1);
 });
 test('a scanned citation waits until both its title and index are available', () => {
   const volumes = source.get('source/book')!;

@@ -16,7 +16,7 @@ export function imprint(statement: string | undefined, yearNow: number): Imprint
     const start = h < 1450 ? dateFromHijriYear(h) : undefined;
     return start && start.y <= yearNow ? { start } : unread();
   }
-  const supplied = /\[(\d{4}(?:\s*[-–]\s*\d{4})?\??)\s*(?:M\.?)?\]|=\s*(\d{4}(?:\s*[-–]\s*\d{4})?\??)\s*(?:M\.?)?\.?$/i.exec(text);
+  const supplied = /\[(\d{4}(?:\s*[-–]\s*\d{4})?\??)\s*(?:M\.?)?\]|=\s*(\d{4}(?:\s*[-–]\s*\d{4})?\??)\s*(?:M\.?|\[M\.\])?\.?$/i.exec(text);
   const date = (supplied?.[1] ?? supplied?.[2] ?? text).trim();
   const span = /^(\d{4})\s*[-–]\s*(\d{4})\.?$/.exec(date);
   if (span) {

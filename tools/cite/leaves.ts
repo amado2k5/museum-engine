@@ -20,20 +20,23 @@ const printed = (value: unknown): string | undefined => {
 
 export function pageData(xml?: string, json?: PageNumbers): Pages {
   const pages: Pages = new Map();
+  const visible = new Map<number, number>();
   if (xml) {
     for (const page of elements(readXml(xml), 'page')) {
       const leaf = Number(page.attrs.leafNum);
+      if (!Number.isInteger(leaf) || leaf < 0 || elements(page, 'addToAccessFormats').some((e) => xmlText(e).trim() === 'false')) continue;
+      visible.set(leaf, visible.size + 1);
       const label = elements(page, 'pageNumber')[0];
       const n = label && printed(xmlText(label));
-      if (Number.isInteger(leaf) && leaf >= 0 && n) pages.set(leaf + 1, n);
+      if (n) pages.set(visible.get(leaf)!, n);
     }
   }
-  if ((json?.confidence ?? 0) >= 90) {
+  if (xml && (json?.confidence ?? 0) >= 90) {
     for (const page of json?.pages ?? []) {
-      const leaf = page.leafNum;
+      const leaf = page.leafNum === undefined ? undefined : visible.get(page.leafNum);
       const n = printed(page.pageNumber);
-      if (leaf !== undefined && Number.isInteger(leaf) && leaf >= 0 && n && (page.confidence ?? 0) >= 90 && !pages.has(leaf + 1)) {
-        pages.set(leaf + 1, n);
+      if (leaf !== undefined && Number.isInteger(leaf) && leaf >= 0 && n && (page.confidence ?? 0) >= 90 && !pages.has(leaf)) {
+        pages.set(leaf, n);
       }
     }
   }

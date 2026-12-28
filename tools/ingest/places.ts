@@ -68,11 +68,12 @@ function filesOf(run: ImportRun, set: PlaceSettings): Files {
 const all = (f: Files): string[] => [...f.parts, f.must, f.gazetteer, f.joined, ...f.pleiades, f.thurayya, f.towns, ...f.units, ...f.ocha.map(([, p]) => p)].filter((p): p is string => p !== undefined);
 
 /** Stops when the compact file is not made of the parts of today: a record would rest on a line that did not give it. */
-export function freshCompact(parts: readonly (readonly [path: string, sha256: string])[], languages: NameLanguages): void {
+export function freshCompact(parts: readonly (readonly [path: string, sha256: string])[], languages: NameLanguages, needTurkish = false): void {
   const file = join(WORK, 'wd', 'compact.meta.json');
   const stop = (why: string): never => { throw new Error(`${join(WORK, 'wd', 'compact.jsonl')} ${why}. Run "node tools/ingest/wikidata-compact.ts" first, with the same MUSEUM_ROOT, MUSEUM_RAW and MUSEUM_WORK`); };
   if (!existsSync(file) || !existsSync(join(WORK, 'wd', 'compact.jsonl'))) stop('is not there');
   const meta = JSON.parse(readFileSync(file, 'utf8')) as CompactMeta;
+  if (needTurkish && !meta.turkish_sitelinks) stop('does not include Turkish article links');
   if (meta.v !== COMPACT_V) stop('was made by another version of the tool');
   if (JSON.stringify(meta.name_languages) !== JSON.stringify(languages)) stop('was made for other languages ("name_languages")');
   const of = new Map(meta.parts.map((p) => [p.path, p.sha256]));

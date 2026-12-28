@@ -46,7 +46,9 @@ export function readSettings(text: string): WikidataSettings {
   if (![s.aliases?.en, s.aliases?.other].every((v) => Number.isSafeInteger(v) && v >= 0)) faults.push('aliases needs non-negative integer limits for en and other');
   if (typeof s.patterns !== 'boolean') faults.push('patterns must be true or false');
   if (JSON.stringify(s.imp) !== '[40,10]') faults.push('imp must be [40, 10]');
-  if (JSON.stringify(s.person_needs) !== '["enwiki","arwiki","office"]') faults.push('person_needs must name enwiki, arwiki and office');
+  if (!['["enwiki","arwiki","office"]', '["enwiki","trwiki","office"]'].includes(JSON.stringify(s.person_needs))) {
+    faults.push('person_needs must name enwiki, arwiki or trwiki, and office');
+  }
   if (JSON.stringify(s.living_needs) !== '["must-not-miss","imp-1","imp-2"]') faults.push('living_needs must name must-not-miss, imp-1 and imp-2');
   for (const key of ROWS) faults.push(...rowFaults(key, s[key]));
   if (faults.length) throw new Error(`${WIKIDATA}:\n  ${faults.join('\n  ')}`);
@@ -94,8 +96,9 @@ export function select(entities: Iterable<WdEntity>, { settings, rules, heldType
   const candidates: Candidate[] = [];
   const omitted = new Map<string, string>();
   const reused = new Map<string, string>();
-  const policy = {
+  const policy: KeepRules = {
     ...rules,
+    personLanguage: settings.person_needs.includes('trwiki') ? 'tr' : 'ar',
     keep: new Set([...rules.keep, ...settings.keep.map(([q]) => q)]),
     out: new Map([...rules.out, ...settings.leave_out.map(([q, , reason]) => [q, reason] as const)]),
   };
@@ -449,7 +452,7 @@ export const importer: Importer = {
     for (const p of LISTS) if (!run.harvest.find(p)) throw new Error(`${p}: no manifest line for the index`);
     gate.want([...parts, ...LISTS]);
     const usable = new Set(parts.filter((p) => gate.usable(p)));
-    freshCompact([...usable].map((p) => [p, gate.line(p).sha256]), places.name_languages);
+    freshCompact([...usable].map((p) => [p, gate.line(p).sha256]), places.name_languages, settings.person_needs.includes('trwiki'));
     const lists = new Map(LISTS.map((p) => {
       const bytes = gate.usable(p) ? gate.look(p) : undefined;
       if (!bytes) throw new Error(`${p}: the index is unavailable`);

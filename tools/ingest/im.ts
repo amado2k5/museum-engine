@@ -7,6 +7,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { country } from '../lib/config.mjs';
+import { voiceFaults, type OwnVoice } from '../check/own-voice.ts';
 import { ROOT } from '../lib/paths.ts';
 import { schema } from '../lib/schema.ts';
 import { dateFromWikidata } from './lib/chronology.ts';
@@ -30,7 +31,7 @@ export const importer: Importer = {
   v: V,
   inputs({ run, fileText }) {
     const geo = join(ROOT, 'schema', 'geo');
-    return [fileText(IM), fileText(PLACES), fileText('museum.json'), String(COMPACT_V), ...(existsSync(geo) ? readdirSync(geo).filter((f) => /^units-.*\.json$/.test(f)).sort().map((f) => fileText(`schema/geo/${f}`)) : []),
+    return [fileText(IM), fileText('schema/own-voice.json'), fileText(PLACES), fileText('museum.json'), String(COMPACT_V), ...(existsSync(geo) ? readdirSync(geo).filter((f) => /^units-.*\.json$/.test(f)).sort().map((f) => fileText(`schema/geo/${f}`)) : []),
       ...partsOf(run).map((p) => p.join(' '))];
   },
   run(run, step) {
@@ -59,6 +60,7 @@ export const importer: Importer = {
 
     const gate = new Gate(run, { by: 'ingest/im', v: V, step: step.name, shard: 'im', whole: true });
     const { registry } = gate;
+    const voice = schema<OwnVoice>('own-voice');
     const states = stateFile(), values = valuesFile(), reader = valueReader(values);
     const known = (word: string): boolean => values.occupation.known.includes(word) || Object.hasOwn(values.occupation.out, word) || Object.hasOwn(values.occupation.as, word);
     const built = buildIm({
@@ -71,6 +73,7 @@ export const importer: Importer = {
       kinds: schema('kinds').kinds as Record<string, Record<string, unknown>>, predicates: new Set(Object.keys(schema('predicates').predicates as object)),
       flags: schema('flags').flags as Record<string, { classes: string[] }>,
       // "tribal-leader" there is "tribal leader" here.
+      canNameInTie: (text) => !voiceFaults([{ file: IM, what: 'tie', text }], voice).length,
       occupation: (role, id) => reader.read('occupation', known(role) ? role : role.replace(/-/g, ' '), id),
     });
     reader.done();

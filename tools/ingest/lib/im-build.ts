@@ -93,6 +93,8 @@ export type ImInput = {
   /** The years of birth and death that the item with a number gives, to compare: each year that it states. */
   years?: (q: string) => { born: number[]; died: number[] } | undefined;
   reader?: BlockReader;
+  /** A name may be kept on a linked record even when it cannot be used in the museum's prose. */
+  canNameInTie?: (name: string) => boolean;
 };
 export type ImBuilt = {
   rec: Rec; /** The record as it stands there; none for a source. */ im?: ImRec;
@@ -375,7 +377,7 @@ export function buildIm(input: ImInput): ImResult {
       if (living.has(r.id) && t === 'lived_in') continue;
       const x = relsOf(r).find((y) => y.type === t && y.target && why.has(find(y.target)?.id ?? ''));
       const name = x && english(find(x.target!)!), at = name && `${name}${x.confidence === 'medium' || x.confidence === 'low' ? ' (not certain)' : ''}`;
-      if (!at || reader(name).length) continue;
+      if (!at || reader(name).length || input.canNameInTie?.(name) === false) continue;
       const words = TIE_WORDS[t]!, same = said.find((y) => y.name === at && / in$/.test(y.words.at(-1)!) && / in$/.test(words));
       if (same) { if (!same.words.includes(words)) same.words.push(words); } else if (!said.some((y) => y.name === at && y.words.includes(words))) said.push({ words: [words], name: at });
     }

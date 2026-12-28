@@ -8,6 +8,7 @@ import { ids, needQualifiers, type WdEntity } from './lib/wd.ts';
 import { verdict, type KeepRules } from './lib/leftout.ts';
 import { blockReader } from './lib/names-in.ts';
 import { dateOf } from './lib/rule.ts';
+import type { Registry } from './lib/registry.ts';
 import { slugify } from './lib/slug.ts';
 
 export const WIKIDATA = 'ingest/wikidata.json';
@@ -51,6 +52,15 @@ export function checkInputs(): void {
   needQualifiers(QUALIFIERS);
 }
 
+export function existingItems(entities: Iterable<WdEntity>, registry: Registry): Map<string, string> {
+  const matched = new Map<string, string>();
+  for (const { q } of entities) {
+    const id = registry.lookup(['wikidata:' + q]);
+    if (id) matched.set(q, id);
+  }
+  return matched;
+}
+
 type Candidate = { entity: WdEntity; cls: string; kind: string; imp: 1 | 2 | 3 };
 type Selection = {
   settings: WikidataSettings;
@@ -71,6 +81,7 @@ export function select(entities: Iterable<WdEntity>, { settings, rules, heldType
   const heldOffices = new Set<string>();
   const candidates: Candidate[] = [];
   const omitted = new Map<string, string>();
+  const reused = new Map<string, string>();
   const policy = {
     ...rules,
     keep: new Set([...rules.keep, ...settings.keep.map(([q]) => q)]),
@@ -87,7 +98,8 @@ export function select(entities: Iterable<WdEntity>, { settings, rules, heldType
     if (!valid.keep) { omitted.set(q, valid.reason); continue; }
     if (ids(entity, 'P31').some((t) => heldTypes.has(t))) { omitted.set(q, 'held type'); continue; }
     if (valid.cls === 'place' && valid.kind !== 'former-division') continue;
-    if (existing.has(q)) continue;
+    const existingId = existing.get(q);
+    if (existingId) { reused.set(q, existingId); continue; }
     if (valid.cls === 'person') for (const office of ids(entity, 'P39')) heldOffices.add(office);
     const imp = nsl >= 40 ? 1 : nsl >= 10 ? 2 : 3;
     candidates.push({ entity, cls: valid.cls, kind: valid.kind, imp });
@@ -100,7 +112,7 @@ export function select(entities: Iterable<WdEntity>, { settings, rules, heldType
     return result.keep;
   });
   selected.sort((a, b) => a.imp - b.imp || b.entity.nsl - a.entity.nsl || Number(a.entity.q.slice(1)) - Number(b.entity.q.slice(1)));
-  return { selected, omitted };
+  return { selected, omitted, reused };
 }
 
 /** Reserve each address once, in the same order even if the parts were read in another order. */

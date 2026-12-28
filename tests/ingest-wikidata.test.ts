@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addresses, readSettings, select } from '../tools/ingest/wikidata.ts';
+import { addresses, existingItems, readSettings, select } from '../tools/ingest/wikidata.ts';
 import { Registry } from '../tools/ingest/lib/registry.ts';
 import { keepRules } from '../tools/ingest/lib/leftout.ts';
 import type { WdEntity } from '../tools/ingest/lib/wd.ts';
@@ -50,4 +50,16 @@ test('only a selected person can bring an office into the plan', () => {
   assert.equal(selection([office]).selected.length, 0);
   assert.equal(selection([office, a]).selected.length, 2);
   assert.equal(selection([office, a], { leave_out: [[a.q, a.en, 'Reason']] }).selected.length, 0);
+});
+
+test('a copied record owns its address and is not written a second time', () => {
+  const a = person('Q90000001', 12);
+  const registry = Registry.fromRecords([]);
+  registry.claim('person/previous', ['wikidata:' + a.q]);
+  const result = select([a], {
+    rules: keepRules(new Map(), [a]), settings: readSettings(JSON.stringify(settings)),
+    heldTypes: new Set(), existing: existingItems([a], registry),
+  });
+  assert.equal(result.selected.length, 0);
+  assert.equal(result.reused.get(a.q), 'person/previous');
 });

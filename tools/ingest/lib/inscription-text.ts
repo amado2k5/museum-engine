@@ -6,7 +6,7 @@
 //   [ ]    lost, and put back by the editor; "?" before the end: not sure          […]  lost or not legible, and not put back
 //   ( )    an abbreviation written out                                              ⟨ ⟩  never on the stone: the writer left it out
 //   [[ ]]  erased, or struck out
-import type { Xml } from './xml-lite.ts';
+import type { Xml } from './inscription-xml.ts';
 
 export type StonePart = { lang?: string; t: string; /** Signs of the text that a visitor needs a word for. */ signs: ('[[ ]]' | '⟨ ⟩')[]; };
 

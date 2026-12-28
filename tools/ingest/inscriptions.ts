@@ -12,7 +12,7 @@ import {
 } from './lib/inscriptions-read.ts';
 import { needColumns, tableRows } from './lib/table.ts';
 import type { DateV, Rec, Rel, Src } from './lib/types.ts';
-import { readXml } from './lib/xml-lite.ts';
+import { readXml } from './lib/inscription-xml.ts';
 import { zipFiles } from './lib/zip.ts';
 import { outlineOf } from './places.ts';
 import type { Importer } from './run.ts';

@@ -36,7 +36,12 @@ test('fingerprint: the ten copies are whole, and what the designs share is the 6
   assert.deepEqual(faults, []);
   const registry = JSON.parse(readFileSync(join(ENGINE, 'registry', 'countries.json'), 'utf8')) as { museums: { slug: string; live: boolean }[] };
   assert.deepEqual(EVERY, registry.museums.filter((m) => m.live).map((m) => m.slug).sort());
-  assert.deepEqual(Object.keys(designs).sort(), [...EVERY, ...SISTERS].sort());
+  const submitted = ['lebanon'];
+  assert.deepEqual(Object.keys(designs).sort(), [...EVERY, ...SISTERS, ...submitted].sort());
+  for (const slug of submitted) {
+    assert.equal(MUSEUMS[slug]?.live, false);
+    assert.deepEqual(fingerprintFaults(slug, designs[slug]!, designs, rulings).faults, []);
+  }
   const open: string[] = [];
   let ruled = 0;
   const used = new Set<Ruling>();

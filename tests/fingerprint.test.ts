@@ -10,7 +10,7 @@ import { MUSEUMS } from '../tools/lib/config.mjs';
 
 const ENGINE = join(import.meta.dirname, '..');
 const { designs, rulings, faults } = readRegistry();
-const EVERY = Object.keys(MUSEUMS).filter((s) => s !== 'testland').sort();
+const EVERY = Object.keys(MUSEUMS).filter((s) => s !== 'testland' && MUSEUMS[s]?.live).sort();
 const theme = (ground: string, link: string, ground2: string, ring: string): DesignFile['themes']['light'] => ({
   ground, link, tokens: { ground, link, ground2, focus_on_accent: ring },
   surfaces: [{ name: 'ground', ground, text: ['#111111', link], ui: [] }, { name: 'ground2', ground: ground2, text: ['#111111'], ui: [] }],
@@ -34,7 +34,8 @@ const OPEN: string[] = [];
 
 test('fingerprint: the ten copies are whole, and what the designs share is the 62 values that were ruled on and the open list', () => {
   assert.deepEqual(faults, []);
-  assert.deepEqual(EVERY, (JSON.parse(readFileSync(join(ENGINE, 'registry', 'countries.json'), 'utf8')) as { museums: { slug: string }[] }).museums.map((m) => m.slug).sort());
+  const registry = JSON.parse(readFileSync(join(ENGINE, 'registry', 'countries.json'), 'utf8')) as { museums: { slug: string; live: boolean }[] };
+  assert.deepEqual(EVERY, registry.museums.filter((m) => m.live).map((m) => m.slug).sort());
   assert.deepEqual(Object.keys(designs).sort(), [...EVERY, ...SISTERS].sort());
   const open: string[] = [];
   let ruled = 0;
@@ -146,6 +147,21 @@ test('fingerprint: a stale copy fails on a release of the engine, and the messag
   assert.match(copyFault(own, { a: 2 }, 'v1.2.3')!, /holds another version of this design.*museum\.ts design:copy/);
   assert.match(copyFault(own, undefined, 'v1.2.3')!, /has no copy of this design/);
   assert.equal(copyFault(own, { a: 2 }, 'main'), undefined);
+});
+
+test('fingerprint: a missing inactive design is allowed, but a submitted design is checked', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'designs-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  cpSync(join(ENGINE, 'registry', 'designs'), dir, { recursive: true });
+  const inactive = Object.keys(MUSEUMS).find((s) => MUSEUMS[s]?.live === false);
+  if (!inactive) return t.skip('Every museum is live');
+  const file = join(dir, `${inactive}.json`);
+  rmSync(file, { force: true });
+  assert.deepEqual(readRegistry(dir).faults, []);
+  writeFileSync(file, '{}');
+  assert.ok(readRegistry(dir).faults.some((p) => p.file.includes(inactive)));
+  rmSync(join(dir, 'turkey.json'));
+  assert.ok(readRegistry(dir).faults.some((p) => p.file.includes('turkey')));
 });
 
 test('fingerprint: a design with a hole and a ruling without a reason are refused', () => {

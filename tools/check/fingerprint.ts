@@ -294,7 +294,14 @@ export function readRegistry(dir = DESIGNS): { designs: Record<string, DesignFil
     return wrong.length ? undefined : value;
   };
   const slugs = [...Object.keys(MUSEUMS).filter((s) => s !== TEST_MUSEUM), ...SISTERS];
-  for (const slug of slugs) { const d = read(`${slug}.json`, (v) => designFaults(v, slug)); if (d) designs[slug] = d as DesignFile; }
+  for (const slug of slugs) {
+    const name = `${slug}.json`;
+    // An inactive museum can reserve its identity before submitting a design.
+    // Its own fingerprint check still requires a matching copy.
+    if (MUSEUMS[slug]?.live === false && !existsSync(join(dir, name))) continue;
+    const d = read(name, (v) => designFaults(v, slug));
+    if (d) designs[slug] = d as DesignFile;
+  }
   const list = read('rulings.json', (v) => rulingFaults(v, new Set(slugs))) as { rulings: Ruling[] } | undefined;
   return { designs, rulings: list?.rulings ?? [], faults };
 }

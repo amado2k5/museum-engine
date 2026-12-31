@@ -21,7 +21,9 @@
     {"slug": "pakistan", "name": "Pakistan", "wikidata": "Q843", "iso": "PK", "order": 7, "live": true},
     {"slug": "yemen", "name": "Yemen", "wikidata": "Q805", "iso": "YE", "order": 8, "live": true},
     {"slug": "sudan", "name": "Sudan", "wikidata": "Q1049", "iso": "SD", "order": 9, "live": true},
-    {"slug": "algeria", "name": "Algeria", "wikidata": "Q262", "iso": "DZ", "order": 10, "live": true}
+    {"slug": "algeria", "name": "Algeria", "wikidata": "Q262", "iso": "DZ", "order": 10, "live": true},
+    {"slug": "lebanon", "name": "Lebanon", "wikidata": "Q822", "iso": "LB", "order": 14, "live": false},
+    {"slug": "bahrain", "name": "Bahrain", "wikidata": "Q398", "iso": "BH", "order": 20, "live": false}
   ],
   "sisters": [
     {"slug": "egypt", "name": "Egypt", "url": "https://egypt.islam.museum/", "order": 1, "live": true},

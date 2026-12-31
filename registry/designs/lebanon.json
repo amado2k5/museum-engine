@@ -1,0 +1,182 @@
+{
+  "museum": "lebanon",
+  "name": "The Open Hall",
+  "title": "<page> · The Open Hall",
+  "header": [
+    "Rooms",
+    "Guest book",
+    "Neighbours",
+    "Lives",
+    "Print and song"
+  ],
+  "moves": [
+    "Go in",
+    "Back to the hall"
+  ],
+  "own": [
+    "/guestbook/<slug>/",
+    "/room/<slug>/"
+  ],
+  "standsFor": {
+    "period": "/guestbook/<slug>/",
+    "area": "/room/<slug>/"
+  },
+  "lists": "/doorplates/",
+  "graph": "/corridor/",
+  "field": "Who is at the door?",
+  "words": {
+    "kept": "To be seen with <holder>, <city>",
+    "footer": [
+      "About The Open Hall",
+      "Sources and licences",
+      "Catalogue data"
+    ],
+    "made": [
+      "Who keeps the house",
+      "/about/method/"
+    ],
+    "gap": "This room is still being furnished."
+  },
+  "faces": {
+    "reading": "Piazzolla",
+    "interface": "Nunito Sans",
+    "arabic": [
+      "Beiruti"
+    ]
+  },
+  "type": {
+    "base": 17.25,
+    "scale": 1.26,
+    "measure": 59,
+    "leading": 1.54,
+    "steps": {
+      "1600": 18.63,
+      "1920": 21.04,
+      "2560": 30.19,
+      "3840": 43.99
+    }
+  },
+  "radius": {
+    "control": 14,
+    "panel": 0,
+    "figure": 8
+  },
+  "layout": {
+    "kind": "hall and rooms"
+  },
+  "motion": {
+    "main": {
+      "ms": 340,
+      "easing": "cubic-bezier(.3,.7,.4,1)"
+    }
+  },
+  "reducedMotion": "every movement is replaced by an immediate change",
+  "themes": {
+    "light": {
+      "ground": "#D3ECEE",
+      "link": "#004649",
+      "surfaces": [
+        {
+          "name": "ground",
+          "ground": "#D3ECEE",
+          "text": [
+            "#131211",
+            "#434948",
+            "#004649"
+          ],
+          "ui": [
+            "#6B7676",
+            "#004649"
+          ]
+        },
+        {
+          "name": "ground2",
+          "ground": "#BCDDE0",
+          "text": [
+            "#131211",
+            "#434948",
+            "#004649"
+          ],
+          "ui": [
+            "#004649"
+          ]
+        },
+        {
+          "name": "accent",
+          "ground": "#A3440C",
+          "text": [
+            "#E2F3F4"
+          ],
+          "ui": [
+            "#E2F3F4"
+          ]
+        }
+      ],
+      "tokens": {
+        "ground": "#D3ECEE",
+        "ground2": "#BCDDE0",
+        "ink": "#131211",
+        "ink2": "#434948",
+        "rule": "#6B7676",
+        "link": "#004649",
+        "accent": "#A3440C",
+        "onAccent": "#E2F3F4",
+        "focus": "#004649",
+        "focus_on_accent": "#E2F3F4"
+      }
+    },
+    "dark": {
+      "ground": "#04282F",
+      "link": "#9CF6FF",
+      "surfaces": [
+        {
+          "name": "ground",
+          "ground": "#04282F",
+          "text": [
+            "#FFFFFF",
+            "#AAB6B8",
+            "#9CF6FF"
+          ],
+          "ui": [
+            "#72878B",
+            "#9CF6FF"
+          ]
+        },
+        {
+          "name": "ground2",
+          "ground": "#0A3943",
+          "text": [
+            "#FFFFFF",
+            "#AAB6B8",
+            "#9CF6FF"
+          ],
+          "ui": [
+            "#9CF6FF"
+          ]
+        },
+        {
+          "name": "accent",
+          "ground": "#FF9F5A",
+          "text": [
+            "#031A1F"
+          ],
+          "ui": [
+            "#031A1F"
+          ]
+        }
+      ],
+      "tokens": {
+        "ground": "#04282F",
+        "ground2": "#0A3943",
+        "ink": "#FFFFFF",
+        "ink2": "#AAB6B8",
+        "rule": "#72878B",
+        "link": "#9CF6FF",
+        "accent": "#FF9F5A",
+        "onAccent": "#031A1F",
+        "focus": "#9CF6FF",
+        "focus_on_accent": "#031A1F"
+      }
+    }
+  }
+}

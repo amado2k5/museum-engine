@@ -43,7 +43,7 @@ state/fatimid-caliphate				open: not in the downloaded data under this name
 state/french-algeria				open: not in the downloaded data under this name
 state/french-mandate-for-syria				open: not in the downloaded data under this name
 state/funj-sultanate				open: not in the downloaded data under this name
-state/gandhara				open: 1 items of this name, none certain
+state/gandhara	Q112980583	Gandhāra	ancient kingdom in South Asia	ok: label and description read from the compact file of pakistan
 state/ghassanids				open: not in the downloaded data under this name
 state/ghaznavids				open: 2 items of this name, none certain
 state/ghurids				open: not in the downloaded data under this name
@@ -102,7 +102,7 @@ state/sikh-empire				open: not in the downloaded data under this name
 state/srivijaya	Q234197	Srivijaya	empire based on the island of Sumatra from 650 to around 1025	ok: label and description read from the compact file of indonesia
 state/sulayhids	Q2364248	Sulayhid dynasty	11th-12th century Islamic dynasty in Yemen	ok: label and description read from the compact file of yemen
 state/sumer	Q35355	Sumer	ancient Mesopotamian civilization from 5500 to 1800 BC	ok: label and description read from the ground work's Wikidata index (items modified to 25 December 2026)
-state/tahirids				open: 1 items of this name, none certain
+state/tahirids	Q2342941	Tahirid Sultanate	former Arab Muslim dynasty	ok: label and description read from the compact file of yemen
 state/ternate-sultanate	Q2029522	Ternate Sultanate	former sultanate in North Moluccan	ok: label and description read from the compact file of indonesia
 state/tidore-sultanate				open: not in the downloaded data under this name
 state/timurids				open: not in the downloaded data under this name
@@ -122,7 +122,7 @@ topic/aramaic-alphabet				open: not in the downloaded data under this name
 topic/carian				open: not in the downloaded data under this name
 topic/coffee-trade				open: not in the downloaded data under this name
 topic/cuneiform	Q401	cuneiform	ancient writing system used for many languages, including Akkadian and Hittite	ok: label and description read from the ground work's Wikidata index (items modified to 25 December 2026)
-topic/greek				open: 1 items of this name, none certain
+topic/greek	Q9129	Greek	Indo-European language	ok: label and description read from the compact file of turkey
 topic/hadrami-diaspora				open: not in the downloaded data under this name
 topic/kawi				open: 2 items of this name, none certain
 topic/kharoshthi				open: not in the downloaded data under this name
@@ -130,7 +130,7 @@ topic/latin				open: not in the downloaded data under this name
 topic/libyco-berber	Q1823174	Libyc script	abjad writing system	ok: label and description read from the compact file of algeria
 topic/lycian				open: not in the downloaded data under this name
 topic/lydian	Q36095	Lydian	ancient Indo-European language	ok: label and description read from the ground work's Wikidata index (items modified to 25 December 2026)
-topic/meroitic				open: 1 items of this name, none certain
+topic/meroitic	Q13366	Meroitic	extinct language that was spoken in Meroë and the Sudan during the Meroitic period, from 300 BC until about 400 AD	ok: label and description read from the compact file of sudan
 topic/musnad				open: not in the downloaded data under this name
 topic/old-nubian				open: not in the downloaded data under this name
 topic/ottoman-turkish	Q36730	Ottoman Turkish	language that was used in the Ottoman Empire	ok: label and description read from the ground work's Wikidata index (items modified to 25 December 2026)

@@ -39,6 +39,22 @@ test('two runs on the same parts give the same bytes, and the meta file says wha
   assert.match(meta.parts[0]!.sha256, /^[0-9a-f]{64}$/);
 });
 
+test('a dated request is a part only in the extra entity folder', (t) => {
+  const request = 'wikidata/entities-extra/part-requests-2026-12-26.jsonl.gz';
+  const h = harvest(t, {
+    [PART]: [place(1, T.town, 'Old', { modified: '2026-01-01T00:00:00Z' })],
+    [request]: [place(1, T.town, 'New', { modified: '2026-12-26T00:00:00Z' }), place(2, T.town, 'Requested')],
+    'wikidata/entities-extra/part-requests-notes.jsonl.gz': [place(3, T.town, 'Notes')],
+    'wikidata/entities/part-requests-2026-12-26.jsonl.gz': [place(4, T.town, 'Wrong folder')],
+  });
+  const meta = h.run();
+  assert.deepEqual(meta.parts.map((p) => p.path), [request, PART]);
+  assert.deepEqual(h.rows().map((e) => [e.en, e.f]), [['New', request], ['Requested', request]]);
+  const before = h.bytes();
+  h.run();
+  assert.deepEqual(h.bytes(), before);
+});
+
 test('an item in two files is taken from the one that is newer, whichever comes first', (t) => {
   const old = { modified: '2026-01-01T00:00:00Z' }, now = { modified: '2026-06-01T00:00:00Z' };
   const h = harvest(t, { [PART]: [place(1, T.town, 'Old', old), place(2, T.town, 'New', now), place(3, T.town, 'Alone')], [EXTRA]: [place(1, T.town, 'New', now), place(2, T.town, 'Old', old)] });

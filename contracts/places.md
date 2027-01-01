@@ -85,7 +85,7 @@ position off the Earth is dropped; positions have five decimals. Add:
 5. A new key `f`: the path of the part file. It becomes the manifest line of the record.
 6. A new key `npl`: how many Wikipedias have a page, without the five of section 4.2 whose pages a program made. `nsl` counts them all.
 7. A new key `la`: the labels in Latin letters in languages outside section 3.2, only for an item that has no name in Latin letters in a language that is kept (section 3.8).
-8. Items of `wikidata/entities-extra/` too. An item that stands in two files is taken from the file whose `modified` is newer.
+8. Items of `wikidata/entities-extra/` too, including the dated requests in `part-requests-YYYY-MM-DD.jsonl.gz`. An item that stands in two files is taken from the file whose `modified` is newer.
 
 ### 2.3 Pleiades
 

@@ -7,6 +7,7 @@ import type { NameLanguages } from './names-in.ts';
 export const COMPACT_V = 2;
 export type CompactMeta = { v: number; about: string; quals: string[]; name_languages: NameLanguages; turkish_sitelinks?: true; items: number; parts: { path: string; sha256: string }[] };
 const PART = /^wikidata\/entities(?:-extra)?\/part-\d+\.jsonl\.gz$/;
+const REQUESTS = /^wikidata\/entities-extra\/part-requests-\d{4}-\d{2}-\d{2}\.jsonl\.gz$/;
 /** The lines of the part files of a harvest, in the order of their paths. */
 export const partLines = (harvest: Harvest): Map<string, ManifestLine> =>
-  new Map(harvest.parts.flatMap((p) => [...p.read.lines].filter(([path, l]) => l.source === 'wikidata' && PART.test(path))).sort((a, b) => (a[0] < b[0] ? -1 : 1)));
+  new Map(harvest.parts.flatMap((p) => [...p.read.lines].filter(([path, l]) => l.source === 'wikidata' && (PART.test(path) || REQUESTS.test(path)))).sort((a, b) => (a[0] < b[0] ? -1 : 1)));

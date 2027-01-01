@@ -25,9 +25,11 @@ export type PlaceSettings = {
   /** The lists of OCHA whose positions may be read: the name in the joined file of the ground work, and the path of the file. */
   ocha?: Record<string, string>;
   hold_points?: [id: string, reason: string][];
+  /** Items that identify a polity as well as the place. Retain the place and its sources, reserving the QID for the polity. */
+  polity_items?: Row[];
   hold_types: [id: string, reason: string][]; contested: Row[]; keep: Row[]; leave_out: Row[];
 };
-const KEYS = new Set(['v', 'about', 'floor', 'max_records', 'expect', 'nature_wikipedias', 'pleiades_only', 'join_km', 'units', 'name_languages', 'ocha', 'hold_points', 'hold_types', 'contested', 'keep', 'leave_out']);
+const KEYS = new Set(['v', 'about', 'floor', 'max_records', 'expect', 'nature_wikipedias', 'pleiades_only', 'join_km', 'units', 'name_languages', 'ocha', 'hold_points', 'polity_items', 'hold_types', 'contested', 'keep', 'leave_out']);
 const Q = /^Q[1-9]\d*$/;
 export const UNITS_OF_IRAQ = 'iraq-admin-divisions';
 
@@ -54,6 +56,7 @@ export function settingFaults(s: PlaceSettings): string[] {
   if (s.units !== null && s.units !== UNITS_OF_IRAQ) out.push(`"units" is null or "${UNITS_OF_IRAQ}"`);
   out.push(...rowFaults('hold_types', s.hold_types, 2));
   for (const key of ['contested', 'keep', 'leave_out'] as const) out.push(...rowFaults(key, s[key]));
+  if (s.polity_items !== undefined) out.push(...rowFaults('polity_items', s.polity_items));
   const points = s.hold_points;
   if (points !== undefined) {
     if (!Array.isArray(points) || points.some((r) => !Array.isArray(r) || r.length !== 2 || typeof r[0] !== 'string' || !/^(?:Q|pleiades:)[1-9]\d*$/.test(r[0]) || typeof r[1] !== 'string' || !r[1].trim())) out.push('"hold_points" holds rows ["Q… or pleiades:…", "the reason"]');
@@ -233,6 +236,7 @@ export function buildPlaces(input: PlacesInput): PlacesBuilt {
   const languages = set.name_languages;
   const held = new Map(set.hold_types);
   const [keep, leave, contested] = [set.keep, set.leave_out, set.contested].map((rows) => new Map(rows.map((r) => [r[0], r])));
+  const polity = new Map((set.polity_items ?? []).map((r) => [r[0], r]));
   const relabel = new Map((input.relabel ?? []).map((r) => [r[0]!, r]));
   const must = new Set(input.mustNotMiss ?? []);
   const unitItems = new Set([...(input.unitItems ?? []), ...input.table.keys()]);
@@ -244,7 +248,7 @@ export function buildPlaces(input: PlacesInput): PlacesBuilt {
   const known = new Map<string, string>();
   const unlisted = new Map<string, number>();
   const heldCount = new Map<string, number>();
-  const asked = new Set([...keep!.keys(), ...leave!.keys(), ...contested!.keys(), ...relabel.keys(), ...(input.rels ?? []).filter((r) => r.pred === 'in_area').map((r) => r.wikidata)]);
+  const asked = new Set([...keep!.keys(), ...leave!.keys(), ...contested!.keys(), ...polity.keys(), ...relabel.keys(), ...(input.rels ?? []).filter((r) => r.pred === 'in_area').map((r) => r.wikidata)]);
   const stored = new Map<string, string[]>();
   const inCountry = (e: WdEntity): boolean => best(e, 'P17').some((s) => val(s) === country);
   for (const e of input.entities()) {
@@ -263,7 +267,7 @@ export function buildPlaces(input: PlacesInput): PlacesBuilt {
     else if (inCountry(e) && (UNIT_KINDS.has(v.kind) || unitItems.has(e.q))) for (const q of ids(e, 'P36')) named.add(q);
   }
   const faults = [...keep!.values()].filter(([q]) => stored.has(q) && known.get(q) !== 'place').map(([q, label]) => `"keep": ${q} "${label}" is no place by the type table`);
-  for (const [name, rows] of [['keep', keep], ['leave_out', leave], ['contested', contested]] as const) for (const [q, label] of rows!.values()) {
+  for (const [name, rows] of [['keep', keep], ['leave_out', leave], ['contested', contested], ['polity_items', polity]] as const) for (const [q, label] of rows!.values()) {
     const of = stored.get(q);
     if (!of) faults.push(`"${name}": ${q} "${label}" is no item of the stored file`);
     else if (!of.includes(label)) faults.push(`"${name}": ${q} has not the label "${label}" in the stored file`);
@@ -444,8 +448,9 @@ export function buildPlaces(input: PlacesInput): PlacesBuilt {
     const src: Src[] = [{ id: 'source/wikidata', loc: e.q, url: `https://www.wikidata.org/wiki/${e.q}`, at: input.dayOf(e.f!) }];
     const lines: string[][] = [[e.f!]];
     const row = (s: Src, of: string[]): number => { src.push({ ...s, at: input.dayOf(of[0]!) }); lines.push(of); return src.length - 1; };
-    const ext: Record<string, string> = { wikidata: e.q }, from: Record<string, number> = { wikidata: 0 };
+    const ext: Record<string, string> = {}, from: Record<string, number> = {};
     const tie = (list: string, id: string, s: number): void => { ext[list] = id; from[list] = s; };
+    if (!polity.has(e.q)) tie('wikidata', e.q, 0);
     const geonames = best(e, 'P1566').map((x) => String(val(x)))[0];
     if (geonames) tie('geonames', geonames, 0);
     const pl = w.pleiades && row({ id: 'source/pleiades', loc: w.pleiades.id, url: `https://pleiades.stoa.org/places/${w.pleiades.id}` }, input.pleiades!.lines);
@@ -530,7 +535,7 @@ export function buildPlaces(input: PlacesInput): PlacesBuilt {
     const file = best(e, 'P18').map((s) => val<unknown>(s)).find((v): v is string => typeof v === 'string' && v !== '');
     const category = best(e, 'P373').map((s) => val<unknown>(s)).find((v): v is string => typeof v === 'string' && v !== '');
     const many = src.length > 1;
-    const s = { ...(w.place && (many || w.from !== 'wikidata') ? { geo: w.from === 'pleiades' ? pl! : w.from === 'ocha' ? from.ocha! : 0 } : {}), ...(many ? { ext: Object.values(from).every((n) => n === 0) ? 0 : from } : {}) };
+    const s = { ...(w.place && (many || w.from !== 'wikidata') ? { geo: w.from === 'pleiades' ? pl! : w.from === 'ocha' ? from.ocha! : 0 } : {}), ...(many && Object.keys(from).length ? { ext: Object.values(from).every((n) => n === 0) ? 0 : from } : {}) };
     const x = { ...(height && (height as { r?: number }).r ? { sourced_elevation: true } : {}), ...(w.code ? { facts_only: [w.code.list.source] } : {}), ...(file && free(file) ? { p18: file } : {}), ...(category && free(category) ? { commonscat: category } : {}), ...(labelled ? { label_from: labelled } : {}), ...(Object.keys(s).length ? { s } : {}) };
     const flags = [...(contested!.has(e.q) ? ['contested'] : []), ...(w.place?.rough ? ['rough-position'] : [])];
     if (!w.place) counts.withoutPosition++;
@@ -539,7 +544,7 @@ export function buildPlaces(input: PlacesInput): PlacesBuilt {
     return {
       rec: {
         id: idOf.get(e.q)!, kind, label, ...(names.length ? { names } : {}), ...(start ? { start: { ...start, s: 0 } } : {}), ...(end ? { end: { ...end, s: 0 } } : {}),
-        ...(w.place ? { geo: w.place.geo, geop: w.place.geop } : {}), ...(rel.length ? { rel } : {}), ...(facts.length ? { facts } : {}), ext, ...(Object.keys(x).length ? { x } : {}),
+        ...(w.place ? { geo: w.place.geo, geop: w.place.geop } : {}), ...(rel.length ? { rel } : {}), ...(facts.length ? { facts } : {}), ...(Object.keys(ext).length ? { ext } : {}), ...(Object.keys(x).length ? { x } : {}),
         ...(flags.length ? { flags } : {}), src, prov: { by: 'ingest/places', v: 1 }, imp: impOf(e),
       } as Rec,
       lines, item: e.q, caught: [...caught].sort((a, b) => a - b), raw: [e.den, e.dar, w.pleiades?.description].filter((d): d is string => Boolean(d)),
@@ -593,6 +598,12 @@ export function buildPlaces(input: PlacesInput): PlacesBuilt {
     }
     counts.withoutPosition++;
   }
+  const polityRows: string[] = [];
+  for (const [id, , reason] of polity.values()) {
+    const rec = byItem.get(id);
+    if (!rec) throw new Error('"polity_items": ' + id + ' has no place in this plan');
+    polityRows.push(id + ' → ' + rec.id + ': ' + reason);
+  }
   counts.refused = refused.length;
 
   // The report (section 9).
@@ -608,6 +619,7 @@ export function buildPlaces(input: PlacesInput): PlacesBuilt {
   say('Types without a label', [...unlisted.keys()].filter((t) => !labels.get(t)?.en).sort(byNumber).slice(0, TOP).map((t) => `${t}: ${unlisted.get(t)}`));
   say('Held types', [...held.keys()].map((t) => `${t}: ${heldCount.get(t) ?? 0}`));
   say('Points withheld by the museum', heldPoints);
+  say('Identifiers reserved for polities', polityRows);
   say('Places without an area', noArea.sort());
   say('What is missing', [`without a position: ${counts.withoutPosition}`, `without a name beside the label: ${none.name}`, `without a unit: ${none.unit}`, `in the country without an area: ${counts.withoutArea}`, `relations to a place without a record: ${none.edges}`, `a population without a year, left out: ${none.population}`]);
   say('Heights', [`from Wikidata with a source: ${heightSourced}`, `from Wikidata without a source: ${heightPlain}`, `none: ${work.length - heightSourced - heightPlain}`, `with a unit that the table does not have: ${none.unitOfHeight}`]);

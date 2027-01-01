@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import type { Check } from '../tools/check/lib.ts';
 import { listLaunchPoints } from '../tools/check/run.ts';
 import { runList } from '../tools/check/runner.ts';
-import { coverageFaults, coverageOf, LAUNCH, MAY_WAIT, mayWait, measure, MEDIA_PACKS, noListYet, openNotes, unitFaults, wayFaults, type Coverage } from '../tools/check/launch.ts';
+import { hasCountryName, coverageFaults, coverageOf, LAUNCH, MAY_WAIT, mayWait, measure, MEDIA_PACKS, noListYet, openNotes, unitFaults, wayFaults, type Coverage } from '../tools/check/launch.ts';
 import { load } from '../site/lib/store.ts';
 import { ENGINE, ROOT } from '../tools/lib/paths.ts';
 
@@ -48,6 +48,15 @@ test('the coverage of the test museum counts each record once in its class, and 
   assert.deepEqual(Object.keys(c.chapters), store.chapters.map((x) => x.id));
   const none = coverageOf(store, () => undefined);
   assert.equal(none.importance[1].accounts + none.importance[2].accounts + none.importance[3].accounts, 0);
+});
+
+test('a declared Latin language counts for the name of a unit', () => {
+  const declared = [{ id: 'latn', lang: 'sq' }];
+  assert.equal(hasCountryName([{ t: 'Durrës', lang: 'sq' }], declared), true);
+  assert.equal(hasCountryName([{ t: 'Berat', lang: 'sq' }], declared), true);
+  assert.equal(hasCountryName([{ t: 'Unité', lang: 'fr' }], declared), false);
+  assert.equal(hasCountryName([{ t: '123', lang: 'sq' }], declared), false);
+  assert.equal(hasCountryName([{ t: 'Durrës', lang: 'sq' }], []), false);
 });
 
 test('a unit of the country needs a page, its names, a position and a line for every chapter', () => {

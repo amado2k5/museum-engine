@@ -49,7 +49,13 @@ test('every value of the hosting follows from the slug', () => {
     assert.equal(p.robots, 'allow');
     assert.equal(u.robots, 'noindex');
     assert.deepEqual([p.rateLimitNamespace, u.rateLimitNamespace], [1, 2].map((n) => String(7300 + MUSEUMS[slug].order * 10 + n)));
-    assert.match(p.heartbeatCron, /^\d{1,2} 4 \* \* \*$/);
+    const hour = MUSEUMS[slug].order > 30 ? 5 : 4;
+    for (const env of [p, u]) {
+      const [minute, scheduledHour, ...days] = env.heartbeatCron.split(' ');
+      assert.match(minute, /^\d{1,2}$/);
+      assert.equal(scheduledHour, String(hour));
+      assert.deepEqual(days, ['*', '*', '*']);
+    }
     assert.ok(Number(p.heartbeatCron.split(' ')[0]) < 60 && Number(u.heartbeatCron.split(' ')[0]) < 60);
   }
 });

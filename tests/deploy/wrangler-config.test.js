@@ -69,7 +69,8 @@ test('every museum, both environments, both Workers: each value is the one of th
       assert.equal(graph.MUSEUM, `${slug}-museum`, label);
       assert.equal(graph.ENVIRONMENT, environmentName, label);
       assert.equal(graph.HOST, host, label);
-      assert.equal(graph.cron, `${(minute + order) % 60} 4 * * *`, label);
+      const heartbeatHour = order > 30 ? 5 : 4;
+      assert.equal(graph.cron, `${(minute + order) % 60} ${heartbeatHour} * * *`, label);
       assert.equal(graph.namespace, String(7300 + order * 10 + n), label);
       assert.equal(graph.ALLOWED_ORIGINS, `https://${slug}.islam.museum,https://uat-${slug}.islam.museum,localhost`, label);
       // Only the site Worker calls it: no route, no service of its own. Its bucket and its folder are those of the museum, for the files of the open API (decision E36).

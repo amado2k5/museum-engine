@@ -197,7 +197,8 @@ export function country() {
  *
  * The rate-limit namespace is a number of the Cloudflare account, shared by all museums. Egypt has 7311 and 7312,
  * Morocco 7321 and 7322; a museum of this engine has 7300 + 10 × its order in the family + 1 (production) or 2 (UAT).
- * The heartbeat runs once a day at 04:mm UTC; the minute moves with the order, so ten museums do not ask at once.
+ * The heartbeat runs daily at 04:mm UTC for orders 1–30 and 05:mm for orders 31–60.
+ * Each group has thirty distinct production minutes and thirty distinct UAT minutes.
  */
 export function hosting(slug = country().slug) {
   const museum = MUSEUMS[slug];
@@ -205,6 +206,7 @@ export function hosting(slug = country().slug) {
   const prefix = `${slug}/`;
   if (CLOSED_PREFIXES.includes(prefix)) throw new Error(`The folder ${prefix} belongs to a sister museum with an engine of its own`);
   const order = museum.order ?? 0;
+  const heartbeatHour = order > 30 ? 5 : 4;
   const env = (name, host, suffix, robots, n) => Object.freeze({
     name,
     bucket: BUCKETS[name],
@@ -215,7 +217,7 @@ export function hosting(slug = country().slug) {
     graphWorker: `${slug}-museum-graph${suffix}`,
     robots,
     rateLimitNamespace: String(7300 + order * 10 + n),
-    heartbeatCron: `${(n === 1 ? 23 : 53) + order} 4 * * *`.replace(/^(\d+)/, (m) => String(Number(m) % 60)),
+    heartbeatCron: `${(n === 1 ? 23 : 53) + order} ${heartbeatHour} * * *`.replace(/^(\d+)/, (m) => String(Number(m) % 60)),
   });
   return Object.freeze({
     slug,

@@ -86,7 +86,7 @@ position off the Earth is dropped; positions have five decimals. Add:
 6. A new key `npl`: how many Wikipedias have a page, without the five of section 4.2 whose pages a program made. `nsl` counts them all.
 7. A new key `la`: the labels in Latin letters in languages outside section 3.2, only for an item that has no name in Latin letters in a language that is kept (section 3.8).
 8. Items of `wikidata/entities-extra/` too, including the dated requests in `part-requests-YYYY-MM-DD.jsonl.gz`. An item that stands in two files is taken from the file whose `modified` is newer.
-   The harvest index can also identify supplementary named and state batches and the Yemen leads file. The file must be an entity batch with the matching path and Wikidata source.
+   The harvest index can also identify supplementary named and state batches, including Algeria’s `part-also-states.jsonl.gz`, and the Yemen leads file. The file must be an entity batch with the matching path and Wikidata source.
 
 ### 2.3 Pleiades
 

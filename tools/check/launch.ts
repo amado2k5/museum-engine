@@ -121,12 +121,18 @@ export type { Unit } from '../lib/units.ts';
  * What a unit of the list still needs. `chapters` are the ids of all chapters; a place holds its lines in `x.chapter_lines`, and in `x.chapter_none` the ages for
  * which the page says that the museum holds nothing yet. That counts as a line, and is a fault where the museum does hold a record (`held`).
  */
+export function hasCountryName(names: R['names'], scripts: readonly { id: string; lang: string }[]): boolean {
+  // Latin is implicit in the HTML builder. Count it here only for a declared language.
+  return !!names?.some((name) => scriptsIn(name.t).length > 0 ||
+    (scripts.some((s) => s.id === 'latn' && s.lang === name.lang) && /\p{Script=Latin}/u.test(name.t)));
+}
+
 export function unitFaults(u: Unit, r: (Pick<R, 'label' | 'names' | 'geo' | 'x'> & { page: boolean }) | undefined, chapters: readonly string[], held: (chapter: string) => number = () => 0): string[] {
   if (!r) return [`${u.name} (${u.kind} ${u.unit}) has no record`];
   const out: string[] = [];
   if (!r.page) out.push(`${u.name} has no page`);
   if (!r.label?.trim()) out.push(`${u.name} has no English name`);
-  if (!r.names?.some((n) => scriptsIn(n.t).length)) out.push(`${u.name} has no name in a script of the country`);
+  if (!hasCountryName(r.names, config().scripts)) out.push(`${u.name} has no name in a script of the country`);
   if (!r.geo) out.push(`${u.name} has no position`);
   const lines = (r.x?.chapter_lines ?? {}) as Record<string, string>;
   const none = (r.x?.chapter_none ?? []) as string[];

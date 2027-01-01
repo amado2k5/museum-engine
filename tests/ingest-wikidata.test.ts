@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { LISTS, addresses, describe, existingItems, formerArea, identifiers, offices, protectLiving, readSettings, recordDates, recordFacts, recordNames, relations, select, suggestionsForCopy } from '../tools/ingest/wikidata.ts';
+import { LISTS, addresses, describe, existingItems, formerArea, identifiers, labelRepairs, offices, protectLiving, readSettings, recordDates, recordFacts, recordNames, relations, select, suggestionsForCopy } from '../tools/ingest/wikidata.ts';
 import { ruleReader } from '../tools/ingest/lib/rule.ts';
 import { valueReader, valuesFile } from '../tools/ingest/lib/values.ts';
 import { readFileSync } from 'node:fs';
@@ -85,6 +85,22 @@ test('only missing statements about a historical copy are suggested', () => {
   assert.deepEqual(suggest({ ...rec, end: undefined }), []);
   assert.deepEqual(suggest({ ...rec, prov: { by: 'ingest/wikidata', v: 1 } }), []);
   assert.equal(rec.rel?.length, 1);
+});
+
+test('a documented label repair checks the stored label and passes both names through the guard', () => {
+  const item = person('Q90000001', 12);
+  const candidate = selection([item]).selected[0]!;
+  const items = new Map([[item.q, item]]);
+  const row = [item.q, item.en!, 'Correct Name', 'The other language gives this spelling'];
+  const repair = labelRepairs(items, [row]).get(item.q);
+  const read = (reader: (s: string) => number[]) => recordNames(candidate, { en: ['Latn'] }, settings.aliases, 1800, reader, repair);
+  assert.equal(read(() => []).label, 'Correct Name');
+  assert.equal(item.en, row[1]);
+  assert.deepEqual(read((s) => s === row[1] ? [4] : []), { caught: [4] });
+  assert.deepEqual(read((s) => s === row[2] ? [5] : []), { caught: [5] });
+  assert.throws(() => labelRepairs(items, [[item.q, 'Stale label', 'New label', 'reason']]), /different source label/);
+  assert.throws(() => labelRepairs(items, [row, row]), /twice/);
+  assert.throws(() => labelRepairs(items, [[item.q, item.en!, 'New label', '']]), /reason/);
 });
 
 test('an old record can lose an alias, but a recent one or a caught label is held', () => {

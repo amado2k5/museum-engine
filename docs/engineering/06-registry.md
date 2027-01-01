@@ -59,7 +59,7 @@ there is a link outward, and their sessions are told through the mailbox which s
 | Parthian and Sasanian kings | iraq | syria, turkey, pakistan, yemen | Ctesiphon |
 | Roman Empire | none | turkey, syria, iraq, algeria, sudan | centre in Rome |
 | Palmyra | syria | iraq, turkey | Palmyra |
-| East Roman (Byzantine) Empire | turkey | syria, algeria | Constantinople |
+| East Roman (Byzantine) Empire | turkey | syria, algeria, iraq | Constantinople |
 | Ghassanids | syria | | the Hauran |
 | Lakhmids | iraq | | al-Hira |
 | Saba, Ma'in, Qataban, Hadramawt, Himyar | yemen | | their own lands |

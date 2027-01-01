@@ -757,7 +757,7 @@ export class Gate {
       if (!bytes) return 'its file cannot be read today';
       this.#parsed.set(pathKey(line), values = jsonOf(line, bytes));
     }
-    const fits = identifierFits(values, id, names);
+    const fits = identifierFits(values, id, names, list);
     return fits ? undefined : fits === undefined ? `its file does not hold the ${list} identifier` : 'its file gives it another name';
   }
 

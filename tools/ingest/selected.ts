@@ -154,7 +154,7 @@ async function make(gate: Gate, run: ImportRun, item: ListRecord, set: string, p
     if (!gate.usable(e.line)) { gate.hold(what, `the identifier ${list} ${e.id} is left out: its file cannot be read today`); continue; }
     const bytes = gate.look(e.line);
     if (!bytes) { if (old?.ext?.[list] === e.id) take(); continue; }
-    const fits = identifierFits(jsonOf(e.line, bytes), e.id, names);
+    const fits = identifierFits(jsonOf(e.line, bytes), e.id, names, list);
     if (fits) take();
     else gate.hold(what, `the identifier ${list} ${e.id} is left out: ${fits === undefined ? 'its file does not hold it' : 'its file gives it another name'}`);
   }

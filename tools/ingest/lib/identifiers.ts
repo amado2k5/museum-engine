@@ -40,7 +40,18 @@ function holding(values: unknown[], id: string): Iterable<Record<string, unknown
 }
 
 /** Whether a file has an entry with this identifier and one of these names. Undefined: it has no such identifier. */
-export function identifierFits(values: unknown[], id: string, names: readonly string[]): boolean | undefined {
+export function identifierFits(values: unknown[], id: string, names: readonly string[], list?: string): boolean | undefined {
+  // In a Wikidata entity, the GeoNames identifier is in a P1566 statement.
+  // Its name belongs to the enclosing item, not the statement itself.
+  if (list === 'geonames') {
+    for (const value of values) {
+      const item = value as { id?: string; claims?: { P1566?: { rank?: string; mainsnak?: { property?: string; datavalue?: { value?: string } } }[] } };
+      if (typeof item?.id !== 'string' || !/^Q[1-9]\d*$/.test(item.id) || !Array.isArray(item.claims?.P1566)) continue;
+      if (item.claims.P1566.some(c => c.rank !== 'deprecated' && c.mainsnak?.property === 'P1566' && c.mainsnak.datavalue?.value === id)) {
+        return identifierFits(values, item.id, names);
+      }
+    }
+  }
   const want = new Set(names.map(normName).filter(Boolean));
   let found: boolean | undefined;
   for (const o of holding(values, id)) {

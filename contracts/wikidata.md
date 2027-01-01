@@ -111,6 +111,10 @@ manager, P35 head of state, P6 head of government. Whoever stands there, today o
 An alias is kept when it shares one word of three letters or more with a label of the item in the same script (`related` in
 `lib/names-guard.ts`), has no `|`, and does not end with a full stop. The others are counted. The guard `guardNames` then runs in the gate.
 
+A row of `labels` in `schema/record-fixes.json` gives the item, its stored English label, the corrected label and the evidence.
+For a Wikidata record the importer checks the original spelling and applies the correction when choosing the label.
+Both spellings pass through the name guard. Selection and the registered address still use the stored item.
+
 ### 3.2 The description
 
 Wikidata's description is never copied. "3rd-century Queen of the Palmyrene Empire" is nobody's checked sentence. The importer writes

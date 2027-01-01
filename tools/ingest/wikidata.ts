@@ -7,6 +7,7 @@ import { museumSchema, schema } from '../lib/schema.ts';
 import { nameRows, positionOf, rowFaults, texts, type Row } from './lib/places-build.ts';
 import { best, first, ids, needQualifiers, quals, unitOf, val, wdEntities, wdLabels, type WdEntity } from './lib/wd.ts';
 import { keepRules, possiblyLiving, verdict, type KeepRules } from './lib/leftout.ts';
+import { fixesFile } from './lib/fixes.ts';
 import { blockReader, namesIn, type BlockReader, type NameLanguages } from './lib/names-in.ts';
 import { chapterForDate, firstDatedYear, shortDate, yearText } from './lib/chronology.ts';
 import type { DateV, Fact, Rec, Rel } from './lib/types.ts';
@@ -180,11 +181,31 @@ export function addresses(selected: Candidate[], mint: (cls: string, slugs: stri
   return idsByItem;
 }
 
+/** Keep the harvested label for selection, identifiers and checks of the source.
+ * Only the name shown on the imported record uses the documented replacement. */
+export function labelRepairs(items: ReadonlyMap<string, WdEntity>, rows: readonly string[][]) {
+  const repairs = new Map<string, string>();
+  for (const [q, original, replacement, reason] of rows) {
+    if (!q || !original?.trim() || !replacement?.trim() || !reason?.trim()) {
+      throw new Error('schema/record-fixes.json (labels) needs the item, its source label, its new label and a reason');
+    }
+    if (repairs.has(q)) throw new Error('schema/record-fixes.json (labels) names ' + q + ' twice');
+    const item = items.get(q);
+    if (item && item.en !== original) throw new Error('schema/record-fixes.json (labels) has a different source label for ' + q);
+    repairs.set(q, replacement);
+  }
+  return repairs;
+}
+
 /** A caught name is never passed through as text. Only its entry number reaches the held report. */
-export function recordNames(candidate: Candidate, languages: NameLanguages, limits: WikidataSettings['aliases'], last?: number, reader: BlockReader = blockReader) {
+export function recordNames(candidate: Candidate, languages: NameLanguages, limits: WikidataSettings['aliases'], last?: number, reader: BlockReader = blockReader, replacement?: string) {
   const { entity: e, cls } = candidate;
+  if (replacement && e.en) {
+    const caught = reader(e.en);
+    if (caught.length) return { caught };
+  }
   const found = namesIn({
-    labels: { ...e.l, en: e.en ?? '' }, aliases: e.al ?? {},
+    labels: { ...e.l, en: replacement ?? e.en ?? '' }, aliases: e.al ?? {},
     more: [...texts(e, 'P1448'), ...texts(e, 'P1705')], languages, cls, last, reader,
   });
   const caught = found.caught;
@@ -479,6 +500,7 @@ export const importer: Importer = {
     const must = new Set([...lists.values()].flatMap((list) => [...list]));
     const all = [...wdEntities()].filter((e) => e.f && usable.has(e.f));
     const byItem = new Map(all.map((e) => [e.q, e]));
+    const repairs = labelRepairs(byItem, fixesFile().labels ?? []);
     const labels = wdLabels();
     const rules = keepRules(labels, all);
     const living = livingFile();
@@ -510,7 +532,7 @@ export const importer: Importer = {
       const { entity: e, cls, kind, imp } = candidate;
       const id = byNumber.get(e.q)!;
       const dates = recordDates(candidate, rule.about);
-      const names = recordNames(candidate, places.name_languages, settings.aliases, dates.last);
+      const names = recordNames(candidate, places.name_languages, settings.aliases, dates.last, blockReader, repairs.get(e.q));
       if (names.caught.length) run.caught(step.name, e.q, names.caught);
       if (!names.label) {
         rejected.push(e.q);

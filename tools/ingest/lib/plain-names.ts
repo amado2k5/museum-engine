@@ -7,6 +7,12 @@
 // Letters of other languages stay: "Evliya Çelebi", "Jean-François Champollion", "Şehzade Ali Vâsib". A name that is Turkish or French in the source although
 // its bearer wrote it another way is put right by hand in schema/record-fixes.json (labels).
 
+import { readFileSync } from 'node:fs';
+
+// The registry is the common spelling for a subject shared across museums.
+const registry = JSON.parse(readFileSync(new URL('../../../registry/subjects.json', import.meta.url), 'utf8')) as { subjects: { id: string; label: string }[] };
+const sharedLabels = new Map(registry.subjects.map(({ id, label }) => [id, label]));
+
 /** The classes whose labels are written in plain letters. An object keeps the title of its museum, a sign its transliteration. */
 const PLAIN = new Set(['place', 'person', 'monument', 'group', 'holder', 'topic', 'event', 'work', 'state']);
 
@@ -55,6 +61,7 @@ type Name = { t: string; lang?: string; type?: string; s?: number };
 export function plainLabel(rec: Record<string, unknown>): void {
   const cls = String(rec.id).split('/')[0]!, label = rec.label;
   if (typeof label !== 'string' || !PLAIN.has(cls) || !isScholarly(cls, label)) return;
+  if (sharedLabels.get(String(rec.id)) === label) return;
   const plain = plainLetters(cls === 'person' && SCHOLAR.test(label.normalize('NFD')) ? inOrder(label) : label);
   if (!plain || plain === label) return;
   rec.label = plain;

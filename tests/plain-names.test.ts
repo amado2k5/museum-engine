@@ -51,3 +51,12 @@ test('the order of a library catalogue is turned round, a title stays', () => {
   assert.equal(inOrder('Yūsāb, Coptic Bishop of Akhmīm'), 'Yūsāb, Coptic Bishop of Akhmīm');
   assert.equal(inOrder('Tanḥum ben Joseph, of Jerusalem'), 'Tanḥum ben Joseph, of Jerusalem');
 });
+
+test('a shared subject keeps the exact spelling in the registry', () => {
+  const rec = { id: 'state/muhammad-ali-dynasty', label: "Muhammad 'Ali dynasty" };
+  plainLabel(rec);
+  assert.equal(rec.label, "Muhammad 'Ali dynasty");
+  const other = { id: 'state/another-dynasty', label: "Muhammad 'Ali dynasty" };
+  plainLabel(other);
+  assert.equal(other.label, 'Muhammad Ali dynasty');
+});

@@ -168,6 +168,23 @@ test('hold_points keeps the place and its sources but withholds a disputed point
   assert.throws(() => build([town(1, 'A Town')], { settings }), /has no point/);
 });
 
+test('polity_items reserves only the Wikidata identifier and retains the place and its sources', () => {
+  const items = [town(1, 'A Town', { c: { P625: [[1.5, 2.5]], P1566: ['123'] } }), town(2, 'B Town')];
+  const settings = { polity_items: [[q(1), 'A Town', 'the kingdom shares its name']] as [string, string, string][] };
+  const before = build(items).of(1)!.rec;
+  const result = build(items, { settings });
+  const rec = result.of(1)!.rec;
+  assert.equal(rec.id, before.id);
+  assert.deepEqual(rec.geo, before.geo);
+  assert.deepEqual(rec.src, before.src);
+  assert.deepEqual(rec.ext, { geonames: '123' });
+  assert.equal(result.of(2)!.rec.ext?.wikidata, q(2));
+  assert.equal(build(items, { settings: { polity_items: [[q(2), 'B Town', 'the kingdom shares its name']] } }).of(2)!.rec.ext, undefined);
+  assert.match(rowsOf(result, /Identifiers reserved/), /the kingdom shares its name/);
+  assert.throws(() => build(items, { settings: { polity_items: [[q(1), 'Wrong name', 'a test']] } }), /has not the label/);
+  assert.match(settingFaults({ ...SETTINGS, polity_items: [settings.polity_items[0]!, settings.polity_items[0]!] }).join('\n'), /twice/);
+});
+
 test('keep, leave_out and contested name an item with its label; another label stops the run', () => {
   const items = [village(1, 'A Village'), town(2, 'B Town'), town(3, 'C Town')];
   const b = build(items, { settings: { keep: [[q(1), 'A Village', 'a test']], leave_out: [[q(2), 'B Town', 'a test']], contested: [[q(3), 'C Town', 'a test']] } });

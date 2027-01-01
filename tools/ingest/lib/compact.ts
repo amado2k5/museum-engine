@@ -8,7 +8,7 @@ export const COMPACT_V = 2;
 export type CompactMeta = { v: number; about: string; quals: string[]; name_languages: NameLanguages; turkish_sitelinks?: true; items: number; parts: { path: string; sha256: string }[] };
 const PART = /^wikidata\/entities(?:-extra)?\/part-\d+\.jsonl\.gz$/;
 const REQUESTS = /^wikidata\/entities-extra\/part-requests-\d{4}-\d{2}-\d{2}\.jsonl\.gz$/;
-const SUPPLEMENT = /^wikidata\/entities-extra\/part-(?:gemini-leads|named-\d{8}|states-\d{4}-\d{2}-\d{2})\.jsonl\.gz$/;
+const SUPPLEMENT = /^wikidata\/entities-extra\/part-(?:also-states|gemini-leads|named-\d{8}|states-\d{4}-\d{2}-\d{2})\.jsonl\.gz$/;
 // Supplementary entity batches must be explicitly identified in the file index.
 function isPart(path: string, line: ManifestLine): boolean {
   if (line.source === 'wikidata') return PART.test(path) || REQUESTS.test(path);

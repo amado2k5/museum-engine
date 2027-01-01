@@ -55,6 +55,15 @@ test('a dated request is a part only in the extra entity folder', (t) => {
   assert.deepEqual(h.bytes(), before);
 });
 
+test('a dated entity request in the file index must identify its Wikidata source', (t) => {
+  const request = 'wikidata/entities-extra/part-requests-2026-12-27.jsonl.gz';
+  const other = 'wikidata/entities-extra/part-requests-2026-12-28.jsonl.gz';
+  const h = harvest(t, { [request]: [place(1, T.town, 'Requested')], [other]: [place(2, T.town, 'Unrelated')] },
+    (l) => ({ ...l, source: 'ground-work-index', kind: 'entities', source_url: l.local_path === request ? 'https://www.wikidata.org/' : 'https://example.org/' }));
+  assert.deepEqual(h.run().parts.map((part) => part.path), [request]);
+  assert.deepEqual(h.rows().map((e) => e.en), ['Requested']);
+});
+
 test('an item in two files is taken from the one that is newer, whichever comes first', (t) => {
   const old = { modified: '2026-01-01T00:00:00Z' }, now = { modified: '2026-06-01T00:00:00Z' };
   const h = harvest(t, { [PART]: [place(1, T.town, 'Old', old), place(2, T.town, 'New', now), place(3, T.town, 'Alone')], [EXTRA]: [place(1, T.town, 'New', now), place(2, T.town, 'Old', old)] });

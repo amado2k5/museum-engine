@@ -8,10 +8,11 @@ export const COMPACT_V = 2;
 export type CompactMeta = { v: number; about: string; quals: string[]; name_languages: NameLanguages; turkish_sitelinks?: true; items: number; parts: { path: string; sha256: string }[] };
 const PART = /^wikidata\/entities(?:-extra)?\/part-\d+\.jsonl\.gz$/;
 const REQUESTS = /^wikidata\/entities-extra\/part-requests-\d{4}-\d{2}-\d{2}\.jsonl\.gz$/;
-// A dated request may be indexed by the harvest's file list instead of its Wikidata manifest.
+const SUPPLEMENT = /^wikidata\/entities-extra\/part-(?:gemini-leads|named-\d{8}|states-\d{4}-\d{2}-\d{2})\.jsonl\.gz$/;
+// Supplementary entity batches must be explicitly identified in the file index.
 function isPart(path: string, line: ManifestLine): boolean {
   if (line.source === 'wikidata') return PART.test(path) || REQUESTS.test(path);
-  return REQUESTS.test(path) && line.source === 'ground-work-index' && line.source_id === path
+  return (REQUESTS.test(path) || SUPPLEMENT.test(path)) && line.source === 'ground-work-index' && line.source_id === path
     && line.kind === 'entities' && line.source_url === 'https://www.wikidata.org/';
 }
 

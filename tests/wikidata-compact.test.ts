@@ -64,6 +64,18 @@ test('a dated entity request in the file index must identify its Wikidata source
   assert.deepEqual(h.rows().map((e) => e.en), ['Requested']);
 });
 
+test('indexed entity supplements accept the named batches and ignore unrelated files', (t) => {
+  const paths = ['part-gemini-leads', 'part-named-20261227', 'part-states-2026-12-27']
+    .map((name) => `wikidata/entities-extra/${name}.jsonl.gz`);
+  const other = 'wikidata/entities-extra/part-named-notes.jsonl.gz';
+  const wrong = 'wikidata/entities-extra/part-states-2026-12-28.jsonl.gz';
+  const files = Object.fromEntries([...paths, other, wrong].map((path, i) => [path, [place(i + 1, T.town, 'Entry ' + i)]]));
+  const h = harvest(t, files, (line) => ({ ...line, source: 'ground-work-index', kind: 'entities',
+    source_url: 'https://www.wikidata.org/', source_id: line.local_path === wrong ? other : line.local_path }));
+  assert.deepEqual(h.run().parts.map((part) => part.path), paths);
+  assert.equal(h.rows().length, 3);
+});
+
 test('an item in two files is taken from the one that is newer, whichever comes first', (t) => {
   const old = { modified: '2026-01-01T00:00:00Z' }, now = { modified: '2026-06-01T00:00:00Z' };
   const h = harvest(t, { [PART]: [place(1, T.town, 'Old', old), place(2, T.town, 'New', now), place(3, T.town, 'Alone')], [EXTRA]: [place(1, T.town, 'New', now), place(2, T.town, 'Old', old)] });

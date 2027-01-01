@@ -240,7 +240,8 @@ test('the Wikidata step requires a manifest line for every list and a repeat pla
   const first = m.ingest(['--plan', '--plan-out', join(m.dir, 'first')]);
   assert.notEqual(first.code, 0);
   assert.match(first.text, /manifest line for the index/);
-  const lines = LISTS.map((path) => m.file(path, '[{"id":"Q90009999"}]\n', {
+  const entries = [{ id: 'Q90009999' }, { id: 'Q90000106' }, { id: 'Q90000107' }];
+  const lines = LISTS.map((path) => m.file(path, JSON.stringify(entries) + '\n', {
     source: 'ground-work-index', source_id: path, source_url: 'https://data.example/index',
     license: 'CC0 1.0', license_class: 'cc0', kind: 'index',
   }));
@@ -258,6 +259,16 @@ test('the Wikidata step requires a manifest line for every list and a repeat pla
   assert.match(records, /person\/test-chronicler/);
   assert.match(records, /person\/test-archivist/);
   assert.equal(m.read('../two/records/person.jsonl'), records);
+  // A synthetic fixture entry is now excluded by a setting, while the other still matches.
+  m.write('ingest/wikidata.json', { ...settings, leave_out: [['Q90000107', 'Test Archivist', 'Fixture exclusion']] });
+  const excluded = plan('excluded');
+  assert.equal(excluded.code, 0, excluded.text);
+  const summary = m.read('../excluded/reports/wikidata.md');
+  assert.doesNotMatch(summary, /Q90000107|Test Archivist|Fixture exclusion|type left out on purpose/);
+  assert.match(summary, /## List entries without a record\s+- 12\b/);
+  for (const list of ['states-and-dynasties', 'buildings-and-sites-top-800', 'works-top-500']) {
+    assert.ok(summary.includes(`## index/must-not-miss/${list}.json\n\n- 1 of 3 have a record`));
+  }
 });
 
 test('the second article language is chosen by the museum', () => {

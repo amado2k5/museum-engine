@@ -439,7 +439,7 @@ The museum's schema files that it needs: `rulers`, `states`, `periods`, `living`
 
 `ingest/reports/wikidata.md`:
 
-- records by class and kind; items left out, by reason; types in no table, the largest 100;
+- records by class and kind; total items left out; types in no table, the largest 100;
 - by class: without a date, a place, a description, a second source;
 - offices without a rule, reigns without years, dates that contradict, "unknown" values;
 - persons who may be living: kept; former divisions made, and left out; records with `x.p18` and with `x.commonscat`; held types, by number and count;

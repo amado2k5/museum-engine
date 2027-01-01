@@ -439,12 +439,12 @@ The museum's schema files that it needs: `rulers`, `states`, `periods`, `living`
 
 `ingest/reports/wikidata.md`:
 
-- records by class and kind; items left out, by reason; types in no table, the largest 100;
+- records by class and kind; total items left out; types in no table, the largest 100;
 - by class: without a date, a place, a description, a second source;
 - offices without a rule, reigns without years, dates that contradict, "unknown" values;
-- persons who may be living: kept, and not kept, by line of the test; former divisions made, and left out; records with `x.p18` and with `x.commonscat`; held types, by number and count;
+- persons who may be living: kept; former divisions made, and left out; records with `x.p18` and with `x.commonscat`; held types, by number and count;
 - Q numbers whose label is missing, with how often each is named, the most often first: this is the list to give to `ground-work`;
-- **the test of must-not-miss**: for each list, how many rows have a record, and the first 50 that have none, with the reason.
+- **the test of must-not-miss**: counts of matched rows for states, buildings and works, and one combined count of unmatched entries across all six lists. The report omits the identities of excluded items and the reasons for their exclusion.
 
 `ingest/reports/im-suggestions.md` is a report of its own. A copied record of islam.museum is read-only here: nothing is added to it, and no second record is made beside it. What Wikidata has and
 the copy lacks (reigns, parents, offices) goes into this report, one row for each statement. The founder can pass it to islam.museum:

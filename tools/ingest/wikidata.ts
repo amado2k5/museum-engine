@@ -470,7 +470,7 @@ const counts = (items: Iterable<string>, mostFirst = false): string[] => {
 };
 
 export const importer: Importer = {
-  v: 3,
+  v: 4,
   inputs({ run, fileText }) {
     const paths = [...partLines(run.harvest).keys(), ...LISTS];
     return [fileText(WIKIDATA), fileText('ingest/places.json'), fileText('museum.json'), String(COMPACT_V),
@@ -609,13 +609,13 @@ export const importer: Importer = {
     const report = new Map<string, string[]>([
       ['Records by class', counts(made.map((r) => r.id.split('/')[0]!))],
       ['Records by kind', counts(made.map((r) => r.kind))],
-      ['Items left out', counts(omitted.values())],
+      ['Items left out', [String(omitted.size)]],
       ['Existing records', [String(reused.size)]],
       ['States awaiting a decision in schema/states.json', unlistedStates],
       ['Missing fields by class', gaps],
       ['Types in no table', counts(unknown, true).slice(0, 100)],
       ['Held types', counts(held, true)],
-      ['People who may be living', [`kept: ${livingCount.length}`, `left out by the living-person rule: ${[...omitted.values()].filter((reason) => reason.includes('may be living')).length}`]],
+      ['People who may be living', [`kept: ${livingCount.length}`]],
       ['Reigns', [`with dates: ${reigns.length - undated.length}`, `without dates: ${undated.length}`]],
       ['Former divisions', [`made: ${made.filter((r) => r.kind === 'former-division').length}`, `without a reference: ${[...omitted.values()].filter((reason) => reason === 'former division without a reference').length}`]],
       ['Image references', [`P18: ${made.filter((r) => r.x?.p18).length}`, `Commons categories: ${made.filter((r) => r.x?.commonscat).length}`]],
@@ -625,10 +625,16 @@ export const importer: Importer = {
       ['Missing labels', counts(missing, true)],
       ['Values awaiting a reading', values.missing()],
     ]);
+    // A committed report must not identify excluded people, organisations or attacks.
+    // The source lists stay private. Publish only the aggregate across all list entries.
+    let missingFromLists = 0;
     for (const [path, rows] of lists) {
       const missing = [...rows].filter((q) => !available.has(q));
-      report.set(path, [`${rows.size - missing.length} of ${rows.size} have a record`, ...missing.slice(0, 50).map((q) => `${q}: ${omitted.get(q) ?? 'item absent from the usable harvest'}`)]);
+      missingFromLists += missing.length;
+      if (/rulers-by-state|people-top-1500|events-top-800/.test(path)) continue;
+      report.set(path, [`${rows.size - missing.length} of ${rows.size} have a record`]);
     }
+    report.set('List entries without a record', [String(missingFromLists)]);
     run.report('wikidata.md', 'Wikidata records', 'Written by the importer of Wikidata (contracts/wikidata.md, section 9).', report);
     return [result];
   },

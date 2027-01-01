@@ -1,0 +1,182 @@
+{
+  "museum": "bahrain",
+  "name": "From the Shore",
+  "title": "<page> · From the Shore",
+  "header": [
+    "The crossing",
+    "Map",
+    "Years",
+    "By name",
+    "Look up a name"
+  ],
+  "moves": [
+    "Follow the shore",
+    "Back to the shore"
+  ],
+  "own": [
+    "/years/<slug>/"
+  ],
+  "standsFor": {
+    "period": "/years/<slug>/"
+  },
+  "lists": "/soundings/",
+  "graph": "/cross-reference/",
+  "field": "Find a place or object",
+  "words": {
+    "kept": "<city> · Custodian <holder>",
+    "footer": [
+      "About From the Shore",
+      "Sources and licences",
+      "Records for programs"
+    ],
+    "made": [
+      "How the study was made",
+      "/about/method/"
+    ],
+    "gap": "The source leaves this question open."
+  },
+  "faces": {
+    "reading": "Newsreader",
+    "interface": "Figtree",
+    "arabic": [
+      "Almarai"
+    ]
+  },
+  "type": {
+    "base": 18,
+    "scale": 1.2,
+    "measure": 56,
+    "leading": 1.6,
+    "steps": {
+      "1600": 19.5,
+      "1920": 22,
+      "2560": 27,
+      "3840": 39
+    }
+  },
+  "radius": {
+    "control": 3,
+    "panel": 0,
+    "figure": 3
+  },
+  "layout": {
+    "kind": "Coast, crossing and market"
+  },
+  "motion": {
+    "main": {
+      "ms": 240,
+      "easing": "cubic-bezier(.15,.6,.55,1)"
+    }
+  },
+  "reducedMotion": "every movement is replaced by an immediate change",
+  "themes": {
+    "light": {
+      "ground": "#E1E9DE",
+      "link": "#6E2977",
+      "tokens": {
+        "ground": "#E1E9DE",
+        "ground2": "#D1DECF",
+        "ink": "#253D36",
+        "ink2": "#30473B",
+        "rule": "#744F37",
+        "link": "#6E2977",
+        "accent": "#285334",
+        "onAccent": "#FFFFFF",
+        "focus": "#6E2977",
+        "focus_on_accent": "#FFFFFF"
+      },
+      "surfaces": [
+        {
+          "name": "ground",
+          "ground": "#E1E9DE",
+          "text": [
+            "#253D36",
+            "#30473B",
+            "#6E2977"
+          ],
+          "ui": [
+            "#744F37",
+            "#6E2977"
+          ]
+        },
+        {
+          "name": "ground2",
+          "ground": "#D1DECF",
+          "text": [
+            "#253D36",
+            "#30473B",
+            "#6E2977"
+          ],
+          "ui": [
+            "#744F37",
+            "#6E2977"
+          ]
+        },
+        {
+          "name": "accent",
+          "ground": "#285334",
+          "text": [
+            "#FFFFFF"
+          ],
+          "ui": [
+            "#FFFFFF"
+          ]
+        }
+      ]
+    },
+    "dark": {
+      "ground": "#38252B",
+      "link": "#FFF0B4",
+      "tokens": {
+        "ground": "#38252B",
+        "ground2": "#50343B",
+        "ink": "#F9EBD5",
+        "ink2": "#F1DDBA",
+        "rule": "#BF9F87",
+        "link": "#FFF0B4",
+        "accent": "#B4DFBD",
+        "onAccent": "#202F24",
+        "focus": "#FFF0B4",
+        "focus_on_accent": "#202F24"
+      },
+      "surfaces": [
+        {
+          "name": "ground",
+          "ground": "#38252B",
+          "text": [
+            "#F9EBD5",
+            "#F1DDBA",
+            "#FFF0B4"
+          ],
+          "ui": [
+            "#BF9F87",
+            "#FFF0B4"
+          ]
+        },
+        {
+          "name": "ground2",
+          "ground": "#50343B",
+          "text": [
+            "#F9EBD5",
+            "#F1DDBA",
+            "#FFF0B4"
+          ],
+          "ui": [
+            "#BF9F87",
+            "#FFF0B4"
+          ]
+        },
+        {
+          "name": "accent",
+          "ground": "#B4DFBD",
+          "text": [
+            "#202F24"
+          ],
+          "ui": [
+            "#202F24"
+          ]
+        }
+      ]
+    }
+  }
+}

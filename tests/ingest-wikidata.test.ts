@@ -240,7 +240,7 @@ test('the Wikidata step requires a manifest line for every list and a repeat pla
   const first = m.ingest(['--plan', '--plan-out', join(m.dir, 'first')]);
   assert.notEqual(first.code, 0);
   assert.match(first.text, /manifest line for the index/);
-  const lines = LISTS.map((path) => m.file(path, '[]\n', {
+  const lines = LISTS.map((path) => m.file(path, '[{"id":"Q90009999"}]\n', {
     source: 'ground-work-index', source_id: path, source_url: 'https://data.example/index',
     license: 'CC0 1.0', license_class: 'cc0', kind: 'index',
   }));
@@ -251,6 +251,9 @@ test('the Wikidata step requires a manifest line for every list and a repeat pla
   const b = plan('two');
   assert.equal(b.code, 0, b.text);
   assert.equal(m.read('../one/reports/wikidata.md'), m.read('../two/reports/wikidata.md'));
+  const report = m.read('../one/reports/wikidata.md');
+  assert.doesNotMatch(report, /Q90009999|left out by the living-person rule|people-top-1500|rulers-by-state|events-top-800/);
+  assert.match(report, /## List entries without a record\s+- 6\b/);
   const records = m.read('../one/records/person.jsonl');
   assert.match(records, /person\/test-chronicler/);
   assert.match(records, /person\/test-archivist/);

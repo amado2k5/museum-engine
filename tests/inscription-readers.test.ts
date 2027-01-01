@@ -90,3 +90,13 @@ test('the Śaka year: both years are in the note, and none is guessed', () => {
   assert.equal(dateFromSakaYear(1900)?.y, 1978);
   for (const no of [0, -5, 1901, 829.5, NaN]) assert.equal(dateFromSakaYear(no), undefined, String(no));
 });
+
+test('a GeoNames statement uses the name of its enclosing Wikidata item', () => {
+  const entry = { id: 'Q5725', labels: { en: { value: 'Mohenjo-daro' } },
+    claims: { P1566: [{ rank: 'normal', mainsnak: { property: 'P1566', datavalue: { value: '1170156' } } }] } };
+  assert.equal(identifierFits([entry], '1170156', ['Mohenjo-daro'], 'geonames'), true);
+  assert.equal(identifierFits([entry], '1170156', ['Chitral'], 'geonames'), false);
+  assert.equal(identifierFits([entry], '1170156', ['Mohenjo-daro'], 'wikidata'), false);
+  entry.claims.P1566[0]!.rank = 'deprecated';
+  assert.equal(identifierFits([entry], '1170156', ['Mohenjo-daro'], 'geonames'), false);
+});

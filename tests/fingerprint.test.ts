@@ -36,7 +36,7 @@ test('fingerprint: the live and submitted designs are whole, and what the design
   assert.deepEqual(faults, []);
   const registry = JSON.parse(readFileSync(join(ENGINE, 'registry', 'countries.json'), 'utf8')) as { museums: { slug: string; live: boolean }[] };
   assert.deepEqual(EVERY, registry.museums.filter((m) => m.live).map((m) => m.slug).sort());
-  const submitted = ['afghanistan', 'bahrain', 'lebanon'];
+  const submitted = ['afghanistan', 'albania', 'bahrain', 'lebanon'];
   assert.deepEqual(Object.keys(designs).sort(), [...EVERY, ...SISTERS, ...submitted].sort());
   for (const slug of submitted) {
     assert.equal(MUSEUMS[slug]?.live, false);

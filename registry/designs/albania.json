@@ -1,0 +1,170 @@
+{
+  "museum": "albania",
+  "name": "The Place Index",
+  "title": "<page> · The Place Index",
+  "header": [
+    "By place",
+    "City histories",
+    "Names in the record",
+    "Look up a city"
+  ],
+  "moves": [
+    "Read the entry",
+    "Return to the place list"
+  ],
+  "own": [
+    "/city-histories/<slug>/"
+  ],
+  "lists": "/place-index/",
+  "graph": "/place-connections/",
+  "field": "Search by place name",
+  "words": {
+    "kept": "Held at <holder> in <city>",
+    "footer": [
+      "About The Place Index",
+      "Sources for each entry",
+      "Reader services"
+    ],
+    "made": [
+      "How the index was made",
+      "/about/method/"
+    ],
+    "gap": "The source leaves this date open."
+  },
+  "faces": {
+    "reading": "Lora",
+    "interface": "Manrope",
+    "arabic": [
+      "El Messiri"
+    ]
+  },
+  "type": {
+    "base": 18,
+    "scale": 1.32,
+    "measure": 62,
+    "leading": 1.6,
+    "steps": {
+      "1600": 20,
+      "1920": 22,
+      "2560": 26,
+      "3840": 34
+    }
+  },
+  "radius": {
+    "control": 5,
+    "panel": 0,
+    "figure": 0
+  },
+  "layout": {
+    "kind": "A fixed place heading beside dated entries"
+  },
+  "motion": {
+    "main": {
+      "ms": 0,
+      "easing": "none"
+    }
+  },
+  "reducedMotion": "No animation",
+  "themes": {
+    "light": {
+      "ground": "#E3ECD4",
+      "link": "#815A00",
+      "tokens": {
+        "ground": "#E3ECD4",
+        "ground2": "#F8F4DF",
+        "ink": "#132B44",
+        "ink2": "#132B44",
+        "link": "#815A00",
+        "rule": "#815A00",
+        "focus": "#815A00",
+        "accent": "#815A00",
+        "onAccent": "#E3ECD4",
+        "focus_on_accent": "#E3ECD4"
+      },
+      "surfaces": [
+        {
+          "name": "ground",
+          "ground": "#E3ECD4",
+          "text": [
+            "#132B44",
+            "#815A00"
+          ],
+          "ui": [
+            "#815A00"
+          ]
+        },
+        {
+          "name": "ground2",
+          "ground": "#F8F4DF",
+          "text": [
+            "#132B44",
+            "#815A00"
+          ],
+          "ui": [
+            "#815A00"
+          ]
+        },
+        {
+          "name": "accent",
+          "ground": "#815A00",
+          "text": [
+            "#E3ECD4"
+          ],
+          "ui": [
+            "#E3ECD4"
+          ]
+        }
+      ]
+    },
+    "dark": {
+      "ground": "#142746",
+      "link": "#97DAFF",
+      "tokens": {
+        "ground": "#142746",
+        "ground2": "#263E57",
+        "ink": "#FAF7E8",
+        "ink2": "#FAF7E8",
+        "link": "#97DAFF",
+        "rule": "#97DAFF",
+        "focus": "#97DAFF",
+        "accent": "#97DAFF",
+        "onAccent": "#142746",
+        "focus_on_accent": "#142746"
+      },
+      "surfaces": [
+        {
+          "name": "ground",
+          "ground": "#142746",
+          "text": [
+            "#FAF7E8",
+            "#97DAFF"
+          ],
+          "ui": [
+            "#97DAFF"
+          ]
+        },
+        {
+          "name": "ground2",
+          "ground": "#263E57",
+          "text": [
+            "#FAF7E8",
+            "#97DAFF"
+          ],
+          "ui": [
+            "#97DAFF"
+          ]
+        },
+        {
+          "name": "accent",
+          "ground": "#97DAFF",
+          "text": [
+            "#142746"
+          ],
+          "ui": [
+            "#142746"
+          ]
+        }
+      ]
+    }
+  }
+}

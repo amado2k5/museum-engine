@@ -1,0 +1,178 @@
+{
+  "museum": "afghanistan",
+  "name": "The Ground Line",
+  "title": "<page> · The Ground Line",
+  "header": [
+    "Five traces",
+    "Positions",
+    "Chronology",
+    "Index",
+    "Find a trace"
+  ],
+  "moves": [
+    "Trace the evidence",
+    "Return to the line"
+  ],
+  "own": [
+    "/chronology/<slug>/"
+  ],
+  "standsFor": {
+    "period": "/chronology/<slug>/"
+  },
+  "lists": "/trace-index/",
+  "graph": "/linked-traces/",
+  "field": "Search the evidence",
+  "words": {
+    "kept": "The collection at <city> · <holder>",
+    "footer": [
+      "About The Ground Line",
+      "Reading the sources",
+      "Tools for readers"
+    ],
+    "made": [
+      "How we read the evidence",
+      "/about/method/"
+    ],
+    "gap": "The evidence leaves this question open."
+  },
+  "faces": {
+    "reading": "Bitter",
+    "interface": "Onest",
+    "arabic": [
+      "Gulzar"
+    ]
+  },
+  "type": {
+    "base": 18,
+    "scale": 1.24,
+    "measure": 62,
+    "leading": 1.65,
+    "steps": {
+      "1600": 19,
+      "1920": 21,
+      "2560": 25,
+      "3840": 32
+    }
+  },
+  "radius": {
+    "control": 4,
+    "panel": 0,
+    "figure": 1
+  },
+  "layout": {
+    "kind": "A vertical line of evidence"
+  },
+  "motion": {
+    "main": {
+      "ms": 160,
+      "easing": "cubic-bezier(.2,.5,.45,.95)"
+    }
+  },
+  "reducedMotion": "No animation",
+  "themes": {
+    "light": {
+      "ground": "#F2D3CA",
+      "link": "#63201C",
+      "tokens": {
+        "ground": "#F2D3CA",
+        "ground2": "#FBE5E9",
+        "ink": "#222C2A",
+        "ink2": "#222C2A",
+        "link": "#63201C",
+        "rule": "#966857",
+        "focus": "#63201C",
+        "accent": "#63201C",
+        "onAccent": "#F8E7DE",
+        "focus_on_accent": "#F8E7DE"
+      },
+      "surfaces": [
+        {
+          "name": "ground",
+          "ground": "#F2D3CA",
+          "text": [
+            "#222C2A",
+            "#63201C"
+          ],
+          "ui": [
+            "#966857",
+            "#63201C"
+          ]
+        },
+        {
+          "name": "ground2",
+          "ground": "#FBE5E9",
+          "text": [
+            "#222C2A",
+            "#63201C"
+          ],
+          "ui": [
+            "#966857",
+            "#63201C"
+          ]
+        },
+        {
+          "name": "accent",
+          "ground": "#63201C",
+          "text": [
+            "#F8E7DE"
+          ],
+          "ui": [
+            "#F8E7DE"
+          ]
+        }
+      ]
+    },
+    "dark": {
+      "ground": "#352420",
+      "link": "#FFB978",
+      "tokens": {
+        "ground": "#352420",
+        "ground2": "#46312C",
+        "ink": "#F7F0DF",
+        "ink2": "#F7F0DF",
+        "link": "#FFB978",
+        "rule": "#AE8A65",
+        "focus": "#FFB978",
+        "accent": "#FFB978",
+        "onAccent": "#352420",
+        "focus_on_accent": "#352420"
+      },
+      "surfaces": [
+        {
+          "name": "ground",
+          "ground": "#352420",
+          "text": [
+            "#F7F0DF",
+            "#FFB978"
+          ],
+          "ui": [
+            "#AE8A65",
+            "#FFB978"
+          ]
+        },
+        {
+          "name": "ground2",
+          "ground": "#46312C",
+          "text": [
+            "#F7F0DF",
+            "#FFB978"
+          ],
+          "ui": [
+            "#AE8A65",
+            "#FFB978"
+          ]
+        },
+        {
+          "name": "accent",
+          "ground": "#FFB978",
+          "text": [
+            "#352420"
+          ],
+          "ui": [
+            "#352420"
+          ]
+        }
+      ]
+    }
+  }
+}

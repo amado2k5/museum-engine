@@ -145,8 +145,8 @@ test('the gate refuses what a private list holds: no record, no relation, and in
 test('a required editorial hold protects the record and its incoming edges', (t) => {
   const q = 'Q999000000088';
   const m = giving(t, [
-    person('test-review', 'Test Review', wd(q)),
-    person('test-kept', 'Test Kept', { rel: [['student_of', 'person/test-review']] }),
+    person('example-editorial-subject', 'Example Editorial Subject', wd(q)),
+    person('test-kept', 'Test Kept', { rel: [['student_of', 'person/example-editorial-subject']] }),
   ]);
   assert.equal(m.museum(['private:check', ...DAY]).code, 0);
   m.write('schema/editorial-holds.json', { v: 2 });
@@ -159,10 +159,10 @@ test('a required editorial hold protects the record and its incoming edges', (t)
   writeFileSync(join(m.private, 'editorial-holds.json'), JSON.stringify([q]));
   const result = m.ingest([...DAY, '--blocked-report', m.out]);
   assert.equal(result.code, 0);
-  assert.doesNotMatch(result.text, /test-review|Test Review|Q999000000088/);
-  assert.equal(m.record('person/test-review'), undefined);
+  assert.doesNotMatch(result.text, /example-editorial-subject|Example Editorial Subject|Q999000000088/);
+  assert.equal(m.record('person/example-editorial-subject'), undefined);
   assert.equal(m.record('person/test-kept')!.rel?.length ?? 0, 0);
-  for (const [f, text] of inside(m)) assert.doesNotMatch(text, /test-review|Test Review|Q999000000088/, f);
+  for (const [f, text] of inside(m)) assert.doesNotMatch(text, /example-editorial-subject|Example Editorial Subject|Q999000000088/, f);
 });
 
 test('a new editorial hold clears an old pending numeric target', (t) => {

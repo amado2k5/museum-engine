@@ -23,6 +23,9 @@ export type ImSettings = {
   v: 1; commit: string; review: string[]; lived_in: boolean; expect: { records: number; within: number }; max_records: number;
   /** Rows of an id at islam.museum, its English label, and the reason. */
   keep: string[][]; leave_out: string[][];
+  /** Individual statements held for the editorial review of a copied record. */
+  hold_descriptions?: string[][];
+  hold_relations?: string[][];
   /** The test museum alone: the day of a commit of a made-up repository. Such a commit stands in no list of the engine. */
   made_up?: string;
 };
@@ -64,6 +67,12 @@ export function imFaults(s: Partial<ImSettings> | null, { slug, frozen, versions
   for (const k of ['keep', 'leave_out'] as const) {
     if (!Array.isArray(s[k])) { out.push(`"${k}" is a list`); continue; }
     s[k]!.forEach((r, i) => { if (!Array.isArray(r) || r.length !== 3 || r.some((x) => typeof x !== 'string' || !x.trim())) out.push(`"${k}", row ${i + 1}: ["<id at islam.museum>", "<its English label>", "<the reason>"]`); });
+  }
+  for (const k of ['hold_descriptions', 'hold_relations'] as const) {
+    const rows = s[k];
+    if (rows === undefined) continue;
+    const size = k === 'hold_descriptions' ? 3 : 5;
+    if (!Array.isArray(rows) || rows.some((r) => !Array.isArray(r) || r.length !== size || r.some((x) => typeof x !== 'string' || !x.trim()))) out.push(`"${k}" must contain rows of ${size} nonempty strings`);
   }
   return out;
 }

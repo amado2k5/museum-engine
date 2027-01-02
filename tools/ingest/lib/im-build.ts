@@ -196,6 +196,18 @@ export function buildIm(input: ImInput): ImResult {
     return [[id!, reason!]];
   }));
   const [keep, out] = [row('keep'), row('leave_out')];
+  const descriptions = new Map<string, string>();
+  const relations = new Map<string, string>();
+  for (const [id, label, reason] of settings.hold_descriptions ?? []) {
+    if (english(all.get(id!) ?? { id: '' }) !== label || descriptions.has(id!)) faults.push(`hold_descriptions: check the label and uniqueness of ${id}`);
+    descriptions.set(id!, reason!);
+  }
+  for (const [id, label, type, target, reason] of settings.hold_relations ?? []) {
+    const source = all.get(id!);
+    const key = JSON.stringify([id, type, target]);
+    if (!source || english(source) !== label || !relsOf(source).some((e) => e.type === type && e.target === target) || relations.has(key)) faults.push(`hold_relations: check the label and the ${type} statement of ${id}`);
+    relations.set(key, reason!);
+  }
   if (faults.length) throw new Error(`ingest/im.json:\n  ${faults.join('\n  ')}`);
   for (const id of keep.keys()) if (!why.has(id)) why.set(id, 'ingest/im.json (keep)');
 
@@ -331,7 +343,7 @@ export function buildIm(input: ImInput): ImResult {
     const disputed = localFrame || (Array.isArray(r.perspectives) && r.perspectives.length > 0);
     let desc: string | undefined;
     if (alive) desc = lineOfWork(facts.filter((f) => f.k === 'occupation').map((f) => String(f.v)));
-    else if (!disputed) {
+    else if (!disputed && !descriptions.has(r.id)) {
       const summary = plain((r.summary as { en?: unknown } | undefined)?.en);
       if (!/^draft card for\b/i.test(summary)) desc = firstSentence(summary) || undefined;
     }
@@ -398,6 +410,12 @@ export function buildIm(input: ImInput): ImResult {
     const field = (type: string, v: unknown): ImRel[] => strings(v).filter((t) => t.includes('/') && !relsOf(w.im).some((x) => x.type === type && x.target === t)).map((target) => ({ type, target }));
     for (const x of [...relsOf(w.im), ...field('located_in', w.im.location), ...field('part_of', w.im.part_of)]) {
       const type = x.type ?? '', p = PRED[type];
+      const reason = relations.get(JSON.stringify([w.im.id, type, x.target]));
+      if (reason) {
+        dropped(type, 'a reader held this statement');
+        suggestions.push(`\`${w.im.id}\`: ${type} \`${x.target}\` needs review. ${reason}`);
+        continue;
+      }
       if (!p || !input.predicates.has(p.p)) { dropped(type, 'the predicate is in no table'); continue; }
       const target = find(x.target ?? '') ?? foreign.get(x.target ?? '');
       const to = target && made.get(target.id);

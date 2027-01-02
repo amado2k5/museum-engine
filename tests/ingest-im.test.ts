@@ -234,6 +234,21 @@ test('the words of islam.museum are its own: a book that it cites gives the fact
   assert.match(sourceFaults({ ...r, x: { s: { ...(r.x!.s as object), notes: 7 } } }, new Set(known.keys())).join('\n'), /the words of "notes" points to source 7[\s\S]*names a source for "im", which the record does not have/);
 });
 
+test('a reader can hold a copied description and one relationship without losing the record', () => {
+  const records: Made = {
+    'place/a': IN, 'event/e': { summary: { en: 'The source describes an event.' }, relations: [rel('occurred_at', 'place/a')] },
+    'person/p': { died: { edtf: '0900' }, relations: [rel('born_in', 'place/a'), rel('participated_in', 'event/e')] },
+  };
+  const settings = {
+    hold_descriptions: [['event/e', 'Test e', 'Wait for the frame.']],
+    hold_relations: [['person/p', 'Test p', 'participated_in', 'event/e', 'The date requires review.']],
+  };
+  const b = build(records, { settings });
+  assert.equal(b.rec('event/e')?.desc, undefined);
+  assert.deepEqual(b.rec('person/p')?.rel?.map((r) => r[0]), ['born_in']);
+  assert.throws(() => build(records, { settings: { hold_relations: [['person/p', 'Test p', 'participated_in', 'event/missing', 'Stale decision.']] } }), /hold_relations/);
+});
+
 test('a local contested item also protects a copied event without source perspectives', () => {
   const b = build({
     'place/a': IN,

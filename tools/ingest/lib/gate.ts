@@ -541,8 +541,6 @@ export type AddOptions = {
   words?: readonly FlagText[];
   /** The record of islam.museum that this one is copied from: its flags come with it. */
   im?: Record<string, unknown>;
-  /** Protective marks read before the Wikidata statement filters. */
-  wikidataMarks?: readonly string[];
   /** The descriptions that the sources of the record give: none of them may stand as the museum's own sentence. */
   raw?: readonly string[];
 };
@@ -899,7 +897,7 @@ export class Gate {
       if (opts.im) add(rec, imFlags(opts.im));
       // A person of a list of the engine is never cleared; another one is never shown by a statement of the source, by the words of the record,
       // or by membership in the group of the Companions, unless two readers cleared the person by name.
-      if (rec.id.startsWith('person/') && (onEngineList(rec, lists) || (!cleared.has(rec.id) && (opts.wikidataMarks?.length || (opts.im && imMarks(opts.im, marks).length) || personClosed(rec, lists, known_))))) add(rec, [NO_DEPICTION]);
+      if (rec.id.startsWith('person/') && (onEngineList(rec, lists) || (!cleared.has(rec.id) && ((opts.im && imMarks(opts.im, marks).length) || personClosed(rec, lists, known_))))) add(rec, [NO_DEPICTION]);
     }
     const shown = new Set<string>();
     for (const p of this.#pending.values()) {
@@ -1085,7 +1083,11 @@ export class Gate {
     if (removed.length || again.length) taken.push(...retire(this.run, this.step, removed, again));
     taken.push(...followThings(this.run));
     // What named one of them does not wait for it: the list of what waits stands in the repository too.
-    for (const r of withoutRecords(shards.recs.values(), held.secret)) { shards.put(r); touch(this.run, this.step, r.id); }
+    const hiddenTargets = new Set(held.secret);
+    for (const list of [held.lists.tied, held.lists.office, held.lists.removed, held.lists.editorial]) {
+      for (const q of list ?? []) hiddenTargets.add(`wikidata:${q}`);
+    }
+    for (const r of withoutRecords(shards.recs.values(), hiddenTargets)) { shards.put(r); touch(this.run, this.step, r.id); }
 
     setEntries(this.run, entries);
     const left = [...lost].filter((id) => held.secret.has(id)).length;

@@ -202,6 +202,12 @@ environment variable `MUSEUM_PRIVATE` (without it: `/Volumes/LaCie/country-museu
 | `office-only-ids.json` | the ground work | refuses the record; a list of rulers may give the office and the dates, with no name, number or link |
 | `removed-biographies.json` | `tools/safety/private/removed.ts`, never a hand | refuses the person by the number; by a name alone it holds the record for a person |
 
+For a confidential editorial decision, the reviewer may also keep `editorial-holds.json` in the same private folder.
+It contains a plain array of Wikidata numbers and applies to all classes. The gate withholds the records and incoming links.
+The list contributes to the combined hash and the private check. When a museum carries `schema/editorial-holds.json`
+with `{"v":1}`, the private file must exist and contain at least one number. The museum file carries no names or identifiers.
+Use this list for unresolved publication decisions. The three original lists keep their separate criteria.
+
 The exact forms. Another form is refused, and so is a folder that lies inside a git repository.
 
 | File | Form | Empty |
@@ -250,7 +256,7 @@ Every import says from which commit the list was made, and on which day. It warn
   request that changes `data/`. It reads every Wikidata number in the text files of `data/`, `content/`, `schema/`, `ingest/`, `site/`, `docs/`,
   `registry/`, `derived/` and the root, also one behind a percent sign (`wd%3AQ…`) and one that stands without its letter under the key `wikidata`. `manifests/` and `catalogue/` belong to the
   ground work, which has a check of its own. It prints how many stand in a list, with the file and the line of each place and never the number, and stops when that is not 0. When it is 0, it writes
-  `ingest/reports/private-lists.json`: the day (`--on`), one hash over the three lists joined together, and one hash over the
+  `ingest/reports/private-lists.json`: the day (`--on`), one hash over the lists joined together, and one hash over the
   numbers that it asked. The check `private-lists` in CI fails when the mark is missing or when the museum has other numbers since. CI itself reads no list.
 - `museum ingest` ends with the same question and writes the mark itself. Run `museum private:check --on <day>` after any other
   change that brings or takes a Wikidata number.

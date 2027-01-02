@@ -8,7 +8,8 @@ import { holderWords } from '../tools/ingest/lib/holder-words.ts';
 import * as read from '../tools/ingest/lib/holders-read.ts';
 import { objectOrigin, type OriginSettings } from '../tools/ingest/lib/object-origin.ts';
 import { pictureBarred, pictureFile } from '../tools/ingest/lib/picture.ts';
-import { cutTitle, readSettings } from '../tools/ingest/objects.ts';
+import type { Rec } from '../tools/ingest/lib/types.ts';
+import { addHolderRelations, cutTitle, readSettings } from '../tools/ingest/objects.ts';
 import { pictureRule } from '../tools/safety/pictures/rule.ts';
 import { json, objectsMuseum, png, settingsOf, text } from './lib/objects-museum.ts';
 
@@ -356,4 +357,23 @@ test('the step stops when a holder has no row, and says which', async (t) => {
   assert.notEqual(r.code, 0);
   assert.match(r.text, /holder\/metropolitan-museum-of-art/);
   assert.match(r.text, /holder\/penn-museum/);
+});
+
+test('holder relations use the accession and reuse the source of each statement', () => {
+  const rec: Rec = {
+    id: 'object/test', kind: 'coin', label: 'Coin', src: [{ id: 'source/holder', loc: '12' }],
+    prov: { by: 'ingest/objects-met', v: 1 },
+  };
+  const lookup = (id: string) => ({ ...rec, id, label: 'Test' });
+  const source = { id: 'source/book', loc: 'p. 2' };
+  const row = { id: rec.id, accession: '12', links: [
+    { pred: 'in_reign_of', target: 'person/test', label: 'Test', source: rec.src[0]!, why: 'The coin title names the ruler.' },
+    { pred: 'under_state', target: 'state/test', label: 'Test', source, why: 'The book names the state.' },
+    { pred: 'in_period', target: 'period/test', label: 'Test', source, why: 'The book gives the period.' },
+  ] };
+  assert.throws(() => addHolderRelations(rec, { ...row, accession: '13' }, lookup), /accession/);
+  addHolderRelations(rec, row, lookup);
+  assert.equal(rec.src.length, 2);
+  assert.deepEqual(rec.rel?.map((r) => r[2]?.s), [0, 1, 1]);
+  assert.throws(() => addHolderRelations(rec, row, lookup), /duplicate/);
 });

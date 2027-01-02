@@ -752,6 +752,10 @@ Beside the engine's reports the importer writes `ingest/reports/objects.md` with
 
 The third reader of order E-13 walked these steps with Syria's files in a throwaway copy on 27 December 2026 and reached exit 0. The looks of step 8 were made up for that trial.
 
+### 12.2 Relations checked by a reader
+
+The optional `holderRelations` list in `schema/record-fixes.json` binds an object id and its accession to a list of `links`. Each link has `pred`, `target`, the target's `label`, a `source` with its id and locator, and a reason (`why`). The predicates are `in_period`, `in_area`, `in_reign_of` and `under_state`. The source and the target must already exist. The importer rejects unmatched accessions, stale labels and duplicate relationships. The holder's source stays first.
+
 ## 13. Open points
 
 Only what waits for someone else. Everything else is decided above.

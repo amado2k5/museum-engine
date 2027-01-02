@@ -12,6 +12,7 @@ import { chapterForYear, yearText } from './lib/chronology.ts';
 import { capCoins, capOf, type Coin } from './lib/coin-cap.ts';
 import { placesProblems, wordPattern } from './lib/commons-places.ts';
 import { englishTitle } from './lib/english-titles.ts';
+import { fixesFile, type HolderRelations } from './lib/fixes.ts';
 import { flagsFor } from './lib/flags.ts';
 import { Gate, type ImportRun } from './lib/gate.ts';
 import { LEDGER } from './lib/harvest.ts';
@@ -174,7 +175,26 @@ const BURIAL_WORDS = /\b(?:graves?|burials?|buried|tombs?|cemeter(?:y|ies)|coffi
 
 /** One thing of a holder with what was read of it. */
 type Thing = { o: HolderObject; path: string; raw: unknown; date: HolderDate; mint?: string };
+/** Bind each curated statement to a source, preserving the holder's original source at index zero. */
+export function addHolderRelations(rec: Rec, row: HolderRelations, lookup: (id: string) => Rec | undefined) {
+  const where = 'schema/record-fixes.json (holderRelations): ' + row.id;
+  if (rec.id !== row.id || !row.accession?.trim() || rec.src[0]?.loc !== row.accession) throw new Error(where + ': accession does not match');
+  if (!row.links?.length) throw new Error(where + ': no relations');
+  for (const date of [rec.start, rec.end]) if (date) date.s ??= 0;
+  const classes = new Map([['in_period', 'period'], ['in_area', 'area'], ['in_reign_of', 'person'], ['under_state', 'state']]);
+  for (const { pred, target, label, source, why } of row.links) {
+    const dest = lookup(target);
+    if (!classes.has(pred) || !target.startsWith(classes.get(pred) + '/') || !dest || dest.label !== label) throw new Error(where + ': check ' + pred + ' and the label of ' + target);
+    if (!why?.trim() || !source?.loc?.trim() || !source.id.startsWith('source/') || !lookup(source.id)) throw new Error(where + ': a source, locator and reason are required');
+    if (rec.rel?.some(([p, id]) => p === pred && id === target)) throw new Error(where + ': duplicate ' + pred + ' to ' + target);
+    let s = rec.src.findIndex((entry) => entry.id === source.id && entry.loc === source.loc && entry.url === source.url);
+    if (s < 0) { s = rec.src.length; rec.src.push(source); }
+    (rec.rel ??= []).push([pred, target, { s }]);
+  }
+}
+
 type Ctx = {
+  relations: Map<string, HolderRelations>;
   run: ImportRun; gate: Gate; settings: Settings; report: Report; source: string; holder: Holder;
   /** The ids of the holder's record and of the museum's source for it. */
   holderId: (o: HolderObject) => string; src: (o: HolderObject) => string;
@@ -460,6 +480,11 @@ async function object(c: Ctx, t: Thing): Promise<void> {
     ...(flags.flags.length ? { flags: flags.flags } : {}),
   };
   if (!Object.keys(rec.ext!).length) delete rec.ext;
+  const extra = c.relations.get(id);
+  if (extra) {
+    addHolderRelations(rec, extra, (key) => run.record(key));
+    c.relations.delete(id);
+  }
   englishTitle(rec);
   if (!gate.add(rec, { lines: [[path]], reads, words: o.flagWords })) return;
   report.count('records made');
@@ -517,7 +542,7 @@ function again(c: Ctx, path: string, made: readonly string[]): void {
   }
 }
 
-async function holderStep(run: ImportRun, step: string, settings: Settings, source: string, lines: Lines, report: Report, ledger: Map<string, readonly string[]>, joined: Ctx['joined']) {
+async function holderStep(run: ImportRun, step: string, settings: Settings, source: string, lines: Lines, report: Report, ledger: Map<string, readonly string[]>, joined: Ctx['joined'], relations: Ctx['relations']) {
   const holder = HOLDERS[source]!;
   const gate = new Gate(run, { by: `ingest/objects-${source}`, v: V, step, shard: `objects-${source}`, whole: true });
   const table = museumSchema<{ holders: { id: string; source?: string }[] }>('holders', { holders: [] }).holders;
@@ -526,7 +551,7 @@ async function holderStep(run: ImportRun, step: string, settings: Settings, sour
   // The rows of places are asked for with the lines of the holder: the file of an identifier is a line too.
   const rows = lines.data.length || lines.pictures.size ? settings.places.map((p) => p.line) : [];
   const compared = gate.want([...pathsOf(lines), ...rows]);
-  const c: Ctx = { run, gate, settings, report, source, holder, holderId, src, joined, importance: Importance.load(), same: new Set(compared.same), given: new Set() };
+  const c: Ctx = { run, gate, relations, settings, report, source, holder, holderId, src, joined, importance: Importance.load(), same: new Set(compared.same), given: new Set() };
   if (lines.barred) report.count('pictures left out by no_pictures_from', lines.barred);
 
   const things: Thing[] = [];
@@ -595,7 +620,7 @@ export const importer: Importer = {
     const lines = linesOf(run, settings);
     const all = [...new Set([...[...lines.values()].flatMap(pathsOf), ...settings.places.map((p) => p.line)])].sort();
     // What the manifests say of the lines, not when they said it; and the barred pictures, which are counted.
-    return [text, ...rowsLeftOut(run, settings), ...[...lines].map(([s, l]) => `${s} ${l.barred}`), ...all.map((p) => {
+    return [text, fileText('schema/record-fixes.json'), ...rowsLeftOut(run, settings), ...[...lines].map(([s, l]) => `${s} ${l.barred}`), ...all.map((p) => {
       const at = run.harvest.find(p);
       if (!at) return `${p} ${run.harvest.isWithdrawn(p) ? 'withdrawn' : 'none'}`;
       return JSON.stringify({ ...at.line, timestamp_utc: undefined, finished: at.state === 'finished' });
@@ -612,12 +637,16 @@ export const importer: Importer = {
     const off = Object.keys(HOLDERS).filter((s) => !lines.has(s) && had.has(`ingest/objects-${s}`));
     const results = [];
     const joined: Ctx['joined'] = new Map();
+    const rows = fixesFile().holderRelations ?? [];
+    const relations = new Map(rows.map((r) => [r.id, r]));
+    if (relations.size !== rows.length) throw new Error('schema/record-fixes.json (holderRelations): repeated object');
     const parts = new Map<string, string[]>();
     for (const source of [...Object.keys(HOLDERS).filter((s) => lines.has(s) || off.includes(s))]) {
       const report = new Report();
-      results.push(await holderStep(run, step.name, settings, source, lines.get(source) ?? { data: [], pictures: new Map(), barred: 0 }, report, ledger, joined));
+      results.push(await holderStep(run, step.name, settings, source, lines.get(source) ?? { data: [], pictures: new Map(), barred: 0 }, report, ledger, joined, relations));
       if (report.counts.size || report.lists.size) for (const [name, rows] of report.sections(source)) parts.set(name, rows);
     }
+    if (relations.size) throw new Error('schema/record-fixes.json (holderRelations): no imported object for ' + [...relations.keys()].join(', '));
     const leftOutRows = rowsLeftOut(run, settings);
     if (leftOutRows.length) parts.set('rows that the settings leave out', leftOutRows);
     // A plan writes nothing but the report of the manifests.

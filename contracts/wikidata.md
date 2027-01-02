@@ -127,7 +127,7 @@ Wikidata's description is never copied. "3rd-century Queen of the Palmyrene Empi
 | monument | `<Kind> in <place>` and, when a year is known, `, built in <year>` | "Mosque in Samarra, built in 848" |
 | event | `<Kind> at <place> in <year>` | "Battle at Ankara in 1402" (the form only) |
 
-Every other record has no `desc`. `x.desc_by` is `"pattern"` where a pattern made it, so that a writer finds and replaces it.
+A pattern that uses a word barred by the museum’s own-voice list is left for a writer. Every other record has no `desc`. `x.desc_by` is `"pattern"` where a pattern made it, so that a writer finds and replaces it.
 `missing.json` counts the rest. A year with the mark "about" is written "about 848".
 
 ### 3.3 Dates

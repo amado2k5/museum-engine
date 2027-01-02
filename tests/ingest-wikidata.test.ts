@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { LISTS, addresses, describe, existingItems, formerArea, identifiers, labelRepairs, offices, protectLiving, readSettings, recordDates, recordFacts, recordNames, relations, select, suggestionsForCopy } from '../tools/ingest/wikidata.ts';
+import { LISTS, addresses, applyPattern, describe, existingItems, formerArea, identifiers, labelRepairs, offices, protectLiving, readSettings, recordDates, recordFacts, recordNames, relations, select, suggestionsForCopy } from '../tools/ingest/wikidata.ts';
 import { ruleReader } from '../tools/ingest/lib/rule.ts';
 import { valueReader, valuesFile } from '../tools/ingest/lib/values.ts';
 import { readFileSync } from 'node:fs';
@@ -220,6 +220,19 @@ test('pictures are identifiers only and prefer the ranked statement', () => {
   const a = person('Q90000001', 12, { P18: [{ v: 'Earlier.jpg', n: 1 }, 'Chosen.jpg'], P373: ['A category'], P214: ['12345'] });
   assert.deepEqual(identifiers(a), { ext: { wikidata: a.q, viaf: '12345' }, x: { p18: 'Chosen.jpg', commonscat: 'A category' } });
   assert.deepEqual(identifiers(person('Q90000002', 12, { P18: ['unknown'] })).x, {});
+});
+
+test('a pattern leaves the description for a writer when the museum bars its wording', () => {
+  const rec: Rec = {
+    id: 'event/test', kind: 'battle', label: 'A battle', src: [], prov: { by: 'ingest/wikidata', v: 1 }, x: {},
+  };
+  const voice = { words: ['conquest'], feeling: [], names: [] };
+  applyPattern(rec, 'Conquest at Test Town in 1402', voice);
+  assert.equal(rec.desc, undefined);
+  assert.equal(rec.x?.desc_by, undefined);
+  applyPattern(rec, 'Battle at Test Town in 1402', voice);
+  assert.equal(rec.desc, 'Battle at Test Town in 1402');
+  assert.equal(rec.x?.desc_by, 'pattern');
 });
 
 test('a pattern uses only the years and place of the record', () => {

@@ -9,7 +9,14 @@ import { join } from 'node:path';
 import type { DateV, Src } from './types.ts';
 import { museumSchema } from '../../lib/schema.ts';
 
+export type HolderRelations = {
+  id: string; accession: string;
+  links: { pred: string; target: string; label: string; source: Src; why: string }[];
+};
+
 export type FixFile = {
+  /** Curated edges of a holder's object, keyed by both its record and the holder's accession. */
+  holderRelations?: HolderRelations[];
   about: string;
   /** Wikidata id, label, property or 'desc', value in the stored file, evidence. */
   leftOut: string[][];

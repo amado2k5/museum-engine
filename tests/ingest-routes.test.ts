@@ -179,6 +179,19 @@ test('a road: its stops as places where the number joins one, else as named poin
 });
 
 // The stop is asked for by the name that the file has beside the number, so the gate can prove the number. Another name proves nothing.
+test('a museum sentence belongs to its named road and unused sentences are reported', (t) => {
+  const { m, plan } = museum(t);
+  const settings = { v: 1, near_km: 2, gap_km: 2, min_stops: 2, to: {} };
+  const sentence = 'The road ran from Test Gate to Test Well.';
+  m.write('ingest/routes.json', { ...settings, sentences: { 'Test Gate-Test Well': sentence, 'Unknown Road': 'A sentence.' } });
+  const got = plan();
+  assert.equal(got.of(AB)?.desc, sentence);
+  assert.equal(got.of('route/test-well-test-ford')?.desc, undefined);
+  assert.match(got.report, /without a sentence of the museum: 1/);
+  assert.match(got.report, /Unknown Road/);
+  assert.throws(() => readSettings(JSON.stringify({ ...settings, sentences: { 'Test Gate-Test Well': ' ' } })), /sentences/);
+});
+
 test('a number that stands beside another name is no proof of it', () => {
   const values = jsonOf(FILE, readFileSync(join(ENGINE, 'tests', 'fixtures', 'ingest', 'own', FILE)));
   assert.equal(identifierFits(values, '990000001', ['Test Town Alpha']), true);

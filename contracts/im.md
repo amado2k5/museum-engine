@@ -305,6 +305,10 @@ Each importer writes a part with its own heading. The founder can pass the file 
 
 (The last three rows were counted on the 485, 1,169, 746 and 98 published records.)
 
+### Local framing decisions
+
+The importer reads the contested rows of `ingest/wikidata.json` when that file exists. A copied record whose Wikidata identifier appears there carries the contested flag where its class allows it. Its source summary is held for the frame. A local decision does not claim that the source contained perspectives. A change of the settings causes the step to run again.
+
 ## 11. Open points
 
 Everything else was decided by the lead on 26 December 2026 and stands in the sections above.

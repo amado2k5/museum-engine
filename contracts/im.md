@@ -309,6 +309,8 @@ Each importer writes a part with its own heading. The founder can pass the file 
 
 The importer reads the contested rows of `ingest/wikidata.json` when that file exists. A copied record whose Wikidata identifier appears there carries the contested flag where its class allows it. Its source summary is held for the frame. A local decision does not claim that the source contained perspectives. A change of the settings causes the step to run again.
 
+A museum can hold one statement for review without losing its record. The optional rows of `hold_descriptions` in `ingest/im.json` give the source id, English label and reason. Rows of `hold_relations` give the source id, English label, original relation type, original target id and reason. The importer checks the names and the original edge. It keeps the record and its remaining statements, and names the withheld relation in the report for a reader.
+
 ## 11. Open points
 
 Everything else was decided by the lead on 26 December 2026 and stands in the sections above.

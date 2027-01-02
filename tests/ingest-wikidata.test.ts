@@ -261,9 +261,7 @@ test('the Wikidata step requires a manifest line for every list and a repeat pla
   m.harvest('harvest_manifest-index.jsonl', ...lines);
   const plan = (name: string) => m.ingest(['--plan', '--plan-out', join(m.dir, name)]);
   // The synthetic chronicler names this place of birth. A custom mark tests the source path without a name match.
-  const marks = m.json<{ wikidata: object[] }>('schema/no-depiction.json');
-  marks.wikidata.push({ p: 'P19', v: 'Q90000102', label: 'Fixture place' });
-  m.write('schema/no-depiction.json', marks);
+  m.write('schema/no-depiction.json', { wikidata: [{ p: 'P19', v: 'Q90000102', label: 'Fixture place' }] });
   const a = plan('one');
   assert.equal(a.code, 0, a.text);
   const b = plan('two');

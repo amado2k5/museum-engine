@@ -541,6 +541,8 @@ export type AddOptions = {
   words?: readonly FlagText[];
   /** The record of islam.museum that this one is copied from: its flags come with it. */
   im?: Record<string, unknown>;
+  /** Protective marks read before the Wikidata statement filters. */
+  wikidataMarks?: readonly string[];
   /** The descriptions that the sources of the record give: none of them may stand as the museum's own sentence. */
   raw?: readonly string[];
 };
@@ -897,7 +899,7 @@ export class Gate {
       if (opts.im) add(rec, imFlags(opts.im));
       // A person of a list of the engine is never cleared; another one is never shown by a statement of the source, by the words of the record,
       // or by membership in the group of the Companions, unless two readers cleared the person by name.
-      if (rec.id.startsWith('person/') && (onEngineList(rec, lists) || (!cleared.has(rec.id) && ((opts.im && imMarks(opts.im, marks).length) || personClosed(rec, lists, known_))))) add(rec, [NO_DEPICTION]);
+      if (rec.id.startsWith('person/') && (onEngineList(rec, lists) || (!cleared.has(rec.id) && (opts.wikidataMarks?.length || (opts.im && imMarks(opts.im, marks).length) || personClosed(rec, lists, known_))))) add(rec, [NO_DEPICTION]);
     }
     const shown = new Set<string>();
     for (const p of this.#pending.values()) {

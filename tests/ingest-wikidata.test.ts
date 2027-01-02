@@ -260,6 +260,8 @@ test('the Wikidata step requires a manifest line for every list and a repeat pla
   }));
   m.harvest('harvest_manifest-index.jsonl', ...lines);
   const plan = (name: string) => m.ingest(['--plan', '--plan-out', join(m.dir, name)]);
+  // The synthetic chronicler names this place of birth. A custom mark tests the source path without a name match.
+  m.write('schema/no-depiction.json', { wikidata: [{ p: 'P19', v: 'Q90000102', label: 'Fixture place' }] });
   const a = plan('one');
   assert.equal(a.code, 0, a.text);
   const b = plan('two');
@@ -270,6 +272,8 @@ test('the Wikidata step requires a manifest line for every list and a repeat pla
   assert.match(report, /## List entries without a record\s+- 6\b/);
   const records = m.read('../one/records/person.jsonl');
   assert.match(records, /person\/test-chronicler/);
+  const chronicler = records.trim().split('\n').map((line) => JSON.parse(line)).find((r) => r.id === 'person/test-chronicler');
+  assert.ok(chronicler.flags.includes('no-depiction'));
   assert.match(records, /person\/test-archivist/);
   assert.equal(m.read('../two/records/person.jsonl'), records);
   // A synthetic fixture entry is now excluded by a setting, while the other still matches.

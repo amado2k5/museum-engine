@@ -242,7 +242,7 @@ test('a local contested item also protects a copied event without source perspec
   const e = b.rec('event/e')!;
   assert.deepEqual(e.flags, ['contested']);
   assert.equal(e.desc, undefined);
-  assert.equal(e.x?.im?.perspectives, undefined);
+  assert.equal((e.x?.im as { perspectives?: boolean } | undefined)?.perspectives, undefined);
 });
 
 test('contested; a record with several positions has no first sentence and waits for a writer', () => {

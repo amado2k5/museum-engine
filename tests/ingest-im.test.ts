@@ -234,6 +234,17 @@ test('the words of islam.museum are its own: a book that it cites gives the fact
   assert.match(sourceFaults({ ...r, x: { s: { ...(r.x!.s as object), notes: 7 } } }, new Set(known.keys())).join('\n'), /the words of "notes" points to source 7[\s\S]*names a source for "im", which the record does not have/);
 });
 
+test('a local contested item also protects a copied event without source perspectives', () => {
+  const b = build({
+    'place/a': IN,
+    'event/e': { external_ids: { wikidata: 'Q90000101' }, summary: { en: 'A sentence from the source.' }, relations: [rel('occurred_at', 'place/a')] },
+  }, { contested: new Set(['Q90000101']) });
+  const e = b.rec('event/e')!;
+  assert.deepEqual(e.flags, ['contested']);
+  assert.equal(e.desc, undefined);
+  assert.equal((e.x?.im as { perspectives?: boolean } | undefined)?.perspectives, undefined);
+});
+
 test('contested; a record with several positions has no first sentence and waits for a writer', () => {
   const b = build({ 'place/a': IN, 'event/e': { sensitivity: 'polemical', perspectives: [{ id: 'one' }], issue: { en: 'What happened?' }, summary: { en: 'One side says that it was a victory for all.' }, relations: [rel('occurred_at', 'place/a')] } });
   const e = b.rec('event/e')!;

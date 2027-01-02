@@ -22,6 +22,7 @@ import { valueReader, valuesFile } from './lib/values.ts';
 import { best, quals, val, wdEntities, type WdTime } from './lib/wd.ts';
 import { freshCompact, outlineOf } from './places.ts';
 import type { Importer } from './run.ts';
+import { WIKIDATA, readSettings as readWikidataSettings } from './wikidata.ts';
 
 const V = 2;
 /** The part files of Wikidata that can be read today, each with its hash. */
@@ -31,7 +32,7 @@ export const importer: Importer = {
   v: V,
   inputs({ run, fileText }) {
     const geo = join(ROOT, 'schema', 'geo');
-    return [fileText(IM), fileText(PLACES), fileText('museum.json'), String(COMPACT_V), ...(existsSync(geo) ? readdirSync(geo).filter((f) => /^units-.*\.json$/.test(f)).sort().map((f) => fileText(`schema/geo/${f}`)) : []),
+    return [fileText(IM), fileText(WIKIDATA), fileText(PLACES), fileText('museum.json'), String(COMPACT_V), ...(existsSync(geo) ? readdirSync(geo).filter((f) => /^units-.*\.json$/.test(f)).sort().map((f) => fileText(`schema/geo/${f}`)) : []),
       ...partsOf(run).map((p) => p.join(' '))];
   },
   run(run, step) {
@@ -63,7 +64,10 @@ export const importer: Importer = {
     const voice = schema<OwnVoice>('own-voice');
     const states = stateFile(), values = valuesFile(), reader = valueReader(values);
     const known = (word: string): boolean => values.occupation.known.includes(word) || Object.hasOwn(values.occupation.out, word) || Object.hasOwn(values.occupation.as, word);
+    const wiki = join(ROOT, WIKIDATA);
+    const contested = existsSync(wiki) ? readWikidataSettings(readFileSync(wiki, 'utf8')).contested : [];
     const built = buildIm({
+      contested: new Set(contested.map(([q]) => q)),
       country: country().name as string, settings, languages, records, some: (ids) => commit.some(ids), outline, born_from: livingFile().born_from,
       ofCountry: (q) => here.has(q), years: (q) => years.get(q),
       states: new Set([...states.line, ...states.dynasties, ...states.eras, ...states.others].flatMap((r) => r[1] || [])),

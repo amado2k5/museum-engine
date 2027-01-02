@@ -82,6 +82,8 @@ export type ImInput = {
   outline: Pick<Outline, 'inside'>;
   /** The numbers of schema/states.json. */
   states: ReadonlySet<string>;
+  /** Items for which the museum requires a frame, even when the record comes from islam.museum. */
+  contested?: ReadonlySet<string>;
   /** The record of the museum, of any other step, that has a Wikidata number. */
   museum: (q: string) => string | undefined;
   /** Whether another step's record has an id. */
@@ -324,7 +326,9 @@ export function buildIm(input: ImInput): ImResult {
     fact('material', strings(r.materials).map((m) => plain(m).replace(/-/g, ' ')).join(', '));
     if (cls === 'object') { fact('accession number', plain(r.accession_number)); fact('present location', plain(r.holding_institution)); }
 
-    const sensitive = strings(r.sensitivity), disputed = Array.isArray(r.perspectives) && r.perspectives.length > 0;
+    const sensitive = strings(r.sensitivity);
+    const localFrame = input.contested?.has(numberOf(r) ?? '') ?? false;
+    const disputed = localFrame || (Array.isArray(r.perspectives) && r.perspectives.length > 0);
     let desc: string | undefined;
     if (alive) desc = lineOfWork(facts.filter((f) => f.k === 'occupation').map((f) => String(f.v)));
     else if (!disputed) {
@@ -336,13 +340,13 @@ export function buildIm(input: ImInput): ImResult {
     for (const [k, n] of Object.entries(kept)) if (n.note && !free(n.note)) { delete n.note; delete n.lang; if (!Object.keys(n).length) delete kept[k]; }
     const issue = plain(typeof r.issue === 'string' ? r.issue : (r.issue as { en?: unknown } | undefined)?.en);
     const x = {
-      ...(sensitive.length ? { sensitivity: sensitive.length === 1 ? sensitive[0] : sensitive } : {}), ...(issue && !alive && free(issue) ? { issue } : {}), ...(disputed ? { perspectives: true } : {}),
+      ...(sensitive.length ? { sensitivity: sensitive.length === 1 ? sensitive[0] : sensitive } : {}), ...(issue && !alive && free(issue) ? { issue } : {}), ...(Array.isArray(r.perspectives) && r.perspectives.length > 0 ? { perspectives: true } : {}),
       ...(r.kind && kindOf(ours, r.kind, r.id) !== r.kind ? { kind: r.kind } : {}), ...(Object.keys(kept).length ? { dates: kept } : {}),
     };
     const geo = pointOf(r);
     const theirs = (r.external_ids ?? {}) as Record<string, unknown>;
     const ext = { im: r.id, ...Object.fromEntries(Object.entries(EXT).flatMap(([k, form]) => { const v = String(theirs[k] ?? '').trim(); return form.test(v) ? [[k, v]] : []; })) };
-    const flags = [...(sensitive.some((f) => f === 'contested' || f === 'polemical') ? ['contested'] : []), ...(sensitive.includes('human-remains') ? ['human-remains'] : []), ...(sensitive.includes('figurative-prophet') ? ['no-depiction'] : [])]
+    const flags = [...(localFrame || sensitive.some((f) => f === 'contested' || f === 'polemical') ? ['contested'] : []), ...(sensitive.includes('human-remains') ? ['human-remains'] : []), ...(sensitive.includes('figurative-prophet') ? ['no-depiction'] : [])]
       .filter((f) => input.flags[f]?.classes.includes(ours));
     const imp = [1, 2, 3].includes(r.importance as number) ? r.importance as 1 | 2 | 3 : 3;
     const kind = kindOf(ours, r.kind ?? '', r.id);

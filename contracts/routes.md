@@ -263,6 +263,8 @@ The importer makes no such record. al-Thurayya would give 113,584 m over seven p
 
 `to`: a road that no country holds by half, and the museum that gets it: `{ "<name>": "turkey" }`. An unknown key stops the step.
 
+Optional `sentences` gives a nonempty sentence for each road by its exact source name. The importer uses it as `desc` and reports unused names. The sentence must describe the road in the museum's own words. Without this setting the description stays empty.
+
 **The licence.** A line that is not of an open licence gives no road. The record of `source/itiner-e` in `schema/sources.json` must have the class of the line: the terms of the open data follow the source record, so data under ODbL or CC BY-SA keeps its terms. Otherwise the step stops.
 
 A file that is there and cannot be read today stops the step: it gives all its roads, so an empty answer would take them away.

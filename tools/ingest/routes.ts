@@ -11,24 +11,28 @@ import { slugify } from './lib/slug.ts';
 import type { Fact, Rec, Stop } from './lib/types.ts';
 import type { Importer } from './run.ts';
 
-const V = 1;
+const V = 2;
 const BY = 'ingest/routes';
 export const ROUTES = 'ingest/routes.json';
 const SOURCE = 'source/itiner-e';
 export const segmentsFile = (slug: string): string => `datasets/itiner-e/route-segments-${slug}.ndjson`;
 
-export type RouteSettings = { v: 1; about?: string; near_km: number; gap_km: number; min_stops: number; to: Record<string, string> };
+export type RouteSettings = { v: 1; about?: string; near_km: number; gap_km: number; min_stops: number; to: Record<string, string>; sentences?: Record<string, string> };
 
 /** ingest/routes.json, or a stop that names every fault. */
 export function readSettings(text: string): RouteSettings {
   if (!text) throw new Error(`the museum has no ${ROUTES} (contracts/routes.md, section 9)`);
   let s: RouteSettings;
   try { s = JSON.parse(text) as RouteSettings; } catch (e) { throw new Error(`${ROUTES}: ${(e as Error).message}`); }
-  const faults = Object.keys(s).filter((k) => !['v', 'about', 'near_km', 'gap_km', 'min_stops', 'to'].includes(k)).map((k) => `"${k}" is no setting`);
+  const faults = Object.keys(s).filter((k) => !['v', 'about', 'near_km', 'gap_km', 'min_stops', 'to', 'sentences'].includes(k)).map((k) => `"${k}" is no setting`);
   if (s.v !== 1) faults.push('"v" is 1');
   for (const k of ['near_km', 'gap_km'] as const) if (!(typeof s[k] === 'number' && s[k] > 0)) faults.push(`"${k}" is a number of kilometres`);
   if (!(Number.isInteger(s.min_stops) && s.min_stops >= 2)) faults.push('"min_stops" is 2 or more');
   if (!s.to || typeof s.to !== 'object' || Array.isArray(s.to) || Object.values(s.to).some((v) => typeof v !== 'string')) faults.push('"to" gives for the name of a road the slug of a museum');
+  if (s.sentences !== undefined && (!s.sentences || typeof s.sentences !== 'object' || Array.isArray(s.sentences)
+    || Object.entries(s.sentences).some(([name, sentence]) => !name.trim() || typeof sentence !== 'string' || !sentence.trim()))) {
+    faults.push('"sentences" gives a non-empty description for each named road');
+  }
   if (faults.length) throw new Error(`${ROUTES}:\n  ${faults.join('\n  ')}`);
   return s;
 }
@@ -104,6 +108,8 @@ export const importer: Importer = {
     const count = { short: 0, guessed: 0, undated: 0, joined: 0, points: 0 };
     const missing = new Map<string, { name: string; roads: Set<string> }>();
     let made = 0;
+    let withoutSentence = 0;
+    const unused = new Set(Object.keys(set.sentences ?? {}));
     for (const [name, of] of roads) {
       const share = shareIn(of), to = Object.hasOwn(set.to, name) ? set.to[name] : undefined;
       if (share < 0.5 && to !== slug) { abroad.push(`${name}: ${Math.round(share * 100)}% of its length in the country${to ? `; it goes to ${to}` : ''}`); continue; }
@@ -120,7 +126,9 @@ export const importer: Importer = {
       const itinerary = [...new Set(road.segments.flatMap((s) => s.itinerary ?? []))].join(', ');
       const fact = (k: string, v: string | number, u?: string): Fact => ({ k, v, ...(u ? { u } : {}), s: 0 });
       const ids = road.segments.map((s) => s.id);
+      const sentence = set.sentences && Object.hasOwn(set.sentences, name) ? set.sentences[name] : undefined;
       const rec: Rec = {
+        ...(sentence ? { desc: sentence.trim() } : {}),
         id, kind: 'roman-road', label: roadLabel(name),
         ...(date.start ? { start: date.start } : {}), stops,
         facts: [
@@ -134,6 +142,8 @@ export const importer: Importer = {
       };
       if (!gate.add(rec, { lines: [[path]] })) continue;
       made++;
+      if (!rec.desc) withoutSentence++;
+      else unused.delete(name);
       count.joined += joined;
       count.points += points;
       if (certainty.conjectured) count.guessed++;
@@ -148,7 +158,7 @@ export const importer: Importer = {
     run.report('routes.md', 'Roads: what came in, and what a person must look at', 'Written by the importer of routes (contracts/routes.md, section 10). A name in it is as the source writes it.', new Map([
       ['', [
         `segments read: ${segments.length}`, `main roads: ${roads.length}`, `roads made: ${made}`, `with a conjectured part: ${count.guessed}`,
-        `without a sentence of the museum: ${made}`, `segments of the secondary layer: ${segments.filter((s) => s.type === 'Secondary Road' && s.inCountry).length}`,
+        `without a sentence of the museum: ${withoutSentence}`, `segments of the secondary layer: ${segments.filter((s) => s.type === 'Secondary Road' && s.inCountry).length}`,
         `left out, less than half in the country: ${abroad.length}`, `left out, no one line: ${broken.length}`, `left out, fewer than ${set.min_stops} stops: ${count.short}`,
         `without a date: ${count.undated}`, `stops joined to a place: ${count.joined}`, `stops that are only points: ${count.points}`,
       ]],
@@ -159,6 +169,7 @@ export const importer: Importer = {
       ['Names without two ends', twoEnds],
       ['Forms of a date that were not read', [...forms]],
       ['Roads of which the source dates a part alone', partly],
+      ['Sentences without a matching road', [...unused]],
       ['Names in "to" of the settings that no road has', Object.keys(set.to).filter((n) => !named.has(n))],
     ]));
     return [result];

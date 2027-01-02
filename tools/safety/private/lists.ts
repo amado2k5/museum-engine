@@ -4,10 +4,10 @@
 // The lists stay on the drive. Nothing made from one enters a repository: no number, no name, no hash of a single entry. So no message of this file says what stands
 // in a list, not even in part: it names the file, and nothing else. An import without the lists stops before it writes a byte.
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import type { Rec } from '../../ingest/lib/types.ts';
-import { country, ENGINE } from '../../lib/config.mjs';
+import { country, ENGINE, museumRoot } from '../../lib/config.mjs';
 import { nameKey } from '../never-shown/names.ts';
 
 export const LIST_FILES = ['hard-block-ids.json', 'office-only-ids.json', 'removed-biographies.json'] as const;
@@ -16,10 +16,12 @@ export type PrivateLists = {
   tied: ReadonlySet<string>;
   /** Holders of an office who get no record. A list of rulers may give the office and its dates, with no name, number or link. */
   office: ReadonlySet<string>;
+  /** Editorial holds pending a confidential decision, of any class. */
+  editorial?: ReadonlySet<string>;
   /** Biographies that the founder removed: by the number, and the names in the form of `nameKey`. */
   removed: ReadonlySet<string>;
   names: ReadonlySet<string>;
-  /** One hash over the three lists together. It says that they changed, and nothing of what is in them. */
+  /** One hash over the lists together. It says that they changed, and nothing of what is in them. */
   hash: string;
   /** Of what day the third list is: the commit of islam.museum and its day, and the day on which the list was made. A list made up for the tests has none, and an older one has the commit alone. */
   from?: { commit: string; day?: string; made?: string };
@@ -50,8 +52,27 @@ export function inRepository(folder: string): boolean {
   for (let d = existsSync(folder) ? realpathSync(folder) : resolve(folder); ; d = dirname(d)) { if (existsSync(join(d, '.git'))) return true; if (d === dirname(d)) return false; }
 }
 
-/** The three lists. A file that is not there, or that is no list, stops the caller. */
-export function readPrivateLists(folder: string = privateFolder(), slug: string = country().slug): PrivateLists {
+const editorialMarker = 'schema/editorial-holds.json';
+function optionalText(path: string): string | undefined {
+  try {
+    if (!lstatSync(path).isFile()) throw new Error('expected a regular file');
+    return readFileSync(path, 'utf8');
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw new Error(`Cannot read ${path}`);
+  }
+}
+export function editorialRequired(root: string): boolean {
+  const raw = optionalText(join(root, editorialMarker));
+  if (raw === undefined) return false;
+  let marker: unknown;
+  try { marker = JSON.parse(raw); } catch { marker = undefined; }
+  if (JSON.stringify(marker) !== '{"v":1}') throw new Error(`${editorialMarker} must contain only {"v":1}`);
+  return true;
+}
+
+/** The required lists and any additional editorial holds. A missing required file stops the caller. */
+export function readPrivateLists(folder: string = privateFolder(), slug: string = country().slug, root: string = museumRoot()): PrivateLists {
   const stop = (file: string, why: string): never => {
     throw new Error(`the private list ${join(folder, file)} ${why}. Nothing is imported and nothing is changed without the three lists (docs/engineering/03-data-and-ingest.md, section 6a); MUSEUM_PRIVATE names their folder.`);
   };
@@ -68,6 +89,16 @@ export function readPrivateLists(folder: string = privateFolder(), slug: string 
   // The ground work always has entries here: an empty list is a file that broke, and it would let everybody in.
   if (!tied.length) stop(tiedFile, 'is empty');
   const office = ids(officeFile, read(officeFile));
+  const editorialFile = 'editorial-holds.json';
+  const required = editorialRequired(root);
+  const editorialText = optionalText(join(folder, editorialFile));
+  if (required && editorialText === undefined) stop(editorialFile, 'is not there');
+  let held: unknown = [];
+  if (editorialText !== undefined) {
+    try { held = JSON.parse(editorialText); } catch { stop(editorialFile, 'cannot be read as JSON'); }
+  }
+  const editorial = ids(editorialFile, held);
+  if (required && !editorial.length) stop(editorialFile, 'is empty');
   const r = read(removedFile) as { v?: unknown; commit?: unknown; commit_day?: unknown; made?: unknown; wikidata?: unknown; names?: unknown; made_up?: unknown } | null;
   if (r?.v !== 1 || !isTextList(r.names)) stop(removedFile, 'is not { "v": 1, "commit", "wikidata": […], "names": […] }');
   const removed = ids(removedFile, r!.wikidata);
@@ -82,7 +113,8 @@ export function readPrivateLists(folder: string = privateFolder(), slug: string 
   const names = (r!.names as string[]).map(nameKey).filter(Boolean);
   const h = createHash('sha256');
   for (const list of [tied, office, removed, names]) h.update(JSON.stringify([...new Set(list)].sort())).update('\n');
-  return { tied: new Set(tied), office: new Set(office), removed: new Set(removed), names: new Set(names), hash: h.digest('hex'),
+  if (editorial.length) h.update('editorial-holds\n').update(JSON.stringify([...new Set(editorial)].sort())).update('\n');
+  return { tied: new Set(tied), office: new Set(office), editorial: new Set(editorial), removed: new Set(removed), names: new Set(names), hash: h.digest('hex'),
     ...(madeUp ? {} : { from: { commit: String(r!.commit), ...(commitDay ? { day: commitDay } : {}), ...(made ? { made } : {}) } }) };
 }
 
@@ -99,10 +131,10 @@ export function numbersIn(text: string): Set<string> {
   return out;
 }
 /** Whether a number stands in one of the lists. */
-export const isListed = (q: string, l: PrivateLists): boolean => l.tied.has(q) || l.office.has(q) || l.removed.has(q);
+export const isListed = (q: string, l: PrivateLists): boolean => l.tied.has(q) || l.office.has(q) || l.removed.has(q) || l.editorial?.has(q) === true;
 
 /** Why something is held back, for the report outside the repository. */
-export type PrivateWhy = 'tied by a link' | 'an office only' | 'a removed biography' | 'the name of a removed biography';
+export type PrivateWhy = 'an editorial hold' | 'tied by a link' | 'an office only' | 'a removed biography' | 'the name of a removed biography';
 type Asked = { id?: string; label?: string; names?: readonly { t: string }[]; ext?: Readonly<Record<string, string>>; src?: Rec['src'] };
 /** The numbers of a record: its own identifier, and the items of Wikidata that it rests on. */
 function numbersOf(r: Asked): string[] {
@@ -120,6 +152,8 @@ export function privateHit(r: Asked, l: PrivateLists, person = Boolean(r.id?.sta
   if (tied) return { why: 'tied by a link', item: tied };
   const office = all.find((q) => l.office.has(q));
   if (office) return { why: 'an office only', item: office };
+  const editorial = all.find((q) => l.editorial?.has(q));
+  if (editorial) return { why: 'an editorial hold', item: editorial };
   if (!person) return undefined;
   const removed = all.find((q) => l.removed.has(q));
   if (removed) return { why: 'a removed biography', item: removed };

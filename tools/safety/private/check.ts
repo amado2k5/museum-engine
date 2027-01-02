@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { isText, ROOT, trackedFiles, type Check, type Problem } from '../../check/lib.ts';
 import { keepPlaces, PRIVATE_PLACES } from '../../ingest/lib/reports.ts';
-import { isListed, numbersIn, readPrivateLists } from './lists.ts';
+import { editorialRequired, isListed, numbersIn, readPrivateLists } from './lists.ts';
 
 export const MARK = 'ingest/reports/private-lists.json';
 /** The folders that the command reads, with the files that lie in no folder. `manifests/` and `catalogue/` belong to the ground work, which has a check of its own. */
@@ -20,11 +20,13 @@ type Mark = { v: 1; about: string; on: string; lists: string; numbers: string };
 
 /** The files that the command reads: the text files of the folders and of the root, without the mark itself. */
 export const filesRead = (): string[] => trackedFiles().filter((f) => READ.test(f) && (isText(f) || ALSO.test(f)) && f !== MARK);
-/** One hash over the Wikidata numbers of files, their names too. The mark stands on it: it says of exactly these numbers that none is on a list. */
+/** One hash over the Wikidata numbers of files, their names too, and the editorial requirement when enabled. The mark stands on it: it says of exactly these numbers that none is on a list. */
 export function hashOfNumbers(files: readonly string[]): string {
   const all = new Set<string>();
   for (const f of files) for (const q of [...numbersIn(f), ...numbersIn(readFileSync(join(ROOT, f), 'utf8'))]) all.add(q);
-  return createHash('sha256').update([...all].sort().join('\n')).digest('hex');
+  const hash = createHash('sha256').update([...all].sort().join('\n'));
+  if (editorialRequired(ROOT)) hash.update('\neditorial-holds:v1');
+  return hash.digest('hex');
 }
 const readMark = (): Partial<Mark> | undefined => {
   if (!existsSync(join(ROOT, MARK))) return undefined;

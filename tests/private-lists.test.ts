@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { CHECKS } from '../tools/check/run.ts';
 import { markFaults } from '../tools/safety/private/check.ts';
-import { ageLines, LIST_FILES, numbersIn, privateFolder, privateHit, readPrivateLists } from '../tools/safety/private/lists.ts';
+import { ageLines, isListed, LIST_FILES, numbersIn, privateFolder, privateHit, readPrivateLists } from '../tools/safety/private/lists.ts';
 import { ENGINE, TestMuseum } from './lib/ingest-museum.ts';
 
 const [TIED, OFFICE, REMOVED] = ['Q999000000001', 'Q999000000003', 'Q999000000004'];
@@ -65,6 +65,18 @@ test('the lists of the tests are made up, and a list that is missing, broken or 
     assert.equal(readPrivateLists(dir).hash, hash);
     put({ ...good, 'hard-block-ids.json': '["Q999000000001"]' });
     assert.notEqual(readPrivateLists(dir).hash, hash);
+    put(good);
+    const q = 'Q999000000088';
+    const hold = join(dir, 'editorial-holds.json');
+    writeFileSync(hold, JSON.stringify([q]));
+    const lists = readPrivateLists(dir);
+    assert.notEqual(lists.hash, hash);
+    assert.ok(isListed(q, lists));
+    assert.deepEqual(privateHit({ id: 'group/test', ...wd(q) }, lists), { why: 'an editorial hold', item: q });
+    assert.equal(privateHit({ id: 'group/test', ...wd('Q999000000089') }, lists), undefined);
+    writeFileSync(hold, JSON.stringify([q, 'private name']));
+    assert.match(message(), /editorial-holds.json/);
+    assert.doesNotMatch(message(), /9990|private name/);
   } finally { rmSync(dir, { recursive: true }); }
 });
 
@@ -128,6 +140,44 @@ test('the gate refuses what a private list holds: no record, no relation, and in
   assert.doesNotMatch(got.text, /Q99900000000[1-4]|One Tied/);
   const out = JSON.parse(readFileSync(m.out, 'utf8')) as { private: Record<string, { item: string; why: string }[]> };
   assert.deepEqual(out.private.people!.map((r) => [r.item, r.why]), [[TIED, 'tied by a link'], [OFFICE, 'an office only'], [REMOVED, 'a removed biography'], ['person/made-up', 'the name of a removed biography']]);
+});
+
+test('a required editorial hold protects the record and its incoming edges', (t) => {
+  const q = 'Q999000000088';
+  const m = giving(t, [
+    person('example-editorial-subject', 'Example Editorial Subject', wd(q)),
+    person('test-kept', 'Test Kept', { rel: [['student_of', 'person/example-editorial-subject']] }),
+  ]);
+  assert.equal(m.museum(['private:check', ...DAY]).code, 0);
+  m.write('schema/editorial-holds.json', { v: 2 });
+  assert.match(m.ingest(['--plan']).text, /editorial-holds.json must contain only/);
+  m.write('schema/editorial-holds.json', { v: 1 });
+  assert.match(m.museum(['check', 'private-lists']).text, /the day of the mark/);
+  assert.match(m.ingest(['--plan']).text, /editorial-holds.json is not there/);
+  writeFileSync(join(m.private, 'editorial-holds.json'), '[]');
+  assert.match(m.ingest(['--plan']).text, /editorial-holds.json is empty/);
+  writeFileSync(join(m.private, 'editorial-holds.json'), JSON.stringify([q]));
+  const result = m.ingest([...DAY, '--blocked-report', m.out]);
+  assert.equal(result.code, 0);
+  assert.doesNotMatch(result.text, /example-editorial-subject|Example Editorial Subject|Q999000000088/);
+  assert.equal(m.record('person/example-editorial-subject'), undefined);
+  assert.equal(m.record('person/test-kept')!.rel?.length ?? 0, 0);
+  for (const [f, text] of inside(m)) assert.doesNotMatch(text, /example-editorial-subject|Example Editorial Subject|Q999000000088/, f);
+});
+
+test('a new editorial hold clears an old pending numeric target', (t) => {
+  const q = 'Q999000000088';
+  const m = new TestMuseum(t);
+  const rec = person('test-kept', 'Test Kept', { rel: [['student_of', `wikidata:${q}`]] });
+  m.steps(m.partial('people', [{ rec }], { all: true, whole: false }));
+  assert.equal(m.ingest(DAY).code, 0);
+  assert.ok(m.read('ingest/state.json').includes(q));
+  m.write('ingest/people.json', { want: [], give: [] });
+  writeFileSync(join(m.private, 'editorial-holds.json'), JSON.stringify([q]));
+  assert.equal(m.ingest([...DAY, '--blocked-report', m.out]).code, 0);
+  assert.ok(m.record('person/test-kept'));
+  assert.ok(!m.read('ingest/state.json').includes(q));
+  assert.ok(!m.read('ingest/reports/held.md').includes(q));
 });
 
 test('the report on the manifests counts a file of a listed number and shows nothing of it, not even that something is left out', (t) => {

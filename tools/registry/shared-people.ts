@@ -93,10 +93,10 @@ function records(root: string): Rec[] {
 }
 
 export function run(roots: string[], out: string): void {
-  const museums = roots.map((root) => ({ slug: JSON.parse(readFileSync(join(root, 'museum.json'), 'utf8')).country.slug as string, records: records(root) }));
+  const museums = roots.map((root) => ({ root, slug: JSON.parse(readFileSync(join(root, 'museum.json'), 'utf8')).country.slug as string, records: records(root) }));
   if (museums.length < 2 || new Set(museums.map((m) => m.slug)).size !== museums.length) throw new Error('Two different museums are required');
   if (museums.some((m) => !m.records.some((r) => r.id.startsWith('person/')))) throw new Error('Each museum needs its people records');
-  const lists = new Map(museums.map(({ slug }) => [slug, readPrivateLists(privateFolder(), slug)]));
+  const lists = new Map(museums.map(({ slug, root }) => [slug, readPrivateLists(privateFolder(), slug, root)]));
   const folder = join(out, 'registry');
   const file = join(folder, 'subjects.json');
   const table = join(folder, 'subjects.check.tsv');

@@ -1,6 +1,7 @@
 // The selection and settings for the Wikidata step. See contracts/wikidata.md.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { voiceFaults, type OwnVoice } from '../check/own-voice.ts';
 import { adminList, areaByItem, areasAbove } from '../lib/units.ts';
 import { ROOT } from '../lib/paths.ts';
 import { museumSchema, schema } from '../lib/schema.ts';
@@ -422,6 +423,13 @@ export function describe(rec: Rec, rules: Rules, labelOf: (id: string) => string
   return `${word} in ${label}${year ? ', built in ' + year : ''}`;
 }
 
+// A source label can stand as a name even when the same word cannot stand in our prose.
+export function applyPattern(rec: Rec, desc: string | undefined, voice: OwnVoice) {
+  if (!desc || voiceFaults([{ file: WIKIDATA, what: rec.id, text: desc }], voice).length) return;
+  rec.desc = desc;
+  rec.x!.desc_by = 'pattern';
+}
+
 /** The two lists of people have different shapes. Read numbers only under their own keys. */
 export function listItems(text: string): Set<string> {
   const numbers = new Set<string>();
@@ -517,6 +525,7 @@ export const importer: Importer = {
     const values = valueReader(valuesFile());
     const areas = areaByItem(museumSchema<{ areas: { id: string; units: string[] }[] }>('areas', { areas: [] }).areas, adminList());
     const kinds = schema<{ kinds: Record<string, Record<string, [string, string]>> }>('kinds').kinds;
+    const voice = schema<OwnVoice>('own-voice');
     const contested = new Set(settings.contested.map(([q]) => q));
     const made: Rec[] = [];
     const missing: string[] = [];
@@ -571,7 +580,7 @@ export const importer: Importer = {
       if (keptLiving) livingCount.push(id);
       if (settings.patterns) {
         const desc = describe(rec, rule, (key) => display.get(key), kinds[cls]?.[kind]?.[0] ?? '', keptLiving);
-        if (desc) { rec.desc = desc; rec.x!.desc_by = 'pattern'; }
+        applyPattern(rec, desc, voice);
       }
       if (!rec.rel?.length) delete rec.rel;
       if (!rec.facts?.length) delete rec.facts;

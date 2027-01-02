@@ -587,7 +587,7 @@ export const importer: Importer = {
       if (!Object.keys(rec.x!).length) delete rec.x;
       rankByHand(rec);
       const words = [e.en, ...ids(e, 'P31').map(rules.labelOf), ...ids(e, 'P106').map(rules.labelOf)].filter((w): w is string => !!w);
-      if (gate.add(rec, { lines: [[e.f!]], raw: [e.den, e.dar].filter((w): w is string => !!w), words: words.map((name) => ({ name })) })) made.push(rec);
+      if (gate.add(rec, { lines: [[e.f!]], wikidataMarks: e.never, raw: [e.den, e.dar].filter((w): w is string => !!w), words: words.map((name) => ({ name })) })) made.push(rec);
       else omitted.set(e.q, 'held by the import gate');
     }
     if (!run.plan) values.done();
